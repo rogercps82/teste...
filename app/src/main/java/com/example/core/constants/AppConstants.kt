@@ -1,0 +1,21 @@
+package com.example.core.constants
+
+object AppConstants {
+    const val DATABASE_NAME = "autovex_database.db"
+    const val SINGLE_VEHICLE_ID = 1L
+    const val DATASTORE_NAME = "autovex_preferences"
+
+    // Default Vehicle Setup
+    const val DEFAULT_VEHICLE_MODEL = "Sandero"
+    const val DEFAULT_VEHICLE_BRAND = "Renault"
+    const val DEFAULT_VEHICLE_YEAR = 2026
+    const val DEFAULT_VEHICLE_PLATE = "AVX-2026"
+    const val DEFAULT_VEHICLE_FUEL_TYPE = "Flex"
+    const val DEFAULT_VEHICLE_TANK_CAPACITY = 50.0
+    const val DEFAULT_VEHICLE_INITIAL_KM = 231142.0
+
+    // WorkManager & Notifications
+    const val BACKUP_WORK_TAG = "autovex_offline_backup_work"
+    const val MAINTENANCE_WORK_TAG = "autovex_offline_maintenance_work"
+    const val MAINTENANCE_CHANNEL_ID = "autovex_maintenance_alerts"
+}

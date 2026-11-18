@@ -1,0 +1,75 @@
+package com.example
+
+import android.app.Application
+import com.example.backup.BackupWorker
+import com.example.core.datastore.PreferencesManager
+import com.example.data.repository.VehicleRepositoryImpl
+import com.example.database.AutovexDatabase
+import com.example.domain.repository.VehicleRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+class AutovexApplication : Application() {
+
+    lateinit var database: AutovexDatabase
+        private set
+
+    lateinit var preferencesManager: PreferencesManager
+        private set
+
+    lateinit var vehicleRepository: VehicleRepository
+        private set
+
+    lateinit var fuelRepository: com.example.domain.repository.FuelRepository
+        private set
+
+    lateinit var measurementRepository: com.example.domain.repository.MeasurementRepository
+        private set
+
+    lateinit var maintenanceRepository: com.example.domain.repository.MaintenanceRepository
+        private set
+
+    lateinit var financialRepository: com.example.domain.repository.FinancialRepository
+        private set
+
+    lateinit var tollRepository: com.example.domain.repository.TollRepository
+        private set
+
+    lateinit var tripRepository: com.example.domain.repository.TripRepository
+        private set
+
+    lateinit var revenueRepository: com.example.domain.repository.RevenueRepository
+        private set
+
+    val tripOperationalCoordinator: com.example.features.trips.TripOperationalCoordinator by lazy {
+        com.example.features.trips.TripOperationalCoordinator()
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+
+        database = AutovexDatabase.getInstance(this)
+        preferencesManager = PreferencesManager(this)
+        vehicleRepository = VehicleRepositoryImpl(database, preferencesManager)
+        fuelRepository = com.example.data.repository.FuelRepositoryImpl(database)
+        measurementRepository = com.example.data.repository.MeasurementRepositoryImpl(database)
+        maintenanceRepository = com.example.data.repository.MaintenanceRepositoryImpl(database)
+        financialRepository = com.example.data.repository.FinancialRepositoryImpl(database)
+        tollRepository = com.example.data.repository.TollRepositoryImpl(this, database)
+        tripRepository = com.example.data.repository.TripRepositoryImpl(database)
+        revenueRepository = com.example.data.repository.RevenueRepositoryImpl(database)
+
+        val appScope = CoroutineScope(Dispatchers.IO)
+        appScope.launch {
+            vehicleRepository.ensureDefaultVehicleCreated()
+            maintenanceRepository.ensureDefaultPlansExist()
+            val isAutoBackup = preferencesManager.isAutoBackupEnabled.first()
+            if (isAutoBackup) {
+                BackupWorker.schedulePeriodicBackup(this@AutovexApplication)
+            }
+            com.example.maintenance.MaintenanceNotificationWorker.schedulePeriodicCheck(this@AutovexApplication)
+        }
+    }
+}

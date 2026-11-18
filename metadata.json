@@ -1,0 +1,6 @@
+{
+  "name": "AUTOVEX 2.0",
+  "description": "Sistema veicular offline de alta performance com arquitetura modular, Room, DataStore e design industrial futurista.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

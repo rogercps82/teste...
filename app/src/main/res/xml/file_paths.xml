@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path name="toll_pdfs" path="autovex_toll_pdfs/" />
+    <files-path name="backups" path="autovex_backups/" />
+    <files-path name="trip_reports" path="autovex_trip_reports/" />
+    <cache-path name="ocr_temp" path="ocr_temp/" />
+</paths>

@@ -1,0 +1,816 @@
+# AUTOVEX 2.0 — EVOLUÇÃO DO MÓDULO VIAGENS, RECEITAS E INTEGRAÇÕES
+
+## INSTRUÇÕES GERAIS — OBRIGATÓRIAS PARA OS DOIS PROMPTS
+
+Você está trabalhando no projeto AUTOVEX 2.0, um aplicativo Android nativo já desenvolvido e funcional.
+
+Esta evolução deverá ser implementada em **dois prompts sequenciais**, enviados na ordem indicada. O primeiro estabelece a estrutura e o funcionamento do módulo Viagens. O segundo conclui as integrações financeiras, pedágios, relatórios, animações e verificações finais.
+
+### Regras inegociáveis
+
+1. Faça uma auditoria inicial do projeto antes de alterar qualquer arquivo.
+2. Identifique a arquitetura, os módulos existentes, a navegação, os componentes visuais, os padrões de código, as entidades, os bancos de dados e as funcionalidades já implementadas.
+3. Não reconstrua funcionalidades existentes.
+4. Não altere funcionalidades fora do escopo desta evolução.
+5. Não remova, simplifique ou substitua módulos já existentes.
+6. Preserve todos os dados, históricos, cálculos, configurações, notificações e funcionalidades atuais.
+7. Preserve o `applicationId` `com.aistudio.autovex.krtxqp`. É expressamente proibido alterá-lo.
+8. Mantenha o funcionamento 100% offline. Não introduza dependência de internet para operações locais.
+9. Preserve a compatibilidade com Android 11 ou superior, inclusive aparelhos com 2 GB de RAM.
+10. Mantenha Kotlin, Jetpack Compose, MVVM, Clean Architecture, Room, DataStore, WorkManager e Kotlin Flow conforme já utilizados no projeto.
+11. Preserve as migrações existentes. O Room está atualmente na versão 6: se houver necessidade real de alterações no esquema, crie uma migração explícita e segura para a próxima versão, sem apagar dados e sem utilizar `fallbackToDestructiveMigration()`.
+12. Preserve a compatibilidade dos backups existentes, incluindo exportação e restauração de dados.
+13. Não altere a lógica de abastecimentos, ciclos de combustível, consumo, manutenção, financeiro existente, desempenho do veículo, gráficos, Gestão de Pedágios ou Central de Integridade, exceto nos pontos estritamente necessários para a integração solicitada.
+14. Não faça compilações, testes automatizados ou validações completas intermediárias entre os dois prompts. A validação integrada deverá ocorrer somente após a execução completa do segundo prompt.
+15. Não considere uma funcionalidade concluída apenas porque sua interface foi criada. Implemente a lógica, persistência, cálculos, validações e integração correspondentes.
+16. Se encontrar uma funcionalidade equivalente já implementada, reutilize-a em vez de criar uma segunda implementação.
+
+### Identidade visual obrigatória
+
+O AUTOVEX 2.0 já possui uma identidade visual aplicada e aprovada no aparelho físico.
+
+**O novo módulo deverá ter exatamente a mesma identidade visual já existente no aplicativo.**
+
+Antes de desenvolver qualquer tela, examine as telas atuais e reutilize:
+- Paleta de cores e cores temáticas.
+- Fundos, superfícies, cartões e gradientes existentes.
+- Tipografia, pesos, tamanhos e hierarquia textual.
+- Formato de botões, campos, seletores, ícones e indicadores.
+- Bordas, raios, sombras e espaçamentos.
+- Padrões de navegação e organização dos conteúdos.
+- Componentes reutilizáveis já existentes.
+
+Preserve a identidade Esportivo Premium do AUTOVEX, com seus elementos de fibra de carbono discreta, preto e grafite, laranja característico, ciano e cores temáticas já aplicadas.
+
+Não crie um design genérico, não introduza uma nova paleta e não altere o visual global do aplicativo.
+
+---
+
+# PROMPT 1 — IMPLEMENTAÇÃO DA ESTRUTURA COMPLETA DO MÓDULO VIAGENS
+
+## 1. Objetivo
+
+Implementar um módulo completo de gerenciamento de deslocamentos, denominado **Viagens**, permitindo registrar vários deslocamentos independentes no mesmo dia, diferenciando finalidade pessoal e profissional.
+
+O módulo deverá funcionar de forma independente e integrada ao restante do AUTOVEX 2.0, preservando os dados e cálculos existentes.
+
+Cada registro representará um deslocamento individual, e não uma viagem diária composta.
+
+## 2. Estrutura dos deslocamentos
+
+Um deslocamento deverá possuir:
+- Data.
+- Origem.
+- Destino.
+- Descrição ou motivo.
+- Finalidade: Pessoal ou Trabalho.
+- Horário de início.
+- Odômetro inicial.
+- Horário de término.
+- Odômetro final.
+- Distância percorrida.
+- Tarifa por KM aplicável, quando profissional.
+- Situação do deslocamento.
+- Informações complementares necessárias ao histórico.
+
+A distância deverá ser calculada automaticamente:
+
+**Distância = odômetro final − odômetro inicial.**
+
+Não permitir que o usuário informe uma distância incompatível com os valores do odômetro.
+
+### 2.1. Origem e destino
+
+O usuário deverá informar o destino ao iniciar o deslocamento.
+
+A origem poderá ser preenchida automaticamente com o destino do deslocamento anterior, quando existir.
+
+O sistema também deverá preencher automaticamente o odômetro inicial com o último odômetro final registrado, permitindo alteração manual quando necessário.
+
+Esses preenchimentos serão sugestões editáveis, nunca substituições obrigatórias.
+
+O usuário poderá cadastrar origem e destino manualmente.
+
+Não exigir GPS ou internet para registrar deslocamentos.
+
+### 2.2. Vários deslocamentos no mesmo dia
+
+O sistema deverá permitir quantos deslocamentos forem necessários no mesmo dia.
+
+Exemplo ilustrativo:
+- Casa → Leme.
+- Leme → Araras.
+- Araras → Limeira.
+- Limeira → Casa.
+
+Cada trecho será um registro independente, com seu próprio horário, odômetro, finalidade e informações.
+
+Não agrupar esses trechos automaticamente em uma única viagem.
+
+O histórico poderá agrupá-los visualmente por data, mas deverá preservar cada deslocamento como registro individual.
+
+### 2.3. Regra obrigatória de datas
+
+Todo deslocamento deverá começar e terminar no mesmo dia.
+
+O usuário sempre realiza o percurso de ida e volta no mesmo dia, podendo registrar vários trechos independentes.
+
+Portanto:
+- A data de término deverá ser automaticamente igual à data de início.
+- Não permitir finalizar deslocamento em outro dia.
+- O horário final deverá ser posterior ao horário inicial.
+- Não permitir duração negativa ou datas incompatíveis.
+- Não permitir deslocamentos com horário final anterior ao horário inicial.
+- Não implementar viagens que atravessem a meia-noite.
+
+Essa regra deverá ser aplicada tanto na interface quanto na lógica de domínio e persistência.
+
+## 3. Monitoramento de deslocamento ativo
+
+O aplicativo deverá permitir somente um deslocamento ativo por vez.
+
+Ao iniciar:
+- Validar os dados obrigatórios.
+- Registrar imediatamente o horário e odômetro inicial.
+- Persistir o estado do deslocamento.
+- Exibir claramente que existe um deslocamento em andamento.
+
+Enquanto houver um deslocamento ativo, impedir a abertura de outro.
+
+Ao finalizar:
+- Solicitar o odômetro final.
+- Registrar o horário final.
+- Calcular a distância.
+- Validar a consistência dos dados.
+- Finalizar o deslocamento e liberar o início de outro.
+
+O deslocamento ativo deverá continuar existindo mesmo se:
+- O usuário fechar o aplicativo.
+- O Android encerrar o processo.
+- O aparelho for reiniciado.
+
+Não finalizar automaticamente um deslocamento em andamento por encerramento do aplicativo ou reinicialização.
+
+Ao abrir novamente o AUTOVEX, recuperar o estado e apresentar a opção de continuar ou finalizar o deslocamento.
+
+## 4. Validações e integridade
+
+Implementar validações para:
+- Odômetro final maior ou igual ao inicial.
+- Odômetro inicial coerente com o histórico, respeitando ajustes manuais autorizados.
+- Destino obrigatório.
+- Finalidade obrigatória.
+- Data válida.
+- Horários válidos.
+- Horário final posterior ao inicial.
+- Impedir dois deslocamentos ativos simultaneamente.
+- Impedir intervalos de horários sobrepostos para deslocamentos registrados na mesma data.
+- Evitar duplicações acidentais.
+
+Se houver conflito de horários, apresentar uma explicação clara ao usuário e impedir a gravação automática até a correção.
+
+Não permitir que uma edição de deslocamento comprometa silenciosamente outros registros.
+
+## 5. Finalidade pessoal e profissional
+
+A finalidade deverá ser obrigatória no início do deslocamento.
+
+### Pessoal
+- Não gerar reembolso por KM.
+- Não gerar reembolso de pedágios.
+- Preservar o registro para histórico e análise de uso do veículo.
+- Não alterar os cálculos existentes de consumo ou custo operacional.
+
+### Trabalho
+- Gerar reembolso de KM conforme a tarifa aplicável.
+- Permitir vinculação de pedágios profissionais.
+- Disponibilizar os valores para a futura área Receitas.
+- Preservar os custos operacionais reais do veículo.
+
+**Importante:** o reembolso profissional não elimina nem substitui o custo real de utilização do veículo. O combustível, manutenção e demais custos continuam sendo calculados conforme as regras já existentes no AUTOVEX.
+
+## 6. Tarifa de reembolso por KM
+
+Criar uma configuração de tarifa padrão para deslocamentos profissionais.
+
+Valor inicial obrigatório:
+
+**R$ 0,99 por quilômetro.**
+
+O valor deverá ser editável nas configurações do módulo.
+
+Implementar também a possibilidade de alterar individualmente a tarifa de um deslocamento profissional.
+
+Regras:
+- Usar a tarifa padrão quando não houver ajuste individual.
+- Permitir tarifa individual diferente.
+- Registrar a tarifa efetivamente aplicada em cada deslocamento.
+- Preservar os valores históricos.
+- Alterar a tarifa padrão não poderá recalcular deslocamentos anteriores.
+- Reembolsos já recebidos não poderão ser modificados automaticamente por alterações posteriores.
+
+Cálculo:
+
+**Reembolso de KM = distância percorrida × tarifa aplicável.**
+
+Exemplo: 100 km × R$ 0,99 = R$ 99,00.
+
+O valor deverá ser apresentado com formatação monetária brasileira.
+
+## 7. Interface do módulo Viagens
+
+Criar uma interface completa, integrada ao padrão visual atual.
+
+A tela principal deverá apresentar:
+- Indicador de deslocamento ativo.
+- Botão para iniciar deslocamento.
+- Acesso ao histórico.
+- Resumo da quilometragem.
+- Quantidade de deslocamentos.
+- Indicadores de deslocamentos pessoais e profissionais.
+- Acesso aos relatórios.
+- Resumo dos reembolsos profissionais, quando disponível.
+
+A tela de início de deslocamento deverá apresentar os campos necessários de maneira organizada.
+
+A tela de deslocamento ativo deverá destacar destino, horário de início, odômetro inicial e ação de finalizar.
+
+A finalização deverá solicitar o odômetro final e mostrar uma prévia da distância calculada e, quando profissional, do reembolso estimado.
+
+Implementar telas de detalhes, edição e histórico.
+
+Não sobrecarregar as telas. Manter hierarquia visual clara e compatível com o aplicativo existente.
+
+## 8. Histórico e edição
+
+O histórico deverá:
+- Agrupar visualmente os registros por data.
+- Manter cada deslocamento individual.
+- Permitir visualizar detalhes.
+- Permitir editar informações autorizadas.
+- Permitir excluir deslocamentos com confirmação.
+- Identificar deslocamentos pessoais e profissionais.
+- Apresentar distância e reembolso calculado quando aplicável.
+
+Toda edição deverá respeitar as regras de integridade e preservar vínculos com pedágios e receitas.
+
+Não apagar registros financeiros recebidos automaticamente em decorrência da exclusão de um deslocamento. Essa situação deverá ser tratada com segurança no segundo prompt.
+
+## 9. Navegação
+
+Integrar o módulo Viagens à navegação atual.
+
+Preservar a ordem, o funcionamento e os destinos das abas existentes.
+
+Não remover nem substituir o módulo Desempenho do Veículo.
+
+Não alterar o Cockpit, os módulos de combustível, manutenção, gráficos, pedágios ou outras telas existentes.
+
+Se a estrutura atual permitir uma nova aba principal sem comprometer a navegação, preparar a integração do módulo Viagens e a futura área Receitas, preservando os padrões de navegação existentes.
+
+## 10. Persistência e arquitetura
+
+Implementar a estrutura de domínio, persistência, repositórios, ViewModels e telas conforme os padrões reais encontrados na auditoria.
+
+Persistir todos os dados necessários para:
+- Recuperar deslocamento ativo.
+- Preservar históricos.
+- Recalcular valores quando permitido.
+- Manter tarifas históricas.
+- Integrar pedágios e receitas no segundo prompt.
+
+Se houver alterações no Room, criar migração explícita e não destrutiva.
+
+Preservar os backups existentes e preparar a inclusão dos novos dados nos mecanismos de exportação e importação já existentes.
+
+## 11. Limites deste primeiro prompt
+
+Neste primeiro estágio, implementar a estrutura funcional do módulo Viagens e seu gerenciamento.
+
+Não iniciar a implementação duplicada de:
+- Gestão de Pedágios.
+- Importação de PDF Veloe.
+- Gestão financeira de Receitas.
+- Relatórios financeiros integrados.
+
+Essas integrações serão concluídas no segundo prompt.
+
+Não executar a bateria final de testes ou compilação neste estágio.
+
+Ao terminar, apresentar um resumo técnico das alterações realizadas e dos pontos que o segundo prompt deverá integrar, sem iniciar testes ou compilações intermediárias.
+
+---
+
+# PROMPT 2 — INTEGRAÇÃO COM PEDÁGIOS, RECEITAS, RELATÓRIOS, ANIMAÇÕES E VALIDAÇÃO FINAL
+
+## 1. Objetivo
+
+Dar continuidade à implementação do primeiro prompt.
+
+Auditar o resultado existente e concluir as integrações entre Viagens, Gestão de Pedágios e Receitas, acrescentando relatórios completos, animações premium e validação final.
+
+Não reconstruir o que já foi implementado no primeiro prompt.
+
+## 2. Integração com Gestão de Pedágios Veloe
+
+A Gestão de Pedágios já existe e possui importação de PDF Veloe, histórico, filtros, passagens individuais e controle de reembolsos.
+
+A nova integração deverá reutilizar os registros existentes.
+
+**É proibido criar um segundo sistema de pedágios ou duplicar as passagens já importadas.**
+
+### 2.1. Vinculação automática
+
+Quando um PDF Veloe for importado, o sistema deverá tentar associar automaticamente cada passagem ao deslocamento profissional correspondente.
+
+A associação deverá considerar:
+- Data efetiva da passagem.
+- Horário efetivo da passagem.
+- Data do deslocamento.
+- Horário de início.
+- Horário de término.
+- Finalidade profissional.
+
+Utilizar o campo de data efetiva da passagem já existente, `passageTimestamp`, e nunca utilizar `importedAt` como data da passagem.
+
+A passagem deverá pertencer ao deslocamento cuja janela horária contenha o horário real da passagem.
+
+A janela deverá considerar o intervalo entre início e término do deslocamento.
+
+Uma viagem profissional poderá possuir nenhuma, uma ou várias passagens de pedágio.
+
+Não limitar a associação a dois pedágios por deslocamento.
+
+### 2.2. Vários deslocamentos no mesmo dia
+
+O usuário poderá realizar vários deslocamentos profissionais no mesmo dia.
+
+Por isso, a associação deverá utilizar também os horários.
+
+Exemplo:
+- Casa → Leme: 08:00–10:15.
+- Leme → Araras: 11:00–12:10.
+- Araras → Limeira: 13:30–14:20.
+- Limeira → Casa: 16:30–18:00.
+
+Cada passagem deverá ser associada ao trecho correto conforme data e horário.
+
+Não associar uma passagem apenas porque pertence ao mesmo dia.
+
+### 2.3. Sincronização retroativa
+
+O usuário normalmente importa os PDFs Veloe às sextas-feiras, contendo passagens de dias anteriores.
+
+Não exigir importação de PDF no momento do cadastro de um deslocamento.
+
+Se o PDF já tiver sido importado antes do cadastro do deslocamento, ao salvar o deslocamento o sistema deverá procurar passagens já existentes e realizar a associação retroativa quando houver correspondência segura.
+
+A sincronização deverá funcionar nos dois sentidos:
+- Importação de pedágios após o cadastro do deslocamento.
+- Cadastro do deslocamento após a importação dos pedágios.
+
+Não exigir nova importação do PDF para realizar essa associação.
+
+### 2.4. Prevenção de duplicações e ambiguidades
+
+- Uma passagem não poderá ser vinculada a mais de um deslocamento.
+- Não duplicar registros.
+- Não alterar o valor original da passagem.
+- Não associar automaticamente passagens fora da janela horária.
+- Não associar automaticamente passagens de outra data.
+- Não associar automaticamente passagens quando houver ambiguidade.
+- Não associar passagens a deslocamentos pessoais.
+
+Quando não houver correspondência segura, manter a passagem pendente para conferência manual.
+
+Criar uma opção de associação manual, permitindo que o usuário selecione o deslocamento correto.
+
+Registrar o vínculo de maneira persistente e impedir associações duplicadas.
+
+### 2.5. Estados dos pedágios
+
+Diferenciar claramente:
+
+**Aguardando importação de pedágios**
+- O deslocamento profissional existe, mas ainda não há extrato importado que permita concluir a conferência daquela data.
+
+**Sem pedágios**
+- Já existe extrato importado para o período e nenhuma passagem corresponde ao deslocamento.
+
+**Pedágios vinculados**
+- Uma ou mais passagens foram associadas ao deslocamento.
+
+**Conferência necessária**
+- Existem passagens pendentes ou situações ambíguas.
+
+Não considerar automaticamente que um deslocamento sem pedágio registrado possui R$ 0,00 de pedágio antes da importação do extrato correspondente.
+
+Após a conferência do extrato, se não houver passagens, apresentar R$ 0,00.
+
+Um deslocamento profissional sem pedágios continuará válido e deverá gerar normalmente o reembolso por KM.
+
+### 2.6. Datas e horários
+
+A associação deverá respeitar o horário local real da passagem.
+
+Evitar conversões de UTC ou offsets que alterem indevidamente o dia ou horário.
+
+Respeitar a regra do módulo Viagens: todos os deslocamentos começam e terminam no mesmo dia.
+
+## 3. Criação da área Receitas
+
+Criar uma área financeira denominada **Receitas**, integrada ao AUTOVEX 2.0.
+
+O aplicativo já possui controle de custos e despesas. Esta evolução deverá acrescentar o controle de entradas financeiras, sem substituir ou modificar o financeiro existente.
+
+A área deverá integrar:
+- Reembolsos de KM.
+- Reembolsos de pedágios.
+- Outras receitas lançadas manualmente.
+
+A navegação deverá preservar todas as abas atuais. Se necessário, adicionar uma nova aba principal para Receitas, mantendo o padrão visual e a estrutura de navegação já existente.
+
+### 3.1. Painel de receitas
+
+Apresentar:
+- Total recebido.
+- Total a receber.
+- Total de reembolsos de KM.
+- Total de reembolsos de pedágios.
+- Total de outras receitas.
+- Quantidade de receitas pendentes.
+- Quantidade de receitas recebidas.
+- Percentual de valores recuperados.
+
+Permitir filtros por período, categoria e situação.
+
+### 3.2. Reembolso de KM
+
+Gerar automaticamente uma receita prevista para cada deslocamento profissional finalizado.
+
+O valor deverá ser calculado pela distância multiplicada pela tarifa efetivamente aplicada.
+
+A receita deverá ficar vinculada ao deslocamento de origem.
+
+Não gerar receita para deslocamentos pessoais.
+
+Não gerar duplicações caso o deslocamento seja editado ou sincronizado novamente.
+
+### 3.3. Reembolso de pedágios
+
+Gerar ou atualizar o valor de reembolso correspondente às passagens vinculadas ao deslocamento profissional.
+
+Utilizar as passagens existentes na Gestão de Pedágios.
+
+Não criar cópias das passagens para a área Receitas.
+
+Cada reembolso deverá permitir identificar quais passagens compõem o valor.
+
+Não misturar o reembolso de pedágios com o reembolso de KM.
+
+Não incluir pedágios no Custo Real/km ou no custo operacional do veículo, preservando integralmente a regra já existente.
+
+### 3.4. Outras receitas manuais
+
+Permitir cadastrar receitas independentes, contendo:
+- Descrição.
+- Categoria.
+- Valor.
+- Data de referência.
+- Pagador ou empresa.
+- Observações.
+- Situação.
+- Data de recebimento, quando aplicável.
+
+Permitir editar e excluir receitas manuais, com confirmação e preservação da integridade dos registros.
+
+### 3.5. Situação financeira e pagamentos parciais
+
+Implementar os estados:
+- A receber.
+- Parcialmente recebido.
+- Recebido.
+- Cancelado.
+
+Permitir registrar pagamentos parciais, mantendo:
+- Valor original.
+- Valor já recebido.
+- Saldo pendente.
+- Datas dos recebimentos.
+- Histórico dos pagamentos.
+
+O sistema deverá impedir que o valor recebido ultrapasse o valor total previsto sem uma confirmação e tratamento explícitos.
+
+### 3.6. Preservação dos valores históricos
+
+Alterar a tarifa padrão de R$ 0,99/km não poderá modificar reembolsos anteriores.
+
+A tarifa utilizada deverá ficar registrada no deslocamento e na receita correspondente.
+
+Alterações em deslocamentos deverão atualizar somente os valores ainda não recebidos, respeitando a integridade financeira.
+
+Valores já recebidos deverão permanecer preservados.
+
+Se uma alteração afetar um reembolso parcialmente recebido, o sistema deverá recalcular somente o saldo ainda não recebido, mantendo o histórico dos pagamentos realizados e exigindo tratamento explícito para eventuais divergências.
+
+### 3.7. Exclusões e integridade
+
+Ao editar ou excluir um deslocamento:
+- Verificar se existem receitas vinculadas.
+- Verificar se existem pagamentos registrados.
+- Verificar se existem pedágios vinculados.
+- Preservar o histórico financeiro.
+- Não apagar pagamentos já recebidos.
+- Não apagar passagens originais da Gestão de Pedágios.
+- Impedir exclusão silenciosa de informações financeiras.
+
+Se houver valores recebidos, bloquear a exclusão simples e apresentar alternativas seguras, como cancelamento ou ajuste com histórico.
+
+Toda alteração relevante deverá ser rastreável.
+
+## 4. Relatórios de Viagens
+
+Criar uma área de **Relatórios de Viagens**, seguindo o padrão de organização e funcionamento dos relatórios já existentes na Gestão de Pedágios.
+
+Não substituir nem modificar os relatórios de pedágios.
+
+### 4.1. Resumo geral
+
+Apresentar:
+- Quantidade de deslocamentos.
+- KM total percorrido.
+- KM pessoal.
+- KM profissional.
+- Tempo total em deslocamento.
+- Quantidade de deslocamentos por finalidade.
+- Valores de reembolso previstos.
+- Valores recebidos.
+- Valores pendentes.
+
+### 4.2. Histórico detalhado
+
+Permitir visualizar:
+- Data.
+- Origem.
+- Destino.
+- Horários de saída e chegada.
+- Odômetro inicial e final.
+- Distância percorrida.
+- Finalidade.
+- Tarifa aplicada.
+- Reembolso de KM.
+- Quantidade e valores dos pedágios.
+- Situação dos reembolsos.
+
+Cada deslocamento deverá aparecer individualmente, mesmo quando vários forem realizados no mesmo dia.
+
+### 4.3. Resumo financeiro profissional
+
+Criar uma visão específica para deslocamentos de trabalho, contendo:
+- Total de KM profissionais.
+- Tarifa por KM aplicada.
+- Total de reembolso de KM.
+- Total de pedágios vinculados.
+- Total previsto para reembolso.
+- Total recebido.
+- Total pendente.
+- Percentual de recuperação financeira.
+
+Manter KM e pedágios discriminados, sem misturar os dois tipos de reembolso.
+
+### 4.4. Filtros
+
+Oferecer:
+- Dia.
+- Semana.
+- Mês.
+- Período personalizado.
+- Finalidade pessoal.
+- Finalidade trabalho.
+- Todos os deslocamentos.
+- Situação dos reembolsos.
+
+### 4.5. Exportação PDF
+
+Permitir gerar PDF:
+- Somente deslocamentos pessoais.
+- Somente deslocamentos profissionais.
+- Todos os deslocamentos.
+- Relatório financeiro profissional.
+- Histórico detalhado por período.
+
+Os documentos deverão apresentar identidade visual compatível com o AUTOVEX 2.0, cabeçalho, período consultado, totais e detalhamento organizado.
+
+O relatório profissional deverá facilitar a prestação de contas à empresa.
+
+Não apresentar valores pendentes como recebidos.
+
+Não somar reembolsos ao custo operacional nem apresentar automaticamente reembolso como lucro.
+
+## 5. Painel inteligente de Viagens
+
+A tela principal deverá oferecer um painel organizado com:
+- Deslocamento ativo, quando existir.
+- KM percorridos no período.
+- Quantidade de deslocamentos.
+- Comparativo entre uso pessoal e profissional.
+- Reembolsos previstos.
+- Reembolsos recebidos.
+- Valores pendentes.
+- Pedágios aguardando conferência.
+- Acesso rápido aos relatórios.
+
+Todos os indicadores deverão utilizar dados reais e filtros coerentes.
+
+Evitar indicadores redundantes e gráficos que repitam informações já apresentadas em outras áreas.
+
+## 6. Animações premium do módulo
+
+Implementar animações suaves e profissionais em todas as áreas pertinentes de Viagens e Receitas.
+
+**Atenção: as animações deverão seguir exatamente o padrão visual e a linguagem de movimento já utilizados no AUTOVEX 2.0.**
+
+Não criar efeitos visuais incompatíveis com a interface existente.
+
+### 6.1. Transições de tela
+- Entrada suave dos conteúdos.
+- Transições discretas entre histórico, detalhes e relatórios.
+- Animação leve ao abrir filtros e seções.
+- Preservar a estabilidade da navegação.
+
+### 6.2. Cartões e indicadores
+- Entrada suave dos cartões.
+- Contadores animados para KM e valores financeiros.
+- Atualização visual dos totais quando os dados mudarem.
+- Realce discreto dos indicadores selecionados.
+- Transições suaves entre estados pendentes, parciais e recebidos.
+
+### 6.3. Deslocamento ativo
+- Animação discreta ao iniciar um deslocamento.
+- Destaque visual do estado em andamento.
+- Transição suave ao finalizar.
+- Apresentação animada da distância calculada e do reembolso estimado.
+
+### 6.4. Gráficos e relatórios
+- Barras com preenchimento progressivo.
+- Apresentação suave dos gráficos.
+- Transições discretas ao alterar filtros.
+- Atualização animada dos totais.
+- Destaque sutil de dados selecionados.
+
+### 6.5. Interações
+- Feedback visual ao confirmar ações.
+- Realce discreto de botões e itens selecionados.
+- Transições suaves em filtros e seletores.
+- Animações de confirmação de associação de pedágios.
+- Feedback ao registrar pagamentos e atualizar receitas.
+
+### 6.6. Limites de desempenho
+
+As animações deverão:
+- Ser curtas e discretas.
+- Evitar efeitos contínuos sem necessidade.
+- Não provocar recomposições excessivas.
+- Não prejudicar a rolagem.
+- Não aumentar perceptivelmente o consumo de memória.
+- Respeitar as capacidades de aparelhos com 2 GB de RAM.
+- Respeitar as configurações de animação e acessibilidade do Android quando aplicável.
+
+Não aplicar animações decorativas pesadas, partículas, desfoques excessivos ou efeitos permanentes.
+
+O objetivo é transmitir qualidade premium, sem sacrificar fluidez.
+
+## 7. Backup, restauração e integridade
+
+Atualizar os mecanismos existentes de backup e restauração para incluir todos os novos dados.
+
+Incluir:
+- Deslocamentos.
+- Deslocamento ativo.
+- Tarifas padrão e individuais.
+- Receitas.
+- Pagamentos parciais.
+- Histórico de recebimentos.
+- Vínculos com pedágios.
+- Configurações do módulo.
+
+A restauração deverá preservar relacionamentos e identificadores.
+
+Não duplicar registros ao importar um backup.
+
+Preservar a compatibilidade com backups anteriores.
+
+Não utilizar migrações destrutivas.
+
+## 8. Integração geral e preservação do aplicativo
+
+Auditar as integrações e garantir que:
+- Viagens não altere os cálculos de consumo.
+- Viagens não altere os ciclos de combustível.
+- Viagens não altere a quilometragem dos abastecimentos indevidamente.
+- Reembolsos não sejam confundidos com despesas.
+- Pedágios continuem fora do Custo Real/km.
+- O módulo Desempenho do Veículo permaneça intacto.
+- A Gestão de Pedágios continue funcionando como antes.
+- Os históricos anteriores permaneçam disponíveis.
+- Os dados legados sejam preservados.
+- A navegação existente continue funcionando.
+- A Tela de Abertura Inteligente e suas animações permaneçam intactas.
+
+Não modificar o efeito luminoso já aprovado na Tela de Abertura Inteligente.
+
+## 9. VALIDAÇÃO FINAL OBRIGATÓRIA
+
+Somente agora, após a execução completa dos dois prompts, realizar a validação integrada.
+
+Não executar uma bateria de testes intermediária entre os prompts.
+
+Verificar:
+
+### Deslocamentos
+- Início e finalização.
+- Persistência após fechar o aplicativo.
+- Recuperação após reinicialização.
+- Vários deslocamentos no mesmo dia.
+- Bloqueio de dois deslocamentos ativos.
+- Bloqueio de datas diferentes.
+- Validação de horários.
+- Validação do odômetro.
+- Preenchimento automático de origem e odômetro.
+
+### Finalidade e tarifa
+- Deslocamento pessoal sem reembolso.
+- Deslocamento profissional com reembolso.
+- Tarifa padrão inicial de R$ 0,99.
+- Alteração da tarifa padrão.
+- Ajuste individual.
+- Preservação dos valores históricos.
+
+### Pedágios
+- Importação posterior ao deslocamento.
+- Importação anterior ao deslocamento.
+- Associação retroativa.
+- Vários pedágios no mesmo deslocamento.
+- Vários deslocamentos no mesmo dia.
+- Associação por data e horário.
+- Prevenção de duplicação.
+- Tratamento de ambiguidades.
+- Conferência manual.
+- Deslocamento sem pedágios.
+- Estados de aguardando importação e sem pedágios.
+
+### Receitas
+- Reembolso de KM.
+- Reembolso de pedágios.
+- Receitas manuais.
+- Pagamentos parciais.
+- Saldo pendente.
+- Recebimento integral.
+- Preservação dos valores recebidos.
+- Edição e exclusão com integridade.
+
+### Relatórios
+- Filtros.
+- Consolidação diária e por período.
+- Separação pessoal e profissional.
+- Detalhamento de pedágios.
+- Relatório financeiro.
+- Exportação PDF.
+- Conferência dos totais.
+
+### Backup
+- Exportação.
+- Restauração.
+- Compatibilidade com backups anteriores.
+- Preservação dos relacionamentos.
+- Ausência de duplicações.
+
+### Interface e desempenho
+- Navegação.
+- Identidade visual.
+- Animações.
+- Rolagem.
+- Responsividade.
+- Compatibilidade com Android 11+.
+- Desempenho em aparelhos com 2 GB de RAM.
+
+### Compilação final
+
+Executar a compilação final e corrigir todos os erros encontrados.
+
+Verificar warnings relevantes, dependências, migrações, integridade dos dados e funcionamento dos módulos afetados.
+
+Não entregar uma implementação com telas sem funcionamento, botões sem ação, cálculos incompletos ou dados fictícios.
+
+## 10. Relatório de conclusão
+
+Ao terminar, apresentar um resumo objetivo contendo:
+- Funcionalidades implementadas.
+- Integrações concluídas.
+- Alterações de banco de dados e migrações.
+- Compatibilidade dos backups.
+- Testes realizados e resultados.
+- Resultado da compilação.
+- Eventuais limitações ou pendências reais.
+
+**CRITÉRIO FINAL DE ACEITAÇÃO:** o AUTOVEX 2.0 deverá continuar funcionando como antes, com todos os dados preservados, e apresentar os novos módulos Viagens e Receitas completamente funcionais, integrados à Gestão de Pedágios e com identidade visual e desempenho compatíveis com a versão já aprovada pelo usuário.

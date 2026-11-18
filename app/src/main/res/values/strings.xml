@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">AUTOVEX 2.0</string>
+    <string name="smart_opening_logo_cd">Logotipo AUTOVEX 2.0</string>
+    <string name="smart_opening_hero_cd_etanol">Ilustração temática do combustível Etanol</string>
+    <string name="smart_opening_hero_cd_gasolina">Ilustração temática do combustível Gasolina</string>
+    <string name="smart_opening_hero_cd_diesel">Ilustração temática do combustível Diesel</string>
+    <string name="smart_opening_hero_cd_gnv">Ilustração temática do combustível GNV</string>
+    <string name="smart_opening_hero_cd_neutral">Ilustração institucional AUTOVEX 2.0</string>
+    <string name="smart_opening_cta_enter_cockpit">ENTRAR NO COCKPIT</string>
+</resources>

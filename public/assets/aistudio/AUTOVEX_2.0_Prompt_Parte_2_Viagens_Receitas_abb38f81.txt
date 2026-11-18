@@ -1,0 +1,662 @@
+# AUTOVEX 2.0 — PROMPT MESTRE PARTE 2
+## Integração de Pedágios, Receitas, Relatórios, Animações Premium e Validação Final
+
+Execute a segunda etapa da evolução do AUTOVEX 2.0, dando continuidade à estrutura do módulo **Viagens e Deslocamentos** implementada na Parte 1.
+
+Esta etapa deve concluir a integração financeira dos deslocamentos, implementar o gerenciamento de receitas e reembolsos, integrar os pedágios da Veloe, criar relatórios completos e aplicar animações premium seguindo rigorosamente a identidade visual já existente no aplicativo.
+
+**IMPORTANTE:** não reconstrua o módulo Viagens implementado na Parte 1. Faça uma auditoria do código atual e implemente somente o que estiver pendente ou precisar de integração.
+
+---
+
+# 1. REGRAS OBRIGATÓRIAS DE PRESERVAÇÃO DO PROJETO
+
+Antes de qualquer alteração:
+
+1. Analise a estrutura atual do projeto.
+2. Identifique os componentes já implementados na Parte 1.
+3. Identifique a implementação atual da Gestão de Pedágios.
+4. Identifique a estrutura de armazenamento, os modelos financeiros e os mecanismos de backup.
+5. Verifique como a navegação e as abas principais estão organizadas.
+6. Identifique os componentes visuais e as animações já existentes.
+
+Preserve obrigatoriamente:
+
+- `applicationId`: `com.aistudio.autovex.krtxqp`.
+- Funcionamento 100% offline.
+- Compatibilidade com Android 11 ou superior.
+- Desempenho em aparelhos com apenas 2 GB de RAM.
+- Arquitetura Kotlin, Jetpack Compose, MVVM e Clean Architecture já adotada.
+- Room versão 6 e suas migrações explícitas.
+- Dados, históricos, configurações e funcionalidades existentes.
+- Dashboard, abastecimentos, ciclos, gráficos, análises, manutenção, financeiro, desempenho do veículo e demais módulos.
+- Gestão de Pedágios existente.
+- Tela de Abertura Inteligente e sua animação luminosa de contorno já aprovada.
+
+É expressamente proibido utilizar `fallbackToDestructiveMigration()` ou qualquer procedimento que apague dados existentes para resolver problemas de migração.
+
+Não altere funcionalidades que não estejam relacionadas a esta implementação.
+
+Não realize compilações ou testes intermediários durante esta etapa. A validação automatizada e a compilação devem ocorrer somente depois de concluída toda a implementação da Parte 2.
+
+# 2. INTEGRAÇÃO DA GESTÃO DE PEDÁGIOS COM VIAGENS
+
+Integrar a Gestão de Pedágios existente ao módulo Viagens, aproveitando os registros de passagens já importados dos arquivos PDF da Veloe.
+
+O usuário normalmente importa os extratos às sextas-feiras, abrangendo passagens realizadas nos dias anteriores.
+
+Portanto, não exigir que o PDF seja importado no momento em que um deslocamento é iniciado ou finalizado.
+
+## 2.1 Associação automática das passagens
+
+Quando um PDF Veloe for importado, o aplicativo deverá procurar deslocamentos profissionais correspondentes e associar automaticamente cada passagem ao deslocamento correto.
+
+A associação deverá considerar obrigatoriamente:
+
+- Data efetiva da passagem.
+- Horário efetivo da passagem.
+- Data do deslocamento.
+- Horário de início do deslocamento.
+- Horário de término do deslocamento.
+- Janela horária do deslocamento.
+
+Utilizar o campo `passageTimestamp` como referência da data e horário efetivos da passagem.
+
+Nunca utilizar `importedAt` como data da passagem, pois esse campo representa somente quando o arquivo foi importado.
+
+A associação deve ocorrer somente quando a passagem estiver dentro do intervalo correspondente ao deslocamento.
+
+Exemplo:
+
+Deslocamento 1:
+- 08:00 às 10:15.
+- Casa → Leme.
+
+Deslocamento 2:
+- 11:00 às 12:10.
+- Leme → Araras.
+
+Deslocamento 3:
+- 13:30 às 14:20.
+- Araras → Limeira.
+
+Deslocamento 4:
+- 16:30 às 18:00.
+- Limeira → Casa.
+
+Cada passagem deverá ser associada ao trecho profissional correspondente, respeitando a data e o horário.
+
+Um deslocamento poderá possuir várias passagens de pedágio. Não limitar a associação a somente dois pedágios por deslocamento.
+
+## 2.2 Importação anterior ao cadastro do deslocamento
+
+Se o PDF já tiver sido importado antes de o usuário cadastrar um deslocamento, o aplicativo deverá realizar a sincronização retroativa.
+
+Ao salvar um novo deslocamento, procurar passagens já importadas que correspondam à sua data e janela de horário.
+
+Não exigir que o usuário importe novamente o mesmo PDF.
+
+## 2.3 Proteção contra duplicidade
+
+Implementar mecanismos de integridade para garantir que:
+
+- Uma passagem original não seja duplicada.
+- Uma mesma passagem não seja vinculada a dois deslocamentos.
+- Uma nova importação não gere reembolsos duplicados.
+- Alterações nos deslocamentos não dupliquem registros financeiros.
+- A associação mantenha referência ao registro original da passagem.
+
+Preservar os identificadores e registros originais da Gestão de Pedágios.
+
+## 2.4 Conferência manual
+
+Criar uma área de conferência de pedágios vinculada ao módulo Viagens.
+
+Apresentar três situações:
+
+1. Pedágios vinculados: passagens associadas automaticamente ou manualmente.
+2. Pendentes de associação: passagens que não puderam ser relacionadas com segurança.
+3. Sem correspondência: passagens que não possuem deslocamento profissional compatível.
+
+Permitir que o usuário associe manualmente uma passagem pendente ao deslocamento correto.
+
+Permitir também corrigir uma associação existente, sempre verificando duplicidade e preservando o histórico.
+
+Quando houver sobreposição de horários ou mais de um deslocamento compatível, não escolher arbitrariamente. Deixar a passagem pendente para conferência.
+
+## 2.5 Estados dos pedágios
+
+Diferenciar claramente:
+
+- Aguardando importação: ainda não existe extrato importado para conferir os pedágios daquela data.
+- Com pedágios: existem passagens vinculadas.
+- Sem pedágios: o extrato correspondente já foi importado e nenhuma passagem foi encontrada.
+- Pendente de conferência: existem passagens sem associação segura.
+
+A ausência de um PDF não significa que o deslocamento não teve pedágios.
+
+Um deslocamento profissional sem pedágios continua válido e deve gerar normalmente seu reembolso por quilometragem.
+
+O valor dos pedágios será R$ 0,00 quando não houver passagens correspondentes após a conferência do extrato.
+
+## 2.6 Separação entre pedágio e custo operacional
+
+Preservar integralmente a regra atual:
+
+- Pedágios reembolsáveis não entram no Custo Real/km.
+- Pedágios reembolsáveis não entram no custo operacional do veículo.
+- O custo de combustível, manutenção, desgaste e demais despesas continua sendo contabilizado normalmente.
+- O reembolso de pedágios deve ser tratado como receita financeira, não como redução automática dos custos operacionais.
+
+# 3. CRIAÇÃO DA ÁREA RECEITAS
+
+Implementar uma nova área principal denominada **Receitas**.
+
+A área deverá centralizar os ganhos e valores a receber relacionados ao veículo e às atividades profissionais.
+
+Integrar a nova área à navegação principal do AUTOVEX, acrescentando uma nova aba sem remover ou substituir as abas existentes.
+
+A nova área deve permitir visualizar receitas provenientes de:
+
+1. Reembolso de quilometragem profissional.
+2. Reembolso de pedágios.
+3. Outras receitas cadastradas manualmente.
+
+## 3.1 Painel principal de receitas
+
+Criar um painel financeiro com indicadores:
+
+- Total de receitas recebidas.
+- Total de receitas a receber.
+- Total de reembolsos de quilometragem.
+- Total de reembolsos de pedágios.
+- Total de outras receitas.
+- Quantidade de receitas pendentes.
+- Quantidade de receitas recebidas.
+- Percentual de valores recuperados.
+
+Separar visualmente os valores previstos dos valores efetivamente recebidos.
+
+Nunca apresentar valores pendentes como se já tivessem sido recebidos.
+
+## 3.2 Categorias de receitas
+
+Criar as seguintes categorias:
+
+**Reembolso de KM**
+- Gerado automaticamente a partir de deslocamentos profissionais.
+- Calculado utilizando a distância e a tarifa aplicada ao deslocamento.
+
+**Reembolso de pedágios**
+- Gerado a partir das passagens vinculadas aos deslocamentos profissionais.
+- Somar os valores das passagens correspondentes.
+
+**Outras receitas**
+- Cadastradas manualmente pelo usuário.
+- Permitir descrição personalizada e categoria.
+
+## 3.3 Cadastro manual de receitas
+
+Permitir cadastrar outras entradas financeiras com os seguintes campos:
+
+- Descrição.
+- Categoria.
+- Valor.
+- Data de referência.
+- Pagador ou empresa.
+- Observações.
+- Comprovante, quando disponível.
+- Situação do recebimento.
+
+Permitir editar, consultar e excluir receitas manuais, respeitando a integridade dos registros financeiros.
+
+## 3.4 Situação das receitas
+
+Cada receita deverá possuir uma situação:
+
+- Pendente.
+- Parcialmente recebida.
+- Recebida.
+- Cancelada.
+
+Permitir registrar:
+
+- Data do recebimento.
+- Valor recebido.
+- Observações.
+- Histórico de pagamentos.
+
+## 3.5 Recebimentos parciais
+
+Implementar suporte a recebimentos parciais.
+
+Exemplo:
+
+Reembolso previsto: R$ 250,00.
+
+Primeiro pagamento: R$ 100,00.
+
+Segundo pagamento: R$ 100,00.
+
+Terceiro pagamento: R$ 50,00.
+
+O aplicativo deverá apresentar corretamente:
+
+- Valor total previsto: R$ 250,00.
+- Valor recebido: R$ 200,00 após o segundo pagamento.
+- Saldo pendente: R$ 50,00.
+- Situação: Parcialmente recebida.
+
+Quando o valor total for recebido, alterar automaticamente a situação para Recebida.
+
+Não permitir que o valor recebido ultrapasse indevidamente o valor total da receita.
+
+Manter histórico individual de cada recebimento.
+
+# 4. GERAÇÃO AUTOMÁTICA DOS REEMBOLSOS DE VIAGENS
+
+Integrar os deslocamentos profissionais à área Receitas.
+
+## 4.1 Reembolso por quilometragem
+
+Calcular automaticamente:
+
+Distância do deslocamento × tarifa aplicada.
+
+A tarifa padrão inicial já definida na Parte 1 é de R$ 0,99 por quilômetro.
+
+Exemplo:
+
+100 km × R$ 0,99 = R$ 99,00.
+
+O valor calculado deverá ser registrado como receita a receber.
+
+A distância e a tarifa efetivamente utilizadas devem ficar preservadas no histórico.
+
+Não alterar reembolsos antigos quando a tarifa padrão for modificada.
+
+## 4.2 Reembolso de pedágios
+
+Quando as passagens forem vinculadas ao deslocamento profissional, gerar ou atualizar o valor correspondente de reembolso de pedágios.
+
+Somar todas as passagens vinculadas ao deslocamento.
+
+O reembolso de pedágios deverá ser independente do reembolso de quilometragem.
+
+## 4.3 Integração financeira
+
+Apresentar individualmente:
+
+- Reembolso de KM.
+- Reembolso de pedágios.
+- Total previsto por deslocamento.
+- Total recebido.
+- Saldo pendente.
+
+Exemplo:
+
+Reembolso de KM: R$ 99,00.
+
+Pedágios: R$ 24,50.
+
+Total previsto: R$ 123,50.
+
+Recebido: R$ 100,00.
+
+Pendente: R$ 23,50.
+
+Não misturar os valores com despesas operacionais do veículo.
+
+## 4.4 Edição e exclusão segura
+
+Se um deslocamento for editado, recalcular os valores futuros de reembolso conforme a nova distância e a tarifa aplicável.
+
+Se já houver pagamento parcial ou total, preservar os registros dos pagamentos.
+
+Não apagar valores efetivamente recebidos.
+
+Se a alteração do deslocamento modificar o valor previsto, apresentar tratamento transparente do ajuste, mantendo histórico do valor anterior, novo valor, pagamentos e saldo.
+
+Se um deslocamento for excluído, não apagar passagens originais da Gestão de Pedágios nem registros de pagamentos já realizados.
+
+Implementar tratamento seguro para receitas vinculadas, com histórico e integridade referencial.
+
+# 5. PAINEL INTELIGENTE DE VIAGENS
+
+Criar um painel de acompanhamento das atividades de deslocamento.
+
+Apresentar:
+
+- Quantidade total de deslocamentos.
+- Quilometragem total.
+- Quilometragem pessoal.
+- Quilometragem profissional.
+- Tempo total em deslocamento.
+- Quantidade de deslocamentos pessoais.
+- Quantidade de deslocamentos profissionais.
+- Reembolso total previsto.
+- Total recebido.
+- Total pendente.
+- Total de pedágios profissionais.
+- Percentual de reembolsos recebidos.
+
+Criar indicadores visuais claros e organizados.
+
+Permitir consultar os dados por dia, semana, mês e período personalizado.
+
+Não duplicar as informações existentes no módulo Desempenho do Veículo.
+
+O painel Viagens deverá ter finalidade operacional e financeira, enquanto Desempenho continuará responsável pela análise do desempenho e consumo do veículo.
+
+# 6. RELATÓRIOS COMPLETOS DE VIAGENS E DESLOCAMENTOS
+
+Criar uma área de relatórios específica para Viagens.
+
+Seguir o padrão visual e funcional dos relatórios já existentes na Gestão de Pedágios, sem substituir nem modificar o relatório atual de Pedágios.
+
+Os relatórios devem ser profissionais, organizados, legíveis e adequados para prestação de contas à empresa.
+
+## 6.1 Relatório geral de deslocamentos
+
+Apresentar:
+
+- Período selecionado.
+- Quantidade de deslocamentos.
+- Quilometragem total.
+- Quilometragem pessoal.
+- Quilometragem profissional.
+- Tempo total.
+- Quantidade por finalidade.
+- Total de reembolso previsto.
+- Total recebido.
+- Total pendente.
+
+## 6.2 Histórico detalhado
+
+Para cada deslocamento, apresentar:
+
+- Data.
+- Origem.
+- Destino.
+- Motivo ou descrição.
+- Finalidade.
+- Horário inicial.
+- Horário final.
+- Odômetro inicial.
+- Odômetro final.
+- Distância percorrida.
+- Tarifa por KM aplicada.
+- Valor de reembolso de KM.
+- Quantidade de pedágios.
+- Valor total de pedágios.
+- Situação da importação/conferência dos pedágios.
+- Valor total previsto.
+- Valor recebido.
+- Saldo pendente.
+
+## 6.3 Relatório financeiro profissional
+
+Criar relatório específico para prestação de contas à empresa, apresentando:
+
+- Total de KM profissionais.
+- Tarifa aplicada por deslocamento.
+- Total de reembolso de KM.
+- Total de pedágios.
+- Total geral previsto.
+- Total efetivamente recebido.
+- Total pendente.
+- Percentual de recuperação financeira.
+
+Não somar valores pendentes aos recebidos.
+
+## 6.4 Filtros
+
+Disponibilizar filtros por:
+
+- Dia.
+- Semana.
+- Mês.
+- Período personalizado.
+- Finalidade pessoal.
+- Finalidade profissional.
+- Situação do reembolso.
+- Situação dos pedágios.
+
+## 6.5 Exportação em PDF
+
+Permitir gerar:
+
+1. Relatório somente de deslocamentos pessoais.
+2. Relatório somente de deslocamentos profissionais.
+3. Relatório de todos os deslocamentos.
+4. Relatório financeiro profissional.
+5. Histórico detalhado de deslocamentos.
+6. Relatório de prestação de contas com pedágios e reembolsos.
+
+Os PDFs devem conter identificação do AUTOVEX 2.0, período, data de geração, resumo, detalhamento e totais.
+
+Utilizar formatação monetária brasileira (R$), quilometragem em km e datas no padrão brasileiro.
+
+Os relatórios devem apresentar somente os dados correspondentes aos filtros selecionados.
+
+Não apresentar valores pendentes como recebidos.
+
+Não incluir pedágios reembolsáveis como custo operacional.
+
+# 7. ANIMAÇÕES PREMIUM E EXPERIÊNCIA VISUAL
+
+Aplicar animações premium em toda a nova experiência de Viagens e Receitas.
+
+É obrigatório reutilizar a linguagem visual e o padrão de movimento já aplicados e aprovados no AUTOVEX 2.0.
+
+Não criar uma identidade visual paralela.
+
+Preservar:
+
+- Preto e grafite.
+- Texturas discretas de fibra de carbono.
+- Laranja AUTOVEX.
+- Ciano.
+- Cores temáticas dos combustíveis.
+- Cartões com aparência premium.
+- Hierarquia visual já utilizada no aplicativo.
+- Tipografia e componentes existentes.
+
+## 7.1 Animações dos painéis
+
+Implementar:
+
+- Entrada suave dos cartões.
+- Apresentação progressiva dos indicadores.
+- Contadores animados para KM e valores financeiros.
+- Atualização animada dos totais.
+- Barras de progresso com preenchimento suave.
+- Gráficos com animação discreta de apresentação.
+
+## 7.2 Animações de navegação
+
+Implementar transições suaves entre:
+
+- Painel de Viagens.
+- Histórico.
+- Detalhes do deslocamento.
+- Relatórios.
+- Painel de Receitas.
+- Detalhes das receitas.
+- Conferência de pedágios.
+
+## 7.3 Animações de interação
+
+Implementar:
+
+- Realce discreto ao selecionar um deslocamento.
+- Feedback visual ao iniciar ou finalizar um deslocamento, sem alterar a lógica já implementada.
+- Realce de filtros selecionados.
+- Feedback ao vincular pedágios.
+- Atualização visual ao registrar um pagamento.
+- Confirmação visual ao concluir uma receita.
+- Animação discreta ao atualizar indicadores financeiros.
+
+## 7.4 Regras de desempenho
+
+Todas as animações devem ser leves e eficientes.
+
+- Evitar animações contínuas desnecessárias.
+- Evitar efeitos que consumam bateria ou memória excessivamente.
+- Não utilizar animações pesadas em listas extensas.
+- Não prejudicar rolagem ou resposta ao toque.
+- Respeitar aparelhos com 2 GB de RAM.
+- Manter compatibilidade com Android 11+.
+
+As animações devem melhorar a experiência sem prejudicar a fluidez.
+
+**Não modificar nem substituir o efeito luminoso já aprovado na Tela de Abertura Inteligente.**
+
+# 8. BACKUP, RESTAURAÇÃO E INTEGRIDADE
+
+Atualizar os mecanismos de backup para contemplar todos os novos dados.
+
+O backup deverá preservar:
+
+- Deslocamentos.
+- Finalidades.
+- Origens e destinos.
+- Datas e horários.
+- Odômetros.
+- Distâncias.
+- Tarifas aplicadas.
+- Reembolsos de KM.
+- Reembolsos de pedágios.
+- Receitas manuais.
+- Pagamentos parciais.
+- Histórico de recebimentos.
+- Associações entre passagens e deslocamentos.
+- Situações de conferência.
+- Configurações relacionadas.
+
+Garantir exportação e restauração integral dos dados.
+
+Preservar compatibilidade com os backups existentes e implementar migrações explícitas quando necessárias.
+
+Não permitir duplicidade de registros após restauração.
+
+Não apagar dados anteriores.
+
+# 9. REGRAS FINANCEIRAS E DE INTEGRIDADE
+
+Validar cuidadosamente os seguintes cenários:
+
+1. Deslocamento profissional sem pedágio gera reembolso de KM normalmente.
+2. Deslocamento profissional com vários pedágios gera os dois tipos de reembolso.
+3. Deslocamento pessoal não gera reembolso de KM nem de pedágios.
+4. Alterar a tarifa padrão não modifica reembolsos anteriores.
+5. Alterar a tarifa individual de um deslocamento não modifica outros deslocamentos.
+6. Pagamentos parciais mantêm o saldo correto.
+7. Alterações em deslocamentos não apagam recebimentos.
+8. Exclusões não apagam passagens originais.
+9. Importação repetida não gera pedágios duplicados.
+10. Uma passagem não pode ser vinculada a dois deslocamentos.
+11. Importação de PDF anterior ao cadastro do deslocamento permite associação retroativa.
+12. Passagens sem correspondência permanecem disponíveis para conferência.
+13. Pedágios reembolsáveis permanecem fora do custo operacional e do Custo Real/km.
+14. Reembolsos previstos não são contabilizados como recebidos.
+15. Relatórios e painéis apresentam os mesmos valores das informações financeiras armazenadas.
+
+# 10. VALIDAÇÃO AUTOMATIZADA E COMPILAÇÃO FINAL
+
+Somente depois de concluir integralmente esta Parte 2, executar a validação geral do projeto.
+
+Não interromper a implementação para realizar compilações ou testes intermediários.
+
+Executar testes e verificações necessários para confirmar:
+
+### Viagens
+- Cadastro e edição de deslocamentos.
+- Histórico.
+- Continuidade de origem e odômetro.
+- Finalidade pessoal e profissional.
+- Cálculo de quilometragem.
+- Cálculo de reembolso.
+
+### Pedágios
+- Importação Veloe.
+- Associação automática por data e horário.
+- Associação retroativa.
+- Múltiplas passagens por deslocamento.
+- Conferência manual.
+- Proteção contra duplicidade.
+- Estados de importação e associação.
+
+### Receitas
+- Geração automática de reembolsos.
+- Cadastro manual.
+- Pagamentos parciais.
+- Recebimentos completos.
+- Saldo pendente.
+- Edição e exclusão segura.
+
+### Relatórios
+- Filtros.
+- Consolidação dos valores.
+- Relatórios pessoais.
+- Relatórios profissionais.
+- Relatório financeiro.
+- Exportação PDF.
+
+### Integridade
+- Banco de dados.
+- Migrações.
+- Backup.
+- Restauração.
+- Preservação de dados anteriores.
+- Ausência de duplicidades.
+
+### Interface
+- Navegação.
+- Abas principais.
+- Animações.
+- Identidade visual.
+- Desempenho.
+- Compatibilidade Android 11+.
+
+### Compilação
+Executar a compilação final do projeto e corrigir eventuais erros identificados.
+
+Não considerar a implementação concluída enquanto houver erros de compilação ou falhas críticas nos fluxos implementados.
+
+# 11. RELATÓRIO FINAL OBRIGATÓRIO
+
+Ao concluir, apresentar um relatório organizado contendo:
+
+1. Funcionalidades implementadas.
+2. Integrações realizadas.
+3. Novos componentes e telas.
+4. Alterações no banco de dados e migrações.
+5. Integração com a Gestão de Pedágios.
+6. Funcionamento da área Receitas.
+7. Relatórios criados.
+8. Animações implementadas.
+9. Testes executados e resultados.
+10. Resultado da compilação final.
+11. Eventuais limitações ou pendências.
+
+Não declarar uma funcionalidade como concluída se ela não tiver sido efetivamente implementada e validada.
+
+## RESULTADO ESPERADO
+
+Ao final desta segunda etapa, o AUTOVEX 2.0 deverá possuir:
+
+- Módulo Viagens completo e integrado.
+- Gestão de Pedágios integrada aos deslocamentos profissionais.
+- Associação automática e manual de passagens.
+- Área Receitas funcional.
+- Reembolsos de KM e pedágios.
+- Controle de recebimentos parciais.
+- Painel financeiro de entradas.
+- Relatórios completos em PDF.
+- Animações premium.
+- Backup e restauração atualizados.
+- Integridade dos dados preservada.
+- Compilação final validada.
+
+**Executar a implementação respeitando integralmente a estrutura atual do AUTOVEX 2.0, sem reconstruções desnecessárias, sem perda de dados e sem alterações fora do escopo definido.**
