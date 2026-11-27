@@ -1,9 +1,13 @@
 package com.example.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.database.ExpenseScope
+import com.example.database.SyncUuidGenerator
+import com.example.database.SyncUuidStrategy
 
 /**
  * Entidade para o Módulo Financeiro (impostos, seguro, multas, estacionamento, pedágio).
@@ -20,7 +24,8 @@ import androidx.room.PrimaryKey
     ],
     indices = [
         Index(value = ["vehicleId"]),
-        Index(value = ["linkedMaintenanceId"], unique = true)
+        Index(value = ["linkedMaintenanceId"], unique = true),
+        Index(value = ["syncUuid"], unique = true)
     ]
 )
 data class FinancialEntryEntity(
@@ -33,5 +38,14 @@ data class FinancialEntryEntity(
     val isPaid: Boolean = true,
     val dueDate: Long? = null,
     val notes: String = "",
-    val linkedMaintenanceId: Long? = null
+    val linkedMaintenanceId: Long? = null,
+    @ColumnInfo(defaultValue = "''")
+    val syncUuid: String = SyncUuidGenerator.newUuid(),
+    @ColumnInfo(defaultValue = "'HISTORICAL_UNVERIFIED_ORIGIN'")
+    val syncUuidStrategy: String = SyncUuidStrategy.PERSISTED_UUID_V4,
+    @ColumnInfo(defaultValue = "'PERSONAL'")
+    val expenseScope: String = ExpenseScope.PERSONAL,
+    @ColumnInfo(defaultValue = "0")
+    val updatedAt: Long = System.currentTimeMillis(),
+    val deletedAt: Long? = null
 )

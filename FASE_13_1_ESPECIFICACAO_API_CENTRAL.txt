@@ -1,0 +1,512 @@
+================================================================================
+PROJETO AUTOVEX 2.0 — FASE 13.1
+API CENTRAL — ARQUITETURA, MODELAGEM E ESPECIFICAÇÃO TÉCNICA
+================================================================================
+
+Escopo desta fase:
+- Planejamento e especificação técnica exclusivamente documentais.
+- Nenhum arquivo do AUTOVEX 2.0 (Android), Room v11, AndroidManifest.xml ou
+  APK/AAB foi alterado ou gerado.
+
+--------------------------------------------------------------------------------
+0. DIAGNÓSTICO DE PRONTIDÃO DO AUTOVEX 2.0 (BASE ROOM v11 VERIFICADA)
+--------------------------------------------------------------------------------
+Inspeção direta das entidades em app/src/main/java/com/example/database/entity/:
+
+- 10 entidades já possuem metadados preparatórios de sincronização
+  (syncUuid com índice único, updatedAt e deletedAt):
+  1. VehicleEntity
+  2. FuelEntryEntity (com expenseScope)
+  3. TripEntryEntity (com snapshot ratePerKm)
+  4. TollImportBatchEntity
+  5. TollEntryEntity (com dedupKey intencionalmente NÃO ÚNICO,
+     associationStatus e reimbursedAt)
+  6. FinancialEntryEntity (com expenseScope)
+  7. MaintenanceEntryEntity (com expenseScope)
+  8. KmRateConfigEntity
+  9. RevenueEntryEntity
+  10. RevenuePaymentEntity
+
+- 4 entidades auxiliares sem syncUuid/deletedAt completos no Room v11:
+  - MaintenancePlanEntity (createdAt, updatedAt)
+  - TollReimbursementHistoryEntity (auditoria append-only)
+  - AlertRecordEntity (alertas locais derivados)
+  - MeasurementEntity (telemetria local de apoio)
+
+- Lacuna esperada para futura integração:
+  Não existem hoje tabela/fila de outbox, controle de versão otimista por
+  registro (serverVersion), cursor incremental (lastServerSeq) nem camada de
+  rede/autenticação no cliente Android — preservando o modo 100% Offline-First.
+
+--------------------------------------------------------------------------------
+1. ARQUITETURA GERAL PROPOSTA
+--------------------------------------------------------------------------------
+Arquitetura Modular Monolith orientada a domínios, stateless, atrás de
+HTTPS/TLS 1.3 e independente da interface dos aplicativos clientes:
+
+1. Camada de Borda e Segurança:
+   - Terminação TLS 1.3 obrigatória.
+   - Rate limiting, validação estrita por schema e correlation_id.
+   - Verificação de JWT, contexto de conta/usuário e Idempotency-Key.
+
+2. Módulos de Domínio Independentes:
+   - Identity & Access: autenticação, sessões com refresh token rotativo,
+     dispositivos e vínculo usuário/conta.
+   - Sync Engine: /sync/bootstrap, /sync/push, /sync/pull, cursor monotônico
+     global (server_seq), detecção de conflitos por versão e reconciliação.
+   - AUTOVEX Operational Context: espelho canônico dos dados operacionais
+     (veículos, tarifas/km, abastecimentos, deslocamentos, lotes e passagens
+     de pedágio, manutenções, despesas operacionais, reembolsos e recebimentos).
+   - Financial Context (Futuro): contas financeiras, categorias, centros de
+     custo, transações pessoais, transferências, contas a pagar/receber,
+     orçamentos e consolidações.
+   - Operational-to-Financial Settlement Bridge: camada dedicada que converte
+     exclusivamente recebimentos reais de reembolso em entradas financeiras
+     identificáveis, sem dupla contabilização e sem contaminar despesas pessoais.
+   - Attachments & Audit: upload/download via Presigned URLs em Object Storage
+     e trilha imutável audit_logs.
+
+3. Persistência Transacional:
+   - PostgreSQL com Row-Level Security (RLS) e chaves estrangeiras compostas
+     por account_id.
+
+--------------------------------------------------------------------------------
+2. DIAGRAMA DE COMUNICAÇÃO ENTRE OS APLICATIVOS E A API
+--------------------------------------------------------------------------------
+
++-----------------------------------+        +---------------------------------+
+|      AUTOVEX 2.0 (Android)        |        |  NOVO APP FINANCEIRO (Futuro)   |
+|  Kotlin + Compose + Room v11+     |        |   Android / Web / Desktop       |
+|  - Offline-First (fonte local)    |        |  - Contas, Receitas, Despesas   |
+|  - Futuro Outbox + WorkManager    |        |  - Inbox de Reembolsos Recebidos|
++-----------------+-----------------+        +----------------+----------------+
+                  |                                           |
+                  |  HTTPS (TLS 1.3) + Bearer JWT (15 min)    |
+                  |  + Idempotency-Key + X-Device-Id          |
+                  +---------------------+---------------------+
+                                        |
+                                        v
++------------------------------------------------------------------------------+
+|                       API CENTRAL REST (/api/v1 + OpenAPI 3.1)               |
+|  [Auth & Sessions] [Sync Engine] [AUTOVEX Domain] [Financial Domain] [Audit] |
++-----------------------+----------------------------------+-------------------+
+                        |                                  |
+                        | SQL Transacional + RLS           | Presigned URLs
+                        v                                  v
++---------------------------------------+    +---------------------------------+
+|         PostgreSQL (Principal)        |    |     Object Storage Privado      |
+| - Tabelas por Contexto + server_seq   |    | - Extratos PDF Veloe            |
+| - Row-Level Security (account_id)     |    | - Comprovantes / Tickets        |
+| - idempotency_keys & audit_logs       |    +---------------------------------+
++---------------------------------------+
+
+Fluxo de sincronização Offline-First (AUTOVEX):
+1. Usuário opera 100% no Room local (zero bloqueio de UI por rede).
+2. Alterações locais entram em futura fila local (outbox) com syncUuid e
+   baseVersion.
+3. Quando online, o cliente executa POST /sync/push (com Idempotency-Key) e
+   em seguida GET /sync/pull?cursor=<lastServerSeq>.
+4. O servidor persiste atomicamente, incrementa server_version e server_seq,
+   registra conflitos se houver divergência de versão e devolve deltas.
+
+--------------------------------------------------------------------------------
+3. TECNOLOGIAS RECOMENDADAS, ALTERNATIVAS E CUSTOS ESTIMADOS
+--------------------------------------------------------------------------------
+A. Backend / API:
+   - Recomendação Principal: TypeScript + Node.js 22 + Fastify + Zod + Drizzle
+     ORM (alta aderência ao ambiente Google AI Studio, OpenAPI 3.1 nativo,
+     baixo consumo de RAM ~128-256 MB para cold start rápido em Cloud Run).
+   - Alternativas Viáveis: Kotlin + Ktor / Spring Boot 3 (reutiliza linguagem e
+     modelos Kotlin do Android, porém requer mais RAM ~350-512 MB) ou Python +
+     FastAPI.
+   - Custo de licença: US$ 0/mês (open-source).
+
+B. Banco de Dados PostgreSQL:
+   - Recomendação Principal: Neon PostgreSQL Serverless (PostgreSQL 16/17 puro,
+     branching para staging, PITR e free tier sem pausa agressiva em uso ativo).
+   - Alternativas Viáveis: Supabase Postgres (inclui Auth/Storage no painel) ou
+     Google Cloud SQL for PostgreSQL (integração IAM GCP).
+   - Custos estimados:
+     * Neon Free: US$ 0 (0,5 GB / 100 CU-h); Neon Launch: ~US$ 19/mês.
+     * Supabase Free: US$ 0 (500 MB); Supabase Pro: US$ 25/mês.
+     * Cloud SQL (db-f1-micro): ~US$ 10-15/mês (sem free tier contínuo).
+
+C. Autenticação:
+   - Recomendação Principal: Google Sign-In (OIDC / Credential Manager) trocado
+     na API Central por Access Token JWT próprio (EdDSA/RS256, 15 min) + Refresh
+     Token opaco rotativo (30 dias) em PostgreSQL.
+   - Alternativas Viáveis: Firebase Auth / Identity Platform (até 50.000 MAU
+     grátis) ou Supabase Auth (até 50.000 MAU grátis).
+   - Custo estimado: US$ 0/mês.
+
+D. Hospedagem da API:
+   - Recomendação Principal: Google Cloud Run (escala a zero, HTTPS gerenciado
+     automático, container Docker portável; cota grátis de 2M req/mês + 360 mil
+     vCPU-s/mês).
+   - Alternativas Viáveis: Render, Railway ou Fly.io (US$ 0-5/mês).
+
+E. Armazenamento de Arquivos e Comprovantes:
+   - Recomendação Principal: Cloudflare R2 (10 GB grátis/mês, zero egress fee)
+     ou Google Cloud Storage (5 GB Always Free em regiões US).
+   - Nunca armazenar binários de PDF/fotos dentro do PostgreSQL; usar apenas
+     Presigned URLs de curta duração.
+
+F. Monitoramento e Backups:
+   - Logs estruturados JSON (Pino com redação de tokens/senhas) + Sentry Free
+     (5 mil erros/mês) + pg_dump criptografado diário + PITR do provedor.
+   - Custo inicial total estimado: US$ 0,00/mês (uso pessoal), escalando para
+     ~US$ 19-35/mês apenas em plano pago de produção contínua com PITR dedicado.
+
+--------------------------------------------------------------------------------
+4. MODELO CONCEITUAL DO BANCO POSTGRESQL
+--------------------------------------------------------------------------------
+Convenções transversais obrigatórias:
+- Identificador global: sync_uuid UUID NOT NULL + account_id UUID NOT NULL,
+  com UNIQUE (account_id, sync_uuid). IDs numéricos locais do Room nunca são
+  usados como chaves globais entre dispositivos.
+- Valores monetários em BIGINT (centavos) ou NUMERIC(14, 2) — nunca usar FLOAT
+  ou DOUBLE PRECISION para dinheiro. Tarifas e volumes em NUMERIC(12, 4).
+- Metadados de controle em todas as entidades sincronizáveis:
+  created_at TIMESTAMPTZ, updated_at TIMESTAMPTZ, deleted_at TIMESTAMPTZ NULL,
+  server_version BIGINT NOT NULL DEFAULT 1, server_seq BIGINT NOT NULL.
+
+4.1. Núcleo de Identidade, Acesso, Auditoria e Sincronização:
+- users (id UUID PK, external_subject UNIQUE, email UNIQUE, display_name,
+  password_hash NULL, status, created_at, updated_at)
+- accounts (id UUID PK, owner_user_id FK->users, name, plan_tier, created_at)
+- account_members (account_id, user_id, role ENUM[OWNER, ADMIN, MEMBER,
+  READONLY], status, PK(account_id, user_id))
+- devices (id UUID PK, account_id, user_id, device_install_uuid, platform,
+  app_id, app_version, last_sync_seq, last_seen_at, revoked_at)
+- refresh_sessions (id UUID PK, user_id, account_id, device_id,
+  token_family_id, refresh_token_hash UNIQUE, expires_at, rotated_at,
+  revoked_at, created_at)
+- idempotency_keys (account_id, idempotency_key, endpoint, request_hash,
+  response_status, response_body JSONB, created_at, expires_at,
+  PK(account_id, idempotency_key, endpoint))
+- sync_conflicts (id UUID PK, account_id, entity_type, sync_uuid,
+  client_device_id, base_version, server_version, client_payload JSONB,
+  server_payload JSONB, status ENUM[OPEN, RESOLVED_SERVER, RESOLVED_CLIENT,
+  MERGED], resolved_by_user_id NULL, resolved_at, created_at)
+- audit_logs (id BIGSERIAL PK, account_id, actor_user_id, device_id NULL,
+  action, entity_type, entity_sync_uuid NULL, before_state JSONB NULL,
+  after_state JSONB NULL, correlation_id, created_at)
+- attachment_objects (id UUID PK, account_id, sync_uuid, owner_entity_type,
+  owner_sync_uuid, storage_key, content_type, byte_size, sha256_hex,
+  created_at, deleted_at)
+
+4.2. Domínio AUTOVEX — Operacional:
+- vehicles (account_id, sync_uuid PK, plate, brand, model, model_year,
+  fuel_default, current_odometer, created_at, updated_at, deleted_at,
+  server_version, server_seq)
+- km_rate_configs (account_id, sync_uuid PK, vehicle_sync_uuid, rate_per_km,
+  effective_from, effective_to NULL, notes, created_at, updated_at, deleted_at,
+  server_version, server_seq)
+- fuel_entries (account_id, sync_uuid PK, vehicle_sync_uuid, fueled_at,
+  odometer, fuel_type, liters, price_per_liter, total_cents,
+  expense_scope ENUM[PERSONAL, COMPANY_REIMBURSABLE], station_name,
+  is_full_tank, created_at, updated_at, deleted_at, server_version, server_seq)
+- trip_entries (account_id, sync_uuid PK, vehicle_sync_uuid, start_at,
+  end_at NULL, origin, destination, start_odometer, end_odometer NULL,
+  purpose ENUM[TRABALHO, PESSOAL], rate_per_km_snapshot, notes, is_residence,
+  km_config_sync_uuid NULL, created_at, updated_at, deleted_at, server_version,
+  server_seq)
+- toll_import_batches (account_id, sync_uuid PK, vehicle_sync_uuid,
+  source_file_name, source_sha256, attachment_sync_uuid NULL, total_rows,
+  imported_at, created_at, updated_at, deleted_at, server_version, server_seq)
+- toll_entries (account_id, sync_uuid PK, vehicle_sync_uuid,
+  batch_sync_uuid NULL, trip_sync_uuid NULL, entry_origin ENUM[VELOE_PDF,
+  MANUAL], occurred_at, concessionaire, highway, plaza, municipality,
+  amount_cents, payment_method, is_paid, is_reimbursable, is_reimbursed,
+  reimbursed_at NULL, dedup_key, association_status ENUM[UNASSOCIATED,
+  AUTO_LINKED, MANUAL_LINKED, EXPLICIT_UNLINKED], manual_assignment_locked,
+  created_at, updated_at, deleted_at, server_version, server_seq)
+  * Nota: dedup_key deve possuir índice NÃO ÚNICO para respeitar confirmações
+    manuais de duplicidade.
+- toll_reimbursement_history (account_id, sync_uuid PK, toll_sync_uuid,
+  action_type, previous_reimbursed, new_reimbursed, actor_note, occurred_at,
+  server_seq) [append-only]
+- maintenance_entries (account_id, sync_uuid PK, vehicle_sync_uuid,
+  occurred_at, odometer, category, description, total_cents,
+  expense_scope ENUM[PERSONAL, COMPANY_REIMBURSABLE], provider_name,
+  created_at, updated_at, deleted_at, server_version, server_seq)
+- maintenance_plans (account_id, sync_uuid PK, vehicle_sync_uuid, title,
+  category, interval_km, interval_days, last_odometer, last_date, created_at,
+  updated_at, deleted_at, server_version, server_seq)
+- operational_reimbursements (account_id, sync_uuid PK, vehicle_sync_uuid,
+  reference_period, source_type ENUM[TRIP_KM, TOLL, EXPENSE, MIXED],
+  estimated_cents, requested_cents, received_cents_cached,
+  status ENUM[ESTIMATED, REQUESTED, PARTIALLY_PAID, PAID, CANCELLED], notes,
+  created_at, updated_at, deleted_at, server_version, server_seq)
+- reimbursement_payments (account_id, sync_uuid PK, reimbursement_sync_uuid,
+  received_at, amount_cents, payment_channel, external_reference, notes,
+  created_at, updated_at, deleted_at, server_version, server_seq)
+
+4.3. Domínio Aplicativo Financeiro — Futuro:
+- financial_accounts (account_id, sync_uuid PK, name, type ENUM[CHECKING,
+  SAVINGS, WALLET, CREDIT_CARD, INVESTMENT], currency, initial_balance_cents,
+  is_archived, created_at, updated_at, deleted_at, server_version, server_seq)
+- financial_categories (account_id, sync_uuid PK, parent_sync_uuid NULL, name,
+  kind ENUM[INCOME, EXPENSE], color_hex, icon_key, is_system, created_at,
+  updated_at, deleted_at, server_version, server_seq)
+- cost_centers (account_id, sync_uuid PK, name, code, created_at, updated_at,
+  deleted_at, server_version, server_seq)
+- financial_transactions (account_id, sync_uuid PK, fin_account_sync_uuid,
+  category_sync_uuid, cost_center_sync_uuid NULL, kind ENUM[INCOME, EXPENSE],
+  amount_cents, occurred_on, settled_at NULL, description,
+  origin_domain ENUM[MANUAL_FINANCE, AUTOVEX_REIMBURSEMENT_INFLOW,
+  AUTOVEX_PERSONAL_EXPENSE], source_sync_uuid NULL, created_at, updated_at,
+  deleted_at, server_version, server_seq)
+- financial_transfers (account_id, sync_uuid PK, from_fin_account_sync_uuid,
+  to_fin_account_sync_uuid, amount_cents, transferred_at, notes, created_at,
+  updated_at, deleted_at, server_version, server_seq)
+- accounts_payable_receivable (account_id, sync_uuid PK, kind ENUM[PAYABLE,
+  RECEIVABLE], fin_account_sync_uuid NULL, category_sync_uuid, title, due_on,
+  expected_cents, settled_cents, status ENUM[OPEN, PARTIAL, SETTLED, CANCELLED],
+  linked_transaction_sync_uuid NULL, created_at, updated_at, deleted_at,
+  server_version, server_seq)
+- budgets (account_id, sync_uuid PK, category_sync_uuid, month_ref,
+  limit_cents, created_at, updated_at, deleted_at, server_version, server_seq)
+- reimbursement_settlement_links (id UUID PK, account_id,
+  reimbursement_payment_sync_uuid, financial_transaction_sync_uuid,
+  linked_amount_cents, created_at,
+  UNIQUE(account_id, reimbursement_payment_sync_uuid),
+  UNIQUE(account_id, financial_transaction_sync_uuid))
+
+--------------------------------------------------------------------------------
+5. RELACIONAMENTOS E REGRAS FINANCEIRAS PRESERVADAS
+--------------------------------------------------------------------------------
+- Chaves estrangeiras compostas (account_id, target_sync_uuid) com ON DELETE
+  RESTRICT impedem referências cruzadas entre contas.
+- Deslocamentos:
+  * purpose = TRABALHO utiliza rate_per_km_snapshot gravado no deslocamento;
+    alterações futuras em km_rate_configs não alteram histórico passado.
+  * purpose = PESSOAL nunca gera direito a reembolso.
+- Reembolsos:
+  * Distinção obrigatória em 3 níveis: estimated_cents (devido), requested_cents
+    (solicitado) e soma de reimbursement_payments (recebido parcial ou total).
+  * Estimado/solicitado jamais é convertido automaticamente em entrada de caixa.
+  * Apenas recebimentos reais em reimbursement_payments podem originar entrada
+    em financial_transactions (origin_domain = AUTOVEX_REIMBURSEMENT_INFLOW),
+    com vínculo exclusivo em reimbursement_settlement_links que impede dupla
+    contabilização e mantém separação clara das despesas pessoais.
+- Pedágios:
+  * Preserva origem (VELOE_PDF ou MANUAL), vínculo opcional a trip_entries,
+    bloqueio manual_assignment_locked ("Sem vínculo" não é sobrescrito por
+    reassociação automática), dedup_key não-única e histórico em
+    toll_reimbursement_history.
+
+--------------------------------------------------------------------------------
+6. CATÁLOGO INICIAL DE ENDPOINTS REST (/api/v1)
+--------------------------------------------------------------------------------
+- Documentação e Saúde:
+  * GET /api/v1/openapi.json
+  * GET /api/v1/docs (restrito em produção)
+  * GET /health/live e GET /health/ready
+
+- Autenticação e Sessão:
+  * POST /api/v1/auth/google
+  * POST /api/v1/auth/refresh
+  * POST /api/v1/auth/logout
+  * POST /api/v1/auth/sessions/revoke-all
+  * GET  /api/v1/me
+
+- Sincronização Central:
+  * GET  /api/v1/sync/bootstrap?domains=autovex&cursor=...&limit=500
+  * POST /api/v1/sync/push  (header obrigatório: Idempotency-Key)
+  * GET  /api/v1/sync/pull?cursor={serverSeq}&limit=200
+  * GET  /api/v1/sync/conflicts
+  * POST /api/v1/sync/conflicts/{conflictId}/resolve
+
+- Operacional AUTOVEX:
+  * GET/POST/PATCH/DELETE /api/v1/vehicles
+  * GET/POST/PATCH        /api/v1/km-rates
+  * GET/POST/PATCH/DELETE /api/v1/fuel-entries
+  * GET/POST/PATCH/DELETE /api/v1/trips
+  * GET/POST/DELETE       /api/v1/toll-batches
+  * GET/POST/PATCH/DELETE /api/v1/tolls
+  * GET                   /api/v1/tolls/{syncUuid}/reimbursement-history
+  * GET/POST/PATCH/DELETE /api/v1/maintenance-entries
+  * GET/POST/PATCH/DELETE /api/v1/maintenance-plans
+  * GET/POST/PATCH        /api/v1/reimbursements
+  * POST/DELETE           /api/v1/reimbursements/{syncUuid}/payments
+
+- Anexos:
+  * POST /api/v1/attachments/presign-upload
+  * GET  /api/v1/attachments/{syncUuid}/presign-download
+
+- Aplicativo Financeiro Futuro:
+  * /api/v1/financial/accounts
+  * /api/v1/financial/categories
+  * /api/v1/financial/cost-centers
+  * /api/v1/financial/transactions
+  * /api/v1/financial/transfers
+  * /api/v1/financial/payables-receivables
+  * /api/v1/financial/budgets
+  * GET  /api/v1/financial/reimbursements/pending-inflows
+  * POST /api/v1/financial/reimbursements/{paymentSyncUuid}/settle-inflow
+  * GET  /api/v1/financial/reports/summary
+
+--------------------------------------------------------------------------------
+7. ESTRATÉGIA DE AUTENTICAÇÃO
+--------------------------------------------------------------------------------
+- Fluxo Android: Google Sign-In via Jetpack Credential Manager (OIDC) -> envia
+  idToken + deviceInstallUuid para POST /api/v1/auth/google -> API valida
+  assinatura RS256, iss, aud e exp contra as chaves JWKS do Google.
+- Tokens emitidos pela API Central:
+  * Access Token JWT (EdDSA ou RS256), expiração curta de 15 minutos, claims:
+    sub, act (account_id), role, dev (device_id), jti, iat, exp.
+  * Refresh Token opaco (256 bits), armazenado com hash SHA-256 em
+    refresh_sessions (validade 30 dias), com rotação obrigatória a cada uso.
+  * Detecção de replay: reutilizar um refresh token já rotacionado revoga
+    imediatamente toda a token_family_id daquele dispositivo/sessão.
+
+--------------------------------------------------------------------------------
+8. ESTRATÉGIA DE ISOLAMENTO DE USUÁRIOS
+--------------------------------------------------------------------------------
+1. Nenhuma confiança em account_id ou user_id enviados no corpo da requisição:
+   derivação exclusiva via claims verificadas do JWT.
+2. Row-Level Security (RLS) no PostgreSQL: cada transação executa
+   set_config('app.current_account_id', accountId, true), garantindo isolamento
+   mesmo em caso de erro de filtro em consultas da aplicação.
+3. FKs compostas (account_id, ..._sync_uuid) impedem ataques IDOR entre contas.
+4. Redação automática de Authorization, Cookie, idToken, refreshToken e URLs
+   pré-assinadas em logs de aplicação e auditoria.
+
+--------------------------------------------------------------------------------
+9. CONTRATO DE SINCRONIZAÇÃO BIDIRECIONAL
+--------------------------------------------------------------------------------
+- Bootstrap Inicial: GET /sync/bootstrap retorna snapshot consistente até
+  snapshotSeq paginado em ordem topológica (pais antes de filhos).
+- Push (POST /sync/push):
+  * Exige cabeçalho Idempotency-Key.
+  * Envia mutações ordenadas (vehicle -> km_rate -> trip/toll_batch -> toll ->
+    toll_history/maintenance/fuel -> operational_reimbursement ->
+    reimbursement_payment), com syncUuid, operation (UPSERT|DELETE),
+    baseVersion, clientUpdatedAt e deletedAt.
+  * Retorna por item: status (APPLIED | NOOP_IDEMPOTENT | CONFLICT),
+    serverVersion e serverSeq.
+- Pull (GET /sync/pull?cursor={lastServerSeq}&limit=200):
+  * Retorna registros onde server_seq > cursor em ordem crescente, incluindo
+    tombstones (deletedAt != null).
+  * O cliente só avança lastServerSeq após commit atômico no Room local.
+
+--------------------------------------------------------------------------------
+10. POLÍTICA DE CONFLITOS E IDEMPOTÊNCIA
+--------------------------------------------------------------------------------
+Timestamps isolados do aparelho não resolvem conflitos (clock skew, fusos e
+edições offline paralelas). O controle oficial combina:
+
+1. Idempotência de Retentativas:
+   - Tabela idempotency_keys por (account_id, idempotency_key, endpoint) garante
+     resposta idêntica em quedas de rede e reenvios.
+   - UPSERT por (account_id, sync_uuid) impede duplicação de registros.
+2. Detecção de Conflitos por Versão (baseVersion != server_version):
+   - Registros append-only (toll_reimbursement_history, reimbursement_payments,
+     reimbursement_settlement_links, audit_logs): nunca sofrem overwrite
+     silencioso; estornos exigem lançamento compensatório.
+   - Edição vs. Exclusão lógica (deletedAt): gera conflito explícito em
+     sync_conflicts; nunca ressuscita ou apaga silenciosamente dados críticos.
+   - Demais registros financeiros/operacionais: se baseVersion < server_version
+     e houver divergência de conteúdo, registra em sync_conflicts e devolve
+     CONFLICT para resolução explícita (RESOLVED_SERVER / RESOLVED_CLIENT).
+
+--------------------------------------------------------------------------------
+11. ESTRATÉGIA DE BACKUP E RECUPERAÇÃO
+--------------------------------------------------------------------------------
+- PITR (Point-in-Time Recovery) nativo no PostgreSQL gerenciado.
+- Backup lógico diário automatizado via pg_dump criptografado enviado para
+  bucket secundário imutável (retenção: 30 dias diários + 12 meses mensais).
+- Metas iniciais: RPO <= 24h (<= 5 min com PITR) e RTO <= 2h.
+- Object Storage com versionamento habilitado e retenção de 30 dias.
+- AUTOVEX 2.0 mantém exportação/restauração local offline como contingência.
+- Teste mensal automatizado de restauração em ambiente efêmero.
+
+--------------------------------------------------------------------------------
+12. ESTRUTURA DE DIRETÓRIOS DO BACKEND (INDEPENDENTE DO :app)
+--------------------------------------------------------------------------------
+Repositório separado fora do projeto Android/Gradle:
+
+autovex-central-api/
+├── package.json / tsconfig.json / Dockerfile
+├── .env.example
+├── openapi/
+│   └── autovex-central-v1.yaml
+├── src/
+│   ├── server.ts & app.ts
+│   ├── config/                # validação env, logger seguro, TLS/CORS
+│   ├── db/
+│   │   ├── client.ts          # pool + runInAccountTx(accountId) (RLS)
+│   │   ├── schema/            # identity, sync, autovex, financial
+│   │   └── migrations/        # SQL versionado determinístico
+│   ├── plugins/               # authGuard, idempotency, rateLimit, errors
+│   └── modules/
+│       ├── auth/
+│       ├── sync/              # bootstrap, push, pull, conflict resolver
+│       ├── autovex/           # vehicles, trips, fuel, tolls, maint., reimb.
+│       ├── financial/         # futuro app financeiro + settlement bridge
+│       ├── attachments/       # presigned URLs + sha256
+│       └── audit/
+└── tests/
+    ├── unit/                  # regras financeiras, conflitos, centavos
+    └── integration/           # PostgreSQL real, RLS, idempotência, replay
+
+--------------------------------------------------------------------------------
+13. PLANO DE IMPLANTAÇÃO
+--------------------------------------------------------------------------------
+1. Local: Docker Compose com PostgreSQL 16 + storage S3 compatível (MinIO).
+2. Staging: Cloud Run (autovex-api-staging) + branch staging no PostgreSQL +
+   segredos via Secret Manager.
+3. Produção: Cloud Run (autovex-api-prod) com TLS 1.3 obrigatório, migrações
+   SQL executadas antes do tráfego, health check em /health/ready e rollback
+   por revisão + snapshot pré-migração.
+
+--------------------------------------------------------------------------------
+14. SEQUÊNCIA DE DESENVOLVIMENTO DAS PRÓXIMAS ETAPAS
+--------------------------------------------------------------------------------
+- Fase 13.2: Bootstrap do repositório backend, Docker/Postgres, migrações base,
+  /health/* e especificação OpenAPI inicial.
+- Fase 13.3: Autenticação Google OIDC, JWT + refresh rotativo, RLS no
+  PostgreSQL e trilha audit_logs + testes de isolamento multi-tenant.
+- Fase 13.4: Tabelas e endpoints do domínio AUTOVEX + regras financeiras e
+  testes de integração.
+- Fase 13.5: Motor de sincronização (/bootstrap, /push, /pull),
+  idempotency_keys, sync_conflicts e anexos via Presigned URLs.
+- Fase 13.6: Integração no cliente AUTOVEX Android (futura migração v11->v12
+  para outbox/WorkManager preservando 100% do modo offline).
+- Fase 13.7: Domínio do novo Aplicativo Financeiro e ponte de liquidação de
+  reembolsos recebidos (reimbursement_settlement_links).
+
+--------------------------------------------------------------------------------
+15. CLASSIFICAÇÃO DAS DECISÕES, RISCOS E DEPENDÊNCIAS
+--------------------------------------------------------------------------------
+CLASSIFICAÇÃO DAS DECISÕES TÉCNICAS:
+- [DEFINIDA] Arquitetura Modular Monolith REST + PostgreSQL independente do :app.
+- [DEFINIDA] Contrato de Sincronização por syncUuid + server_version +
+  server_seq + Idempotency-Key.
+- [DEFINIDA] Isolamento por account_id via JWT + PostgreSQL RLS + FKs compostas.
+- [DEFINIDA] Separação financeira em 3 estados (estimated / requested /
+  received) + ponte única reimbursement_settlement_links.
+- [DEFINIDA] Preservação de dedup_key não-única em toll_entries.
+- [RECOMENDADA] Autenticação Google Sign-In (OIDC) + JWT próprio (15m) + Refresh
+  Token rotativo (30d).
+- [RECOMENDADA] Política de conflito explícita para campos financeiros/valores e
+  exclusões lógicas.
+- [PENDENTE DE DECISÃO] Stack Backend: TypeScript/Fastify vs. Kotlin/Ktor.
+- [PENDENTE DE DECISÃO] Provedor PostgreSQL: Neon vs. Supabase vs. Cloud SQL.
+- [PENDENTE DE DECISÃO] Object Storage: Cloudflare R2 vs. Google Cloud Storage.
+
+RISCOS PRINCIPAIS:
+1. Colisão de IDs locais do Room: mitigado usando exclusivamente syncUuid nas
+   chaves estrangeiras de rede/PostgreSQL.
+2. Futura migração v11 -> v12 no Android: exigirá testes rigorosos de migração
+   preservando dados já instalados no aparelho.
+3. Duplicidade no bootstrap inicial: mitigada por UPSERT idempotente em
+   (account_id, sync_uuid).
+
+DEPENDÊNCIAS PARA A FASE 13.2+:
+- Escolha final entre Fastify/TypeScript ou Ktor/Kotlin.
+- Definição do provedor PostgreSQL e criação do projeto/Client ID OAuth Google.
+
+PARECER DA FASE 13.1: APROVADA
+================================================================================

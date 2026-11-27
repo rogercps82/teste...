@@ -55,17 +55,22 @@ import com.example.features.charts.FilterChipButton
 import com.example.features.charts.SummaryBadgeCard
 import com.example.features.performance.VehicleEfficiencySection
 import com.example.ui.components.AutovexDatePickerDialog
+import com.example.ui.components.AutovexGlassIconButton
 import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexLoadingState
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.AutovexRaisedButton
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.NeonCyan
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.theme.AutovexFuelPalette
+import com.example.ui.theme.FuelVisualTheme
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.rememberAnimatedFuelTheme
 
 private enum class ReportDateTarget {
     A_START,
@@ -89,7 +94,15 @@ fun GeneralPerformanceReportScreen(
 ) {
     BackHandler(onBack = onNavigateBack)
     var activeDateTarget by remember { mutableStateOf<ReportDateTarget?>(null) }
+    val globalFuelTheme = LocalFuelVisualTheme.current
+    val reportTargetTheme = if (ChartsAdvancedAnalytics.isAllFilter(uiState.selectedFuelFilter)) {
+        globalFuelTheme.source
+    } else {
+        FuelVisualTheme.fromFuelName(uiState.selectedFuelFilter)
+    }
+    val reportFuelTheme = rememberAnimatedFuelTheme(reportTargetTheme)
 
+    CompositionLocalProvider(LocalFuelVisualTheme provides reportFuelTheme) {
     AutovexHudBackground(
         modifier = modifier
             .fillMaxSize()
@@ -106,19 +119,16 @@ fun GeneralPerformanceReportScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
+                    AutovexGlassIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Voltar",
                         onClick = onNavigateBack,
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            .testTag("btn_back_general_report")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Voltar",
-                            tint = IndustrialOrange
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
+                        tint = TextPrimary,
+                        accentColor = reportFuelTheme.primary,
+                        size = 42.dp,
+                        testTag = "btn_back_general_report"
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "RELATÓRIO GERAL DE DESEMPENHO",
@@ -135,7 +145,7 @@ fun GeneralPerformanceReportScreen(
                             text = uiState.report.executive.vehicleLabel + " • Consolidado Offline",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.5.sp,
-                                color = NeonCyan
+                                color = TextSecondary
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -144,7 +154,7 @@ fun GeneralPerformanceReportScreen(
                     Icon(
                         imageVector = Icons.Filled.Assessment,
                         contentDescription = "Relatório Geral",
-                        tint = IndustrialOrange,
+                        tint = TextPrimary,
                         modifier = Modifier.size(26.dp)
                     )
                 }
@@ -181,7 +191,7 @@ fun GeneralPerformanceReportScreen(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
-                                        color = IndustrialOrange,
+                                        color = TextPrimary,
                                         fontSize = 10.sp
                                     )
                                 )
@@ -190,7 +200,7 @@ fun GeneralPerformanceReportScreen(
                                         FilterChipButton(
                                             label = period.label,
                                             isSelected = uiState.selectedPeriod == period,
-                                            accentColor = IndustrialOrange,
+                                            accentColor = reportFuelTheme.primary,
                                             testTag = "report_period_${period.name.lowercase()}",
                                             onClick = { onSelectPeriod(period) }
                                         )
@@ -234,7 +244,7 @@ fun GeneralPerformanceReportScreen(
                                             FilterChipButton(
                                                 label = if (isAll) "Todos" else fuel,
                                                 isSelected = selected,
-                                                accentColor = NeonCyan,
+                                                accentColor = if (isAll) reportFuelTheme.primary else AutovexFuelPalette.forFuelName(fuel).accent,
                                                 testTag = "report_fuel_${ChartsUiSectionTagHelper.slug(fuel)}",
                                                 onClick = { onSelectFuelFilter(fuel) }
                                             )
@@ -258,20 +268,20 @@ fun GeneralPerformanceReportScreen(
                                     title = "1. RESUMO EXECUTIVO",
                                     subtitle = exec.periodLabel,
                                     icon = Icons.Filled.Speed,
-                                    accent = NeonCyan
+                                    accent = reportFuelTheme.primary
                                 )
 
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     SummaryBadgeCard(
                                         label = "DISTÂNCIA RASTREADA",
                                         value = exec.trackedDistanceKm?.let { "${Formatters.formatNumber(it, 0)} km" } ?: "Indisponível",
-                                        accent = if (exec.trackedDistanceKm != null) NeonCyan else StatusAmber,
+                                        accent = if (exec.trackedDistanceKm != null) reportFuelTheme.primary else StatusAmber,
                                         modifier = Modifier.weight(1f)
                                     )
                                     SummaryBadgeCard(
                                         label = "CUSTO OPER. PAGO",
                                         value = Formatters.formatCurrency(exec.operationalTotalPaid),
-                                        accent = IndustrialOrange,
+                                        accent = reportFuelTheme.highlight,
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -294,7 +304,7 @@ fun GeneralPerformanceReportScreen(
                                 AutovexInsetField(
                                     modifier = Modifier.fillMaxWidth(),
                                     cutCornerSize = 6.dp,
-                                    accentColor = NeonCyan,
+                                    accentColor = reportFuelTheme.primary,
                                     hasAccentSeam = false,
                                     contentPadding = PaddingValues(8.dp)
                                 ) {
@@ -313,12 +323,12 @@ fun GeneralPerformanceReportScreen(
                                         if (exec.startOdometerKm != null && exec.endOdometerKm != null) {
                                             Text(
                                                 text = "Odômetro no recorte: ${Formatters.formatNumber(exec.startOdometerKm, 0)} → ${Formatters.formatNumber(exec.endOdometerKm, 0)} km",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = NeonCyan)
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary)
                                             )
                                         } else if (exec.distanceUnavailableReason != null) {
                                             Text(
                                                 text = exec.distanceUnavailableReason,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = StatusAmber)
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary)
                                             )
                                         }
                                     }
@@ -425,6 +435,7 @@ fun GeneralPerformanceReportScreen(
             }
         )
     }
+    }
 }
 
 @Composable
@@ -434,10 +445,11 @@ private fun ReportDateButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexRaisedButton(
         onClick = onClick,
         modifier = modifier,
-        accentColor = NeonCyan,
+        accentColor = fuelTheme.primary,
         cutCornerSize = 6.dp,
         extrudeX = 3.dp,
         extrudeY = 4.dp,
@@ -455,13 +467,13 @@ private fun ReportDateButton(
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = NeonCyan
+                        color = TextPrimary
                     ),
                     maxLines = 1,
                     softWrap = false
                 )
             }
-            Icon(Icons.Filled.CalendarToday, contentDescription = label, tint = IndustrialOrange, modifier = Modifier.size(16.dp))
+            Icon(Icons.Filled.CalendarToday, contentDescription = label, tint = TextPrimary, modifier = Modifier.size(16.dp))
         }
     }
 }

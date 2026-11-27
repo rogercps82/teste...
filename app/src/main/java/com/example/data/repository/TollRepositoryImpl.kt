@@ -4,10 +4,18 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.room.withTransaction
+import com.example.adx.AdxCanonicalJson
+import com.example.adx.AdxMutationEvent
+import com.example.adx.AdxOutboxRecorder
+import com.example.adx.AdxProtocol
 import com.example.core.constants.AppConstants
+import com.example.core.datastore.PreferencesManager
 import com.example.core.ocr.TollTicketOcrProcessor
 import com.example.core.pdf.PdfTextExtractor
 import com.example.database.AutovexDatabase
+import com.example.database.SyncUuidGenerator
+import com.example.database.TollAssociationStatus
+import com.example.database.TollDedupKeyGenerator
 import com.example.database.entity.TollEntryEntity
 import com.example.database.entity.TollImportBatchEntity
 import com.example.database.entity.TollReimbursementHistoryEntity
@@ -30,12 +38,16 @@ import java.util.Locale
 
 class TollRepositoryImpl(
     private val context: Context,
-    private val database: AutovexDatabase
+    private val database: AutovexDatabase,
+    private val preferencesManager: PreferencesManager? = null
 ) : TollRepository {
 
     private val tollDao = database.tollDao()
     private val writeMutex = Mutex()
     private val localeBr = Locale.forLanguageTag("pt-BR")
+    private val resolvedPreferencesManager: PreferencesManager by lazy {
+        preferencesManager ?: PreferencesManager(context.applicationContext ?: context)
+    }
 
     private val permanentPdfDir: File
         get() = File(context.filesDir, "autovex_toll_pdfs").apply {
@@ -158,40 +170,91 @@ class TollRepositoryImpl(
                         reportedTotalLabel = draft.reportedTotalLabel,
                         unparsedLinesCount = draft.unparsedLines.size,
                         duplicateWarningsCount = draft.duplicateCount,
-                        importIssueNotes = importNotes
+                        importIssueNotes = importNotes,
+                        syncUuid = SyncUuidGenerator.newUuid(),
+                        updatedAt = now,
+                        deletedAt = null
                     )
 
                     val entryEntities = selectedPassages.map { item ->
+                        val cleanDate = item.dateText.trim()
+                        val cleanTime = item.timeText.trim()
+                        val cleanConc = item.concessionaire.trim()
+                        val cleanHighway = item.highway.trim().ifBlank { "Não informada" }
+                        val roundedAmount = TollAnalyticsEngine.roundMoney(item.amount)
                         TollEntryEntity(
                             vehicleId = AppConstants.SINGLE_VEHICLE_ID,
                             batchId = 0L,
                             batchCode = resolvedBatchCode,
                             sourcePdfName = draft.sourceFileName,
                             passageTimestamp = item.passageTimestamp,
-                            dateText = item.dateText.trim(),
-                            timeText = item.timeText.trim(),
-                            concessionaire = item.concessionaire.trim(),
-                            highway = item.highway.trim().ifBlank { "Não informada" },
+                            dateText = cleanDate,
+                            timeText = cleanTime,
+                            concessionaire = cleanConc,
+                            highway = cleanHighway,
                             municipality = item.municipality.trim().ifBlank { "Não informado" },
-                            amount = TollAnalyticsEngine.roundMoney(item.amount),
+                            amount = roundedAmount,
                             isPaid = item.isPaid,
                             isReimbursable = item.isReimbursable,
                             isReimbursed = item.isReimbursed,
                             reimbursedAt = if (item.isReimbursed) now else null,
                             createdAt = now,
-                            updatedAt = now
+                            updatedAt = now,
+                            syncUuid = SyncUuidGenerator.newUuid(),
+                            dedupKey = TollDedupKeyGenerator.buildDedupKey(
+                                vehicleId = AppConstants.SINGLE_VEHICLE_ID,
+                                entryOrigin = "VELOE_IMPORT",
+                                dateText = cleanDate,
+                                timeText = cleanTime,
+                                concessionaire = cleanConc,
+                                highway = cleanHighway,
+                                amount = roundedAmount
+                            ),
+                            associationStatus = TollAssociationStatus.UNASSOCIATED,
+                            deletedAt = null
                         )
                     }
 
                     val batchId = database.withTransaction {
-                        tollDao.insertBatchWithEntries(batchEntity, entryEntities)
+                        val id = tollDao.insertBatchWithEntries(batchEntity, entryEntities)
+                        val events = mutableListOf<AdxMutationEvent>()
+                        events.add(
+                            AdxMutationEvent(
+                                entityType = AdxProtocol.ENTITY_TOLL_IMPORT_BATCHES,
+                                entitySyncUuid = batchEntity.syncUuid,
+                                operation = AdxProtocol.OP_CREATE,
+                                payloadJson = AdxCanonicalJson.obj {
+                                    put("syncUuid", batchEntity.syncUuid)
+                                    put("batchCode", batchEntity.batchCode)
+                                    put("sourceFileSha256", batchEntity.sourceFileSha256)
+                                    put("updatedAt", batchEntity.updatedAt)
+                                }
+                            )
+                        )
+                        entryEntities.forEach { e ->
+                            events.add(
+                                AdxMutationEvent(
+                                    entityType = AdxProtocol.ENTITY_TOLL_ENTRIES,
+                                    entitySyncUuid = e.syncUuid,
+                                    operation = AdxProtocol.OP_CREATE,
+                                    payloadJson = tollEntryPayload(e)
+                                )
+                            )
+                        }
+                        AdxOutboxRecorder.recordMutationsInCurrentTx(
+                            database = database,
+                            txOrigin = "REPOSITORY_TOLL_IMPORT_BATCH",
+                            events = events,
+                            timestampMillis = now
+                        )
+                        id
                     }
 
                     // Remove rascunho temporário somente após transação bem-sucedida
                     tempFile?.takeIf { it.exists() }?.delete()
 
                     // Associação retroativa automática com deslocamentos profissionais concluídos (pelo passageTimestamp)
-                    TripRepositoryImpl(database).reassociateTollsRetroactively()
+                    TripRepositoryImpl(database, resolvedPreferencesManager).reassociateTollsRetroactively()
 
                     Result.success(batchId)
                 } catch (e: Exception) {
@@ -260,6 +323,8 @@ class TollRepositoryImpl(
                 }
 
                 val now = System.currentTimeMillis()
+                val resolvedHighway = trimmedHighway.ifBlank { "Não informada" }
+                val roundedAmount = TollAnalyticsEngine.roundMoney(amount)
                 val entry = TollEntryEntity(
                     vehicleId = AppConstants.SINGLE_VEHICLE_ID,
                     batchId = null,
@@ -269,23 +334,49 @@ class TollRepositoryImpl(
                     dateText = normDate,
                     timeText = normTime,
                     concessionaire = trimmedConc,
-                    highway = trimmedHighway.ifBlank { "Não informada" },
+                    highway = resolvedHighway,
                     municipality = "",
                     plaza = trimmedPlaza,
                     paymentMethod = resolvedPayment,
                     entryOrigin = "MANUAL",
-                    amount = TollAnalyticsEngine.roundMoney(amount),
+                    amount = roundedAmount,
                     isPaid = true,
                     isReimbursable = isReimbursable,
                     isReimbursed = false,
                     reimbursedAt = null,
                     tripId = tripId,
                     createdAt = now,
-                    updatedAt = now
+                    updatedAt = now,
+                    syncUuid = SyncUuidGenerator.newUuid(),
+                    dedupKey = TollDedupKeyGenerator.buildDedupKey(
+                        vehicleId = AppConstants.SINGLE_VEHICLE_ID,
+                        entryOrigin = "MANUAL",
+                        dateText = normDate,
+                        timeText = normTime,
+                        concessionaire = trimmedConc,
+                        highway = resolvedHighway,
+                        amount = roundedAmount
+                    ),
+                    associationStatus = if (tripId != null) {
+                        TollAssociationStatus.ASSOCIATED
+                    } else {
+                        TollAssociationStatus.UNASSOCIATED
+                    },
+                    deletedAt = null
                 )
 
                 val insertedId = database.withTransaction {
-                    tollDao.insertEntry(entry)
+                    val id = tollDao.insertEntry(entry)
+                    AdxOutboxRecorder.recordSingleMutationInCurrentTx(
+                        database = database,
+                        txOrigin = "REPOSITORY_TOLL_MANUAL_CREATE",
+                        entityType = AdxProtocol.ENTITY_TOLL_ENTRIES,
+                        entitySyncUuid = entry.syncUuid,
+                        operation = AdxProtocol.OP_CREATE,
+                        payloadJson = tollEntryPayload(entry),
+                        timestampMillis = now
+                    )
+                    id
                 }
 
                 if (tripId != null) {
@@ -342,49 +433,91 @@ class TollRepositoryImpl(
                         val trimmedConc = entry.concessionaire.trim()
                         val roundedAmount = TollAnalyticsEngine.roundMoney(entry.amount)
 
-                        tollDao.updateEntry(
-                            existing.copy(
-                                passageTimestamp = entry.passageTimestamp,
-                                dateText = entry.dateText.trim(),
-                                timeText = entry.timeText.trim(),
-                                concessionaire = trimmedConc,
-                                highway = entry.highway.trim().ifBlank { "Não informada" },
-                                municipality = if (existingOrigin == "MANUAL") {
-                                    entry.municipality.trim()
-                                } else {
-                                    entry.municipality.trim().ifBlank { "Não informado" }
-                                },
-                                plaza = entry.plaza.trim(),
-                                paymentMethod = entry.paymentMethod.trim(),
-                                amount = roundedAmount,
-                                isPaid = entry.isPaid,
-                                isReimbursable = entry.isReimbursable,
-                                isReimbursed = effectiveReimbursed,
-                                reimbursedAt = resolvedReimbursedAt,
-                                tripId = newTripId,
-                                updatedAt = now
+                        val cleanDate = entry.dateText.trim()
+                        val cleanTime = entry.timeText.trim()
+                        val cleanHighway = entry.highway.trim().ifBlank { "Não informada" }
+                        val computedDedupKey = TollDedupKeyGenerator.buildDedupKey(
+                            vehicleId = existing.vehicleId,
+                            entryOrigin = existing.entryOrigin,
+                            dateText = cleanDate,
+                            timeText = cleanTime,
+                            concessionaire = trimmedConc,
+                            highway = cleanHighway,
+                            amount = roundedAmount
+                        )
+                        val resolvedAssociationStatus = if (newTripId != null) {
+                            TollAssociationStatus.ASSOCIATED
+                        } else {
+                            TollAssociationStatus.UNASSOCIATED
+                        }
+
+                        val updatedToll = existing.copy(
+                            passageTimestamp = entry.passageTimestamp,
+                            dateText = cleanDate,
+                            timeText = cleanTime,
+                            concessionaire = trimmedConc,
+                            highway = cleanHighway,
+                            municipality = if (existingOrigin == "MANUAL") {
+                                entry.municipality.trim()
+                            } else {
+                                entry.municipality.trim().ifBlank { "Não informado" }
+                            },
+                            plaza = entry.plaza.trim(),
+                            paymentMethod = entry.paymentMethod.trim(),
+                            amount = roundedAmount,
+                            isPaid = entry.isPaid,
+                            isReimbursable = entry.isReimbursable,
+                            isReimbursed = effectiveReimbursed,
+                            reimbursedAt = resolvedReimbursedAt,
+                            tripId = newTripId,
+                            updatedAt = now,
+                            dedupKey = computedDedupKey,
+                            associationStatus = resolvedAssociationStatus
+                        )
+                        tollDao.updateEntry(updatedToll)
+
+                        val txEvents = mutableListOf(
+                            AdxMutationEvent(
+                                entityType = AdxProtocol.ENTITY_TOLL_ENTRIES,
+                                entitySyncUuid = updatedToll.syncUuid,
+                                operation = AdxProtocol.OP_UPDATE,
+                                payloadJson = tollEntryPayload(updatedToll)
                             )
                         )
 
                         if (existing.isReimbursed != effectiveReimbursed) {
-                            tollDao.insertReimbursementHistory(
-                                TollReimbursementHistoryEntity(
-                                    vehicleId = existing.vehicleId,
-                                    batchId = existing.batchId,
-                                    tollEntryId = existing.id,
-                                    batchCode = existing.batchCode,
-                                    sourcePdfName = existing.sourcePdfName,
-                                    passageDateText = entry.dateText.trim(),
-                                    passageTimeText = entry.timeText.trim(),
-                                    concessionaire = trimmedConc,
-                                    amount = roundedAmount,
-                                    previousReimbursed = existing.isReimbursed,
-                                    newReimbursed = effectiveReimbursed,
-                                    operationType = "INDIVIDUAL",
-                                    changedAt = now
+                            val historyItem = TollReimbursementHistoryEntity(
+                                vehicleId = existing.vehicleId,
+                                batchId = existing.batchId,
+                                tollEntryId = existing.id,
+                                batchCode = existing.batchCode,
+                                sourcePdfName = existing.sourcePdfName,
+                                passageDateText = entry.dateText.trim(),
+                                passageTimeText = entry.timeText.trim(),
+                                concessionaire = trimmedConc,
+                                amount = roundedAmount,
+                                previousReimbursed = existing.isReimbursed,
+                                newReimbursed = effectiveReimbursed,
+                                operationType = "INDIVIDUAL",
+                                changedAt = now,
+                                updatedAt = now
+                            )
+                            tollDao.insertReimbursementHistory(historyItem)
+                            txEvents.add(
+                                AdxMutationEvent(
+                                    entityType = AdxProtocol.ENTITY_TOLL_REIMBURSEMENT_HISTORY,
+                                    entitySyncUuid = historyItem.syncUuid,
+                                    operation = AdxProtocol.OP_CREATE,
+                                    payloadJson = tollHistoryPayload(historyItem)
                                 )
                             )
                         }
+                        AdxOutboxRecorder.recordMutationsInCurrentTx(
+                            database = database,
+                            txOrigin = "REPOSITORY_TOLL_UPDATE",
+                            events = txEvents,
+                            timestampMillis = now
+                        )
                     }
 
                     if (existingOrigin == "MANUAL") {
@@ -394,7 +527,8 @@ class TollRepositoryImpl(
                             revenueRepo.syncTripReimbursements(newTripId!!)
                         }
                     } else {
-                        TripRepositoryImpl(database).reassociateTollsRetroactively()
+                        TripRepositoryImpl(database, resolvedPreferencesManager).reassociateTollsRetroactively()
+                        oldTripId?.let { RevenueRepositoryImpl(database).syncTripReimbursements(it) }
                     }
                     Result.success(Unit)
                 } catch (e: Exception) {
@@ -416,29 +550,47 @@ class TollRepositoryImpl(
                         val now = System.currentTimeMillis()
                         val newReimbursed = !existing.isReimbursed
                         val newReimbursedAt = if (newReimbursed) now else null
-                        tollDao.updateEntry(
-                            existing.copy(
-                                isReimbursed = newReimbursed,
-                                reimbursedAt = newReimbursedAt,
-                                updatedAt = now
-                            )
+                        val updatedToll = existing.copy(
+                            isReimbursed = newReimbursed,
+                            reimbursedAt = newReimbursedAt,
+                            updatedAt = now
                         )
-                        tollDao.insertReimbursementHistory(
-                            TollReimbursementHistoryEntity(
-                                vehicleId = existing.vehicleId,
-                                batchId = existing.batchId,
-                                tollEntryId = existing.id,
-                                batchCode = existing.batchCode,
-                                sourcePdfName = existing.sourcePdfName,
-                                passageDateText = existing.dateText,
-                                passageTimeText = existing.timeText,
-                                concessionaire = existing.concessionaire,
-                                amount = existing.amount,
-                                previousReimbursed = existing.isReimbursed,
-                                newReimbursed = newReimbursed,
-                                operationType = "INDIVIDUAL",
-                                changedAt = now
-                            )
+                        tollDao.updateEntry(updatedToll)
+                        val historyItem = TollReimbursementHistoryEntity(
+                            vehicleId = existing.vehicleId,
+                            batchId = existing.batchId,
+                            tollEntryId = existing.id,
+                            batchCode = existing.batchCode,
+                            sourcePdfName = existing.sourcePdfName,
+                            passageDateText = existing.dateText,
+                            passageTimeText = existing.timeText,
+                            concessionaire = existing.concessionaire,
+                            amount = existing.amount,
+                            previousReimbursed = existing.isReimbursed,
+                            newReimbursed = newReimbursed,
+                            operationType = "INDIVIDUAL",
+                            changedAt = now,
+                            updatedAt = now
+                        )
+                        tollDao.insertReimbursementHistory(historyItem)
+                        AdxOutboxRecorder.recordMutationsInCurrentTx(
+                            database = database,
+                            txOrigin = "REPOSITORY_TOLL_TOGGLE_REIMBURSED",
+                            events = listOf(
+                                AdxMutationEvent(
+                                    entityType = AdxProtocol.ENTITY_TOLL_ENTRIES,
+                                    entitySyncUuid = updatedToll.syncUuid,
+                                    operation = AdxProtocol.OP_UPDATE,
+                                    payloadJson = tollEntryPayload(updatedToll)
+                                ),
+                                AdxMutationEvent(
+                                    entityType = AdxProtocol.ENTITY_TOLL_REIMBURSEMENT_HISTORY,
+                                    entitySyncUuid = historyItem.syncUuid,
+                                    operation = AdxProtocol.OP_CREATE,
+                                    payloadJson = tollHistoryPayload(historyItem)
+                                )
+                            ),
+                            timestampMillis = now
                         )
                     }
                     Result.success(Unit)
@@ -485,12 +637,41 @@ class TollRepositoryImpl(
                                 previousReimbursed = false,
                                 newReimbursed = true,
                                 operationType = "BATCH",
-                                changedAt = now
+                                changedAt = now,
+                                updatedAt = now
                             )
                         }
                         if (historyItems.isNotEmpty()) {
                             tollDao.insertReimbursementHistoryList(historyItems)
                         }
+                        val txEvents = mutableListOf<AdxMutationEvent>()
+                        pendingEntries.forEach { p ->
+                            val updatedP = p.copy(isReimbursed = true, reimbursedAt = now, updatedAt = now)
+                            txEvents.add(
+                                AdxMutationEvent(
+                                    entityType = AdxProtocol.ENTITY_TOLL_ENTRIES,
+                                    entitySyncUuid = updatedP.syncUuid,
+                                    operation = AdxProtocol.OP_UPDATE,
+                                    payloadJson = tollEntryPayload(updatedP)
+                                )
+                            )
+                        }
+                        historyItems.forEach { h ->
+                            txEvents.add(
+                                AdxMutationEvent(
+                                    entityType = AdxProtocol.ENTITY_TOLL_REIMBURSEMENT_HISTORY,
+                                    entitySyncUuid = h.syncUuid,
+                                    operation = AdxProtocol.OP_CREATE,
+                                    payloadJson = tollHistoryPayload(h)
+                                )
+                            )
+                        }
+                        AdxOutboxRecorder.recordMutationsInCurrentTx(
+                            database = database,
+                            txOrigin = "REPOSITORY_TOLL_BATCH_REIMBURSE",
+                            events = txEvents,
+                            timestampMillis = now
+                        )
                         TollBatchReimburseResult(
                             batchId = batchId,
                             batchCode = batch.batchCode,
@@ -511,12 +692,48 @@ class TollRepositoryImpl(
                 try {
                     val existing = tollDao.getEntryById(entryId)
                     database.withTransaction {
+                        val cascadedHistory = tollDao.getAllReimbursementHistoryListSync()
+                            .filter { it.tollEntryId == entryId }
                         tollDao.deleteEntryById(entryId)
+                        val events = mutableListOf<AdxMutationEvent>()
+                        if (existing != null && existing.syncUuid.isNotBlank()) {
+                            events.add(
+                                AdxMutationEvent(
+                                    entityType = AdxProtocol.ENTITY_TOLL_ENTRIES,
+                                    entitySyncUuid = existing.syncUuid,
+                                    operation = AdxProtocol.OP_DELETE
+                                )
+                            )
+                        }
+                        cascadedHistory.forEach { h ->
+                            if (h.syncUuid.isNotBlank()) {
+                                events.add(
+                                    AdxMutationEvent(
+                                        entityType = AdxProtocol.ENTITY_TOLL_REIMBURSEMENT_HISTORY,
+                                        entitySyncUuid = h.syncUuid,
+                                        operation = AdxProtocol.OP_DELETE,
+                                        parentEntityType = AdxProtocol.ENTITY_TOLL_ENTRIES,
+                                        parentSyncUuid = existing?.syncUuid,
+                                        cascadeDepth = 1
+                                    )
+                                )
+                            }
+                        }
+                        if (events.isNotEmpty()) {
+                            AdxOutboxRecorder.recordMutationsInCurrentTx(
+                                database = database,
+                                txOrigin = "REPOSITORY_TOLL_DELETE_ENTRY",
+                                events = events
+                            )
+                        }
                     }
+                    TripRepositoryImpl.unmarkManuallyAssigned(entryId)
+                    resolvedPreferencesManager.removeManuallyAssignedTolls(listOf(entryId))
                     if (existing?.entryOrigin == "MANUAL") {
                         existing.tripId?.let { RevenueRepositoryImpl(database).syncTripReimbursements(it) }
                     } else {
-                        TripRepositoryImpl(database).reassociateTollsRetroactively()
+                        TripRepositoryImpl(database, resolvedPreferencesManager).reassociateTollsRetroactively()
+                        existing?.tripId?.let { RevenueRepositoryImpl(database).syncTripReimbursements(it) }
                     }
                     Result.success(Unit)
                 } catch (e: Exception) {
@@ -530,8 +747,65 @@ class TollRepositoryImpl(
             withContext(Dispatchers.IO) {
                 try {
                     val batch = tollDao.getBatchById(batchId)
+                    val batchEntries = tollDao.getEntriesForBatchSync(batchId)
+                    val batchEntryIds = batchEntries.map { it.id }
+                    val batchEntryUuidById = batchEntries.associate { it.id to it.syncUuid }
+                    val affectedTripIds = batchEntries.mapNotNull { it.tripId }.distinct()
                     database.withTransaction {
+                        val batchEntryIdSet = batchEntryIds.toSet()
+                        val cascadedHistory = tollDao.getAllReimbursementHistoryListSync()
+                            .filter { it.batchId == batchId || it.tollEntryId in batchEntryIdSet }
                         tollDao.deleteBatchById(batchId)
+                        val events = mutableListOf<AdxMutationEvent>()
+                        if (batch != null && batch.syncUuid.isNotBlank()) {
+                            events.add(
+                                AdxMutationEvent(
+                                    entityType = AdxProtocol.ENTITY_TOLL_IMPORT_BATCHES,
+                                    entitySyncUuid = batch.syncUuid,
+                                    operation = AdxProtocol.OP_DELETE,
+                                    cascadeDepth = 0
+                                )
+                            )
+                        }
+                        batchEntries.forEach { e ->
+                            if (e.syncUuid.isNotBlank()) {
+                                events.add(
+                                    AdxMutationEvent(
+                                        entityType = AdxProtocol.ENTITY_TOLL_ENTRIES,
+                                        entitySyncUuid = e.syncUuid,
+                                        operation = AdxProtocol.OP_DELETE,
+                                        parentEntityType = AdxProtocol.ENTITY_TOLL_IMPORT_BATCHES,
+                                        parentSyncUuid = batch?.syncUuid,
+                                        cascadeDepth = 1
+                                    )
+                                )
+                            }
+                        }
+                        cascadedHistory.forEach { h ->
+                            if (h.syncUuid.isNotBlank()) {
+                                events.add(
+                                    AdxMutationEvent(
+                                        entityType = AdxProtocol.ENTITY_TOLL_REIMBURSEMENT_HISTORY,
+                                        entitySyncUuid = h.syncUuid,
+                                        operation = AdxProtocol.OP_DELETE,
+                                        parentEntityType = AdxProtocol.ENTITY_TOLL_ENTRIES,
+                                        parentSyncUuid = batchEntryUuidById[h.tollEntryId] ?: batch?.syncUuid,
+                                        cascadeDepth = 2
+                                    )
+                                )
+                            }
+                        }
+                        if (events.isNotEmpty()) {
+                            AdxOutboxRecorder.recordMutationsInCurrentTx(
+                                database = database,
+                                txOrigin = "REPOSITORY_TOLL_DELETE_BATCH",
+                                events = events
+                            )
+                        }
+                    }
+                    if (batchEntryIds.isNotEmpty()) {
+                        batchEntryIds.forEach { TripRepositoryImpl.unmarkManuallyAssigned(it) }
+                        resolvedPreferencesManager.removeManuallyAssignedTolls(batchEntryIds)
                     }
                     if (batch != null && batch.storedPdfPath.isNotBlank()) {
                         runCatching {
@@ -539,7 +813,11 @@ class TollRepositoryImpl(
                             if (file.exists()) file.delete()
                         }
                     }
-                    TripRepositoryImpl(database).reassociateTollsRetroactively()
+                    TripRepositoryImpl(database, resolvedPreferencesManager).reassociateTollsRetroactively()
+                    if (affectedTripIds.isNotEmpty()) {
+                        val revenueRepo = RevenueRepositoryImpl(database)
+                        affectedTripIds.forEach { revenueRepo.syncTripReimbursements(it) }
+                    }
                     Result.success(Unit)
                 } catch (e: Exception) {
                     Result.failure(e)
@@ -581,5 +859,26 @@ class TollRepositoryImpl(
         val s = shortFmt.format(Date(startMs))
         val e = fullFmt.format(Date(endMs))
         return if (s == e.take(5)) "Sem. $e" else "Sem. $s – $e"
+    }
+
+    private fun tollEntryPayload(entry: TollEntryEntity) = AdxCanonicalJson.obj {
+        put("syncUuid", entry.syncUuid)
+        put("passageTimestamp", entry.passageTimestamp)
+        put("concessionaire", entry.concessionaire)
+        putCents("amountCents", entry.amount)
+        put("isReimbursable", entry.isReimbursable)
+        put("isReimbursed", entry.isReimbursed)
+        put("associationStatus", entry.associationStatus)
+        put("updatedAt", entry.updatedAt)
+    }
+
+    private fun tollHistoryPayload(item: TollReimbursementHistoryEntity) = AdxCanonicalJson.obj {
+        put("syncUuid", item.syncUuid)
+        put("concessionaire", item.concessionaire)
+        putCents("amountCents", item.amount)
+        put("previousReimbursed", item.previousReimbursed)
+        put("newReimbursed", item.newReimbursed)
+        put("operationType", item.operationType)
+        put("changedAt", item.changedAt)
     }
 }

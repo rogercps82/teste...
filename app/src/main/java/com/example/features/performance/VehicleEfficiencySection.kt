@@ -49,15 +49,13 @@ import com.example.domain.model.VehicleEfficiencyIndexReport
 import com.example.ui.animations.rememberAutovexAnimatedDouble
 import com.example.ui.charts.AutovexCinematicHorizontalBar
 import com.example.ui.components.Autovex3DTile
+import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.theme.AutovexFuelPalette
-import com.example.ui.theme.BrushedMetalBorder
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
-import com.example.ui.theme.SteelHighlight
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -69,6 +67,7 @@ fun VehicleEfficiencySection(
     onNavigateToDiagnostic: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         cutCornerSize = 10.dp,
         hasOrangeBottomGlow = false,
@@ -89,7 +88,7 @@ fun VehicleEfficiencySection(
                     Icon(
                         imageVector = Icons.Filled.Speed,
                         contentDescription = "Índice de Eficiência",
-                        tint = NeonCyan,
+                        tint = TextPrimary,
                         modifier = Modifier.size(20.dp)
                     )
                     Column {
@@ -108,7 +107,7 @@ fun VehicleEfficiencySection(
                         Text(
                             text = "Comportamento do consumo real isolado por combustível",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = NeonCyan,
+                                color = TextSecondary,
                                 fontSize = 10.sp
                             ),
                             maxLines = 1,
@@ -123,7 +122,7 @@ fun VehicleEfficiencySection(
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
                     cutCornerSize = 6.dp,
-                    accentColor = SteelHighlight,
+                    accentColor = fuelTheme.primary,
                     hasAccentSeam = true,
                     contentPadding = PaddingValues(12.dp)
                 ) {
@@ -134,7 +133,7 @@ fun VehicleEfficiencySection(
                         Icon(
                             imageVector = Icons.Filled.Info,
                             contentDescription = null,
-                            tint = SteelHighlight,
+                            tint = TextPrimary,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
@@ -184,7 +183,8 @@ private fun FuelEfficiencyEvaluationCard(
     evaluation: FuelEfficiencyEvaluation,
     onNavigateToDiagnostic: () -> Unit
 ) {
-    val (accentColor, trendIcon) = efficiencyVisuals(evaluation.classification)
+    val fuelTheme = LocalFuelVisualTheme.current
+    val (accentColor, trendIcon) = efficiencyVisuals(evaluation.classification, fuelTheme.primary)
     val fuelSpec = AutovexFuelPalette.forFuelName(evaluation.fuelName)
     val fuelSlug = ChartsUiSectionTagHelper.slug(evaluation.fuelName)
 
@@ -216,7 +216,7 @@ private fun FuelEfficiencyEvaluationCard(
                     Icon(
                         imageVector = trendIcon,
                         contentDescription = evaluation.classification.label,
-                        tint = accentColor,
+                        tint = TextPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Column {
@@ -257,9 +257,9 @@ private fun FuelEfficiencyEvaluationCard(
 
                 Spacer(modifier = Modifier.width(6.dp))
                 Surface(
-                    shape = RoundedCornerShape(5.dp),
-                    color = accentColor.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.6f))
+                    shape = RoundedCornerShape(6.dp),
+                    color = accentColor.copy(alpha = 0.22f),
+                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.65f))
                 ) {
                     Text(
                         text = evaluation.classification.label.uppercase(),
@@ -267,7 +267,7 @@ private fun FuelEfficiencyEvaluationCard(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             fontSize = 9.5.sp,
-                            color = accentColor
+                            color = TextPrimary
                         ),
                         maxLines = 1,
                         softWrap = false,
@@ -309,7 +309,7 @@ private fun FuelEfficiencyEvaluationCard(
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Black,
-                                color = accentColor,
+                                color = TextPrimary,
                                 fontSize = 16.sp
                             ),
                             maxLines = 1,
@@ -382,7 +382,7 @@ private fun FuelEfficiencyEvaluationCard(
                         Text(
                             text = evaluation.recommendation,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = accentColor,
+                                color = TextSecondary,
                                 fontSize = 11.sp,
                                 lineHeight = 15.sp
                             )
@@ -396,26 +396,13 @@ private fun FuelEfficiencyEvaluationCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    TextButton(
+                    AutovexGlassActionButton(
+                        text = "VER NO DIAGNÓSTICO",
+                        icon = Icons.AutoMirrored.Filled.ArrowForward,
                         onClick = onNavigateToDiagnostic,
-                        modifier = Modifier.testTag("btn_efficiency_go_diagnostic_$fuelSlug")
-                    ) {
-                        Text(
-                            text = "VER NO DIAGNÓSTICO",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                color = IndustrialOrange
-                            )
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = "Abrir Diagnóstico",
-                            tint = IndustrialOrange,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
+                        accentColor = fuelTheme.primary,
+                        testTag = "btn_efficiency_go_diagnostic_$fuelSlug"
+                    )
                 }
             }
         }
@@ -453,7 +440,7 @@ private fun EfficiencyMiniMetric(
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    color = accent,
+                    color = TextPrimary,
                     fontSize = valueFontSize
                 ),
                 maxLines = 1,
@@ -464,10 +451,13 @@ private fun EfficiencyMiniMetric(
     }
 }
 
-private fun efficiencyVisuals(classification: EfficiencyClassification): Pair<Color, ImageVector> =
+private fun efficiencyVisuals(
+    classification: EfficiencyClassification,
+    dynamicPrimary: Color
+): Pair<Color, ImageVector> =
     when (classification) {
         EfficiencyClassification.IMPROVING -> StatusGreen to Icons.AutoMirrored.Filled.TrendingUp
-        EfficiencyClassification.STABLE -> NeonCyan to Icons.AutoMirrored.Filled.TrendingFlat
+        EfficiencyClassification.STABLE -> dynamicPrimary to Icons.AutoMirrored.Filled.TrendingFlat
         EfficiencyClassification.WORSENING -> StatusRed to Icons.AutoMirrored.Filled.TrendingDown
-        EfficiencyClassification.INSUFFICIENT_DATA -> SteelHighlight to Icons.Filled.Info
+        EfficiencyClassification.INSUFFICIENT_DATA -> dynamicPrimary.copy(alpha = 0.65f) to Icons.Filled.Info
     }

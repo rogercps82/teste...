@@ -16,6 +16,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.example.ui.theme.IndustrialOrange
+import com.example.ui.theme.LiquidCyan
+import com.example.ui.theme.LiquidModalSurface
+import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
 import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -25,13 +31,16 @@ fun AutovexDatePickerDialog(
     onDismiss: () -> Unit,
     onDateSelected: (Long) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
+    val modalBg = blendDarkCrystalTint(fuelTheme.primary, mix = 0.14f, alpha = 0.96f)
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = initialTimestampMs
     )
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(
+            AutovexGlassActionButton(
+                text = "CONFIRMAR",
                 onClick = {
                     val selectedUtc = datePickerState.selectedDateMillis ?: initialTimestampMs
                     // Converte a data UTC do Material3 DatePicker preservando dia/mês/ano no calendário local
@@ -45,32 +54,35 @@ fun AutovexDatePickerDialog(
                         set(Calendar.DAY_OF_MONTH, utcCal.get(Calendar.DAY_OF_MONTH))
                     }
                     onDateSelected(localCal.timeInMillis)
-                }
-            ) {
-                Text("CONFIRMAR", color = Color(0xFFFF8800), fontWeight = FontWeight.Bold)
-            }
+                },
+                accentColor = fuelTheme.primary,
+                isPrimary = true
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("CANCELAR", color = Color(0xFF9EADBD))
-            }
+            AutovexGlassActionButton(
+                text = "CANCELAR",
+                onClick = onDismiss,
+                accentColor = fuelTheme.primary
+            )
         },
-        colors = DatePickerDefaults.colors(containerColor = Color(0xFF141922))
+        colors = DatePickerDefaults.colors(containerColor = modalBg)
     ) {
         DatePicker(
             state = datePickerState,
             colors = DatePickerDefaults.colors(
-                containerColor = Color(0xFF141922),
-                titleContentColor = Color(0xFFFF9900),
-                headlineContentColor = Color(0xFFF2F6FA),
-                weekdayContentColor = Color(0xFF9EADBD),
-                dayContentColor = Color(0xFFE2EAF4),
-                selectedDayContainerColor = Color(0xFFFF6600),
+                containerColor = modalBg,
+                titleContentColor = Color.White,
+                headlineContentColor = TextPrimary,
+                weekdayContentColor = TextSecondary,
+                dayContentColor = TextPrimary,
+                selectedDayContainerColor = fuelTheme.primary.copy(alpha = 0.45f),
                 selectedDayContentColor = Color.White,
-                todayDateBorderColor = Color(0xFF00E5FF),
-                todayContentColor = Color(0xFF00E5FF),
-                yearContentColor = Color(0xFFE2EAF4),
-                selectedYearContainerColor = Color(0xFFFF6600)
+                todayDateBorderColor = fuelTheme.highlight,
+                todayContentColor = Color.White,
+                yearContentColor = TextPrimary,
+                selectedYearContainerColor = fuelTheme.primary.copy(alpha = 0.45f),
+                selectedYearContentColor = Color.White
             )
         )
     }
@@ -83,6 +95,8 @@ fun AutovexTimePickerDialog(
     onDismiss: () -> Unit,
     onTimeSelected: (Long) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
+    val modalBg = blendDarkCrystalTint(fuelTheme.primary, mix = 0.14f, alpha = 0.96f)
     val initCal = Calendar.getInstance().apply { timeInMillis = initialTimestampMs }
     val timePickerState = rememberTimePickerState(
         initialHour = initCal.get(Calendar.HOUR_OF_DAY),
@@ -92,14 +106,14 @@ fun AutovexTimePickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF141922),
+        containerColor = modalBg,
         title = {
             Text(
                 text = "HORÁRIO DO REGISTRO",
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFFF9900)
+                    color = Color.White
                 )
             )
         },
@@ -107,20 +121,21 @@ fun AutovexTimePickerDialog(
             TimePicker(
                 state = timePickerState,
                 colors = TimePickerDefaults.colors(
-                    clockDialColor = Color(0xFF1D2430),
+                    clockDialColor = blendDarkCrystalTint(fuelTheme.primary, mix = 0.22f, alpha = 0.92f),
                     clockDialSelectedContentColor = Color.White,
-                    clockDialUnselectedContentColor = Color(0xFFD6E2EE),
-                    selectorColor = Color(0xFFFF6600),
-                    periodSelectorBorderColor = Color(0xFF384656),
-                    timeSelectorSelectedContainerColor = Color(0xFF3B1D0E),
-                    timeSelectorUnselectedContainerColor = Color(0xFF1D2430),
-                    timeSelectorSelectedContentColor = Color(0xFFFF9900),
-                    timeSelectorUnselectedContentColor = Color(0xFFD6E2EE)
+                    clockDialUnselectedContentColor = TextPrimary,
+                    selectorColor = fuelTheme.primary.copy(alpha = 0.58f),
+                    periodSelectorBorderColor = fuelTheme.highlight.copy(alpha = 0.65f),
+                    timeSelectorSelectedContainerColor = fuelTheme.primary.copy(alpha = 0.42f),
+                    timeSelectorUnselectedContainerColor = blendDarkCrystalTint(fuelTheme.primary, mix = 0.16f, alpha = 0.88f),
+                    timeSelectorSelectedContentColor = Color.White,
+                    timeSelectorUnselectedContentColor = TextPrimary
                 )
             )
         },
         confirmButton = {
-            TextButton(
+            AutovexGlassActionButton(
+                text = "CONFIRMAR",
                 onClick = {
                     val cal = Calendar.getInstance().apply {
                         timeInMillis = initialTimestampMs
@@ -130,15 +145,17 @@ fun AutovexTimePickerDialog(
                         set(Calendar.MILLISECOND, 0)
                     }
                     onTimeSelected(cal.timeInMillis)
-                }
-            ) {
-                Text("CONFIRMAR", color = Color(0xFFFF8800), fontWeight = FontWeight.Bold)
-            }
+                },
+                accentColor = fuelTheme.primary,
+                isPrimary = true
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("CANCELAR", color = Color(0xFF9EADBD))
-            }
+            AutovexGlassActionButton(
+                text = "CANCELAR",
+                onClick = onDismiss,
+                accentColor = fuelTheme.primary
+            )
         }
     )
 }

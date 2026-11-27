@@ -57,18 +57,23 @@ import com.example.domain.model.DiagnosticPeriodFilter
 import com.example.features.charts.FilterChipButton
 import com.example.features.charts.SummaryBadgeCard
 import com.example.ui.charts.draw3DSphericalNode
+import com.example.ui.components.AutovexGlassTextField
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.AutovexFuelPalette
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.components.blendDarkCrystalTint
 
-internal fun resolveAutonomyConfidenceColor(level: AutonomyConfidenceLevel): Color = when (level) {
+internal fun resolveAutonomyConfidenceColor(
+    level: AutonomyConfidenceLevel,
+    dynamicPrimary: Color = Color(0xFF1AA7FF)
+): Color = when (level) {
     AutonomyConfidenceLevel.HIGH -> StatusGreen
-    AutonomyConfidenceLevel.MODERATE -> NeonCyan
+    AutonomyConfidenceLevel.MODERATE -> dynamicPrimary
     AutonomyConfidenceLevel.LOW -> Color(0xFFFFB800)
     AutonomyConfidenceLevel.INSUFFICIENT_DATA -> Color(0xFFFF5252)
 }
@@ -85,6 +90,7 @@ internal fun LazyListScope.autonomySimulationTabItems(
     val validation = sim.validation
 
     item(key = "autonomy_simulator_panel") {
+        val fuelTheme = LocalFuelVisualTheme.current
         AutovexMetallicPanel(
             cutCornerSize = 10.dp,
             hasOrangeBottomGlow = true,
@@ -102,7 +108,7 @@ internal fun LazyListScope.autonomySimulationTabItems(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Black,
-                                color = IndustrialOrange
+                                color = TextPrimary
                             )
                         )
                         Text(
@@ -114,9 +120,9 @@ internal fun LazyListScope.autonomySimulationTabItems(
                         )
                     }
                     Surface(
-                        color = NeonCyan.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(4.dp),
-                        border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.65f))
+                        color = fuelTheme.primary.copy(alpha = 0.22f),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, fuelTheme.primary.copy(alpha = 0.55f))
                     ) {
                         Text(
                             text = "ESTIMATIVA OFFLINE",
@@ -124,7 +130,7 @@ internal fun LazyListScope.autonomySimulationTabItems(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.sp,
-                                color = NeonCyan
+                                color = TextPrimary
                             ),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
@@ -151,7 +157,7 @@ internal fun LazyListScope.autonomySimulationTabItems(
                         FilterChipButton(
                             label = if (isAll) "Todos" else fuel,
                             isSelected = isSelected,
-                            accentColor = NeonCyan,
+                            accentColor = if (isAll) fuelTheme.primary else AutovexFuelPalette.forFuelName(fuel).accent,
                             testTag = "auto_fuel_${ChartsUiSectionTagHelper.slug(fuel)}",
                             onClick = { onSelectAutonomyFuel(fuel) }
                         )
@@ -172,14 +178,14 @@ internal fun LazyListScope.autonomySimulationTabItems(
                         FilterChipButton(
                             label = period.label,
                             isSelected = sim.selectedPeriodFilter == period,
-                            accentColor = IndustrialOrange,
+                            accentColor = fuelTheme.primary,
                             testTag = "auto_period_${period.name.lowercase()}",
                             onClick = { onSelectAutonomyPeriod(period) }
                         )
                     }
                 }
 
-                HorizontalDivider(color = Color(0xFF202A38))
+                HorizontalDivider(color = Color(0x45FFFFFF))
 
                 // Entrada manual de litros disponíveis / simulados (nunca presumidos!)
                 Text(
@@ -196,7 +202,7 @@ internal fun LazyListScope.autonomySimulationTabItems(
                         FilterChipButton(
                             label = "$preset L",
                             isSelected = uiState.litersInput.trim() == preset,
-                            accentColor = NeonCyan,
+                            accentColor = fuelTheme.primary,
                             testTag = "auto_liters_chip_$preset",
                             onClick = { onSimulationLitersChanged(preset) }
                         )
@@ -208,7 +214,7 @@ internal fun LazyListScope.autonomySimulationTabItems(
                             FilterChipButton(
                                 label = "Simular tanque (${Formatters.formatLiters(sim.tankCapacityLiters)})",
                                 isSelected = uiState.litersInput.trim().replace(",", ".") == normalizedTank,
-                                accentColor = IndustrialOrange,
+                                accentColor = fuelTheme.primary,
                                 testTag = "auto_liters_chip_tank",
                                 onClick = { onSimulationLitersChanged(normalizedTank) }
                             )
@@ -216,7 +222,7 @@ internal fun LazyListScope.autonomySimulationTabItems(
                     }
                 }
 
-                OutlinedTextField(
+                AutovexGlassTextField(
                     value = uiState.litersInput,
                     onValueChange = onSimulationLitersChanged,
                     label = { Text("Litros para simular (ex.: 25)") },
@@ -226,20 +232,14 @@ internal fun LazyListScope.autonomySimulationTabItems(
                         {
                             Text(
                                 text = err,
-                                color = Color(0xFFFF6B6B),
+                                color = TextPrimary,
                                 modifier = Modifier.testTag("txt_autonomy_liters_error")
                             )
                         }
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = NeonCyan,
-                        unfocusedBorderColor = Color(0xFF3A4858),
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
-                        errorBorderColor = Color(0xFFFF5252)
-                    ),
+                    accentColor = fuelTheme.primary,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("input_autonomy_liters")
@@ -258,13 +258,13 @@ internal fun LazyListScope.autonomySimulationTabItems(
                             Icon(
                                 imageVector = Icons.Filled.Warning,
                                 contentDescription = null,
-                                tint = Color(0xFFFFB800),
+                                tint = TextPrimary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Valor simulado (${Formatters.formatLiters(litersVal)}) excede a capacidade cadastrada do tanque (${Formatters.formatLiters(sim.tankCapacityLiters)}).",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = Color(0xFFFFD180)),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary),
                                 modifier = Modifier.testTag("txt_autonomy_tank_exceeded_note")
                             )
                         }
@@ -286,14 +286,14 @@ internal fun LazyListScope.autonomySimulationTabItems(
                         FilterChipButton(
                             label = "$preset km",
                             isSelected = uiState.tripDistanceInput.trim() == preset,
-                            accentColor = IndustrialOrange,
+                            accentColor = fuelTheme.primary,
                             testTag = "autonomy_dist_chip_$preset",
                             onClick = { onTripDistanceChanged(preset) }
                         )
                     }
                 }
 
-                OutlinedTextField(
+                AutovexGlassTextField(
                     value = uiState.tripDistanceInput,
                     onValueChange = onTripDistanceChanged,
                     label = { Text("Distância desejada (km)") },
@@ -303,20 +303,14 @@ internal fun LazyListScope.autonomySimulationTabItems(
                         {
                             Text(
                                 text = err,
-                                color = Color(0xFFFF6B6B),
+                                color = TextPrimary,
                                 modifier = Modifier.testTag("txt_autonomy_distance_error")
                             )
                         }
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = NeonCyan,
-                        unfocusedBorderColor = Color(0xFF3A4858),
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
-                        errorBorderColor = Color(0xFFFF5252)
-                    ),
+                    accentColor = fuelTheme.primary,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("input_autonomy_distance")
@@ -327,7 +321,7 @@ internal fun LazyListScope.autonomySimulationTabItems(
                     AutovexInsetField(
                         modifier = Modifier.fillMaxWidth(),
                         cutCornerSize = 6.dp,
-                        accentColor = NeonCyan,
+                        accentColor = fuelTheme.primary,
                         hasAccentSeam = false,
                         contentPadding = PaddingValues(8.dp)
                     ) {
@@ -335,13 +329,13 @@ internal fun LazyListScope.autonomySimulationTabItems(
                             Icon(
                                 imageVector = Icons.Filled.Info,
                                 contentDescription = null,
-                                tint = NeonCyan,
+                                tint = TextPrimary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = note,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = Color(0xFFB5C4D4))
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary)
                             )
                         }
                     }
@@ -363,7 +357,7 @@ internal fun LazyListScope.autonomySimulationTabItems(
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFFFB800)
+                            color = TextPrimary
                         )
                     )
                     Text(
@@ -390,7 +384,8 @@ private fun AutonomyFuelSimulationCard(
     hasValidLitersError: Boolean,
     hasValidDistanceError: Boolean
 ) {
-    val confColor = resolveAutonomyConfidenceColor(item.confidence)
+    val fuelTheme = LocalFuelVisualTheme.current
+    val confColor = resolveAutonomyConfidenceColor(item.confidence, fuelTheme.primary)
     val slug = ChartsUiSectionTagHelper.slug(item.fuelName)
 
     AutovexMetallicPanel(
@@ -412,7 +407,7 @@ private fun AutonomyFuelSimulationCard(
                     Icon(
                         imageVector = Icons.Filled.LocalGasStation,
                         contentDescription = null,
-                        tint = IndustrialOrange,
+                        tint = TextPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -437,9 +432,9 @@ private fun AutonomyFuelSimulationCard(
                     }
                 }
                 Surface(
-                    color = confColor.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(4.dp),
-                    border = BorderStroke(1.dp, confColor),
+                    color = confColor.copy(alpha = 0.22f),
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(1.dp, confColor.copy(alpha = 0.65f)),
                     modifier = Modifier.testTag("badge_confidence_$slug")
                 ) {
                     Text(
@@ -448,7 +443,7 @@ private fun AutonomyFuelSimulationCard(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             fontSize = 9.sp,
-                            color = confColor
+                            color = TextPrimary
                         ),
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
@@ -458,7 +453,7 @@ private fun AutonomyFuelSimulationCard(
             if (item.confidence == AutonomyConfidenceLevel.INSUFFICIENT_DATA || item.historicalAvgKmPerLiter == null) {
                 Text(
                     text = item.unavailableReason ?: "Dados insuficientes para prever autonomia com ${item.fuelName}.",
-                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFD6E2EE), fontSize = 11.5.sp),
+                    style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 11.5.sp),
                     modifier = Modifier.testTag("txt_unavailable_$slug")
                 )
             } else {
@@ -470,14 +465,14 @@ private fun AutonomyFuelSimulationCard(
                     SummaryBadgeCard(
                         label = "HISTÓRICO REAL",
                         value = "${Formatters.formatNumber(item.historicalAvgKmPerLiter, 2)} km/L",
-                        accent = IndustrialOrange,
+                        accent = fuelTheme.primary,
                         modifier = Modifier.weight(1f)
                     )
                     val recentStr = item.recentAvgKmPerLiter?.let { "${Formatters.formatNumber(it, 2)} km/L" } ?: "--"
                     SummaryBadgeCard(
                         label = "TENDÊNCIA RECENTE",
                         value = recentStr,
-                        accent = NeonCyan,
+                        accent = fuelTheme.highlight,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -486,7 +481,7 @@ private fun AutonomyFuelSimulationCard(
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
                     cutCornerSize = 6.dp,
-                    accentColor = NeonCyan,
+                    accentColor = fuelTheme.primary,
                     hasAccentSeam = true,
                     contentPadding = PaddingValues(10.dp)
                 ) {
@@ -495,7 +490,7 @@ private fun AutonomyFuelSimulationCard(
                             Icon(
                                 imageVector = Icons.Filled.Speed,
                                 contentDescription = null,
-                                tint = NeonCyan,
+                                tint = TextPrimary,
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -514,7 +509,7 @@ private fun AutonomyFuelSimulationCard(
                             hasValidLitersError -> {
                                 Text(
                                     text = "Corrija a quantidade de litros acima para calcular a autonomia estimada.",
-                                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFFF8A80), fontSize = 11.sp)
+                                    style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontSize = 11.sp)
                                 )
                             }
                             item.estimatedAutonomyKm == null -> {
@@ -529,7 +524,7 @@ private fun AutonomyFuelSimulationCard(
                                     style = MaterialTheme.typography.headlineSmall.copy(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Black,
-                                        color = NeonCyan
+                                        color = TextPrimary
                                     ),
                                     modifier = Modifier.testTag("txt_est_autonomy_$slug")
                                 )
@@ -539,7 +534,7 @@ private fun AutonomyFuelSimulationCard(
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFFFFD180)
+                                            color = TextSecondary
                                         ),
                                         modifier = Modifier.testTag("txt_est_range_$slug")
                                     )
@@ -566,7 +561,7 @@ private fun AutonomyFuelSimulationCard(
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
                     cutCornerSize = 6.dp,
-                    accentColor = IndustrialOrange,
+                    accentColor = fuelTheme.highlight,
                     hasAccentSeam = true,
                     contentPadding = PaddingValues(10.dp)
                 ) {
@@ -575,7 +570,7 @@ private fun AutonomyFuelSimulationCard(
                             Icon(
                                 imageVector = Icons.Filled.Route,
                                 contentDescription = null,
-                                tint = IndustrialOrange,
+                                tint = TextPrimary,
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -594,7 +589,7 @@ private fun AutonomyFuelSimulationCard(
                             hasValidDistanceError -> {
                                 Text(
                                     text = "Corrija a distância desejada acima para estimar litros e custo.",
-                                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFFF8A80), fontSize = 11.sp)
+                                    style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontSize = 11.sp)
                                 )
                             }
                             item.estimatedLitersNeeded == null -> {
@@ -627,7 +622,7 @@ private fun AutonomyFuelSimulationCard(
                                         style = MaterialTheme.typography.bodyMedium.copy(
                                             fontFamily = FontFamily.Monospace,
                                             fontWeight = FontWeight.Black,
-                                            color = if (item.estimatedCostForDistance != null) IndustrialOrange else TextMuted,
+                                            color = if (item.estimatedCostForDistance != null) TextPrimary else TextMuted,
                                             fontSize = 12.5.sp
                                         ),
                                         maxLines = 1,
@@ -639,7 +634,7 @@ private fun AutonomyFuelSimulationCard(
                                 if (item.isHighVariation && item.estimatedLitersMin != null && item.estimatedLitersMax != null) {
                                     Text(
                                         text = "Variação estimada de volume: ${Formatters.formatLiters(item.estimatedLitersMin)} a ${Formatters.formatLiters(item.estimatedLitersMax)}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = Color(0xFFFFD180))
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary)
                                     )
                                 }
 
@@ -676,14 +671,14 @@ private fun AutonomyFuelSimulationCard(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = confColor,
+                            color = TextPrimary,
                             fontSize = 9.5.sp
                         )
                     )
                     item.confidenceReasons.forEach { reason ->
                         Text(
                             text = "• $reason",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = Color(0xFFB5C4D4))
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary)
                         )
                     }
                 }
@@ -698,6 +693,7 @@ private fun AutonomyRangeBar(
     midVal: Double,
     maxVal: Double
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val span = (maxVal - minVal).coerceAtLeast(1e-6)
     val midFraction = ((midVal - minVal) / span).toFloat().coerceIn(0f, 1f)
 
@@ -713,15 +709,21 @@ private fun AutonomyRangeBar(
         val trackH = h * 0.56f
         val corner = CornerRadius(trackH / 2f, trackH / 2f)
 
-        // Canaleta metálica rebaixada
+        // Canaleta cristalina rebaixada
         drawRoundRect(
-            brush = Brush.verticalGradient(listOf(Color(0xFF0A0E14), Color(0xFF1A2432), Color(0xFF233042))),
+            brush = Brush.verticalGradient(
+                listOf(
+                    blendDarkCrystalTint(fuelTheme.primary, 0.08f, alpha = 0.94f),
+                    blendDarkCrystalTint(fuelTheme.primary, 0.16f, alpha = 0.90f),
+                    blendDarkCrystalTint(fuelTheme.primary, 0.22f, alpha = 0.88f)
+                )
+            ),
             topLeft = Offset(0f, trackTop),
             size = Size(w, trackH),
             cornerRadius = corner
         )
         drawRoundRect(
-            color = Color(0x55758AA4),
+            color = fuelTheme.primary.copy(alpha = 0.38f),
             topLeft = Offset(0f, trackTop),
             size = Size(w, trackH),
             cornerRadius = corner,
@@ -739,7 +741,7 @@ private fun AutonomyRangeBar(
         )
         drawRoundRect(
             brush = Brush.verticalGradient(
-                listOf(Color(0xFFFFB057), IndustrialOrange, Color(0xFF8C3700)),
+                listOf(fuelTheme.highlight, fuelTheme.primary, fuelTheme.secondary),
                 startY = trackTop,
                 endY = trackTop + trackH
             ),
@@ -755,11 +757,11 @@ private fun AutonomyRangeBar(
             cap = StrokeCap.Round
         )
 
-        // Marcador esférico 3D ciano no valor médio
+        // Marcador esférico 3D luminoso no valor médio
         val markerX = rangeLeft + (rangeW * midFraction)
         draw3DSphericalNode(
             center = Offset(markerX, h / 2f),
-            accentColor = NeonCyan,
+            accentColor = fuelTheme.highlight,
             radius = h * 0.40f,
             isHighlighted = true
         )

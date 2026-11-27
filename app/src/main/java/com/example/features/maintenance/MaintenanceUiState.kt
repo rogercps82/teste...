@@ -45,6 +45,17 @@ data class MaintenanceUiState(
     val confirmIsCorrective: Boolean = false,
     val confirmError: String? = null,
 
+    // Dialog de Confirmação em Lote (Marcar Todos como Realizada)
+    val showBulkConfirmDialog: Boolean = false,
+    val bulkSelectedPlanIds: Set<Long> = emptySet(),
+    val bulkConfirmDateMs: Long = System.currentTimeMillis(),
+    val bulkConfirmKmStr: String = "",
+    val bulkConfirmPaidValueStr: String = "",
+    val bulkConfirmWorkshop: String = "",
+    val bulkConfirmNotes: String = "",
+    val bulkConfirmIsCorrective: Boolean = false,
+    val bulkConfirmError: String? = null,
+
     // Dialog de Registro de Manutenção Adicional (avulsa)
     val showAdditionalMaintenanceDialog: Boolean = false,
     val additionalTitle: String = "",

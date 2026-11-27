@@ -1,10 +1,19 @@
 package com.example.data.repository
 
+import androidx.room.withTransaction
+import com.example.adx.AdxCanonicalJson
+import com.example.adx.AdxMutationEvent
+import com.example.adx.AdxOutboxRecorder
+import com.example.adx.AdxProtocol
 import com.example.database.AutovexDatabase
+import com.example.database.SyncUuidGenerator
+import com.example.database.TollAssociationStatus
 import com.example.database.entity.RevenueEntryEntity
 import com.example.database.entity.RevenuePaymentEntity
+import com.example.database.entity.TollReimbursementHistoryEntity
 import com.example.domain.repository.RevenueRepository
 import kotlinx.coroutines.flow.Flow
+import java.util.Locale
 
 class RevenueRepositoryImpl(private val database: AutovexDatabase) : RevenueRepository {
     private val revenueDao = database.revenueDao()
@@ -34,30 +43,56 @@ class RevenueRepositoryImpl(private val database: AutovexDatabase) : RevenueRepo
                 return Result.failure(IllegalArgumentException("O valor total deve ser maior que zero."))
             }
 
-            val existing = id?.let { revenueDao.getRevenueById(it) }
-            val received = existing?.receivedAmount ?: 0.0
-            val status = when {
-                received <= 0.0 -> "PENDENTE"
-                received < totalAmount -> "PARCIALMENTE_RECEBIDA"
-                else -> "RECEBIDA"
+            val savedId = database.withTransaction {
+                val existing = id?.let { revenueDao.getRevenueById(it) }
+                val existingPayments = id?.let { revenueDao.getPaymentsForRevenueSync(it) } ?: emptyList()
+                val paymentSum = if (existingPayments.isNotEmpty()) existingPayments.sumOf { it.amount } else (existing?.receivedAmount ?: 0.0)
+                val received = maxOf(paymentSum, existing?.receivedAmount ?: 0.0)
+                val status = when {
+                    received <= 0.001 -> if (existing?.requestedAt != null || !existing?.requestBatchCode.isNullOrBlank()) "SOLICITADO" else "PENDENTE"
+                    received + 0.001 < totalAmount -> "PARCIALMENTE_RECEBIDA"
+                    else -> "RECEBIDA"
+                }
+
+                val now = System.currentTimeMillis()
+                val entry = RevenueEntryEntity(
+                    id = id ?: 0L,
+                    vehicleId = 1L,
+                    category = category.ifBlank { "MANUAL_REVENUE" },
+                    description = description.trim(),
+                    totalAmount = totalAmount,
+                    receivedAmount = received,
+                    status = status,
+                    referenceDate = referenceDate,
+                    payer = payer.trim(),
+                    notes = notes.trim(),
+                    tripId = existing?.tripId,
+                    createdAt = existing?.createdAt ?: now,
+                    updatedAt = now,
+                    syncUuid = existing?.syncUuid?.takeIf { it.isNotBlank() }
+                        ?: if (id != null && id > 0L) {
+                            SyncUuidGenerator.deterministicUuidV5("revenue_entries", id)
+                        } else {
+                            SyncUuidGenerator.newUuid()
+                        },
+                    requestedAt = existing?.requestedAt,
+                    requestedAmount = existing?.requestedAmount,
+                    requestBatchCode = existing?.requestBatchCode,
+                    deletedAt = existing?.deletedAt
+                )
+
+                val persistedId = revenueDao.insertRevenue(entry)
+                AdxOutboxRecorder.recordSingleMutationInCurrentTx(
+                    database = database,
+                    txOrigin = "REPOSITORY_REVENUE_SAVE",
+                    entityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                    entitySyncUuid = entry.syncUuid,
+                    operation = if (existing == null) AdxProtocol.OP_CREATE else AdxProtocol.OP_UPDATE,
+                    payloadJson = revenuePayload(entry),
+                    timestampMillis = now
+                )
+                persistedId
             }
-
-            val entry = RevenueEntryEntity(
-                id = id ?: 0L,
-                vehicleId = 1L,
-                category = category.ifBlank { "MANUAL_REVENUE" },
-                description = description.trim(),
-                totalAmount = totalAmount,
-                receivedAmount = received,
-                status = status,
-                referenceDate = referenceDate,
-                payer = payer.trim(),
-                notes = notes.trim(),
-                tripId = existing?.tripId,
-                updatedAt = System.currentTimeMillis()
-            )
-
-            val savedId = revenueDao.insertRevenue(entry)
             Result.success(savedId)
         } catch (e: Exception) {
             Result.failure(e)
@@ -71,39 +106,209 @@ class RevenueRepositoryImpl(private val database: AutovexDatabase) : RevenueRepo
         notes: String
     ): Result<Unit> {
         return try {
-            val revenue = revenueDao.getRevenueById(revenueId)
-                ?: return Result.failure(IllegalArgumentException("Receita não encontrada."))
             if (!amount.isFinite() || amount <= 0.0) {
                 return Result.failure(IllegalArgumentException("O valor do pagamento deve ser maior que zero."))
             }
 
-            val newReceived = revenue.receivedAmount + amount
-            if (newReceived > revenue.totalAmount + 0.01) {
-                return Result.failure(IllegalArgumentException("O valor recebido (R$ ${String.format("%.2f", newReceived)}) não pode ultrapassar o valor total previsto (R$ ${String.format("%.2f", revenue.totalAmount)})."))
+            database.withTransaction {
+                val revenue = revenueDao.getRevenueById(revenueId)
+                    ?: throw IllegalArgumentException("Receita não encontrada.")
+
+                val now = System.currentTimeMillis()
+                val txEvents = mutableListOf<AdxMutationEvent>()
+                val payment = RevenuePaymentEntity(
+                    revenueId = revenueId,
+                    amount = amount,
+                    paymentDate = paymentDate,
+                    notes = notes.trim(),
+                    syncUuid = SyncUuidGenerator.newUuid(),
+                    createdAt = now,
+                    updatedAt = now,
+                    deletedAt = null
+                )
+                revenueDao.insertPayment(payment)
+                txEvents.add(
+                    AdxMutationEvent(
+                        entityType = AdxProtocol.ENTITY_REVENUE_PAYMENTS,
+                        entitySyncUuid = payment.syncUuid,
+                        operation = AdxProtocol.OP_CREATE,
+                        payloadJson = paymentPayload(payment)
+                    )
+                )
+
+                val allPayments = revenueDao.getPaymentsForRevenueSync(revenueId)
+                val finalReceived = allPayments.sumOf { it.amount }
+
+                val status = when {
+                    finalReceived <= 0.001 -> if (revenue.requestedAt != null || !revenue.requestBatchCode.isNullOrBlank()) "SOLICITADO" else "PENDENTE"
+                    revenue.totalAmount > 0.0 && finalReceived + 0.001 < revenue.totalAmount -> "PARCIALMENTE_RECEBIDA"
+                    else -> "RECEBIDA"
+                }
+
+                val updatedRevenue = revenue.copy(
+                    receivedAmount = finalReceived,
+                    status = status,
+                    updatedAt = now
+                )
+                revenueDao.updateRevenue(updatedRevenue)
+                txEvents.add(
+                    AdxMutationEvent(
+                        entityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                        entitySyncUuid = updatedRevenue.syncUuid,
+                        operation = AdxProtocol.OP_UPDATE,
+                        payloadJson = revenuePayload(updatedRevenue)
+                    )
+                )
+
+                if (revenue.category == "TOLL_REIMBURSEMENT" && status == "RECEBIDA" && revenue.tripId != null) {
+                    val allTolls = tollDao.getAllEntriesListSync()
+                    val associatedTolls = allTolls.filter {
+                        it.tripId == revenue.tripId &&
+                            it.isReimbursable &&
+                            it.associationStatus == TollAssociationStatus.ASSOCIATED
+                    }
+                    for (toll in associatedTolls) {
+                        if (!toll.isReimbursed) {
+                            val updatedToll = toll.copy(
+                                isReimbursed = true,
+                                reimbursedAt = paymentDate,
+                                updatedAt = now
+                            )
+                            tollDao.updateEntry(updatedToll)
+                            txEvents.add(
+                                AdxMutationEvent(
+                                    entityType = AdxProtocol.ENTITY_TOLL_ENTRIES,
+                                    entitySyncUuid = updatedToll.syncUuid,
+                                    operation = AdxProtocol.OP_UPDATE,
+                                    payloadJson = AdxCanonicalJson.obj {
+                                        put("syncUuid", updatedToll.syncUuid)
+                                        put("isReimbursed", true)
+                                        put("reimbursedAt", paymentDate)
+                                        put("updatedAt", now)
+                                    }
+                                )
+                            )
+                            val historyItem = TollReimbursementHistoryEntity(
+                                vehicleId = toll.vehicleId,
+                                batchId = toll.batchId,
+                                tollEntryId = toll.id,
+                                batchCode = toll.batchCode.ifBlank { "TRIP-${revenue.tripId}" },
+                                sourcePdfName = toll.sourcePdfName.ifBlank { "TripSync" },
+                                passageDateText = toll.dateText,
+                                passageTimeText = toll.timeText,
+                                concessionaire = toll.concessionaire,
+                                amount = toll.amount,
+                                previousReimbursed = false,
+                                newReimbursed = true,
+                                operationType = "REVENUE_PAYMENT_SYNC",
+                                changedAt = now,
+                                updatedAt = now
+                            )
+                            tollDao.insertReimbursementHistory(historyItem)
+                            txEvents.add(
+                                AdxMutationEvent(
+                                    entityType = AdxProtocol.ENTITY_TOLL_REIMBURSEMENT_HISTORY,
+                                    entitySyncUuid = historyItem.syncUuid,
+                                    operation = AdxProtocol.OP_CREATE,
+                                    payloadJson = AdxCanonicalJson.obj {
+                                        put("syncUuid", historyItem.syncUuid)
+                                        putCents("amountCents", historyItem.amount)
+                                        put("newReimbursed", true)
+                                        put("operationType", historyItem.operationType)
+                                        put("changedAt", now)
+                                    }
+                                )
+                            )
+                        }
+                    }
+                }
+
+                AdxOutboxRecorder.recordMutationsInCurrentTx(
+                    database = database,
+                    txOrigin = "REPOSITORY_REVENUE_PAYMENT",
+                    events = txEvents,
+                    timestampMillis = now
+                )
             }
 
-            val payment = RevenuePaymentEntity(
-                revenueId = revenueId,
-                amount = amount,
-                paymentDate = paymentDate,
-                notes = notes.trim()
-            )
-            revenueDao.insertPayment(payment)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 
-            val finalReceived = newReceived.coerceAtMost(revenue.totalAmount)
-            val status = when {
-                finalReceived <= 0.0 -> "PENDENTE"
-                finalReceived < revenue.totalAmount -> "PARCIALMENTE_RECEBIDA"
-                else -> "RECEBIDA"
+    override suspend fun requestReimbursement(
+        revenueId: Long,
+        requestedAmount: Double,
+        requestBatchCode: String,
+        requestedAt: Long
+    ): Result<Unit> {
+        return try {
+            database.withTransaction {
+                val revenue = revenueDao.getRevenueById(revenueId)
+                    ?: throw IllegalArgumentException("Receita não encontrada.")
+
+                val newStatus = when {
+                    revenue.status == "RECEBIDA" -> "RECEBIDA"
+                    revenue.status == "CANCELADA" -> "CANCELADA"
+                    revenue.receivedAmount > 0.001 -> "PARCIALMENTE_RECEBIDA"
+                    else -> "SOLICITADO"
+                }
+
+                val now = System.currentTimeMillis()
+                val updated = revenue.copy(
+                    requestedAt = requestedAt,
+                    requestedAmount = requestedAmount,
+                    requestBatchCode = requestBatchCode.trim(),
+                    status = newStatus,
+                    updatedAt = now
+                )
+                revenueDao.updateRevenue(updated)
+                AdxOutboxRecorder.recordSingleMutationInCurrentTx(
+                    database = database,
+                    txOrigin = "REPOSITORY_REVENUE_REQUEST",
+                    entityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                    entitySyncUuid = updated.syncUuid,
+                    operation = AdxProtocol.OP_UPDATE,
+                    payloadJson = revenuePayload(updated),
+                    timestampMillis = now
+                )
             }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 
-            val updatedRevenue = revenue.copy(
-                receivedAmount = finalReceived,
-                status = status,
-                updatedAt = System.currentTimeMillis()
-            )
-            revenueDao.updateRevenue(updatedRevenue)
+    override suspend fun cancelRevenue(
+        revenueId: Long,
+        reason: String
+    ): Result<Unit> {
+        return try {
+            database.withTransaction {
+                val revenue = revenueDao.getRevenueById(revenueId)
+                    ?: throw IllegalArgumentException("Receita não encontrada.")
 
+                val cancelTag = "[Cancelada: ${reason.trim()}]"
+                val newNotes = if (revenue.notes.contains("Cancelada")) revenue.notes else "${revenue.notes} $cancelTag".trim()
+
+                val now = System.currentTimeMillis()
+                val updated = revenue.copy(
+                    status = "CANCELADA",
+                    notes = newNotes,
+                    updatedAt = now
+                )
+                revenueDao.updateRevenue(updated)
+                AdxOutboxRecorder.recordSingleMutationInCurrentTx(
+                    database = database,
+                    txOrigin = "REPOSITORY_REVENUE_CANCEL",
+                    entityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                    entitySyncUuid = updated.syncUuid,
+                    operation = AdxProtocol.OP_UPDATE,
+                    payloadJson = revenuePayload(updated),
+                    timestampMillis = now
+                )
+            }
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -112,8 +317,50 @@ class RevenueRepositoryImpl(private val database: AutovexDatabase) : RevenueRepo
 
     override suspend fun deleteRevenue(id: Long): Result<Unit> {
         return try {
-            revenueDao.deletePaymentsForRevenue(id)
-            revenueDao.deleteRevenue(id)
+            val revenue = revenueDao.getRevenueById(id)
+                ?: return Result.success(Unit)
+            val payments = revenueDao.getPaymentsForRevenueSync(id)
+
+            // Se possuir pagamentos históricos, nunca exclui os lançamentos contábeis.
+            if (payments.isNotEmpty() || revenue.receivedAmount > 0.0 || revenue.requestedAt != null) {
+                cancelRevenue(id, "Exclusão solicitada para receita com histórico contábil. Marcada como cancelada.")
+            } else {
+                database.withTransaction {
+                    val txEvents = mutableListOf<AdxMutationEvent>()
+                    revenueDao.deletePaymentsForRevenue(id)
+                    revenueDao.deleteRevenue(id)
+                    if (revenue.syncUuid.isNotBlank()) {
+                        txEvents.add(
+                            AdxMutationEvent(
+                                entityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                                entitySyncUuid = revenue.syncUuid,
+                                operation = AdxProtocol.OP_DELETE
+                            )
+                        )
+                    }
+                    payments.forEach { p ->
+                        if (p.syncUuid.isNotBlank()) {
+                            txEvents.add(
+                                AdxMutationEvent(
+                                    entityType = AdxProtocol.ENTITY_REVENUE_PAYMENTS,
+                                    entitySyncUuid = p.syncUuid,
+                                    operation = AdxProtocol.OP_DELETE,
+                                    parentEntityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                                    parentSyncUuid = revenue.syncUuid,
+                                    cascadeDepth = 1
+                                )
+                            )
+                        }
+                    }
+                    if (txEvents.isNotEmpty()) {
+                        AdxOutboxRecorder.recordMutationsInCurrentTx(
+                            database = database,
+                            txOrigin = "REPOSITORY_REVENUE_DELETE",
+                            events = txEvents
+                        )
+                    }
+                }
+            }
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -122,10 +369,63 @@ class RevenueRepositoryImpl(private val database: AutovexDatabase) : RevenueRepo
 
     override suspend fun deleteRevenuesForTrip(tripId: Long): Result<Unit> {
         return try {
-            val revenues = revenueDao.getRevenuesForTrip(tripId)
-            revenues.forEach { rev ->
-                revenueDao.deletePaymentsForRevenue(rev.id)
-                revenueDao.deleteRevenue(rev.id)
+            database.withTransaction {
+                val revenues = revenueDao.getRevenuesForTrip(tripId)
+                val now = System.currentTimeMillis()
+                val txEvents = mutableListOf<AdxMutationEvent>()
+                for (rev in revenues) {
+                    val payments = revenueDao.getPaymentsForRevenueSync(rev.id)
+                    if (payments.isNotEmpty() || rev.receivedAmount > 0.0 || rev.requestedAt != null) {
+                        val updated = rev.copy(
+                            tripId = null,
+                            notes = "${rev.notes} [Deslocamento ID $tripId excluído. Recebimentos históricos preservados]".trim(),
+                            updatedAt = now
+                        )
+                        revenueDao.updateRevenue(updated)
+                        txEvents.add(
+                            AdxMutationEvent(
+                                entityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                                entitySyncUuid = updated.syncUuid,
+                                operation = AdxProtocol.OP_UPDATE,
+                                payloadJson = revenuePayload(updated)
+                            )
+                        )
+                    } else {
+                        revenueDao.deletePaymentsForRevenue(rev.id)
+                        revenueDao.deleteRevenue(rev.id)
+                        if (rev.syncUuid.isNotBlank()) {
+                            txEvents.add(
+                                AdxMutationEvent(
+                                    entityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                                    entitySyncUuid = rev.syncUuid,
+                                    operation = AdxProtocol.OP_DELETE
+                                )
+                            )
+                        }
+                        payments.forEach { p ->
+                            if (p.syncUuid.isNotBlank()) {
+                                txEvents.add(
+                                    AdxMutationEvent(
+                                        entityType = AdxProtocol.ENTITY_REVENUE_PAYMENTS,
+                                        entitySyncUuid = p.syncUuid,
+                                        operation = AdxProtocol.OP_DELETE,
+                                        parentEntityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                                        parentSyncUuid = rev.syncUuid,
+                                        cascadeDepth = 1
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+                if (txEvents.isNotEmpty()) {
+                    AdxOutboxRecorder.recordMutationsInCurrentTx(
+                        database = database,
+                        txOrigin = "REPOSITORY_REVENUE_DELETE_FOR_TRIP",
+                        events = txEvents,
+                        timestampMillis = now
+                    )
+                }
             }
             Result.success(Unit)
         } catch (e: Exception) {
@@ -135,28 +435,57 @@ class RevenueRepositoryImpl(private val database: AutovexDatabase) : RevenueRepo
 
     override suspend fun deletePayment(paymentId: Long): Result<Unit> {
         return try {
-            val payment = revenueDao.getPaymentById(paymentId)
-                ?: return Result.failure(IllegalArgumentException("Pagamento não encontrado."))
-            revenueDao.deletePayment(paymentId)
-
-            val revenue = revenueDao.getRevenueById(payment.revenueId)
-            if (revenue != null) {
-                val remaining = revenueDao.getPaymentsForRevenueSync(revenue.id)
-                val recalculatedReceived = remaining.sumOf { it.amount }
-                    .coerceAtLeast(0.0)
-                    .coerceAtMost(revenue.totalAmount)
-                val status = when {
-                    recalculatedReceived <= 0.001 -> "PENDENTE"
-                    recalculatedReceived + 0.01 < revenue.totalAmount -> "PARCIALMENTE_RECEBIDA"
-                    else -> "RECEBIDA"
+            database.withTransaction {
+                val payment = revenueDao.getPaymentById(paymentId)
+                    ?: throw IllegalArgumentException("Pagamento não encontrado.")
+                val now = System.currentTimeMillis()
+                val txEvents = mutableListOf<AdxMutationEvent>()
+                revenueDao.deletePayment(paymentId)
+                if (payment.syncUuid.isNotBlank()) {
+                    txEvents.add(
+                        AdxMutationEvent(
+                            entityType = AdxProtocol.ENTITY_REVENUE_PAYMENTS,
+                            entitySyncUuid = payment.syncUuid,
+                            operation = AdxProtocol.OP_DELETE
+                        )
+                    )
                 }
-                revenueDao.updateRevenue(
-                    revenue.copy(
+
+                val revenue = revenueDao.getRevenueById(payment.revenueId)
+                if (revenue != null) {
+                    val remaining = revenueDao.getPaymentsForRevenueSync(revenue.id)
+                    val recalculatedReceived = remaining.sumOf { it.amount }.coerceAtLeast(0.0)
+                    val status = when {
+                        recalculatedReceived <= 0.001 -> {
+                            if (revenue.requestedAt != null || !revenue.requestBatchCode.isNullOrBlank()) "SOLICITADO"
+                            else "PENDENTE"
+                        }
+                        revenue.totalAmount > 0.0 && recalculatedReceived + 0.001 < revenue.totalAmount -> "PARCIALMENTE_RECEBIDA"
+                        else -> "RECEBIDA"
+                    }
+                    val updatedRevenue = revenue.copy(
                         receivedAmount = recalculatedReceived,
                         status = status,
-                        updatedAt = System.currentTimeMillis()
+                        updatedAt = now
                     )
-                )
+                    revenueDao.updateRevenue(updatedRevenue)
+                    txEvents.add(
+                        AdxMutationEvent(
+                            entityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                            entitySyncUuid = updatedRevenue.syncUuid,
+                            operation = AdxProtocol.OP_UPDATE,
+                            payloadJson = revenuePayload(updatedRevenue)
+                        )
+                    )
+                }
+                if (txEvents.isNotEmpty()) {
+                    AdxOutboxRecorder.recordMutationsInCurrentTx(
+                        database = database,
+                        txOrigin = "REPOSITORY_REVENUE_DELETE_PAYMENT",
+                        events = txEvents,
+                        timestampMillis = now
+                    )
+                }
             }
             Result.success(Unit)
         } catch (e: Exception) {
@@ -175,110 +504,274 @@ class RevenueRepositoryImpl(private val database: AutovexDatabase) : RevenueRepo
 
     override suspend fun syncTripReimbursements(tripId: Long): Result<Unit> {
         return try {
-            val trip = tripDao.getByIdSync(tripId) ?: return Result.success(Unit)
-            val existingRevenues = revenueDao.getRevenuesForTrip(tripId)
+            database.withTransaction {
+                val trip = tripDao.getByIdSync(tripId) ?: return@withTransaction
+                val existingRevenues = revenueDao.getRevenuesForTrip(tripId)
+                val now = System.currentTimeMillis()
+                val txEvents = mutableListOf<AdxMutationEvent>()
 
-            if (trip.purpose != "TRABALHO" || trip.endOdometer == null) {
-                // Remove professional revenues if trip is personal or incomplete
-                for (rev in existingRevenues) {
-                    revenueDao.deletePaymentsForRevenue(rev.id)
-                    revenueDao.deleteRevenue(rev.id)
+                if (trip.purpose != "TRABALHO" || trip.endOdometer == null) {
+                    for (rev in existingRevenues) {
+                        val payments = revenueDao.getPaymentsForRevenueSync(rev.id)
+                        val paymentSum = if (payments.isNotEmpty()) payments.sumOf { it.amount } else rev.receivedAmount
+                        val hasReceipts = payments.isNotEmpty() || paymentSum > 0.001 || rev.requestedAt != null
+
+                        if (hasReceipts) {
+                            val preservedNotes = if (!rev.notes.contains("Deslocamento alterado")) {
+                                "${rev.notes} [Deslocamento alterado para Pessoal. Recebimentos históricos preservados]".trim()
+                            } else rev.notes
+
+                            val status = if (paymentSum > 0.001) "RECEBIDA" else "CANCELADA"
+                            val updated = rev.copy(
+                                totalAmount = 0.0,
+                                receivedAmount = paymentSum,
+                                status = status,
+                                notes = preservedNotes,
+                                updatedAt = now
+                            )
+                            revenueDao.updateRevenue(updated)
+                            txEvents.add(
+                                AdxMutationEvent(
+                                    entityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                                    entitySyncUuid = updated.syncUuid,
+                                    operation = AdxProtocol.OP_UPDATE,
+                                    payloadJson = revenuePayload(updated)
+                                )
+                            )
+                        } else {
+                            revenueDao.deletePaymentsForRevenue(rev.id)
+                            revenueDao.deleteRevenue(rev.id)
+                            if (rev.syncUuid.isNotBlank()) {
+                                txEvents.add(
+                                    AdxMutationEvent(
+                                        entityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                                        entitySyncUuid = rev.syncUuid,
+                                        operation = AdxProtocol.OP_DELETE
+                                    )
+                                )
+                            }
+                            payments.forEach { p ->
+                                if (p.syncUuid.isNotBlank()) {
+                                    txEvents.add(
+                                        AdxMutationEvent(
+                                            entityType = AdxProtocol.ENTITY_REVENUE_PAYMENTS,
+                                            entitySyncUuid = p.syncUuid,
+                                            operation = AdxProtocol.OP_DELETE,
+                                            parentEntityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                                            parentSyncUuid = rev.syncUuid,
+                                            cascadeDepth = 1
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (txEvents.isNotEmpty()) {
+                        AdxOutboxRecorder.recordMutationsInCurrentTx(
+                            database = database,
+                            txOrigin = "REPOSITORY_REVENUE_SYNC_TRIP",
+                            events = txEvents,
+                            timestampMillis = now
+                        )
+                    }
+                    return@withTransaction
                 }
-                return Result.success(Unit)
-            }
 
-            val distance = (trip.endOdometer - trip.startOdometer).coerceAtLeast(0.0)
-            val kmAmount = distance * trip.ratePerKm
+                val distance = (trip.endOdometer - trip.startOdometer).coerceAtLeast(0.0)
+                val kmAmount = distance * trip.ratePerKm
 
-            // 1. KM Reimbursement Revenue
-            val kmRevExisting = existingRevenues.find { it.category == "KM_REIMBURSEMENT" }
-            if (kmAmount > 0.0) {
+                // 1. Reembolso de KM
+                val kmRevExisting = existingRevenues.find { it.category == "KM_REIMBURSEMENT" }
                 if (kmRevExisting != null) {
-                    val clampedReceived = kmRevExisting.receivedAmount.coerceAtLeast(0.0).coerceAtMost(kmAmount)
+                    val payments = revenueDao.getPaymentsForRevenueSync(kmRevExisting.id)
+                    val paymentSum = if (payments.isNotEmpty()) payments.sumOf { it.amount } else kmRevExisting.receivedAmount
+                    val preservedReceived = maxOf(paymentSum, kmRevExisting.receivedAmount)
+
                     val status = when {
-                        clampedReceived <= 0.001 -> "PENDENTE"
-                        clampedReceived + 0.01 < kmAmount -> "PARCIALMENTE_RECEBIDA"
+                        preservedReceived <= 0.001 -> {
+                            if (kmRevExisting.requestedAt != null || !kmRevExisting.requestBatchCode.isNullOrBlank()) "SOLICITADO"
+                            else "PENDENTE"
+                        }
+                        kmAmount > 0.0 && preservedReceived + 0.001 < kmAmount -> "PARCIALMENTE_RECEBIDA"
                         else -> "RECEBIDA"
                     }
-                    revenueDao.updateRevenue(
-                        kmRevExisting.copy(
-                            description = "Reembolso KM: ${trip.origin} ➔ ${trip.destination} (${String.format("%.1f", distance)} km)",
-                            totalAmount = kmAmount,
-                            receivedAmount = clampedReceived,
-                            status = status,
-                            referenceDate = trip.startTimestamp,
-                            updatedAt = System.currentTimeMillis()
+
+                    val divergenceTag = if (preservedReceived > kmAmount + 0.01) {
+                        val diffStr = String.format(Locale.US, "%.2f", preservedReceived)
+                        val kmStr = String.format(Locale.US, "%.2f", kmAmount)
+                        " [Divergência: recebido R$ $diffStr excede devido R$ $kmStr]"
+                    } else ""
+                    val updatedNotes = if (divergenceTag.isNotBlank() && !kmRevExisting.notes.contains("Divergência")) {
+                        (kmRevExisting.notes + divergenceTag).trim()
+                    } else kmRevExisting.notes
+
+                    val updatedKm = kmRevExisting.copy(
+                        description = "Reembolso KM: ${trip.origin} ➔ ${trip.destination} (${String.format(Locale.US, "%.1f", distance)} km)",
+                        totalAmount = kmAmount,
+                        receivedAmount = preservedReceived,
+                        status = status,
+                        referenceDate = trip.startTimestamp,
+                        notes = updatedNotes,
+                        updatedAt = now
+                    )
+                    revenueDao.updateRevenue(updatedKm)
+                    txEvents.add(
+                        AdxMutationEvent(
+                            entityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                            entitySyncUuid = updatedKm.syncUuid,
+                            operation = AdxProtocol.OP_UPDATE,
+                            payloadJson = revenuePayload(updatedKm)
                         )
                     )
-                } else {
-                    revenueDao.insertRevenue(
-                        RevenueEntryEntity(
-                            vehicleId = trip.vehicleId,
-                            category = "KM_REIMBURSEMENT",
-                            description = "Reembolso KM: ${trip.origin} ➔ ${trip.destination} (${String.format("%.1f", distance)} km)",
-                            totalAmount = kmAmount,
-                            receivedAmount = 0.0,
-                            status = "PENDENTE",
-                            referenceDate = trip.startTimestamp,
-                            payer = "Empresa / Contratante",
-                            notes = "Gerado automaticamente pelo Módulo Viagens",
-                            tripId = trip.id
+                } else if (kmAmount > 0.0) {
+                    val createdKm = RevenueEntryEntity(
+                        vehicleId = trip.vehicleId,
+                        category = "KM_REIMBURSEMENT",
+                        description = "Reembolso KM: ${trip.origin} ➔ ${trip.destination} (${String.format(Locale.US, "%.1f", distance)} km)",
+                        totalAmount = kmAmount,
+                        receivedAmount = 0.0,
+                        status = "PENDENTE",
+                        referenceDate = trip.startTimestamp,
+                        payer = "Empresa / Contratante",
+                        notes = "Gerado automaticamente pelo Módulo Viagens",
+                        tripId = trip.id,
+                        createdAt = now,
+                        updatedAt = now
+                    )
+                    revenueDao.insertRevenue(createdKm)
+                    txEvents.add(
+                        AdxMutationEvent(
+                            entityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                            entitySyncUuid = createdKm.syncUuid,
+                            operation = AdxProtocol.OP_CREATE,
+                            payloadJson = revenuePayload(createdKm)
                         )
                     )
                 }
-            } else if (kmRevExisting != null) {
-                revenueDao.deletePaymentsForRevenue(kmRevExisting.id)
-                revenueDao.deleteRevenue(kmRevExisting.id)
-            }
 
-            // 2. Toll Reimbursement Revenue (find associated reimbursable tolls for this trip)
-            val allTolls = tollDao.getAllEntriesListSync()
-            val tripTolls = allTolls.filter { it.tripId == trip.id && it.isReimbursable }
-            val tollTotalAmount = tripTolls.sumOf { it.amount }
+                // 2. Reembolso de Pedágios
+                val allTolls = tollDao.getAllEntriesListSync()
+                val eligibleTolls = allTolls.filter {
+                    it.tripId == trip.id &&
+                        it.isReimbursable &&
+                        it.associationStatus == TollAssociationStatus.ASSOCIATED
+                }
+                val tollTotalAmount = eligibleTolls.sumOf { it.amount }
 
-            val tollRevExisting = existingRevenues.find { it.category == "TOLL_REIMBURSEMENT" }
-            if (tollTotalAmount > 0.0) {
+                val tollRevExisting = existingRevenues.find { it.category == "TOLL_REIMBURSEMENT" }
                 if (tollRevExisting != null) {
-                    val clampedReceived = tollRevExisting.receivedAmount.coerceAtLeast(0.0).coerceAtMost(tollTotalAmount)
-                    val status = when {
-                        clampedReceived <= 0.001 -> "PENDENTE"
-                        clampedReceived + 0.01 < tollTotalAmount -> "PARCIALMENTE_RECEBIDA"
-                        else -> "RECEBIDA"
-                    }
-                    revenueDao.updateRevenue(
-                        tollRevExisting.copy(
-                            description = "Reembolso Pedágios: ${trip.origin} ➔ ${trip.destination} (${tripTolls.size} passagens)",
+                    val payments = revenueDao.getPaymentsForRevenueSync(tollRevExisting.id)
+                    val paymentSum = if (payments.isNotEmpty()) payments.sumOf { it.amount } else tollRevExisting.receivedAmount
+                    val preservedReceived = maxOf(paymentSum, tollRevExisting.receivedAmount)
+                    val hasReceipts = payments.isNotEmpty() || preservedReceived > 0.001 || tollRevExisting.requestedAt != null
+
+                    if (tollTotalAmount <= 0.0 && !hasReceipts) {
+                        revenueDao.deletePaymentsForRevenue(tollRevExisting.id)
+                        revenueDao.deleteRevenue(tollRevExisting.id)
+                        if (tollRevExisting.syncUuid.isNotBlank()) {
+                            txEvents.add(
+                                AdxMutationEvent(
+                                    entityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                                    entitySyncUuid = tollRevExisting.syncUuid,
+                                    operation = AdxProtocol.OP_DELETE
+                                )
+                            )
+                        }
+                    } else {
+                        val status = when {
+                            preservedReceived <= 0.001 -> {
+                                if (tollRevExisting.requestedAt != null || !tollRevExisting.requestBatchCode.isNullOrBlank()) "SOLICITADO"
+                                else "PENDENTE"
+                            }
+                            tollTotalAmount > 0.0 && preservedReceived + 0.001 < tollTotalAmount -> "PARCIALMENTE_RECEBIDA"
+                            else -> "RECEBIDA"
+                        }
+
+                        val divergenceTag = if (preservedReceived > tollTotalAmount + 0.01) {
+                            val diffStr = String.format(Locale.US, "%.2f", preservedReceived)
+                            val tollStr = String.format(Locale.US, "%.2f", tollTotalAmount)
+                            " [Divergência: recebido R$ $diffStr excede devido R$ $tollStr]"
+                        } else ""
+                        val updatedNotes = if (divergenceTag.isNotBlank() && !tollRevExisting.notes.contains("Divergência")) {
+                            (tollRevExisting.notes + divergenceTag).trim()
+                        } else tollRevExisting.notes
+
+                        val updatedTollRev = tollRevExisting.copy(
+                            description = "Reembolso Pedágios: ${trip.origin} ➔ ${trip.destination} (${eligibleTolls.size} passagens)",
                             totalAmount = tollTotalAmount,
-                            receivedAmount = clampedReceived,
+                            receivedAmount = preservedReceived,
                             status = status,
                             referenceDate = trip.startTimestamp,
-                            updatedAt = System.currentTimeMillis()
+                            notes = updatedNotes,
+                            updatedAt = now
                         )
+                        revenueDao.updateRevenue(updatedTollRev)
+                        txEvents.add(
+                            AdxMutationEvent(
+                                entityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                                entitySyncUuid = updatedTollRev.syncUuid,
+                                operation = AdxProtocol.OP_UPDATE,
+                                payloadJson = revenuePayload(updatedTollRev)
+                            )
+                        )
+                    }
+                } else if (tollTotalAmount > 0.0) {
+                    val createdTollRev = RevenueEntryEntity(
+                        vehicleId = trip.vehicleId,
+                        category = "TOLL_REIMBURSEMENT",
+                        description = "Reembolso Pedágios: ${trip.origin} ➔ ${trip.destination} (${eligibleTolls.size} passagens)",
+                        totalAmount = tollTotalAmount,
+                        receivedAmount = 0.0,
+                        status = "PENDENTE",
+                        referenceDate = trip.startTimestamp,
+                        payer = "Empresa / Contratante",
+                        notes = "Gerado automaticamente por passagens de pedágio vinculadas",
+                        tripId = trip.id,
+                        createdAt = now,
+                        updatedAt = now
                     )
-                } else {
-                    revenueDao.insertRevenue(
-                        RevenueEntryEntity(
-                            vehicleId = trip.vehicleId,
-                            category = "TOLL_REIMBURSEMENT",
-                            description = "Reembolso Pedágios: ${trip.origin} ➔ ${trip.destination} (${tripTolls.size} passagens)",
-                            totalAmount = tollTotalAmount,
-                            receivedAmount = 0.0,
-                            status = "PENDENTE",
-                            referenceDate = trip.startTimestamp,
-                            payer = "Empresa / Contratante",
-                            notes = "Gerado automaticamente por passagens de pedágio vinculadas",
-                            tripId = trip.id
+                    revenueDao.insertRevenue(createdTollRev)
+                    txEvents.add(
+                        AdxMutationEvent(
+                            entityType = AdxProtocol.ENTITY_REVENUE_ENTRIES,
+                            entitySyncUuid = createdTollRev.syncUuid,
+                            operation = AdxProtocol.OP_CREATE,
+                            payloadJson = revenuePayload(createdTollRev)
                         )
                     )
                 }
-            } else if (tollRevExisting != null) {
-                revenueDao.deletePaymentsForRevenue(tollRevExisting.id)
-                revenueDao.deleteRevenue(tollRevExisting.id)
+
+                if (txEvents.isNotEmpty()) {
+                    AdxOutboxRecorder.recordMutationsInCurrentTx(
+                        database = database,
+                        txOrigin = "REPOSITORY_REVENUE_SYNC_TRIP",
+                        events = txEvents,
+                        timestampMillis = now
+                    )
+                }
             }
 
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    private fun revenuePayload(entry: RevenueEntryEntity) = AdxCanonicalJson.obj {
+        put("syncUuid", entry.syncUuid)
+        put("category", entry.category)
+        putCents("totalAmountCents", entry.totalAmount)
+        putCents("receivedAmountCents", entry.receivedAmount)
+        put("status", entry.status)
+        put("requestedAt", entry.requestedAt)
+        putCents("requestedAmountCents", entry.requestedAmount)
+        put("updatedAt", entry.updatedAt)
+    }
+
+    private fun paymentPayload(payment: RevenuePaymentEntity) = AdxCanonicalJson.obj {
+        put("syncUuid", payment.syncUuid)
+        putCents("amountCents", payment.amount)
+        put("paymentDate", payment.paymentDate)
+        put("updatedAt", payment.updatedAt)
     }
 }

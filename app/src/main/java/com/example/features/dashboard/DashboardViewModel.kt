@@ -3,18 +3,26 @@ package com.example.features.dashboard
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.backup.BackupFreshnessDataLoader
 import com.example.core.datastore.PreferencesManager
+import com.example.database.dao.AdxDao
 import com.example.database.dao.AlertDao
 import com.example.database.entity.FinancialEntryEntity
 import com.example.database.entity.FuelEntryEntity
 import com.example.database.entity.MaintenanceEntryEntity
 import com.example.database.entity.MaintenancePlanEntity
+import com.example.database.entity.TripEntryEntity
 import com.example.domain.model.AutomaticMeasurementStatus
 import com.example.domain.model.AutovexIntelligenceEngine
+import com.example.domain.model.BackupFreshnessReport
 import com.example.domain.model.ChartsDomainUtils
+import com.example.domain.model.CockpitIntelligenceAnalytics
+import com.example.domain.model.CockpitIntelligenceSnapshot
 import com.example.domain.model.CockpitMiniChartsData
+import com.example.domain.model.ComparisonWindowMode
 import com.example.domain.model.FuelCalculationUtils
 import com.example.domain.model.FuelConsumptionCycle
+import com.example.domain.model.IntelligenceFuelScope
 import com.example.domain.model.MaintenanceCockpitSummary
 import com.example.domain.model.MaintenanceDomainUtils
 import com.example.domain.model.Vehicle
@@ -22,12 +30,15 @@ import com.example.domain.model.VehicleTelemetry
 import com.example.domain.repository.FinancialRepository
 import com.example.domain.repository.FuelRepository
 import com.example.domain.repository.MaintenanceRepository
+import com.example.domain.repository.TripRepository
 import com.example.domain.repository.VehicleRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -44,6 +55,8 @@ data class DashboardUiState(
     val maintenanceSummary: MaintenanceCockpitSummary = MaintenanceCockpitSummary(),
     val totalAccumulatedSpent: Double = 0.0,
     val activeAlertsCount: Int = 0,
+    val intelligence: CockpitIntelligenceSnapshot = CockpitIntelligenceSnapshot(),
+    val backupFreshness: BackupFreshnessReport? = null,
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null
@@ -58,11 +71,15 @@ class DashboardViewModel(
     private val preferencesManager: PreferencesManager? = null,
     private val onMaintenanceUpdated: () -> Unit = {},
     private val financialRepository: FinancialRepository? = null,
-    private val alertDao: AlertDao? = null
+    private val alertDao: AlertDao? = null,
+    private val tripRepository: TripRepository? = null,
+    private val adxDao: AdxDao? = null
 ) : ViewModel() {
 
     private val _messageFlow = MutableStateFlow<Pair<String?, String?>>(null to null)
     private val _isSubmitting = MutableStateFlow(false)
+    private val _intelligenceComparisonMode = MutableStateFlow(ComparisonWindowMode.MONTH_TO_DATE)
+    private val _intelligenceFuelScope = MutableStateFlow(IntelligenceFuelScope.ALL_FUELS)
     private val writeMutex = Mutex()
 
     private val vehicleCoreFlow = combine(
@@ -76,6 +93,18 @@ class DashboardViewModel(
             telemetry = telemetry,
             lastFuel = lastFuel,
             fuelEntries = fuelEntries
+        )
+    }
+
+    private val intelligenceInputsFlow = combine(
+        tripRepository?.getAllTrips() ?: flowOf(emptyList()),
+        _intelligenceComparisonMode,
+        _intelligenceFuelScope
+    ) { trips, mode, scope ->
+        IntelligenceInputBundle(
+            trips = trips,
+            comparisonMode = mode,
+            fuelScope = scope
         )
     }
 
@@ -96,10 +125,19 @@ class DashboardViewModel(
         )
     }
 
+    private val backupFreshnessFlow = preferencesManager?.let { prefs ->
+        BackupFreshnessDataLoader.observe(
+            preferencesManager = prefs,
+            adxDao = adxDao
+        )
+    } ?: flowOf(null)
+
     val uiState: StateFlow<DashboardUiState> = combine(
         vehicleCoreFlow,
-        secondaryFlow
-    ) { vehicleBundle, secondary ->
+        secondaryFlow,
+        intelligenceInputsFlow,
+        backupFreshnessFlow
+    ) { vehicleBundle, secondary, intelligenceInput, backupFreshness ->
         val vehicle = vehicleBundle.vehicle
         val telemetry = vehicleBundle.telemetry
         val fuelEntries = vehicleBundle.fuelEntries
@@ -133,6 +171,18 @@ class DashboardViewModel(
             0
         }
 
+        val activeFuelForIntelligence = automaticMeasurement.activeFuelType
+            ?.takeIf { automaticMeasurement.isActive }
+            ?: vehicleBundle.lastFuel?.fuelType
+
+        val intelligenceSnapshot = CockpitIntelligenceAnalytics.buildSnapshot(
+            fuelEntries = fuelEntries,
+            tripEntries = intelligenceInput.trips,
+            activeFuelType = activeFuelForIntelligence,
+            fuelScope = intelligenceInput.fuelScope,
+            comparisonMode = intelligenceInput.comparisonMode
+        )
+
         DashboardUiState(
             isLoading = false,
             vehicle = vehicle,
@@ -144,15 +194,19 @@ class DashboardViewModel(
             maintenanceSummary = maintenanceSummary,
             totalAccumulatedSpent = totalAccumulatedSpent,
             activeAlertsCount = activeAlertsCount,
+            intelligence = intelligenceSnapshot,
+            backupFreshness = backupFreshness,
             isSubmitting = secondary.isSubmitting,
             errorMessage = secondary.messages.first,
             successMessage = secondary.messages.second
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = DashboardUiState(isLoading = true)
-    )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = DashboardUiState(isLoading = true)
+        )
 
     init {
         viewModelScope.launch {
@@ -282,6 +336,14 @@ class DashboardViewModel(
         }
     }
 
+    fun selectIntelligenceComparisonMode(mode: ComparisonWindowMode) {
+        _intelligenceComparisonMode.value = mode
+    }
+
+    fun selectIntelligenceFuelScope(scope: IntelligenceFuelScope) {
+        _intelligenceFuelScope.value = scope
+    }
+
     fun clearMessages() {
         _messageFlow.value = null to null
     }
@@ -291,6 +353,12 @@ class DashboardViewModel(
         val telemetry: VehicleTelemetry,
         val lastFuel: FuelEntryEntity?,
         val fuelEntries: List<FuelEntryEntity>
+    )
+
+    private data class IntelligenceInputBundle(
+        val trips: List<TripEntryEntity>,
+        val comparisonMode: ComparisonWindowMode,
+        val fuelScope: IntelligenceFuelScope
     )
 
     private data class SecondaryBundle(
@@ -309,7 +377,9 @@ class DashboardViewModel(
         private val preferencesManager: PreferencesManager? = null,
         private val onMaintenanceUpdated: () -> Unit = {},
         private val financialRepository: FinancialRepository? = null,
-        private val alertDao: AlertDao? = null
+        private val alertDao: AlertDao? = null,
+        private val tripRepository: TripRepository? = null,
+        private val adxDao: AdxDao? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -320,7 +390,9 @@ class DashboardViewModel(
                 preferencesManager = preferencesManager,
                 onMaintenanceUpdated = onMaintenanceUpdated,
                 financialRepository = financialRepository,
-                alertDao = alertDao
+                alertDao = alertDao,
+                tripRepository = tripRepository,
+                adxDao = adxDao
             ) as T
         }
     }

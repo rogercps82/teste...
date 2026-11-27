@@ -20,10 +20,12 @@ data class RevenueUiState(
     val tollReimbursementTotal: Double = 0.0,
     val manualRevenueTotal: Double = 0.0,
     val pendingCount: Int = 0,
+    val requestedCount: Int = 0,
+    val requestedAmount: Double = 0.0,
     val receivedCount: Int = 0,
     val recoveryPercentage: Double = 0.0,
     val filterCategory: String = "ALL", // "ALL", "KM_REIMBURSEMENT", "TOLL_REIMBURSEMENT", "MANUAL_REVENUE"
-    val filterStatus: String = "ALL", // "ALL", "PENDENTE", "PARCIALMENTE_RECEBIDA", "RECEBIDA"
+    val filterStatus: String = "ALL", // "ALL", "PENDENTE", "SOLICITADO", "PARCIALMENTE_RECEBIDA", "RECEBIDA", "CANCELADA"
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null
@@ -49,18 +51,26 @@ class RevenueViewModel(
             matchCat && matchStatus
         }
 
-        val totalReceived = revenues.sumOf { it.receivedAmount }
-        val totalExpected = revenues.sumOf { it.totalAmount }
-        val receivable = (totalExpected - totalReceived).coerceAtLeast(0.0)
+        val activeRevenues = revenues.filter { it.status != "CANCELADA" }
+        val totalReceived = revenues.sumOf { it.receivedAmount.coerceAtLeast(0.0) }
+        val totalExpected = activeRevenues.sumOf { it.totalAmount.coerceAtLeast(0.0) }
+        val receivable = activeRevenues.sumOf { (it.totalAmount - it.receivedAmount).coerceAtLeast(0.0) }
 
-        val kmTotal = revenues.filter { it.category == "KM_REIMBURSEMENT" }.sumOf { it.totalAmount }
-        val tollTotal = revenues.filter { it.category == "TOLL_REIMBURSEMENT" }.sumOf { it.totalAmount }
-        val manualTotal = revenues.filter { it.category == "MANUAL_REVENUE" }.sumOf { it.totalAmount }
+        val kmTotal = activeRevenues.filter { it.category == "KM_REIMBURSEMENT" }.sumOf { it.totalAmount.coerceAtLeast(0.0) }
+        val tollTotal = activeRevenues.filter { it.category == "TOLL_REIMBURSEMENT" }.sumOf { it.totalAmount.coerceAtLeast(0.0) }
+        val manualTotal = activeRevenues.filter { it.category == "MANUAL_REVENUE" }.sumOf { it.totalAmount.coerceAtLeast(0.0) }
 
-        val pendingCount = revenues.count { it.status == "PENDENTE" || it.status == "PARCIALMENTE_RECEBIDA" }
+        val pendingCount = activeRevenues.count { it.status == "PENDENTE" || it.status == "PARCIALMENTE_RECEBIDA" }
+        val requestedRevenues = activeRevenues.filter { it.status == "SOLICITADO" }
+        val requestedCount = requestedRevenues.size
+        val requestedAmount = requestedRevenues.sumOf {
+            (it.requestedAmount ?: (it.totalAmount - it.receivedAmount)).coerceAtLeast(0.0)
+        }
         val receivedCount = revenues.count { it.status == "RECEBIDA" }
 
-        val recoveryPct = if (totalExpected > 0.0) (totalReceived / totalExpected) * 100.0 else 0.0
+        val recoveryPct = if (totalExpected > 0.0) {
+            ((totalReceived / totalExpected) * 100.0).coerceIn(0.0, 100.0)
+        } else 0.0
 
         RevenueUiState(
             revenues = filtered,
@@ -70,6 +80,8 @@ class RevenueViewModel(
             tollReimbursementTotal = tollTotal,
             manualRevenueTotal = manualTotal,
             pendingCount = pendingCount,
+            requestedCount = requestedCount,
+            requestedAmount = requestedAmount,
             receivedCount = receivedCount,
             recoveryPercentage = recoveryPct,
             filterCategory = catFilter,

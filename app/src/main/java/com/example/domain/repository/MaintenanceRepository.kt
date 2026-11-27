@@ -20,6 +20,15 @@ interface MaintenanceRepository {
         notes: String,
         isCorrective: Boolean = false
     ): Long
+    suspend fun confirmBulkMaintenanceCompletion(
+        planIds: List<Long>,
+        completedDate: Long,
+        completedKm: Double,
+        totalPaidValue: Double?,
+        workshop: String,
+        notes: String,
+        isCorrective: Boolean = false
+    ): Int
     suspend fun addAdditionalMaintenanceEntry(
         title: String,
         completedDate: Long,

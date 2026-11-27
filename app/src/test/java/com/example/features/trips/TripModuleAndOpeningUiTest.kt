@@ -4,6 +4,9 @@ import android.app.Application
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -89,10 +92,7 @@ class TripModuleAndOpeningUiTest {
 
     @Test
     fun smartOpeningScreen_displaysActiveTelemetryCardWithoutFabricatedElevation_andFinishesWithEndTimestamp() {
-        val startTs = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 8)
-            set(Calendar.MINUTE, 0)
-        }.timeInMillis
+        val startTs = System.currentTimeMillis() - 3_600_000L
 
         runBlocking {
             tripRepository.startTrip("Garagem Base", "Cliente Alpha", 14_960.0, "TRABALHO", 1.15, "", startTs)
@@ -110,7 +110,7 @@ class TripModuleAndOpeningUiTest {
         )[SmartOpeningViewModel::class.java]
 
         composeRule.setContent {
-            AutovexTheme {
+            AutovexTheme(motionEnabledOverride = false) {
                 val uiState = openingVm.uiState.collectAsStateWithLifecycle().value
                 SmartOpeningScreen(
                     uiState = uiState,
@@ -129,13 +129,16 @@ class TripModuleAndOpeningUiTest {
         composeRule.onNodeWithTag("metric_telemetry_distance").assertTextContains("40,0 km")
         composeRule.onNodeWithTag("metric_telemetry_elevation").assertTextContains("—")
 
-        // Click finish -> dialog opens -> confirm -> endTimestamp persisted -> card hides
+        // Click finish -> open FinishTripDialog -> fill endOdometer -> confirm -> verifies endTimestamp recorded
         composeRule.onNodeWithTag("btn_finish_active_trip_telemetry").performClick()
         composeRule.waitUntil(5000) {
             composeRule.onAllNodesWithTag("input_finish_end_odometer").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("input_finish_end_odometer").performTextReplacement("15045")
+        composeRule.onNode(
+            hasSetTextAction() and hasAnyAncestor(hasTestTag("input_finish_end_odometer"))
+        ).performTextReplacement("15045")
         composeRule.onNodeWithTag("btn_confirm_finish_trip").performClick()
+        composeRule.waitForIdle()
 
         composeRule.waitUntil(5000) {
             runBlocking { tripRepository.getActiveTripSync() == null }
@@ -184,9 +187,10 @@ class TripModuleAndOpeningUiTest {
             activeTrip = sampleTrip,
             closedDays = setOf(today),
             editingTripId = null,
-            pendingFinalizationTripId = null
+            pendingFinalizationTripId = null,
+            nowMillis = 1_700_000_000_000L + 86400_000L * 2 // Force different calendar day than sampleTrip startTimestamp
         )
-        assertEquals(TripOperationalStatus.IN_PROGRESS, inProgress.status)
+        assertEquals(TripOperationalStatus.PENDING_FINALIZATION, inProgress.status)
 
         val dayClosed = TripOperationalCoordinator.resolveSnapshot(
             trips = listOf(sampleTrip.copy(endTimestamp = 1_700_001_000_000L, endOdometer = 1050.0)),

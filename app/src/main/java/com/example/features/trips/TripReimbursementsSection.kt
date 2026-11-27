@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -36,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -47,10 +49,18 @@ import androidx.compose.ui.unit.sp
 import com.example.core.util.Formatters
 import com.example.database.entity.RevenueEntryEntity
 import com.example.domain.model.AmbiguousTollAlert
+import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexGlassIconButton
+import com.example.ui.components.AutovexGlassTextField
 import com.example.ui.components.AutovexIndustrialButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
+import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import com.example.ui.components.blendDarkCrystalTint
 import java.util.Locale
 
 @Composable
@@ -62,6 +72,7 @@ fun TripReimbursementsSection(
     onSyncTollsRetroactively: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     var paymentDialogTarget by remember { mutableStateOf<RevenueEntryEntity?>(null) }
     var ambiguousDialogTarget by remember { mutableStateOf<AmbiguousTollAlert?>(null) }
 
@@ -96,23 +107,23 @@ fun TripReimbursementsSection(
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
-                            color = Color(0xFFFF9900)
+                            color = TextPrimary
                         )
                     )
-                    TextButton(onClick = onSyncTollsRetroactively) {
-                        Icon(Icons.Filled.Sync, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = "SINCRONIZAR PEDÁGIOS",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = Color(0xFF00E5FF), fontWeight = FontWeight.Bold)
-                        )
-                    }
+                    AutovexGlassActionButton(
+                        text = "SINCRONIZAR",
+                        icon = Icons.Filled.Sync,
+                        onClick = onSyncTollsRetroactively,
+                        accentColor = fuelTheme.primary,
+                        minHeight = 36.dp,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    )
                 }
 
                 if (summary != null) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ReimbKpiBox("Previsto KM", Formatters.formatCurrency(summary.expectedKmAmount), Color(0xFFF1F5FA), Modifier.weight(1f))
-                        ReimbKpiBox("Previsto Pedágios", Formatters.formatCurrency(summary.expectedTollsAmount), Color(0xFF00E5FF), Modifier.weight(1f))
+                        ReimbKpiBox("Previsto KM", Formatters.formatCurrency(summary.expectedKmAmount), fuelTheme.primary, Modifier.weight(1f))
+                        ReimbKpiBox("Previsto Pedágios", Formatters.formatCurrency(summary.expectedTollsAmount), fuelTheme.highlight, Modifier.weight(1f))
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ReimbKpiBox("Total Recebido", Formatters.formatCurrency(summary.totalReceivedAmount), Color(0xFF4CAF50), Modifier.weight(1f))
@@ -124,17 +135,17 @@ fun TripReimbursementsSection(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(
                                 text = "Recuperação: ${Formatters.formatNumber(summary.recoveryPercent, 1)}% (${Formatters.formatCurrency(summary.totalExpectedAmount)})",
-                                style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFFDCE6F2), fontSize = 10.sp)
+                                style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontSize = 10.sp)
                             )
                             Text(
-                                text = "Pend: ${summary.pendingCount} • Parc: ${summary.partialCount} • Rec: ${summary.receivedCount}",
-                                style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF8FA2B8), fontSize = 9.5.sp)
+                                text = "Pend: ${summary.pendingCount} • Solic: ${summary.requestedCount} • Parc: ${summary.partialCount} • Rec: ${summary.receivedCount}",
+                                style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.5.sp)
                             )
                         }
                         LinearProgressIndicator(
                             progress = { progress },
                             color = Color(0xFF4CAF50),
-                            trackColor = Color(0xFF1F2A38),
+                            trackColor = blendDarkCrystalTint(fuelTheme.primary, 0.22f, alpha = 0.72f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
@@ -152,17 +163,17 @@ fun TripReimbursementsSection(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Filled.Warning, contentDescription = null, tint = Color(0xFFFFB300), modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.Warning, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(16.dp))
                         Text(
                             text = "PEDÁGIOS COM MÚLTIPLOS DESLOCAMENTOS (${uiState.ambiguousTolls.size})",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = Color(0xFFFFB300))
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = TextPrimary)
                         )
                     }
                     uiState.ambiguousTolls.forEach { alert ->
                         AutovexInsetField(
                             cutCornerSize = 0.dp,
                             cornerRadius = 8.dp,
-                            accentColor = Color(0xFFFFB300),
+                            accentColor = fuelTheme.primary,
                             hasAccentSeam = true,
                             contentPadding = PaddingValues(10.dp),
                             modifier = Modifier
@@ -177,17 +188,17 @@ fun TripReimbursementsSection(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "${alert.toll.dateText} ${alert.toll.timeText} • ${alert.toll.concessionaire}",
-                                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFF1F5FA), fontWeight = FontWeight.Bold)
+                                        style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold)
                                     )
                                     Text(
                                         text = "${alert.candidateTrips.size} viagens compatíveis — toque para escolher vínculo",
-                                        style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFFFFB300), fontSize = 10.sp)
+                                        style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp)
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = Formatters.formatCurrency(alert.toll.amount),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = Color(0xFF00E5FF)),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = TextPrimary),
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -209,22 +220,22 @@ fun TripReimbursementsSection(
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF00E5FF)
+                        color = TextPrimary
                     )
                 )
 
                 if (tripRevs.isEmpty()) {
                     Text(
                         text = "Conclua um deslocamento profissional para gerar lançamentos de reembolso de KM e pedágios.",
-                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF8FA2B8))
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
                     )
                 } else {
                     tripRevs.forEach { rev ->
-                        val pending = (rev.totalAmount - rev.receivedAmount).coerceAtLeast(0.0)
+                        val pending = if (rev.status == "CANCELADA") 0.0 else (rev.totalAmount - rev.receivedAmount).coerceAtLeast(0.0)
                         val categoryLabel = if (rev.category == "KM_REIMBURSEMENT") "Reembolso KM" else "Pedágio"
                         val statusColor = when (rev.status) {
                             "RECEBIDA" -> Color(0xFF4CAF50)
-                            "PARCIALMENTE_RECEBIDA" -> Color(0xFF00E5FF)
+                            "PARCIALMENTE_RECEBIDA" -> fuelTheme.primary
                             else -> Color(0xFFFFB300)
                         }
                         AutovexInsetField(
@@ -239,21 +250,21 @@ fun TripReimbursementsSection(
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(
                                         text = "$categoryLabel • ${Formatters.formatShortDate(rev.referenceDate)}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, color = statusColor, fontWeight = FontWeight.Bold, fontSize = 10.sp),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, color = TextSecondary, fontWeight = FontWeight.Bold, fontSize = 10.sp),
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = rev.status.replace("_", " "),
-                                        style = MaterialTheme.typography.labelSmall.copy(color = statusColor, fontWeight = FontWeight.Bold, fontSize = 9.5.sp),
+                                        style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 9.5.sp),
                                         maxLines = 1,
                                         softWrap = false
                                     )
                                 }
                                 Text(
                                     text = rev.description,
-                                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFF1F5FA), fontWeight = FontWeight.Bold),
+                                    style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold),
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -265,13 +276,13 @@ fun TripReimbursementsSection(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = "Previsto: ${Formatters.formatCurrency(rev.totalAmount)} • Recebido: ${Formatters.formatCurrency(rev.receivedAmount)}",
-                                            style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF9EB0C4), fontSize = 10.sp)
+                                            style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp)
                                         )
                                         Text(
                                             text = "Pendente: ${Formatters.formatCurrency(pending)}",
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontFamily = FontFamily.Monospace,
-                                                color = if (pending <= 0.01) Color(0xFF4CAF50) else Color(0xFFFFB300),
+                                                color = TextPrimary,
                                                 fontWeight = FontWeight.Bold
                                             ),
                                             maxLines = 1,
@@ -308,13 +319,13 @@ fun TripReimbursementsSection(
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF4CAF50)
+                        color = TextPrimary
                     )
                 )
                 if (tripPayments.isEmpty()) {
                     Text(
                         text = "Nenhum recebimento parcial ou integral registrado até o momento.",
-                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF8FA2B8))
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
                     )
                 } else {
                     val revMap = tripRevs.associateBy { it.id }
@@ -334,22 +345,25 @@ fun TripReimbursementsSection(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = rev?.description ?: "Reembolso #${pay.revenueId}",
-                                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFF1F5FA), fontWeight = FontWeight.Bold),
+                                        style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = "${Formatters.formatDate(pay.paymentDate)} • ${Formatters.formatCurrency(pay.amount)}" +
                                             if (pay.notes.isNotBlank()) " • ${pay.notes}" else "",
-                                        style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF4CAF50), fontSize = 10.sp)
+                                        style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp)
                                     )
                                 }
-                                IconButton(
+                                AutovexGlassIconButton(
+                                    icon = Icons.Filled.Delete,
+                                    contentDescription = "Estornar recebimento",
                                     onClick = { onDeletePayment(pay.id) },
-                                    modifier = Modifier.testTag("btn_delete_payment_${pay.id}")
-                                ) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Estornar recebimento", tint = Color(0xFF9EAEC2), modifier = Modifier.size(18.dp))
-                                }
+                                    tint = TextPrimary,
+                                    accentColor = Color(0xFFFF5252),
+                                    size = 38.dp,
+                                    testTag = "btn_delete_payment_${pay.id}"
+                                )
                             }
                         }
                     }
@@ -366,23 +380,23 @@ fun TripReimbursementsSection(
 
         AlertDialog(
             onDismissRequest = { paymentDialogTarget = null },
-            containerColor = Color(0xFF141922),
+            containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
             title = {
                 Text(
                     text = "REGISTRAR RECEBIMENTO",
-                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = Color(0xFFFF9900))
+                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = TextPrimary)
                 )
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (errorMsg != null) {
-                        Text(errorMsg!!, color = Color(0xFFFF5252), fontSize = 11.5.sp)
+                        Text(errorMsg!!, color = TextPrimary, fontSize = 11.5.sp)
                     }
                     Text(
                         text = "${rev.description}\nSaldo pendente: ${Formatters.formatCurrency(pending)}",
-                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF9EB0C4))
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
                     )
-                    OutlinedTextField(
+                    AutovexGlassTextField(
                         value = amountText,
                         onValueChange = {
                             amountText = it
@@ -391,45 +405,48 @@ fun TripReimbursementsSection(
                         label = { Text("Valor recebido (R$) *") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
-                        colors = tripFieldColors(),
+                        accentColor = fuelTheme.primary,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("input_payment_amount")
                     )
-                    OutlinedTextField(
+                    AutovexGlassTextField(
                         value = notesText,
                         onValueChange = { notesText = it },
                         label = { Text("Observação (opcional)") },
                         singleLine = true,
-                        colors = tripFieldColors(),
+                        accentColor = fuelTheme.primary,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
-                TextButton(
+                AutovexGlassActionButton(
+                    text = "CONFIRMAR",
                     onClick = {
                         val amt = amountText.replace(",", ".").toDoubleOrNull()
                         if (amt == null || !amt.isFinite() || amt <= 0.0) {
                             errorMsg = "Informe um valor maior que zero."
-                            return@TextButton
+                            return@AutovexGlassActionButton
                         }
                         if (amt > pending + 0.01) {
                             errorMsg = "Valor não pode exceder o saldo pendente (${Formatters.formatCurrency(pending)})."
-                            return@TextButton
+                            return@AutovexGlassActionButton
                         }
                         onRecordPayment(rev.id, amt, notesText)
                         paymentDialogTarget = null
                     },
-                    modifier = Modifier.testTag("btn_confirm_record_payment")
-                ) {
-                    Text("CONFIRMAR", color = Color(0xFFFF8800), fontWeight = FontWeight.Bold)
-                }
+                    accentColor = fuelTheme.primary,
+                    isPrimary = true,
+                    testTag = "btn_confirm_record_payment"
+                )
             },
             dismissButton = {
-                TextButton(onClick = { paymentDialogTarget = null }) {
-                    Text("CANCELAR", color = Color(0xFF9EADBD))
-                }
+                AutovexGlassActionButton(
+                    text = "CANCELAR",
+                    onClick = { paymentDialogTarget = null },
+                    accentColor = Color(0xFF9EADBD)
+                )
             }
         )
     }
@@ -437,36 +454,40 @@ fun TripReimbursementsSection(
     ambiguousDialogTarget?.let { alert ->
         AlertDialog(
             onDismissRequest = { ambiguousDialogTarget = null },
-            containerColor = Color(0xFF141922),
+            containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
             title = {
                 Text(
                     text = "VINCULAR PEDÁGIO AMBÍGUO",
-                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = Color(0xFFFFB300))
+                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = TextPrimary)
                 )
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "${alert.toll.dateText} ${alert.toll.timeText} • ${alert.toll.concessionaire} (${Formatters.formatCurrency(alert.toll.amount)})\nEscolha o deslocamento correspondente:",
-                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF9EB0C4))
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
                     )
                     alert.candidateTrips.forEach { trip ->
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF10151E),
-                            border = BorderStroke(1.dp, Color(0xFF00E5FF).copy(alpha = 0.5f)),
+                        AutovexInsetField(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable {
                                     onAssignAmbiguousToll(alert.toll.id, trip.id)
                                     ambiguousDialogTarget = null
-                                }
+                                },
+                            cutCornerSize = 0.dp,
+                            cornerRadius = 8.dp,
+                            accentColor = fuelTheme.primary,
+                            hasAccentSeam = true,
+                            contentPadding = PaddingValues(10.dp)
                         ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
-                                Text("${trip.origin} ➔ ${trip.destination}", style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFF1F5FA), fontWeight = FontWeight.Bold))
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text("${trip.origin} ➔ ${trip.destination}", style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
                                 Text(
                                     text = "${Formatters.formatDate(trip.startTimestamp)} – ${trip.endTimestamp?.let { Formatters.formatDate(it) } ?: "—"}",
-                                    style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF00E5FF), fontSize = 10.sp)
+                                    style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp)
                                 )
                             }
                         }
@@ -474,9 +495,11 @@ fun TripReimbursementsSection(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { ambiguousDialogTarget = null }) {
-                    Text("FECHAR", color = Color(0xFF9EADBD))
-                }
+                AutovexGlassActionButton(
+                    text = "FECHAR",
+                    onClick = { ambiguousDialogTarget = null },
+                    accentColor = Color(0xFF9EADBD)
+                )
             }
         )
     }
@@ -500,14 +523,14 @@ private fun ReimbKpiBox(
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF8FA2B8), fontSize = 9.5.sp),
+                style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.5.sp),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = accent, fontSize = 13.5.sp),
+                style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = TextPrimary, fontSize = 13.5.sp),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis

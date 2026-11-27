@@ -161,12 +161,51 @@ fun Modifier.autovexPressScale(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) pressedScale else 1f,
-        animationSpec = spring(stiffness = 700f, dampingRatio = 0.72f),
+        animationSpec = spring(stiffness = 760f, dampingRatio = 0.72f),
         label = "autovex_press_scale"
     )
     return this.graphicsLayer {
         scaleX = scale
         scaleY = scale
+    }
+}
+
+/**
+ * Entrada fluida Liquid Glass 3D (translação sutil + escala 0.982 -> 1.0 + alpha)
+ * executada uma única vez na montagem do elemento, respeitando LocalMotionEnabled.
+ */
+@Composable
+fun Modifier.autovexHybridEntrance(
+    delayMillis: Int = 0
+): Modifier = autovexLiquidGlassEntrance(delayMillis = delayMillis)
+
+@Composable
+fun Modifier.autovexLiquidGlassEntrance(
+    delayMillis: Int = 0
+): Modifier {
+    val motionEnabled = LocalMotionEnabled.current
+    if (!motionEnabled) return this
+
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (delayMillis > 0) {
+            kotlinx.coroutines.delay(delayMillis.toLong())
+        }
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(
+                durationMillis = AutovexMotionTokens.CARD_ENTRANCE_MS,
+                easing = AutovexDecelEasing
+            )
+        )
+    }
+    val p = progress.value.coerceIn(0f, 1f)
+    return this.graphicsLayer {
+        alpha = 0.28f + 0.72f * p
+        val s = 0.982f + 0.018f * p
+        scaleX = s
+        scaleY = s
+        translationY = (1f - p) * 12f
     }
 }
 

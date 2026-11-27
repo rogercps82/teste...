@@ -39,7 +39,8 @@ data class AlertsCenterUiState(
 
 class AlertsViewModel(
     private val database: AutovexDatabase,
-    private val preferencesManager: PreferencesManager
+    private val preferencesManager: PreferencesManager,
+    private val autoSyncOnInit: Boolean = true
 ) : ViewModel() {
 
     private val _currentTab = MutableStateFlow(AlertStatusTab.ACTIVE)
@@ -82,7 +83,10 @@ class AlertsViewModel(
             baseList.filter { it.category.equals(selectedCategory.id, ignoreCase = true) }
         }
 
-        val detailUiModel = selectedDetailEntity?.let { AlertMetadataCodec.toUiModel(it) }
+        val detailUiModel = selectedDetailEntity?.let { selected ->
+            val latest = alerts.firstOrNull { it.id == selected.id } ?: selected
+            AlertMetadataCodec.toUiModel(latest)
+        }
 
         AlertsCenterUiState(
             isLoading = false,
@@ -106,31 +110,33 @@ class AlertsViewModel(
     )
 
     init {
-        viewModelScope.launch {
-            combine(
-                database.vehicleDao().getVehicleFlow(),
-                database.fuelDao().getAllEntries(),
-                database.maintenancePlanDao().getAll(),
-                database.financialDao().getAll(),
-                database.maintenanceDao().getAll()
-            ) { vehicle, fuels, plans, financials, maints ->
-                listOf(
-                    vehicle?.currentOdometer,
-                    vehicle?.tankCapacityLiters,
-                    fuels.size,
-                    fuels.hashCode(),
-                    plans.size,
-                    plans.hashCode(),
-                    financials.size,
-                    financials.hashCode(),
-                    maints.size,
-                    maints.hashCode()
-                )
-            }
-                .distinctUntilChanged()
-                .collectLatest {
-                    MaintenanceNotificationHelper.syncAlertRecords(database)
+        if (autoSyncOnInit) {
+            viewModelScope.launch {
+                combine(
+                    database.vehicleDao().getVehicleFlow(),
+                    database.fuelDao().getAllEntries(),
+                    database.maintenancePlanDao().getAll(),
+                    database.financialDao().getAll(),
+                    database.maintenanceDao().getAll()
+                ) { vehicle, fuels, plans, financials, maints ->
+                    listOf(
+                        vehicle?.currentOdometer,
+                        vehicle?.tankCapacityLiters,
+                        fuels.size,
+                        fuels.hashCode(),
+                        plans.size,
+                        plans.hashCode(),
+                        financials.size,
+                        financials.hashCode(),
+                        maints.size,
+                        maints.hashCode()
+                    )
                 }
+                    .distinctUntilChanged()
+                    .collectLatest {
+                        MaintenanceNotificationHelper.syncAlertRecords(database)
+                    }
+            }
         }
     }
 

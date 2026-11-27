@@ -21,6 +21,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingFlat
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocalGasStation
@@ -35,11 +38,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -65,16 +67,17 @@ import com.example.domain.model.MonthlyCostEvolutionPoint
 import com.example.features.charts.FilterChipButton
 import com.example.features.charts.LineChartPanel
 import com.example.features.charts.SummaryBadgeCard
-import com.example.ui.animations.rememberChartRevealProgress
 import com.example.ui.charts.AutovexCinematicHorizontalBar
-import com.example.ui.charts.draw3DFloorStage
-import com.example.ui.charts.draw3DStackedColumn
+import com.example.ui.charts.AutovexCinematicStackedAndLineChart
+import com.example.ui.charts.CinematicStackedColumn
+import com.example.ui.charts.CrystalGaugeStyle
+import com.example.ui.charts.CrystalRadialGauge
+import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
-import com.example.ui.theme.AutovexMotionTokens
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.LocalMotionEnabled
-import com.example.ui.theme.NeonCyan
+import com.example.ui.components.opticalLiquidGlassInset
+import com.example.ui.components.opticalLiquidGlassSurface
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
@@ -104,7 +107,7 @@ internal fun ReportSectionHeader(
             Icon(
                 imageVector = icon,
                 contentDescription = title,
-                tint = accent,
+                tint = TextPrimary,
                 modifier = Modifier.size(19.dp)
             )
             Column {
@@ -123,7 +126,7 @@ internal fun ReportSectionHeader(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        color = accent,
+                        color = TextSecondary,
                         fontSize = 9.5.sp
                     ),
                     maxLines = 1,
@@ -133,28 +136,19 @@ internal fun ReportSectionHeader(
             }
         }
         if (actionLabel != null && onActionClick != null) {
-            TextButton(
+            AutovexGlassActionButton(
+                text = actionLabel,
                 onClick = onActionClick,
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-            ) {
-                Text(
-                    text = actionLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        color = accent,
-                        fontSize = 10.sp
-                    ),
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
+                accentColor = accent,
+                minHeight = 40.dp
+            )
         }
     }
 }
 
 @Composable
 internal fun ReportInsightsPanel(insights: List<GeneralReportInsight>) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         cutCornerSize = 10.dp,
         hasOrangeBottomGlow = false,
@@ -165,13 +159,13 @@ internal fun ReportInsightsPanel(insights: List<GeneralReportInsight>) {
                 title = "SÍNTESE EXECUTIVA OFFLINE",
                 subtitle = "Leitura objetiva baseada exclusivamente nos registros reais",
                 icon = Icons.Filled.Info,
-                accent = NeonCyan
+                accent = fuelTheme.primary
             )
             insights.forEach { insight ->
                 val accent = when (insight.severity) {
                     GeneralReportInsightSeverity.POSITIVE -> StatusGreen
                     GeneralReportInsightSeverity.ATTENTION -> StatusAmber
-                    GeneralReportInsightSeverity.INFO -> NeonCyan
+                    GeneralReportInsightSeverity.INFO -> fuelTheme.primary
                 }
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
@@ -185,14 +179,14 @@ internal fun ReportInsightsPanel(insights: List<GeneralReportInsight>) {
                             text = insight.title,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
-                                color = accent
+                                color = TextPrimary
                             )
                         )
                         Text(
                             text = insight.description,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 11.sp,
-                                color = Color(0xFFD6E2EE)
+                                color = TextSecondary
                             )
                         )
                     }
@@ -207,6 +201,7 @@ internal fun ReportFuelConsumptionSectionCard(
     section: GeneralReportFuelSection,
     onOpenFuelModule: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         cutCornerSize = 10.dp,
         hasOrangeBottomGlow = true,
@@ -217,7 +212,7 @@ internal fun ReportFuelConsumptionSectionCard(
                 title = "2. COMBUSTÍVEL & CONSUMO",
                 subtitle = "Separação estrita por tipo de combustível (mínimo 3 ciclos puros)",
                 icon = Icons.Filled.LocalGasStation,
-                accent = IndustrialOrange,
+                accent = fuelTheme.primary,
                 actionLabel = "ABRIR ➔",
                 onActionClick = onOpenFuelModule
             )
@@ -226,19 +221,19 @@ internal fun ReportFuelConsumptionSectionCard(
                 SummaryBadgeCard(
                     label = "ABASTECIMENTOS",
                     value = "${section.totalRefuelsCount}",
-                    accent = NeonCyan,
+                    accent = fuelTheme.highlight,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryBadgeCard(
                     label = "LITROS",
                     value = Formatters.formatLiters(section.totalLiters),
-                    accent = IndustrialOrange,
+                    accent = fuelTheme.primary,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryBadgeCard(
                     label = "TOTAL PAGO",
                     value = Formatters.formatCurrency(section.totalFuelPaid),
-                    accent = StatusAmber,
+                    accent = fuelTheme.secondary,
                     modifier = Modifier.weight(1.2f)
                 )
             }
@@ -263,17 +258,16 @@ internal fun ReportFuelConsumptionSectionCard(
 
 @Composable
 private fun FuelSummaryBlock(summary: GeneralReportFuelSummary) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val sentimentColor = when (summary.trendSentiment) {
         GeneralReportInsightSeverity.POSITIVE -> StatusGreen
         GeneralReportInsightSeverity.ATTENTION -> StatusAmber
-        GeneralReportInsightSeverity.INFO -> NeonCyan
+        GeneralReportInsightSeverity.INFO -> fuelTheme.primary
     }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF101620))
-            .border(1.dp, sentimentColor.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+            .opticalLiquidGlassSurface(cornerRadius = 14.dp, accentColor = sentimentColor)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -296,16 +290,16 @@ private fun FuelSummaryBlock(summary: GeneralReportFuelSummary) {
             )
             Spacer(modifier = Modifier.width(6.dp))
             Surface(
-                color = sentimentColor.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(4.dp),
-                border = BorderStroke(1.dp, sentimentColor.copy(alpha = 0.55f))
+                color = sentimentColor.copy(alpha = 0.22f),
+                shape = RoundedCornerShape(6.dp),
+                border = BorderStroke(1.dp, sentimentColor.copy(alpha = 0.65f))
             ) {
                 Text(
                     text = summary.trendLabel,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = sentimentColor
+                        color = TextPrimary
                     ),
                     maxLines = 1,
                     softWrap = false,
@@ -318,13 +312,13 @@ private fun FuelSummaryBlock(summary: GeneralReportFuelSummary) {
             SummaryBadgeCard(
                 label = "MÉDIA DO PERÍODO",
                 value = summary.periodAvgKmPerLiter?.let { "${Formatters.formatNumber(it, 2)} km/L" } ?: "Indisponível",
-                accent = if (summary.isSampleReliable) NeonCyan else StatusAmber,
+                accent = if (summary.isSampleReliable) fuelTheme.primary else StatusAmber,
                 modifier = Modifier.weight(1f)
             )
             SummaryBadgeCard(
                 label = "CUSTO COMB./KM",
                 value = summary.avgCycleCostPerKm?.let { "R$ ${Formatters.formatNumber(it, 2)}/km" } ?: "Indisponível",
-                accent = IndustrialOrange,
+                accent = fuelTheme.highlight,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -360,7 +354,7 @@ private fun FuelSummaryBlock(summary: GeneralReportFuelSummary) {
                     text = summary.reliabilityNote,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = 10.sp,
-                        color = if (summary.isSampleReliable) StatusGreen else StatusAmber
+                        color = TextSecondary
                     )
                 )
             }
@@ -371,7 +365,7 @@ private fun FuelSummaryBlock(summary: GeneralReportFuelSummary) {
                 title = "CURVA DE RENDIMENTO • ${summary.fuelName.uppercase()}",
                 subtitle = "Ciclos homogêneos no recorte",
                 icon = Icons.Filled.Speed,
-                accentColor = NeonCyan,
+                accentColor = fuelTheme.primary,
                 points = summary.cyclePoints,
                 valueFormatter = { "${Formatters.formatNumber(it, 2)} km/L" },
                 legendText = "km/L por ciclo",
@@ -387,6 +381,7 @@ internal fun ReportFinancialSectionCard(
     section: GeneralReportFinancialSection,
     onOpenFinancialModule: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         cutCornerSize = 10.dp,
         hasOrangeBottomGlow = false,
@@ -397,7 +392,7 @@ internal fun ReportFinancialSectionCard(
                 title = "3. FINANCEIRO & CUSTO REAL",
                 subtitle = "Apenas valores pagos • Zero dupla contagem de manutenção ou pedágio",
                 icon = Icons.Filled.MonetizationOn,
-                accent = StatusAmber,
+                accent = fuelTheme.primary,
                 actionLabel = "ABRIR ➔",
                 onActionClick = onOpenFinancialModule
             )
@@ -406,13 +401,13 @@ internal fun ReportFinancialSectionCard(
                 SummaryBadgeCard(
                     label = "TOTAL PAGO PERÍODO",
                     value = Formatters.formatCurrency(section.periodTotalPaid),
-                    accent = IndustrialOrange,
+                    accent = fuelTheme.primary,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryBadgeCard(
                     label = "CUSTO REAL / KM",
                     value = section.periodCostPerKm?.let { "R$ ${Formatters.formatNumber(it, 2)}/km" } ?: "Indisponível",
-                    accent = NeonCyan,
+                    accent = fuelTheme.highlight,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -421,7 +416,7 @@ internal fun ReportFinancialSectionCard(
                 SummaryBadgeCard(
                     label = "ACUMULADO HIST.",
                     value = Formatters.formatCurrency(section.accumulatedTotalPaid),
-                    accent = StatusAmber,
+                    accent = fuelTheme.secondary,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryBadgeCard(
@@ -435,7 +430,7 @@ internal fun ReportFinancialSectionCard(
             if (section.periodInsufficientReason != null && section.periodCostPerKm == null) {
                 Text(
                     text = section.periodInsufficientReason,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = StatusAmber)
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary)
                 )
             }
 
@@ -445,9 +440,9 @@ internal fun ReportFinancialSectionCard(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     section.categorySlices.forEach { slice ->
                         val barColor = when (slice.group) {
-                            CostCategoryGroup.FUEL -> IndustrialOrange
-                            CostCategoryGroup.MAINTENANCE -> NeonCyan
-                            CostCategoryGroup.OTHER -> StatusAmber
+                            CostCategoryGroup.FUEL -> fuelTheme.primary
+                            CostCategoryGroup.MAINTENANCE -> Color(0xFFDCE8F8)
+                            CostCategoryGroup.OTHER -> Color(0xFFB388FF)
                         }
                         CategoryShareRow(
                             label = "${slice.label} (${slice.entriesCount})",
@@ -475,7 +470,7 @@ internal fun ReportFinancialSectionCard(
                         if (section.periodPendingCount > 0) {
                             Text(
                                 text = "Pendentes fora do total pago: ${section.periodPendingCount} item(ns) • ${Formatters.formatCurrency(section.periodPendingTotal)}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = StatusAmber)
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextPrimary)
                             )
                         }
                         if (section.unassociatedPaidCount > 0) {
@@ -523,7 +518,7 @@ private fun CategoryShareRow(
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
-                    color = color,
+                    color = TextPrimary,
                     fontSize = 10.5.sp
                 ),
                 maxLines = 1,
@@ -543,18 +538,26 @@ private fun CategoryShareRow(
 
 @Composable
 private fun MonthlyStackedCostChart(points: List<MonthlyCostEvolutionPoint>) {
-    val maxTotal = points.maxOf { it.totalPaid }.coerceAtLeast(1.0)
-    val motionEnabled = LocalMotionEnabled.current
-    val reveal = rememberChartRevealProgress(
-        revealKey = points.map { "${it.label}:${it.totalPaid}" },
-        durationMs = AutovexMotionTokens.BAR_CHART_DURATION_MS
-    )
+    val fuelTheme = LocalFuelVisualTheme.current
+    val fuelColor = fuelTheme.primary
+    val maintColor = Color(0xFFDCE8F8)
+    val otherColor = Color(0xFFB388FF)
+    val stackedColumns = remember(points, fuelColor) {
+        points.map { pt ->
+            CinematicStackedColumn(
+                label = pt.label,
+                segments = listOf(
+                    pt.fuelPaid to fuelColor,
+                    pt.totalMaintenancePaid to maintColor,
+                    pt.otherManualPaid to otherColor
+                )
+            )
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF101620))
-            .border(1.dp, Color(0xFF283444), RoundedCornerShape(8.dp))
+            .opticalLiquidGlassInset(cornerRadius = 12.dp)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -568,67 +571,18 @@ private fun MonthlyStackedCostChart(points: List<MonthlyCostEvolutionPoint>) {
             )
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LegendDot("Comb.", IndustrialOrange)
-            LegendDot("Manut.", NeonCyan)
-            LegendDot("Outras", StatusAmber)
+            LegendDot("Comb.", fuelColor)
+            LegendDot("Manut.", maintColor)
+            LegendDot("Outras", otherColor)
         }
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(132.dp)
-                .testTag("report_monthly_stacked_canvas")
-        ) {
-            val w = size.width
-            val h = size.height
-            val depthX = 6f
-            val depthY = 5f
-            val leftPad = 10f
-            val rightPad = 10f + depthX
-            val topPad = 8f + depthY
-            val bottomPad = 10f
-            val usableW = (w - leftPad - rightPad).coerceAtLeast(1f)
-            val usableH = (h - topPad - bottomPad).coerceAtLeast(1f)
-            val bottom = h - bottomPad
-
-            draw3DFloorStage(
-                left = leftPad,
-                top = topPad - depthY * 0.4f,
-                right = w - rightPad + depthX,
-                bottom = bottom,
-                floorDepth = 7.5f
-            )
-
-            val slotW = usableW / points.size.toFloat()
-            val barW = (slotW * 0.50f).coerceIn(8f, 24.dp.toPx())
-            val effectiveReveal = if (motionEnabled) reveal else 1f
-            val count = points.size.coerceAtLeast(1)
-
-            points.forEachIndexed { idx, pt ->
-                val centerX = leftPad + idx * slotW + slotW / 2f
-                val left = centerX - barW / 2f - depthX * 0.25f
-                val delayStart = if (count <= 1) 0f else (idx.toFloat() / (count - 1)) * 0.35f
-                val barScale = if (!motionEnabled || effectiveReveal >= 0.999f) 1f else {
-                    ((effectiveReveal - delayStart) / (1f - delayStart).coerceAtLeast(0.35f)).coerceIn(0f, 1f)
-                }
-                val segments = listOf(
-                    pt.fuelPaid to IndustrialOrange,
-                    pt.totalMaintenancePaid to NeonCyan,
-                    pt.otherManualPaid to StatusAmber
-                )
-                draw3DStackedColumn(
-                    left = left,
-                    barW = barW,
-                    baseBottom = bottom,
-                    minTop = topPad,
-                    usableH = usableH,
-                    segments = segments,
-                    maxBar = maxTotal,
-                    barScale = barScale,
-                    depthX = depthX,
-                    depthY = depthY
-                )
-            }
-        }
+        AutovexCinematicStackedAndLineChart(
+            columns = stackedColumns,
+            lineColor = fuelTheme.highlight,
+            height = 132.dp,
+            segmentLabels = listOf("Comb.", "Manut.", "Outras"),
+            valueFormatter = { Formatters.formatCurrency(it) },
+            canvasTestTag = "report_monthly_stacked_canvas"
+        )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             val step = ((points.size - 1) / 4).coerceAtLeast(1)
             points.forEachIndexed { idx, pt ->
@@ -653,6 +607,7 @@ internal fun ReportMaintenanceSectionCard(
     section: GeneralReportMaintenanceSection,
     onOpenMaintenanceModule: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         cutCornerSize = 10.dp,
         hasOrangeBottomGlow = section.overduePlansCount > 0,
@@ -663,41 +618,40 @@ internal fun ReportMaintenanceSectionCard(
                 title = "4. MANUTENÇÃO & PLANO PREVENTIVO",
                 subtitle = "Serviços realizados no recorte e situação atual dos alertas preventivos",
                 icon = Icons.Filled.Build,
-                accent = NeonCyan,
+                accent = fuelTheme.primary,
                 actionLabel = "ABRIR ➔",
                 onActionClick = onOpenMaintenanceModule
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SummaryBadgeCard("CONCLUÍDAS", "${section.completedCount}", NeonCyan, Modifier.weight(1f))
+                SummaryBadgeCard("CONCLUÍDAS", "${section.completedCount}", fuelTheme.primary, Modifier.weight(1f))
                 SummaryBadgeCard("PENDENTES", "${section.pendingCount}", StatusAmber, Modifier.weight(1f))
-                SummaryBadgeCard("TOTAL PAGO", Formatters.formatCurrency(section.totalPaid), IndustrialOrange, Modifier.weight(1.3f))
+                SummaryBadgeCard("TOTAL PAGO", Formatters.formatCurrency(section.totalPaid), fuelTheme.highlight, Modifier.weight(1.3f))
             }
 
             if (section.totalPaid > 0.0) {
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
                     cutCornerSize = 5.dp,
-                    accentColor = NeonCyan,
+                    accentColor = fuelTheme.primary,
                     hasAccentSeam = false,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                 ) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
                             text = "Prev.: ${Formatters.formatCurrency(section.preventivePaid)}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = NeonCyan),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextPrimary),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        Text(
-                            text = "Corr.: ${Formatters.formatCurrency(section.correctivePaid)}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = StatusRed),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                        com.example.ui.components.AutovexCorrectiveBadge(
+                            label = "Corr.: ${Formatters.formatCurrency(section.correctivePaid)}"
                         )
                         Text(
                             text = "Out.: ${Formatters.formatCurrency(section.otherServicesPaid)}",
@@ -721,16 +675,16 @@ internal fun ReportMaintenanceSectionCard(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Filled.Warning, contentDescription = null, tint = StatusAmber, modifier = Modifier.size(15.dp))
+                            Icon(Icons.Filled.Warning, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(15.dp))
                             Text(
                                 text = "PLANOS PREVENTIVOS EM ALERTA (${section.overduePlansCount} venc. / ${section.upcomingPlansCount} próx.)",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, color = StatusAmber, fontSize = 10.sp)
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 10.sp)
                             )
                         }
                         section.alertPlanSummaries.forEach { summary ->
                             Text(
                                 text = "• $summary",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = Color(0xFFFFE0B2))
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = TextSecondary)
                             )
                         }
                     }
@@ -744,7 +698,7 @@ internal fun ReportMaintenanceSectionCard(
                     AutovexInsetField(
                         modifier = Modifier.fillMaxWidth(),
                         cutCornerSize = 6.dp,
-                        accentColor = if (item.isCompleted) NeonCyan else StatusAmber,
+                        accentColor = if (item.isCompleted) fuelTheme.primary else StatusAmber,
                         hasAccentSeam = false,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                     ) {
@@ -774,7 +728,7 @@ internal fun ReportMaintenanceSectionCard(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (item.isCompleted) NeonCyan else StatusAmber
+                                    color = TextPrimary
                                 ),
                                 maxLines = 1,
                                 softWrap = false
@@ -798,6 +752,7 @@ internal fun ReportTollSectionCard(
     section: GeneralReportTollSection,
     onOpenTollsModule: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         cutCornerSize = 10.dp,
         hasOrangeBottomGlow = section.pendingReimbursementAmount > 0.0,
@@ -808,13 +763,13 @@ internal fun ReportTollSectionCard(
                 title = "6. PEDÁGIOS & REEMBOLSOS",
                 subtitle = "Apuração pela data real da passagem • Separado do custo operacional",
                 icon = Icons.Filled.ReceiptLong,
-                accent = StatusGreen,
+                accent = fuelTheme.primary,
                 actionLabel = "ABRIR ➔",
                 onActionClick = onOpenTollsModule
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SummaryBadgeCard("PASSAGENS", "${section.passagesCount}", NeonCyan, Modifier.weight(0.9f))
+                SummaryBadgeCard("PASSAGENS", "${section.passagesCount}", fuelTheme.primary, Modifier.weight(0.9f))
                 SummaryBadgeCard("TOTAL GASTO", Formatters.formatCurrency(section.totalAmount), TextPrimary, Modifier.weight(1.1f))
                 SummaryBadgeCard("REEMBOLSÁVEL", Formatters.formatCurrency(section.reimbursableAmount), StatusAmber, Modifier.weight(1.1f))
             }
@@ -838,6 +793,43 @@ internal fun ReportTollSectionCard(
                     accent = TextSecondary,
                     modifier = Modifier.weight(1f)
                 )
+            }
+
+            if (section.reimbursableAmount > 0.0) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .opticalLiquidGlassInset(cornerRadius = 12.dp)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CrystalRadialGauge(
+                        fraction = (section.reimbursedPercentByValue / 100.0).toFloat().coerceIn(0f, 1f),
+                        displayValue = "${Formatters.formatNumber(section.reimbursedPercentByValue, 0)}%",
+                        label = "REEMBOLSADO",
+                        style = CrystalGaugeStyle.SEMICIRCULAR,
+                        accentColor = StatusGreen,
+                        size = 106.dp,
+                        strokeWidth = 8.dp,
+                        testTag = "report_toll_reimbursed_gauge"
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = "ÍNDICE DE RECUPERAÇÃO",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Black,
+                                color = TextPrimary,
+                                fontSize = 10.sp
+                            )
+                        )
+                        Text(
+                            text = "Recebido ${Formatters.formatCurrency(section.reimbursedAmount)} de ${Formatters.formatCurrency(section.reimbursableAmount)} reembolsável.",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, color = TextSecondary)
+                        )
+                    }
+                }
             }
 
             if (section.monthlyRows.isNotEmpty()) {
@@ -867,7 +859,7 @@ internal fun ReportTollSectionCard(
                                     text = "${Formatters.formatCurrency(row.spentAmount)} • Reemb. ${Formatters.formatNumber(row.reimbursedPercentByValue, 0)}%",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = FontFamily.Monospace,
-                                        color = StatusGreen,
+                                        color = TextPrimary,
                                         fontSize = 10.sp
                                     ),
                                     maxLines = 1,
@@ -902,6 +894,7 @@ internal fun ReportComparisonSectionCard(
     onPickBStart: () -> Unit,
     onPickBEnd: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         cutCornerSize = 10.dp,
         hasOrangeBottomGlow = false,
@@ -912,7 +905,7 @@ internal fun ReportComparisonSectionCard(
                 title = "7. COMPARAÇÃO ENTRE PERÍODOS",
                 subtitle = comparison?.title ?: "Comparação automática ou manual de dois períodos",
                 icon = Icons.AutoMirrored.Filled.CompareArrows,
-                accent = NeonCyan
+                accent = fuelTheme.primary
             )
 
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -920,7 +913,7 @@ internal fun ReportComparisonSectionCard(
                     FilterChipButton(
                         label = mode.label,
                         isSelected = compareMode == mode,
-                        accentColor = NeonCyan,
+                        accentColor = fuelTheme.primary,
                         testTag = "report_cmp_mode_${mode.name.lowercase()}",
                         onClick = { onSelectCompareMode(mode) }
                     )
@@ -941,7 +934,7 @@ internal fun ReportComparisonSectionCard(
                         FilterChipButton(
                             label = p.label,
                             isSelected = periodB == p,
-                            accentColor = IndustrialOrange,
+                            accentColor = fuelTheme.primary,
                             testTag = "report_period_b_${p.name.lowercase()}",
                             onClick = { onSelectPeriodB(p) }
                         )
@@ -949,12 +942,18 @@ internal fun ReportComparisonSectionCard(
                 }
                 if (periodB == GeneralReportPeriod.CUSTOM) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = onPickBStart, modifier = Modifier.weight(1f)) {
-                            Text("Início B: ${Formatters.formatShortDate(customBStartMs)}", color = NeonCyan, fontSize = 11.sp)
-                        }
-                        TextButton(onClick = onPickBEnd, modifier = Modifier.weight(1f)) {
-                            Text("Fim B: ${Formatters.formatShortDate(customBEndMs)}", color = NeonCyan, fontSize = 11.sp)
-                        }
+                        AutovexGlassActionButton(
+                            text = "Início B: ${Formatters.formatShortDate(customBStartMs)}",
+                            onClick = onPickBStart,
+                            accentColor = fuelTheme.primary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        AutovexGlassActionButton(
+                            text = "Fim B: ${Formatters.formatShortDate(customBEndMs)}",
+                            onClick = onPickBEnd,
+                            accentColor = fuelTheme.primary,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
@@ -963,13 +962,13 @@ internal fun ReportComparisonSectionCard(
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
                     cutCornerSize = 6.dp,
-                    accentColor = NeonCyan,
+                    accentColor = fuelTheme.primary,
                     hasAccentSeam = false,
                     contentPadding = PaddingValues(8.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("A: ${comparison.periodALabel}", style = MaterialTheme.typography.labelSmall.copy(color = IndustrialOrange, fontSize = 10.sp))
-                        Text("B: ${comparison.periodBLabel}", style = MaterialTheme.typography.labelSmall.copy(color = NeonCyan, fontSize = 10.sp))
+                        Text("A: ${comparison.periodALabel}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontSize = 10.sp))
+                        Text("B: ${comparison.periodBLabel}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp))
                     }
                 }
 
@@ -977,13 +976,18 @@ internal fun ReportComparisonSectionCard(
                     val deltaColor = when (metric.isImprovement) {
                         true -> StatusGreen
                         false -> StatusAmber
-                        null -> TextSecondary
+                        null -> fuelTheme.highlight
+                    }
+                    val trendIcon = when {
+                        metric.deltaText.trim().startsWith("+") -> Icons.AutoMirrored.Filled.TrendingUp
+                        metric.deltaText.trim().startsWith("-") -> Icons.AutoMirrored.Filled.TrendingDown
+                        else -> Icons.AutoMirrored.Filled.TrendingFlat
                     }
                     AutovexInsetField(
                         modifier = Modifier.fillMaxWidth(),
                         cutCornerSize = 6.dp,
                         accentColor = deltaColor,
-                        hasAccentSeam = false,
+                        hasAccentSeam = true,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                     ) {
                         Row(
@@ -1000,16 +1004,27 @@ internal fun ReportComparisonSectionCard(
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = metric.deltaText,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold,
-                                        color = deltaColor
-                                    ),
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = trendIcon,
+                                        contentDescription = null,
+                                        tint = deltaColor,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = metric.deltaText,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TextPrimary
+                                        ),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                                 metric.deltaPercentText?.let { pct ->
                                     Text(
                                         text = pct,
@@ -1028,7 +1043,7 @@ internal fun ReportComparisonSectionCard(
                 }
 
                 if (comparison.fuelDeltas.isNotEmpty()) {
-                    HorizontalDivider(color = Color(0xFF253244))
+                    HorizontalDivider(color = Color(0x45FFFFFF))
                     Text(
                         text = "RENDIMENTO POR MESMO COMBUSTÍVEL (MÍN. 3 CICLOS EM AMBOS)",
                         style = MaterialTheme.typography.labelSmall.copy(
@@ -1041,7 +1056,7 @@ internal fun ReportComparisonSectionCard(
                         AutovexInsetField(
                             modifier = Modifier.fillMaxWidth(),
                             cutCornerSize = 6.dp,
-                            accentColor = if (fd.isComparable) NeonCyan else StatusAmber,
+                            accentColor = if (fd.isComparable) fuelTheme.primary else StatusAmber,
                             hasAccentSeam = false,
                             contentPadding = PaddingValues(8.dp)
                         ) {
@@ -1052,7 +1067,7 @@ internal fun ReportComparisonSectionCard(
                                         text = fd.deltaPercent?.let { Formatters.formatSignedPercent(it) } ?: "Amostra parcial",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = FontFamily.Monospace,
-                                            color = if (fd.isComparable) NeonCyan else StatusAmber
+                                            color = TextPrimary
                                         ),
                                         maxLines = 1,
                                         softWrap = false
@@ -1071,7 +1086,7 @@ internal fun ReportComparisonSectionCard(
                 comparison.compatibilityWarnings.forEach { warn ->
                     Text(
                         text = "• $warn",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = StatusAmber)
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary)
                     )
                 }
             }

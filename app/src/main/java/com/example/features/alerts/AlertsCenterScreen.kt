@@ -68,18 +68,20 @@ import com.example.domain.model.AlertCategory
 import com.example.domain.model.AlertSeverity
 import com.example.features.charts.FilterChipButton
 import com.example.maintenance.MaintenanceNotificationHelper
+import com.example.ui.components.AutovexGlassIconButton
 import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexIndustrialButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexLoadingState
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.NeonCyan
+import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.components.blendDarkCrystalTint
 
 @Composable
 fun AlertsCenterScreen(
@@ -116,6 +118,7 @@ fun AlertsCenterScreen(
         }
     }
 
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexHudBackground(
         modifier = modifier
             .fillMaxSize()
@@ -137,17 +140,16 @@ fun AlertsCenterScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.weight(1f)
                     ) {
-                        IconButton(
+                        AutovexGlassIconButton(
+                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Voltar",
                             onClick = onNavigateBack,
-                            modifier = Modifier.testTag("btn_back_alerts")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Voltar",
-                                tint = Color(0xFFFF9900)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
+                            tint = TextPrimary,
+                            accentColor = fuelTheme.primary,
+                            size = 42.dp,
+                            testTag = "btn_back_alerts"
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
                                 text = "CENTRAL DE ALERTAS",
@@ -162,22 +164,21 @@ fun AlertsCenterScreen(
                                 text = "${uiState.activeCount} ativo(s) • ${uiState.manuallyResolvedCount} resolvido(s) • ${uiState.autoNormalizedCount} normalizado(s)",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 10.5.sp,
-                                    color = NeonCyan
+                                    color = TextSecondary
                                 )
                             )
                         }
                     }
 
-                    IconButton(
+                    AutovexGlassIconButton(
+                        icon = Icons.Filled.Refresh,
+                        contentDescription = "Atualizar análise de alertas",
                         onClick = onSyncNow,
-                        modifier = Modifier.testTag("btn_sync_alerts")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = "Atualizar análise de alertas",
-                            tint = NeonCyan
-                        )
-                    }
+                        tint = TextPrimary,
+                        accentColor = fuelTheme.primary,
+                        size = 42.dp,
+                        testTag = "btn_sync_alerts"
+                    )
                 }
             }
 
@@ -216,7 +217,7 @@ fun AlertsCenterScreen(
                                             Icon(
                                                 imageVector = Icons.Filled.NotificationsActive,
                                                 contentDescription = null,
-                                                tint = IndustrialOrange,
+                                                tint = TextPrimary,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
@@ -225,7 +226,7 @@ fun AlertsCenterScreen(
                                                 style = MaterialTheme.typography.labelMedium.copy(
                                                     fontFamily = FontFamily.Monospace,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = IndustrialOrange
+                                                    color = TextPrimary
                                                 ),
                                                 maxLines = 1,
                                                 softWrap = false,
@@ -235,9 +236,9 @@ fun AlertsCenterScreen(
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Box(
                                             modifier = Modifier
-                                                .clip(RoundedCornerShape(5.dp))
-                                                .background(IndustrialOrange.copy(alpha = 0.16f))
-                                                .border(1.dp, IndustrialOrange.copy(alpha = 0.7f), RoundedCornerShape(5.dp))
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(fuelTheme.primary.copy(alpha = 0.22f))
+                                                .border(1.dp, fuelTheme.primary.copy(alpha = 0.65f), RoundedCornerShape(6.dp))
                                                 .padding(horizontal = 7.dp, vertical = 3.dp)
                                         ) {
                                             Text(
@@ -246,7 +247,7 @@ fun AlertsCenterScreen(
                                                     fontFamily = FontFamily.Monospace,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 9.sp,
-                                                    color = IndustrialOrange
+                                                    color = TextPrimary
                                                 ),
                                                 maxLines = 1,
                                                 softWrap = false
@@ -256,7 +257,7 @@ fun AlertsCenterScreen(
                                     AutovexInsetField(
                                         cutCornerSize = 6.dp,
                                         cornerRadius = 6.dp,
-                                        accentColor = IndustrialOrange,
+                                        accentColor = fuelTheme.primary,
                                         hasAccentSeam = true,
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                         modifier = Modifier.fillMaxWidth()
@@ -296,7 +297,7 @@ fun AlertsCenterScreen(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
-                                        color = NeonCyan
+                                        color = TextPrimary
                                     )
                                 )
                                 AlertPreferenceRow(
@@ -421,7 +422,7 @@ fun AlertsCenterScreen(
                                     Icon(
                                         imageVector = Icons.Filled.CheckCircle,
                                         contentDescription = null,
-                                        tint = StatusGreen,
+                                        tint = TextPrimary,
                                         modifier = Modifier.size(22.dp)
                                     )
                                     Text(
@@ -494,10 +495,11 @@ private fun AlertPreferenceRow(
     testTag: String,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexInsetField(
         cutCornerSize = 6.dp,
         cornerRadius = 6.dp,
-        accentColor = if (checked) IndustrialOrange else Color(0xFF384656),
+        accentColor = if (checked) fuelTheme.primary else Color(0xFF384656),
         hasAccentSeam = checked,
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
         modifier = Modifier.fillMaxWidth()
@@ -534,10 +536,10 @@ private fun AlertPreferenceRow(
                 onCheckedChange = onCheckedChange,
                 modifier = Modifier.testTag(testTag),
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.Black,
-                    checkedTrackColor = IndustrialOrange,
-                    uncheckedThumbColor = Color(0xFF9FB0C4),
-                    uncheckedTrackColor = Color(0xFF1D2430)
+                    checkedThumbColor = TextPrimary,
+                    checkedTrackColor = fuelTheme.primary.copy(alpha = 0.72f),
+                    uncheckedThumbColor = TextSecondary,
+                    uncheckedTrackColor = blendDarkCrystalTint(fuelTheme.primary, 0.22f, alpha = 0.75f)
                 )
             )
         }
@@ -551,16 +553,17 @@ private fun AlertTabButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bg = if (selected) IndustrialOrange.copy(alpha = 0.2f) else Color(0xFF121822)
-    val border = if (selected) IndustrialOrange else Color(0xFF283342)
-    val textColor = if (selected) IndustrialOrange else Color(0xFFB4C3D4)
+    val fuelTheme = LocalFuelVisualTheme.current
+    val textColor = if (selected) TextPrimary else TextSecondary
 
     Box(
         modifier = modifier
             .defaultMinSize(minHeight = 44.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(bg)
-            .border(1.dp, border, RoundedCornerShape(8.dp))
+            .opticalLiquidGlassChip(
+                isSelected = selected,
+                accentColor = fuelTheme.primary,
+                cornerRadius = 14.dp
+            )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -572,7 +575,7 @@ private fun AlertTabButton(
                 fontSize = 10.5.sp,
                 color = textColor
             ),
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
         )
     }
 }
@@ -585,13 +588,14 @@ private fun AlertRecordCard(
     onToggleResolved: () -> Unit,
     onNavigateToModule: (String) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val accentColor = when (uiModel.lifecycleStatus) {
         AlertLifecycleStatus.RESOLVED_MANUALLY -> StatusGreen
-        AlertLifecycleStatus.AUTO_NORMALIZED -> NeonCyan
+        AlertLifecycleStatus.AUTO_NORMALIZED -> fuelTheme.primary
         AlertLifecycleStatus.ACTIVE -> when (uiModel.severity) {
             AlertSeverity.CRITICAL -> Color(0xFFFF4444)
             AlertSeverity.ATTENTION -> Color(0xFFFFB800)
-            AlertSeverity.INFO -> NeonCyan
+            AlertSeverity.INFO -> fuelTheme.primary
         }
     }
 
@@ -610,31 +614,31 @@ private fun AlertRecordCard(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Surface(
-                        color = accentColor.copy(alpha = 0.16f),
-                        shape = RoundedCornerShape(5.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, accentColor.copy(alpha = 0.7f))
+                        color = accentColor.copy(alpha = 0.22f),
+                        shape = RoundedCornerShape(6.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, accentColor.copy(alpha = 0.65f))
                     ) {
                         Text(
                             text = if (alert.isResolved) uiModel.lifecycleStatus.label.uppercase() else uiModel.severity.label.uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = accentColor
+                                color = TextPrimary
                             ),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                     Surface(
-                        color = Color(0xFF151C26),
-                        shape = RoundedCornerShape(5.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2D394A))
+                        color = blendDarkCrystalTint(fuelTheme.primary, 0.20f, alpha = 0.72f),
+                        shape = RoundedCornerShape(6.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, fuelTheme.highlight.copy(alpha = 0.45f))
                     ) {
                         Text(
                             text = uiModel.category.label.uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = NeonCyan
+                                color = TextPrimary
                             ),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
@@ -659,7 +663,7 @@ private fun AlertRecordCard(
                         else -> Icons.Filled.Warning
                     },
                     contentDescription = null,
-                    tint = accentColor,
+                    tint = TextPrimary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -702,7 +706,7 @@ private fun AlertRecordCard(
                                 uiModel.referenceValue?.let { append(" (Ref: $it)") }
                             },
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = NeonCyan,
+                                color = TextPrimary,
                                 fontSize = 10.5.sp,
                                 fontFamily = FontFamily.Monospace
                             ),
@@ -716,7 +720,7 @@ private fun AlertRecordCard(
                             Text(
                                 text = diffSign,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    color = if (diff < 0.0) Color(0xFFFF5252) else IndustrialOrange,
+                                    color = TextPrimary,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 10.5.sp,
                                     fontFamily = FontFamily.Monospace
@@ -777,13 +781,14 @@ private fun AlertDetailDialog(
     onToggleResolved: () -> Unit,
     onNavigateToModule: (String) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val accentColor = when (uiModel.lifecycleStatus) {
         AlertLifecycleStatus.RESOLVED_MANUALLY -> StatusGreen
-        AlertLifecycleStatus.AUTO_NORMALIZED -> NeonCyan
+        AlertLifecycleStatus.AUTO_NORMALIZED -> fuelTheme.primary
         AlertLifecycleStatus.ACTIVE -> when (uiModel.severity) {
             AlertSeverity.CRITICAL -> Color(0xFFFF4444)
             AlertSeverity.ATTENTION -> Color(0xFFFFB800)
-            AlertSeverity.INFO -> NeonCyan
+            AlertSeverity.INFO -> fuelTheme.primary
         }
     }
 
@@ -799,7 +804,7 @@ private fun AlertDetailDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {},
-        containerColor = Color(0xFF0F1520),
+        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
         shape = RoundedCornerShape(12.dp),
         text = {
             Column(
@@ -817,47 +822,46 @@ private fun AlertDetailDialog(
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Surface(
-                            color = accentColor.copy(alpha = 0.2f),
+                            color = accentColor.copy(alpha = 0.22f),
                             shape = RoundedCornerShape(6.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, accentColor)
+                            border = androidx.compose.foundation.BorderStroke(1.dp, accentColor.copy(alpha = 0.65f))
                         ) {
                             Text(
                                 text = uiModel.lifecycleStatus.label.uppercase(),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = accentColor
+                                    color = TextPrimary
                                 ),
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                         Surface(
-                            color = Color(0xFF1B2332),
+                            color = blendDarkCrystalTint(fuelTheme.primary, 0.20f, alpha = 0.72f),
                             shape = RoundedCornerShape(6.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2E3D52))
+                            border = androidx.compose.foundation.BorderStroke(1.dp, fuelTheme.highlight.copy(alpha = 0.45f))
                         ) {
                             Text(
                                 text = uiModel.category.label.uppercase(),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = NeonCyan
+                                    color = TextPrimary
                                 ),
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
 
-                    IconButton(
+                    AutovexGlassIconButton(
+                        icon = Icons.Filled.Close,
+                        contentDescription = "Fechar detalhes",
                         onClick = onDismiss,
-                        modifier = Modifier.size(32.dp).testTag("btn_close_alert_detail")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = "Fechar detalhes",
-                            tint = TextMuted
-                        )
-                    }
+                        tint = TextPrimary,
+                        accentColor = fuelTheme.primary,
+                        size = 36.dp,
+                        testTag = "btn_close_alert_detail"
+                    )
                 }
 
                 // Título e data
@@ -884,7 +888,7 @@ private fun AlertDetailDialog(
                     Text(
                         text = uiModel.cleanDescription,
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            color = Color(0xFFE1E8F2),
+                            color = TextSecondary,
                             fontSize = 12.sp
                         )
                     )
@@ -894,17 +898,17 @@ private fun AlertDetailDialog(
                 DetailSectionBox(title = "MÉTRICAS DO VEÍCULO") {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         uiModel.observedValue?.let {
-                            MetricParamRow("Valor Observado", it, accentColor)
+                            MetricParamRow("Valor Observado", it, TextPrimary)
                         }
                         uiModel.referenceValue?.let {
                             MetricParamRow("Valor de Referência", it, TextSecondary)
                         }
                         uiModel.differencePercent?.let { diff ->
                             val diffText = if (diff > 0.0) "+${Formatters.formatNumber(diff, 1)}%" else "${Formatters.formatNumber(diff, 1)}%"
-                            MetricParamRow("Diferença Percentual", diffText, if (diff < 0.0) Color(0xFFFF5252) else IndustrialOrange)
+                            MetricParamRow("Diferença Percentual", diffText, TextPrimary)
                         }
                         uiModel.relatedFuel?.let {
-                            MetricParamRow("Combustível Analisado", it, NeonCyan)
+                            MetricParamRow("Combustível Analisado", it, TextPrimary)
                         }
                         uiModel.relatedKm?.let { km ->
                             MetricParamRow("Odômetro Registrado", "${Formatters.formatNumber(km, 0)} km", TextSecondary)
@@ -921,7 +925,7 @@ private fun AlertDetailDialog(
                         Text(
                             text = uiModel.recommendation,
                             style = MaterialTheme.typography.bodyMedium.copy(
-                                color = Color(0xFFE5EDF7),
+                                color = TextSecondary,
                                 fontSize = 12.sp
                             )
                         )
@@ -977,10 +981,11 @@ private fun DetailSectionBox(
     title: String,
     content: @Composable () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexInsetField(
         cutCornerSize = 0.dp,
         cornerRadius = 8.dp,
-        accentColor = NeonCyan,
+        accentColor = fuelTheme.primary,
         hasAccentSeam = false,
         contentPadding = PaddingValues(10.dp),
         modifier = Modifier.fillMaxWidth()
@@ -992,7 +997,7 @@ private fun DetailSectionBox(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
                     fontSize = 10.sp,
-                    color = NeonCyan
+                    color = TextPrimary
                 )
             )
             content()

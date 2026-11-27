@@ -4,7 +4,9 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -826,7 +828,7 @@ class TollManagementViewModelTest {
 
         composeRule.setContent {
             val state = viewModel.uiState.collectAsStateWithLifecycle().value
-            AutovexTheme {
+            AutovexTheme(motionEnabledOverride = false) {
                 TollManagementScreen(
                     uiState = state,
                     onProcessPdfUris = viewModel::processSelectedPdfUris,
@@ -883,12 +885,12 @@ class TollManagementViewModelTest {
         composeRule.onNodeWithTag("dialog_manual_toll_entry").assertIsDisplayed()
 
         // Fill fields matching trip1
-        composeRule.onNodeWithTag("input_manual_toll_date").performTextReplacement("15/06/2025")
-        composeRule.onNodeWithTag("input_manual_toll_time").performTextReplacement("10:25")
-        composeRule.onNodeWithTag("input_manual_toll_concessionaire").performTextReplacement("CCR AutoBAn")
-        composeRule.onNodeWithTag("input_manual_toll_highway").performTextReplacement("SP-348")
-        composeRule.onNodeWithTag("input_manual_toll_plaza").performTextReplacement("Itupeva")
-        composeRule.onNodeWithTag("input_manual_toll_amount").performTextReplacement("13,40")
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("input_manual_toll_date"))).performTextReplacement("15/06/2025")
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("input_manual_toll_time"))).performTextReplacement("10:25")
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("input_manual_toll_concessionaire"))).performTextReplacement("CCR AutoBAn")
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("input_manual_toll_highway"))).performTextReplacement("SP-348")
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("input_manual_toll_plaza"))).performTextReplacement("Itupeva")
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("input_manual_toll_amount"))).performTextReplacement("13,40")
         composeRule.onNodeWithTag("chip_payment_PIX").performScrollTo().performClick()
         composeRule.waitForIdle()
 

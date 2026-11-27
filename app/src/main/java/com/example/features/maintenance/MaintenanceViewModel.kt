@@ -7,6 +7,7 @@ import com.example.core.constants.AppConstants
 import com.example.database.entity.MaintenanceEntryEntity
 import com.example.database.entity.MaintenancePlanEntity
 import com.example.domain.model.MaintenanceCriterion
+import com.example.domain.model.MaintenanceDueStatus
 import com.example.domain.model.MaintenanceDomainUtils
 import com.example.domain.repository.MaintenanceRepository
 import com.example.domain.repository.VehicleRepository
@@ -463,6 +464,170 @@ class MaintenanceViewModel(
                 } catch (e: Exception) {
                     _uiState.update {
                         it.copy(confirmError = e.message ?: "Erro ao confirmar manutenção.")
+                    }
+                } finally {
+                    _uiState.update { it.copy(isSubmitting = false) }
+                }
+            }
+        }
+    }
+
+    // --- CONFIRMAÇÃO EM LOTE (MARCAR TODOS COMO REALIZADA) ---
+
+    fun openBulkConfirmCompletion() {
+        val state = _uiState.value
+        val allPlanIds = state.planSnapshots.map { it.plan.id }.toSet()
+        if (allPlanIds.isEmpty()) {
+            _uiState.update { it.copy(errorMessage = "Nenhum item de manutenção disponível para marcar.") }
+            return
+        }
+        val currentKm = state.vehicle?.currentOdometer ?: 0.0
+        _uiState.update {
+            it.copy(
+                showBulkConfirmDialog = true,
+                bulkSelectedPlanIds = allPlanIds,
+                bulkConfirmDateMs = System.currentTimeMillis(),
+                bulkConfirmKmStr = if (currentKm > 0.0) formatCleanDouble(currentKm) else "",
+                bulkConfirmPaidValueStr = "",
+                bulkConfirmWorkshop = "",
+                bulkConfirmNotes = "",
+                bulkConfirmIsCorrective = false,
+                bulkConfirmError = null
+            )
+        }
+    }
+
+    fun dismissBulkConfirmCompletion() {
+        _uiState.update { it.copy(showBulkConfirmDialog = false, bulkConfirmError = null) }
+    }
+
+    fun toggleBulkPlanSelection(planId: Long) {
+        _uiState.update { current ->
+            val updated = if (current.bulkSelectedPlanIds.contains(planId)) {
+                current.bulkSelectedPlanIds - planId
+            } else {
+                current.bulkSelectedPlanIds + planId
+            }
+            current.copy(bulkSelectedPlanIds = updated, bulkConfirmError = null)
+        }
+    }
+
+    fun selectAllBulkPlans() {
+        _uiState.update { current ->
+            current.copy(
+                bulkSelectedPlanIds = current.planSnapshots.map { it.plan.id }.toSet(),
+                bulkConfirmError = null
+            )
+        }
+    }
+
+    fun selectDueBulkPlans() {
+        _uiState.update { current ->
+            val dueIds = current.planSnapshots
+                .filter { it.status == MaintenanceDueStatus.OVERDUE || it.status == MaintenanceDueStatus.UPCOMING }
+                .map { it.plan.id }
+                .toSet()
+            current.copy(bulkSelectedPlanIds = dueIds, bulkConfirmError = null)
+        }
+    }
+
+    fun selectConfiguredBulkPlans() {
+        _uiState.update { current ->
+            val configuredIds = current.planSnapshots
+                .filter { MaintenanceCriterion.fromId(it.plan.criterion) != MaintenanceCriterion.NONE }
+                .map { it.plan.id }
+                .toSet()
+            current.copy(bulkSelectedPlanIds = configuredIds, bulkConfirmError = null)
+        }
+    }
+
+    fun clearBulkPlanSelection() {
+        _uiState.update { it.copy(bulkSelectedPlanIds = emptySet(), bulkConfirmError = null) }
+    }
+
+    fun onBulkConfirmDateChanged(dateMs: Long) {
+        _uiState.update { it.copy(bulkConfirmDateMs = dateMs, bulkConfirmError = null) }
+    }
+
+    fun onBulkConfirmKmChanged(value: String) {
+        _uiState.update { it.copy(bulkConfirmKmStr = value, bulkConfirmError = null) }
+    }
+
+    fun onBulkConfirmPaidValueChanged(value: String) {
+        _uiState.update { it.copy(bulkConfirmPaidValueStr = value, bulkConfirmError = null) }
+    }
+
+    fun onBulkConfirmWorkshopChanged(value: String) {
+        _uiState.update { it.copy(bulkConfirmWorkshop = value) }
+    }
+
+    fun onBulkConfirmNotesChanged(value: String) {
+        _uiState.update { it.copy(bulkConfirmNotes = value) }
+    }
+
+    fun onBulkConfirmIsCorrectiveChanged(isCorrective: Boolean) {
+        _uiState.update { it.copy(bulkConfirmIsCorrective = isCorrective) }
+    }
+
+    fun confirmBulkCompletion() {
+        val state = _uiState.value
+        if (state.isSubmitting) return
+
+        val selectedIds = state.planSnapshots
+            .map { it.plan.id }
+            .filter { state.bulkSelectedPlanIds.contains(it) }
+        if (selectedIds.isEmpty()) {
+            _uiState.update { it.copy(bulkConfirmError = "Selecione ao menos um item para marcar como realizado.") }
+            return
+        }
+
+        val completedKm = MaintenanceDomainUtils.parseDecimalInput(state.bulkConfirmKmStr)
+        if (completedKm == null || completedKm < 0.0) {
+            _uiState.update { it.copy(bulkConfirmError = "Informe uma quilometragem válida.") }
+            return
+        }
+
+        val paidRaw = state.bulkConfirmPaidValueStr.trim()
+        val totalPaidValue = if (paidRaw.isEmpty()) null else {
+            val parsed = MaintenanceDomainUtils.parseDecimalInput(paidRaw)
+            if (parsed == null || parsed < 0.0) {
+                _uiState.update { it.copy(bulkConfirmError = "Valor total pago inválido.") }
+                return
+            }
+            parsed
+        }
+
+        viewModelScope.launch {
+            writeMutex.withLock {
+                val current = _uiState.value
+                if (current.isSubmitting) return@withLock
+                _uiState.update { it.copy(isSubmitting = true, bulkConfirmError = null) }
+                try {
+                    val count = maintenanceRepository.confirmBulkMaintenanceCompletion(
+                        planIds = selectedIds,
+                        completedDate = current.bulkConfirmDateMs,
+                        completedKm = completedKm,
+                        totalPaidValue = totalPaidValue,
+                        workshop = current.bulkConfirmWorkshop,
+                        notes = current.bulkConfirmNotes,
+                        isCorrective = current.bulkConfirmIsCorrective
+                    )
+                    onMaintenanceUpdated()
+                    val msg = if (count == 1) {
+                        "1 manutenção marcada como realizada e previsão recalculada!"
+                    } else {
+                        "$count manutenções marcadas como realizadas e previsões recalculadas!"
+                    }
+                    _uiState.update {
+                        it.copy(
+                            showBulkConfirmDialog = false,
+                            bulkSelectedPlanIds = emptySet(),
+                            userMessage = msg
+                        )
+                    }
+                } catch (e: Exception) {
+                    _uiState.update {
+                        it.copy(bulkConfirmError = e.message ?: "Erro ao confirmar manutenções em lote.")
                     }
                 } finally {
                     _uiState.update { it.copy(isSubmitting = false) }

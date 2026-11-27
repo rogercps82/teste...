@@ -1,8 +1,11 @@
 package com.example.features.charts
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,7 +33,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,10 +59,17 @@ import com.example.ui.charts.AutovexCinematicLineChart
 import com.example.ui.charts.AutovexCinematicVerticalBarChart
 import com.example.ui.charts.CinematicGroupedColumn
 import com.example.ui.charts.CinematicPoint
+import com.example.ui.charts.CrystalGlassInspectorPanel
+import com.example.ui.charts.CrystalInspectorMetric
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
+import com.example.ui.components.blendDarkCrystalTint
+import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.AutovexMotionTokens
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
 
 data class ComparisonBarDatum(
     val label: String,
@@ -71,7 +83,7 @@ data class ComparisonBarDatum(
 internal fun FilterChipButton(
     label: String,
     isSelected: Boolean,
-    accentColor: Color = Color(0xFFFF6600),
+    accentColor: Color = LocalFuelVisualTheme.current.primary,
     testTag: String,
     onClick: () -> Unit
 ) {
@@ -79,12 +91,12 @@ internal fun FilterChipButton(
     val interactionSource = remember { MutableInteractionSource() }
     val chipSpec = if (motionEnabled) tween<Color>(AutovexMotionTokens.CHIP_STATE_MS) else snap()
     val borderColor by animateColorAsState(
-        targetValue = if (isSelected) accentColor else Color(0xFF384656),
+        targetValue = if (isSelected) accentColor else Color(0xFF68727C),
         animationSpec = chipSpec,
         label = "chip_border"
     )
     val textColor by animateColorAsState(
-        targetValue = if (isSelected) Color.White else Color(0xFFA5B5C7),
+        targetValue = if (isSelected) TextPrimary else TextSecondary,
         animationSpec = chipSpec,
         label = "chip_text"
     )
@@ -93,19 +105,11 @@ internal fun FilterChipButton(
         modifier = Modifier
             .testTag(testTag)
             .autovexPressScale(interactionSource)
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .clip(CutCornerShape(6.dp))
-            .background(
-                if (isSelected) {
-                    Brush.horizontalGradient(listOf(accentColor.copy(alpha = 0.45f), accentColor))
-                } else {
-                    Brush.horizontalGradient(listOf(Color(0xFF1F2733), Color(0xFF151B23)))
-                }
-            )
-            .border(
-                if (isSelected) 1.5.dp else 1.dp,
-                borderColor,
-                CutCornerShape(6.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 46.dp)
+            .opticalLiquidGlassChip(
+                isSelected = isSelected,
+                accentColor = accentColor,
+                cornerRadius = 14.dp
             )
             .clickable(
                 interactionSource = interactionSource,
@@ -153,7 +157,7 @@ internal fun SummaryBadgeCard(
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 8.5.sp,
                     fontFamily = FontFamily.Monospace,
-                    color = Color(0xFF9EADBD)
+                    color = TextSecondary
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -166,7 +170,7 @@ internal fun SummaryBadgeCard(
                     fontSize = valueFontSize,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    color = accent
+                    color = TextPrimary
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -190,7 +194,8 @@ internal fun LineChartPanel(
 ) {
     AutovexMetallicPanel(
         cutCornerSize = 10.dp,
-        hasOrangeBottomGlow = accentColor != Color(0xFF00E5FF),
+        hasOrangeBottomGlow = true,
+        accentColor = accentColor,
         testTag = testTag
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -215,7 +220,7 @@ internal fun LineChartPanel(
                     formatter = valueFormatter
                 )
                 val cinematicPoints = remember(points) {
-                    points.map { CinematicPoint(label = it.label, value = it.value) }
+                    points.map { CinematicPoint(label = it.label, value = it.value, subtitle = it.secondaryLabel) }
                 }
 
                 Row(
@@ -229,7 +234,7 @@ internal fun LineChartPanel(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = accentColor
+                            color = TextPrimary
                         )
                     )
                 }
@@ -283,7 +288,8 @@ internal fun BarSeriesChartPanel(
 ) {
     AutovexMetallicPanel(
         cutCornerSize = 10.dp,
-        hasOrangeBottomGlow = false,
+        hasOrangeBottomGlow = true,
+        accentColor = accentColor,
         testTag = testTag
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -299,7 +305,7 @@ internal fun BarSeriesChartPanel(
                     formatter = valueFormatter
                 )
                 val cinematicPoints = remember(points) {
-                    points.map { CinematicPoint(label = it.label, value = it.value) }
+                    points.map { CinematicPoint(label = it.label, value = it.value, subtitle = it.secondaryLabel) }
                 }
 
                 Row(
@@ -313,7 +319,7 @@ internal fun BarSeriesChartPanel(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = accentColor
+                            color = TextPrimary
                         )
                     )
                 }
@@ -357,12 +363,14 @@ internal fun MonthlyComparisonChartPanel(
     points: List<MonthlySpendComparisonPoint>,
     testTag: String
 ) {
-    val fuelColor = Color(0xFFFF7A00)
-    val maintColor = Color(0xFF00E5FF)
+    val fuelTheme = LocalFuelVisualTheme.current
+    val fuelColor = fuelTheme.primary
+    val maintColor = Color(0xFFDCE8F8)
 
     AutovexMetallicPanel(
         cutCornerSize = 10.dp,
         hasOrangeBottomGlow = true,
+        accentColor = fuelTheme.primary,
         testTag = testTag
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -400,10 +408,8 @@ internal fun MonthlyComparisonChartPanel(
                 }
 
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(160.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom
                 ) {
                     Column(
                         modifier = Modifier
@@ -422,6 +428,9 @@ internal fun MonthlyComparisonChartPanel(
                         columns = groupedColumns,
                         primaryColor = fuelColor,
                         secondaryColor = maintColor,
+                        primaryLabel = "Combustível",
+                        secondaryLabel = "Manutenção",
+                        valueFormatter = { Formatters.formatCurrency(it) },
                         modifier = Modifier.weight(1f),
                         height = 140.dp,
                         canvasTestTag = "${testTag}_canvas"
@@ -471,6 +480,9 @@ internal fun HorizontalComparisonBarsPanel(
                 InsufficientChartBox(message = emptyMessage, testTag = "${testTag}_empty")
             } else {
                 val maxVal = bars.maxOf { it.value }.coerceAtLeast(1e-6)
+                val sumVal = bars.sumOf { it.value.coerceAtLeast(0.0) }
+                var selectedIdx by remember(bars) { mutableStateOf<Int?>(null) }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -480,18 +492,61 @@ internal fun HorizontalComparisonBarsPanel(
                     ChartLegendItem(color = baseColor, label = "Demais")
                 }
 
+                AnimatedVisibility(
+                    visible = selectedIdx != null && selectedIdx in bars.indices,
+                    enter = fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    val selectedItem = selectedIdx?.let { bars.getOrNull(it) }
+                    if (selectedItem != null) {
+                        val relPct = ((selectedItem.value / maxVal) * 100.0).coerceIn(0.0, 100.0)
+                        val sharePct = if (sumVal > 1e-6) ((selectedItem.value / sumVal) * 100.0).coerceIn(0.0, 100.0) else null
+                        val metrics = buildList {
+                            add(CrystalInspectorMetric("Relativo ao topo", "${Formatters.formatNumber(relPct, 1)}%", highlightColor))
+                            if (sharePct != null && bars.size > 1) {
+                                add(CrystalInspectorMetric("Participação", "${Formatters.formatNumber(sharePct, 1)}%", baseColor))
+                            }
+                        }
+                        CrystalGlassInspectorPanel(
+                            title = selectedItem.label,
+                            primaryValue = selectedItem.formattedValue,
+                            accentColor = if (selectedItem.isHighlighted) highlightColor else baseColor,
+                            subtitle = selectedItem.subtitle,
+                            metrics = metrics,
+                            testTag = "${testTag}_inspector"
+                        )
+                    }
+                }
+
                 val revealKey = remember(bars) { bars.map { "${it.label}:${it.value}" } }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("${testTag}_bars"),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     bars.forEachIndexed { idx, item ->
                         val ratio = (item.value / maxVal).toFloat().coerceIn(0.04f, 1f)
-                        val barColor = if (item.isHighlighted) highlightColor else baseColor
+                        val isSelected = selectedIdx == idx
+                        val barColor = if (item.isHighlighted || isSelected) highlightColor else baseColor
 
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .then(
+                                    if (isSelected) {
+                                        Modifier
+                                            .background(blendDarkCrystalTint(highlightColor, mix = 0.16f, alpha = 0.55f))
+                                            .border(0.9.dp, highlightColor.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                                    } else Modifier
+                                )
+                                .clickable {
+                                    selectedIdx = if (selectedIdx == idx) null else idx
+                                }
+                                .padding(horizontal = if (isSelected) 6.dp else 2.dp, vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -501,8 +556,8 @@ internal fun HorizontalComparisonBarsPanel(
                                     text = item.label,
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = FontFamily.Monospace,
-                                        fontWeight = if (item.isHighlighted) FontWeight.Black else FontWeight.SemiBold,
-                                        color = if (item.isHighlighted) highlightColor else Color(0xFFDCE5F0)
+                                        fontWeight = if (item.isHighlighted || isSelected) FontWeight.Black else FontWeight.SemiBold,
+                                        color = TextPrimary
                                     ),
                                     modifier = Modifier.weight(1f),
                                     maxLines = 1,
@@ -514,7 +569,7 @@ internal fun HorizontalComparisonBarsPanel(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
-                                        color = barColor
+                                        color = TextPrimary
                                     )
                                 )
                             }
@@ -525,7 +580,7 @@ internal fun HorizontalComparisonBarsPanel(
                                 index = idx,
                                 totalCount = bars.size,
                                 revealKey = revealKey,
-                                isHighlighted = item.isHighlighted,
+                                isHighlighted = item.isHighlighted || isSelected,
                                 height = 14.dp
                             )
 
@@ -534,7 +589,7 @@ internal fun HorizontalComparisonBarsPanel(
                                     text = item.subtitle,
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontSize = 9.5.sp,
-                                        color = Color(0xFF8CA0B5)
+                                        color = TextSecondary
                                     )
                                 )
                             }
@@ -557,7 +612,7 @@ internal fun ChartHeader(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = accentColor,
+            tint = TextPrimary,
             modifier = Modifier.size(18.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
@@ -568,14 +623,14 @@ internal fun ChartHeader(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
                     fontSize = 12.sp,
-                    color = Color(0xFFF2F6FA)
+                    color = TextPrimary
                 )
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontSize = 10.5.sp,
-                    color = Color(0xFF9EADBD)
+                    color = TextSecondary
                 )
             )
         }
@@ -599,7 +654,7 @@ internal fun ChartLegendItem(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontSize = 10.sp,
-                color = Color(0xFFC4D2E1)
+                color = TextPrimary
             )
         )
     }
@@ -630,19 +685,24 @@ internal fun InsufficientChartBox(
     message: String,
     testTag: String
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF10151E))
-            .border(1.dp, Color(0xFF283444), RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(12.dp))
+            .background(blendDarkCrystalTint(fuelTheme.primary, mix = 0.08f, alpha = 0.42f))
+            .border(
+                1.dp,
+                Brush.linearGradient(listOf(fuelTheme.primary.copy(alpha = 0.35f), Color(0x42FFFFFF))),
+                RoundedCornerShape(12.dp)
+            )
             .padding(14.dp)
             .testTag(testTag)
     ) {
         Text(
             text = message,
             style = MaterialTheme.typography.bodySmall.copy(
-                color = Color(0xFF8CA0B5),
+                color = TextSecondary,
                 fontSize = 11.5.sp
             )
         )
@@ -653,5 +713,5 @@ internal fun InsufficientChartBox(
 internal fun axisTextStyle() = MaterialTheme.typography.labelSmall.copy(
     fontSize = 9.sp,
     fontFamily = FontFamily.Monospace,
-    color = Color(0xFF9EADBD)
+    color = TextSecondary
 )

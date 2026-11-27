@@ -29,6 +29,8 @@ import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.filled.SyncAlt
+import androidx.compose.material.icons.outlined.SyncAlt
 import androidx.compose.ui.graphics.vector.ImageVector
 
 sealed class AutovexDestination(
@@ -63,7 +65,48 @@ sealed class AutovexDestination(
         title = "Abastecer",
         selectedIcon = Icons.Filled.LocalGasStation,
         unselectedIcon = Icons.Outlined.LocalGasStation
-    )
+    ) {
+        const val ARG_TAB = "tab"
+        const val ARG_FUEL_FILTER = "fuelFilter"
+        const val ARG_PERIOD_FILTER = "periodFilter"
+        const val ARG_CUSTOM_START_MS = "customStartMs"
+        const val ARG_CUSTOM_END_MS = "customEndMs"
+        const val ARG_PERIOD_LABEL = "periodLabel"
+
+        const val ROUTE_PATTERN =
+            "abastecer?tab={$ARG_TAB}&fuelFilter={$ARG_FUEL_FILTER}&periodFilter={$ARG_PERIOD_FILTER}&customStartMs={$ARG_CUSTOM_START_MS}&customEndMs={$ARG_CUSTOM_END_MS}&periodLabel={$ARG_PERIOD_LABEL}"
+
+        fun createFilteredHistoryRoute(
+            fuelFilter: String,
+            periodFilter: com.example.domain.model.FuelPeriodFilter = com.example.domain.model.FuelPeriodFilter.ALL,
+            customStartMs: Long? = null,
+            customEndMs: Long? = null,
+            periodLabel: String? = null
+        ): String {
+            val encodedFuel = encodeNavArg(fuelFilter)
+            val encodedPeriod = encodeNavArg(periodFilter.name)
+            val encodedLabel = encodeNavArg(periodLabel.orEmpty())
+            val startVal = customStartMs ?: -1L
+            val endVal = customEndMs ?: -1L
+            return "abastecer?tab=1&fuelFilter=$encodedFuel&periodFilter=$encodedPeriod&customStartMs=$startVal&customEndMs=$endVal&periodLabel=$encodedLabel"
+        }
+
+        private fun encodeNavArg(value: String): String {
+            if (value.isEmpty()) return ""
+            return java.net.URLEncoder.encode(value, Charsets.UTF_8.name()).replace("+", "%20")
+        }
+
+        fun decodeNavArg(raw: String?): String {
+            if (raw.isNullOrBlank()) return ""
+            return if (raw.contains('%')) {
+                runCatching {
+                    java.net.URLDecoder.decode(raw, Charsets.UTF_8.name())
+                }.getOrDefault(raw)
+            } else {
+                raw
+            }
+        }
+    }
 
     object MaintenanceModule : AutovexDestination(
         route = "manutencao",
@@ -147,6 +190,13 @@ sealed class AutovexDestination(
         title = "Receitas",
         selectedIcon = Icons.Filled.MonetizationOn,
         unselectedIcon = Icons.Outlined.MonetizationOn
+    )
+
+    object AdxSync : AutovexDestination(
+        route = "sincronizacao_adx",
+        title = "ADX 1.0",
+        selectedIcon = Icons.Filled.SyncAlt,
+        unselectedIcon = Icons.Outlined.SyncAlt
     )
 
     companion object {

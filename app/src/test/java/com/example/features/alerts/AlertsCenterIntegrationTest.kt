@@ -16,8 +16,13 @@ import com.example.domain.model.AlertSeverity
 import com.example.domain.model.AutovexIntelligenceEngine
 import com.example.domain.model.MaintenanceCriterion
 import com.example.maintenance.MaintenanceNotificationHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,10 +35,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class AlertsCenterIntegrationTest {
 
+    private val testDispatcher = UnconfinedTestDispatcher()
     private lateinit var context: Context
     private lateinit var database: AutovexDatabase
     private lateinit var preferencesManager: PreferencesManager
@@ -41,9 +48,12 @@ class AlertsCenterIntegrationTest {
 
     @Before
     fun setUp() {
+        Dispatchers.setMain(testDispatcher)
         context = ApplicationProvider.getApplicationContext()
         database = Room.inMemoryDatabaseBuilder(context, AutovexDatabase::class.java)
             .allowMainThreadQueries()
+            .setQueryExecutor(Runnable::run)
+            .setTransactionExecutor(Runnable::run)
             .build()
         preferencesManager = PreferencesManager(context)
 
@@ -70,6 +80,7 @@ class AlertsCenterIntegrationTest {
     @After
     fun tearDown() {
         database.close()
+        Dispatchers.resetMain()
     }
 
     @Test
@@ -265,86 +276,86 @@ class AlertsCenterIntegrationTest {
     fun alertsViewModel_supports4StatusTabs_andCategoryFiltering() = runBlocking {
         val now = 1_710_000_000_000L
 
-        // Insere 1 ativo de manutenção, 1 resolvido manual de custo, e 1 normalizado de consumo
-        database.alertDao().insert(
-            AlertRecordEntity(
-                id = 101L,
-                vehicleId = 1L,
-                alertKey = "MAINT_ACTIVE",
-                category = AlertCategory.MAINTENANCE.id,
-                severity = AlertSeverity.CRITICAL.id,
-                title = "Óleo Vencido",
-                description = "Vencida há 500 km",
-                recommendation = "Realize a troca",
-                isResolved = false,
-                createdAt = now
+            // Insere 1 ativo de manutenção, 1 resolvido manual de custo, e 1 normalizado de consumo
+            database.alertDao().insert(
+                AlertRecordEntity(
+                    id = 101L,
+                    vehicleId = 1L,
+                    alertKey = "MAINT_ACTIVE",
+                    category = AlertCategory.MAINTENANCE.id,
+                    severity = AlertSeverity.CRITICAL.id,
+                    title = "Óleo Vencido",
+                    description = "Vencida há 500 km",
+                    recommendation = "Realize a troca",
+                    isResolved = false,
+                    createdAt = now
+                )
             )
-        )
 
-        database.alertDao().insert(
-            AlertRecordEntity(
-                id = 102L,
-                vehicleId = 1L,
-                alertKey = "COST_MANUAL_RESOLVED",
-                category = AlertCategory.COST.id,
-                severity = AlertSeverity.ATTENTION.id,
-                title = "IPVA Pago",
-                description = "R$ 450,00",
-                recommendation = "Pagar no banco",
-                isResolved = true,
-                resolvedAt = now,
-                createdAt = now
+            database.alertDao().insert(
+                AlertRecordEntity(
+                    id = 102L,
+                    vehicleId = 1L,
+                    alertKey = "COST_MANUAL_RESOLVED",
+                    category = AlertCategory.COST.id,
+                    severity = AlertSeverity.ATTENTION.id,
+                    title = "IPVA Pago",
+                    description = "R$ 450,00",
+                    recommendation = "Pagar no banco",
+                    isResolved = true,
+                    resolvedAt = now,
+                    createdAt = now
+                )
             )
-        )
 
-        database.alertDao().insert(
-            AlertRecordEntity(
-                id = 103L,
-                vehicleId = 1L,
-                alertKey = "CONS_NORMALIZED",
-                category = AlertCategory.CONSUMPTION.id,
-                severity = AlertSeverity.ATTENTION.id,
-                title = "Consumo Normalizado",
-                description = "14,00 km/L",
-                recommendation = AlertMetadataCodec.AUTO_NORMALIZED_PREFIX,
-                isResolved = true,
-                resolvedAt = now,
-                createdAt = now
+            database.alertDao().insert(
+                AlertRecordEntity(
+                    id = 103L,
+                    vehicleId = 1L,
+                    alertKey = "CONS_NORMALIZED",
+                    category = AlertCategory.CONSUMPTION.id,
+                    severity = AlertSeverity.ATTENTION.id,
+                    title = "Consumo Normalizado",
+                    description = "14,00 km/L",
+                    recommendation = AlertMetadataCodec.AUTO_NORMALIZED_PREFIX,
+                    isResolved = true,
+                    resolvedAt = now,
+                    createdAt = now
+                )
             )
-        )
 
-        val viewModel = AlertsViewModel(database, preferencesManager)
+            val viewModel = AlertsViewModel(database, preferencesManager, autoSyncOnInit = false)
 
-        // Tab ATIVOS
-        viewModel.setStatusTab(AlertStatusTab.ACTIVE)
-        val activeState = viewModel.uiState.first { !it.isLoading }
-        assertEquals(1, activeState.activeCount)
-        assertEquals(1, activeState.manuallyResolvedCount)
-        assertEquals(1, activeState.autoNormalizedCount)
-        assertEquals(3, activeState.totalCount)
-        assertEquals(1, activeState.filteredAlerts.size)
-        assertEquals(101L, activeState.filteredAlerts.first().id)
+            // Tab ATIVOS
+            viewModel.setStatusTab(AlertStatusTab.ACTIVE)
+            val activeState = viewModel.uiState.first { !it.isLoading }
+            assertEquals(1, activeState.activeCount)
+            assertEquals(1, activeState.manuallyResolvedCount)
+            assertEquals(1, activeState.autoNormalizedCount)
+            assertEquals(3, activeState.totalCount)
+            assertEquals(1, activeState.filteredAlerts.size)
+            assertEquals(101L, activeState.filteredAlerts.first().id)
 
-        // Tab RESOLVIDOS (manualmente)
-        viewModel.setStatusTab(AlertStatusTab.RESOLVED)
-        val resolvedState = viewModel.uiState.first { it.currentTab == AlertStatusTab.RESOLVED }
-        assertEquals(1, resolvedState.filteredAlerts.size)
-        assertEquals(102L, resolvedState.filteredAlerts.first().id)
+            // Tab RESOLVIDOS (manualmente)
+            viewModel.setStatusTab(AlertStatusTab.RESOLVED)
+            val resolvedState = viewModel.uiState.first { it.currentTab == AlertStatusTab.RESOLVED }
+            assertEquals(1, resolvedState.filteredAlerts.size)
+            assertEquals(102L, resolvedState.filteredAlerts.first().id)
 
-        // Tab NORMALIZADOS (automaticamente)
-        viewModel.setStatusTab(AlertStatusTab.NORMALIZED)
-        val normState = viewModel.uiState.first { it.currentTab == AlertStatusTab.NORMALIZED }
-        assertEquals(1, normState.filteredAlerts.size)
-        assertEquals(103L, normState.filteredAlerts.first().id)
+            // Tab NORMALIZADOS (automaticamente)
+            viewModel.setStatusTab(AlertStatusTab.NORMALIZED)
+            val normState = viewModel.uiState.first { it.currentTab == AlertStatusTab.NORMALIZED }
+            assertEquals(1, normState.filteredAlerts.size)
+            assertEquals(103L, normState.filteredAlerts.first().id)
 
-        // Tab HISTÓRICO (todos)
-        viewModel.setStatusTab(AlertStatusTab.HISTORY)
-        val histState = viewModel.uiState.first { it.currentTab == AlertStatusTab.HISTORY }
-        assertEquals(3, histState.filteredAlerts.size)
+            // Tab HISTÓRICO (todos)
+            viewModel.setStatusTab(AlertStatusTab.HISTORY)
+            val histState = viewModel.uiState.first { it.currentTab == AlertStatusTab.HISTORY }
+            assertEquals(3, histState.filteredAlerts.size)
 
-        // Filtro por Categoria no Histórico: apenas Manutenção
-        viewModel.setSelectedCategory(AlertCategory.MAINTENANCE)
-        val maintOnlyState = viewModel.uiState.first { it.selectedCategory == AlertCategory.MAINTENANCE }
+            // Filtro por Categoria no Histórico: apenas Manutenção
+            viewModel.setSelectedCategory(AlertCategory.MAINTENANCE)
+            val maintOnlyState = viewModel.uiState.first { it.selectedCategory == AlertCategory.MAINTENANCE }
         assertEquals(1, maintOnlyState.filteredAlerts.size)
         assertEquals(101L, maintOnlyState.filteredAlerts.first().id)
     }

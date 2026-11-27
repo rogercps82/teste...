@@ -197,7 +197,15 @@ data class TripChartsBundle(
     val pendingTotal: Double,
     val financialStatusBars: List<TripChartBarItem>,
     // Grupo 6: Comparativos e Evolução
-    val comparisons: List<TripPeriodComparisonItem>
+    val comparisons: List<TripPeriodComparisonItem>,
+    // Reconciliação automática (Etapa 2-C)
+    val hasReconciledBaseline: Boolean = false,
+    val reconciledTotalKm: Double? = null,
+    val reconciledWorkKm: Double? = null,
+    val reconciledPersonalKm: Double? = null,
+    val reconciledWorkTripsCount: Int = 0,
+    val reconciledExplicitPersonalTripsCount: Int = 0,
+    val reconciledExplicitPersonalTripsKm: Double = 0.0
 )
 
 data class TripReimbursementSummary(
@@ -209,7 +217,8 @@ data class TripReimbursementSummary(
     val recoveryPercent: Double,
     val pendingCount: Int,
     val partialCount: Int,
-    val receivedCount: Int
+    val receivedCount: Int,
+    val requestedCount: Int = 0
 )
 
 object TripAnalyticsEngine {
@@ -297,27 +306,32 @@ object TripAnalyticsEngine {
             val linkedRevs = revenuesByTrip[trip.id].orEmpty()
             val isWork = trip.purpose == "TRABALHO"
 
-            val kmExpected = if (isWork && isCompleted) {
+            val kmRev = linkedRevs.find { it.category == "KM_REIMBURSEMENT" }
+            val tollRev = linkedRevs.find { it.category == "TOLL_REIMBURSEMENT" }
+
+            val kmExpected = if (isWork && isCompleted && kmRev?.status != "CANCELADA") {
                 distance * trip.ratePerKm
             } else 0.0
 
-            val tollExpected = if (isWork && isCompleted) {
+            val tollExpected = if (isWork && isCompleted && tollRev?.status != "CANCELADA") {
                 // Usa receita de pedágio sincronizada se existir ou soma dos pedágios reembolsáveis vinculados
-                linkedRevs.find { it.category == "TOLL_REIMBURSEMENT" }?.totalAmount ?: reimbTollsTotal
+                tollRev?.totalAmount ?: reimbTollsTotal
             } else 0.0
 
             val totalExpected = kmExpected + tollExpected
             val received = if (isWork) {
-                linkedRevs.sumOf { it.receivedAmount }.coerceAtLeast(0.0).coerceAtMost(totalExpected.coerceAtLeast(0.0))
+                linkedRevs.sumOf { it.receivedAmount }.coerceAtLeast(0.0)
             } else 0.0
 
             val pending = max(0.0, totalExpected - received)
+            val hasRequested = linkedRevs.any { it.status == "SOLICITADO" }
             val status = when {
                 !isWork || !isCompleted -> "NAO_REEMBOLSAVEL"
-                totalExpected <= 0.001 -> "NAO_REEMBOLSAVEL"
-                received <= 0.001 -> "PENDENTE"
-                pending <= 0.01 -> "RECEBIDA"
-                else -> "PARCIALMENTE_RECEBIDA"
+                totalExpected <= 0.001 && received <= 0.001 -> "NAO_REEMBOLSAVEL"
+                received >= totalExpected - 0.01 && totalExpected > 0.001 -> "RECEBIDA"
+                received > 0.001 -> "PARCIALMENTE_RECEBIDA"
+                hasRequested -> "SOLICITADO"
+                else -> "PENDENTE"
             }
 
             TripEnrichedItem(
@@ -517,6 +531,7 @@ object TripAnalyticsEngine {
             val statusLabel = when (item.financialStatus) {
                 "RECEBIDA" -> "Recebido"
                 "PARCIALMENTE_RECEBIDA" -> "Parcial"
+                "SOLICITADO" -> "Solicitado"
                 "PENDENTE" -> "Pendente"
                 else -> if (t.purpose == "PESSOAL") "Pessoal" else if (!item.isCompleted) "Ativo" else "Sem valor"
             }
@@ -587,12 +602,15 @@ object TripAnalyticsEngine {
         val kmRevs = revenues.filter { it.category == "KM_REIMBURSEMENT" }
         val tollRevs = revenues.filter { it.category == "TOLL_REIMBURSEMENT" }
         val tripRevs = kmRevs + tollRevs
+        val activeKmRevs = kmRevs.filter { it.status != "CANCELADA" }
+        val activeTollRevs = tollRevs.filter { it.status != "CANCELADA" }
+        val activeTripRevs = tripRevs.filter { it.status != "CANCELADA" }
 
-        val expectedKm = kmRevs.sumOf { it.totalAmount }
-        val expectedTolls = tollRevs.sumOf { it.totalAmount }
-        val totalExpected = tripRevs.sumOf { it.totalAmount }
-        val totalReceived = tripRevs.sumOf { it.receivedAmount.coerceAtMost(it.totalAmount) }
-        val totalPending = tripRevs.sumOf { max(0.0, it.totalAmount - it.receivedAmount) }
+        val expectedKm = activeKmRevs.sumOf { it.totalAmount }
+        val expectedTolls = activeTollRevs.sumOf { it.totalAmount }
+        val totalExpected = activeTripRevs.sumOf { it.totalAmount }
+        val totalReceived = tripRevs.sumOf { it.receivedAmount.coerceAtLeast(0.0) }
+        val totalPending = activeTripRevs.sumOf { max(0.0, it.totalAmount - it.receivedAmount) }
         val pct = if (totalExpected > 0.001) (totalReceived / totalExpected * 100.0).coerceIn(0.0, 100.0) else 0.0
 
         return TripReimbursementSummary(
@@ -604,7 +622,8 @@ object TripAnalyticsEngine {
             recoveryPercent = pct,
             pendingCount = tripRevs.count { it.status == "PENDENTE" },
             partialCount = tripRevs.count { it.status == "PARCIALMENTE_RECEBIDA" },
-            receivedCount = tripRevs.count { it.status == "RECEBIDA" }
+            receivedCount = tripRevs.count { it.status == "RECEBIDA" },
+            requestedCount = tripRevs.count { it.status == "SOLICITADO" }
         )
     }
 
@@ -628,7 +647,8 @@ object TripAnalyticsEngine {
         filteredItems: List<TripEnrichedItem>,
         allEnrichedItems: List<TripEnrichedItem>,
         fuelEntries: List<FuelEntryEntity>,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        reconciliation: MileageReconciliationResult? = null
     ): TripChartsBundle {
         val completed = filteredItems.filter { it.isCompleted }
         val totalKm = completed.sumOf { it.distanceKm }
@@ -745,7 +765,14 @@ object TripAnalyticsEngine {
             receivedTotal = receivedTotal,
             pendingTotal = pendingTotal,
             financialStatusBars = finStatusBars,
-            comparisons = comparisons
+            comparisons = comparisons,
+            hasReconciledBaseline = reconciliation?.hasReliableBaseline == true,
+            reconciledTotalKm = reconciliation?.takeIf { it.hasReliableBaseline }?.totalKm,
+            reconciledWorkKm = reconciliation?.takeIf { it.hasReliableBaseline }?.workKm,
+            reconciledPersonalKm = reconciliation?.takeIf { it.hasReliableBaseline }?.personalKm,
+            reconciledWorkTripsCount = reconciliation?.validWorkTripsCount ?: 0,
+            reconciledExplicitPersonalTripsCount = reconciliation?.explicitPersonalTripsCount ?: 0,
+            reconciledExplicitPersonalTripsKm = reconciliation?.explicitPersonalTripsKm ?: 0.0
         )
     }
 

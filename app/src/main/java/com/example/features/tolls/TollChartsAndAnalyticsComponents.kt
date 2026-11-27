@@ -76,25 +76,29 @@ import com.example.ui.animations.rememberAutovexAnimatedDouble
 import com.example.ui.charts.AutovexCinematicHorizontalBar
 import com.example.ui.charts.AutovexCinematicLineChart
 import com.example.ui.charts.CinematicPoint
+import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexGlassTextField
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexInsetSearchField
 import com.example.ui.components.AutovexMetallicPanel
+import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.AutovexMotionTokens
-import com.example.ui.theme.IndustrialOrange
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
-import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.components.blendDarkCrystalTint
 
 @Composable
 internal fun TollConsolidatedSummaryCard(
     summary: TollConsolidatedSummary,
     hasActiveFilters: Boolean
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val animatedFilteredTotal = rememberAutovexAnimatedDouble(summary.filteredTotalAmount)
     val animatedAvg = rememberAutovexAnimatedDouble(summary.filteredAverageAmount)
     val animatedAccumulatedText = rememberAnimatedCounterText(summary.totalAccumulatedAmount) {
@@ -123,7 +127,7 @@ internal fun TollConsolidatedSummaryCard(
                         text = if (hasActiveFilters) "TOTAL NO RECORTE FILTRADO" else "TOTAL ACUMULADO DE PEDÁGIOS",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
-                            color = NeonCyan,
+                            color = TextSecondary,
                             fontSize = 9.5.sp
                         )
                     )
@@ -132,7 +136,7 @@ internal fun TollConsolidatedSummaryCard(
                         style = MaterialTheme.typography.headlineSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
-                            color = IndustrialOrange
+                            color = TextPrimary
                         ),
                         modifier = Modifier.testTag("txt_toll_total_amount")
                     )
@@ -160,19 +164,19 @@ internal fun TollConsolidatedSummaryCard(
                 TollKpiBox(
                     label = "Passagens",
                     value = "${summary.filteredPassagesCount}",
-                    accent = NeonCyan,
+                    accent = fuelTheme.highlight,
                     modifier = Modifier.weight(1f)
                 )
                 TollKpiBox(
                     label = "Média/Pass.",
                     value = Formatters.formatCurrency(animatedAvg),
-                    accent = IndustrialOrange,
+                    accent = fuelTheme.primary,
                     modifier = Modifier.weight(1.2f)
                 )
                 TollKpiBox(
                     label = "Concess./Mun.",
                     value = "${summary.distinctConcessionairesCount} / ${summary.distinctMunicipalitiesCount}",
-                    accent = StatusGreen,
+                    accent = fuelTheme.secondary,
                     modifier = Modifier.weight(1.1f)
                 )
             }
@@ -189,14 +193,14 @@ internal fun TollConsolidatedSummaryCard(
                 ) {
                     Text(
                         text = "Reembolsável: $reimbursableText",
-                        style = MaterialTheme.typography.labelSmall.copy(color = NeonCyan, fontSize = 10.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontSize = 10.sp),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "Reembolsado: $reimbursedText",
-                        style = MaterialTheme.typography.labelSmall.copy(color = StatusGreen, fontSize = 10.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontSize = 10.sp),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
@@ -230,7 +234,7 @@ internal fun TollKpiBox(
         Column {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, fontSize = 9.sp),
+                style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.sp),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -240,7 +244,7 @@ internal fun TollKpiBox(
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
-                    color = accent,
+                    color = TextPrimary,
                     fontSize = valueFontSize
                 ),
                 maxLines = 1,
@@ -265,6 +269,7 @@ internal fun TollFiltersPanel(
     onApplyAmountRange: (String, String) -> Unit,
     onClearFilters: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     var expanded by remember { mutableStateOf(false) }
     var minInput by remember(filterState.minAmount) {
         mutableStateOf(filterState.minAmount?.let { Formatters.formatNumber(it, 2).replace(".", "") } ?: "")
@@ -293,12 +298,14 @@ internal fun TollFiltersPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    color = if (expanded || filterState.hasActiveFilters) IndustrialOrange.copy(alpha = 0.16f) else Color(0xFF10151D),
-                    shape = CutCornerShape(6.dp),
-                    border = BorderStroke(1.dp, if (filterState.hasActiveFilters) IndustrialOrange else Color(0xFF334154)),
+                Box(
                     modifier = Modifier
                         .defaultMinSize(minHeight = 44.dp)
+                        .opticalLiquidGlassChip(
+                            isSelected = expanded || filterState.hasActiveFilters,
+                            accentColor = fuelTheme.primary,
+                            cornerRadius = 14.dp
+                        )
                         .clickable { expanded = !expanded }
                         .testTag("btn_toggle_toll_filters")
                 ) {
@@ -307,7 +314,7 @@ internal fun TollFiltersPanel(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(Icons.Filled.FilterList, contentDescription = null, tint = IndustrialOrange, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.FilterList, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(16.dp))
                         Text(
                             text = if (expanded) "OCULTAR FILTROS" else "FILTROS COMBINÁVEIS",
                             style = MaterialTheme.typography.labelSmall.copy(
@@ -319,16 +326,17 @@ internal fun TollFiltersPanel(
                     }
                 }
                 if (filterState.hasActiveFilters) {
-                    TextButton(
+                    AutovexGlassActionButton(
+                        text = "LIMPAR FILTROS",
                         onClick = {
                             minInput = ""
                             maxInput = ""
                             onClearFilters()
                         },
-                        modifier = Modifier.testTag("btn_clear_toll_filters")
-                    ) {
-                        Text("LIMPAR FILTROS", color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 10.5.sp)
-                    }
+                        accentColor = fuelTheme.primary,
+                        minHeight = 36.dp,
+                        testTag = "btn_clear_toll_filters"
+                    )
                 }
             }
 
@@ -344,7 +352,7 @@ internal fun TollFiltersPanel(
                             TollFilterChip(
                                 label = period.label,
                                 selected = filterState.periodFilter == period,
-                                accent = IndustrialOrange,
+                                accent = fuelTheme.primary,
                                 onClick = { onSelectPeriod(period) },
                                 testTag = "toll_period_${period.name.lowercase()}"
                             )
@@ -356,16 +364,21 @@ internal fun TollFiltersPanel(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Surface(
-                                color = Color(0xFF10151D),
-                                shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(1.dp, Color(0xFF334154)),
+                            AutovexInsetField(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clickable(onClick = onPickCustomStart)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable(onClick = onPickCustomStart),
+                                cutCornerSize = 0.dp,
+                                cornerRadius = 6.dp,
+                                accentColor = fuelTheme.primary,
+                                hasAccentSeam = false,
+                                contentPadding = PaddingValues(10.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(10.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -373,19 +386,24 @@ internal fun TollFiltersPanel(
                                         text = "Início: ${Formatters.formatShortDate(filterState.customStartMs ?: System.currentTimeMillis())}",
                                         style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary)
                                     )
-                                    Icon(Icons.Filled.CalendarToday, contentDescription = null, tint = IndustrialOrange, modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Filled.CalendarToday, contentDescription = "Selecionar data inicial", tint = TextPrimary, modifier = Modifier.size(14.dp))
                                 }
                             }
-                            Surface(
-                                color = Color(0xFF10151D),
-                                shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(1.dp, Color(0xFF334154)),
+                            AutovexInsetField(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clickable(onClick = onPickCustomEnd)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable(onClick = onPickCustomEnd),
+                                cutCornerSize = 0.dp,
+                                cornerRadius = 6.dp,
+                                accentColor = fuelTheme.primary,
+                                hasAccentSeam = false,
+                                contentPadding = PaddingValues(10.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(10.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -393,7 +411,7 @@ internal fun TollFiltersPanel(
                                         text = "Fim: ${Formatters.formatShortDate(filterState.customEndMs ?: System.currentTimeMillis())}",
                                         style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary)
                                     )
-                                    Icon(Icons.Filled.CalendarToday, contentDescription = null, tint = IndustrialOrange, modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Filled.CalendarToday, contentDescription = "Selecionar data final", tint = TextPrimary, modifier = Modifier.size(14.dp))
                                 }
                             }
                         }
@@ -406,7 +424,7 @@ internal fun TollFiltersPanel(
                                 TollFilterChip(
                                     label = "Todas",
                                     selected = filterState.selectedConcessionaire == null,
-                                    accent = NeonCyan,
+                                    accent = fuelTheme.primary,
                                     onClick = { onSelectConcessionaire(null) }
                                 )
                             }
@@ -414,7 +432,7 @@ internal fun TollFiltersPanel(
                                 TollFilterChip(
                                     label = conc,
                                     selected = filterState.selectedConcessionaire == conc,
-                                    accent = NeonCyan,
+                                    accent = fuelTheme.primary,
                                     onClick = { onSelectConcessionaire(conc) }
                                 )
                             }
@@ -428,7 +446,7 @@ internal fun TollFiltersPanel(
                                 TollFilterChip(
                                     label = "Todas",
                                     selected = filterState.selectedHighway == null,
-                                    accent = StatusGreen,
+                                    accent = fuelTheme.highlight,
                                     onClick = { onSelectHighway(null) }
                                 )
                             }
@@ -436,7 +454,7 @@ internal fun TollFiltersPanel(
                                 TollFilterChip(
                                     label = hw,
                                     selected = filterState.selectedHighway == hw,
-                                    accent = StatusGreen,
+                                    accent = fuelTheme.highlight,
                                     onClick = { onSelectHighway(hw) }
                                 )
                             }
@@ -450,7 +468,7 @@ internal fun TollFiltersPanel(
                                 TollFilterChip(
                                     label = "Todos",
                                     selected = filterState.selectedMunicipality == null,
-                                    accent = StatusAmber,
+                                    accent = fuelTheme.secondary,
                                     onClick = { onSelectMunicipality(null) }
                                 )
                             }
@@ -458,7 +476,7 @@ internal fun TollFiltersPanel(
                                 TollFilterChip(
                                     label = muni,
                                     selected = filterState.selectedMunicipality == muni,
-                                    accent = StatusAmber,
+                                    accent = fuelTheme.secondary,
                                     onClick = { onSelectMunicipality(muni) }
                                 )
                             }
@@ -470,7 +488,7 @@ internal fun TollFiltersPanel(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        OutlinedTextField(
+                        AutovexGlassTextField(
                             value = minInput,
                             onValueChange = {
                                 minInput = it
@@ -479,16 +497,10 @@ internal fun TollFiltersPanel(
                             label = { Text("Valor mín. R$") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = IndustrialOrange,
-                                unfocusedBorderColor = Color(0xFF334154),
-                                focusedTextColor = TextPrimary,
-                                unfocusedTextColor = TextPrimary,
-                                unfocusedLabelColor = TextMuted
-                            ),
+                            accentColor = fuelTheme.primary,
                             modifier = Modifier.weight(1f)
                         )
-                        OutlinedTextField(
+                        AutovexGlassTextField(
                             value = maxInput,
                             onValueChange = {
                                 maxInput = it
@@ -497,13 +509,7 @@ internal fun TollFiltersPanel(
                             label = { Text("Valor máx. R$") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = IndustrialOrange,
-                                unfocusedBorderColor = Color(0xFF334154),
-                                focusedTextColor = TextPrimary,
-                                unfocusedTextColor = TextPrimary,
-                                unfocusedLabelColor = TextMuted
-                            ),
+                            accentColor = fuelTheme.primary,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -519,6 +525,7 @@ internal fun TollAnalyticsChartsPanel(
     report: TollAnalyticsReport,
     onSelectCategory: (TollChartCategory) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         cutCornerSize = 10.dp,
         hasOrangeBottomGlow = false,
@@ -526,7 +533,7 @@ internal fun TollAnalyticsChartsPanel(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.BarChart, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.BarChart, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "ANÁLISE GRÁFICA DE PEDÁGIOS",
@@ -543,7 +550,7 @@ internal fun TollAnalyticsChartsPanel(
                     TollFilterChip(
                         label = cat.label,
                         selected = selectedCategory == cat,
-                        accent = if (cat == TollChartCategory.EVOLUTION || cat == TollChartCategory.PERIOD_COMPARE) IndustrialOrange else NeonCyan,
+                        accent = if (cat == TollChartCategory.EVOLUTION || cat == TollChartCategory.PERIOD_COMPARE) fuelTheme.primary else fuelTheme.highlight,
                         onClick = { onSelectCategory(cat) },
                         testTag = "toll_chart_tab_${cat.name.lowercase()}"
                     )
@@ -566,37 +573,37 @@ internal fun TollAnalyticsChartsPanel(
                     TollChartCategory.BY_DAY -> TollHorizontalBarSeries(
                         title = "Gasto por Dia",
                         points = report.dailySpendSeries.takeLast(14),
-                        barColor = NeonCyan,
+                        barColor = fuelTheme.highlight,
                         valueFormatter = { Formatters.formatCurrency(it.amount) }
                     )
                     TollChartCategory.BY_WEEK -> TollHorizontalBarSeries(
                         title = "Gasto por Semana",
                         points = report.weeklySpendSeries.takeLast(12),
-                        barColor = IndustrialOrange,
+                        barColor = fuelTheme.primary,
                         valueFormatter = { Formatters.formatCurrency(it.amount) }
                     )
                     TollChartCategory.BY_MONTH -> TollHorizontalBarSeries(
                         title = "Gasto por Mês",
                         points = report.monthlySpendSeries.takeLast(12),
-                        barColor = StatusGreen,
+                        barColor = fuelTheme.secondary,
                         valueFormatter = { Formatters.formatCurrency(it.amount) }
                     )
                     TollChartCategory.BY_CONCESSIONAIRE -> TollHorizontalBarSeries(
                         title = "Gasto por Concessionária",
                         points = report.spendByConcessionaire.take(10),
-                        barColor = IndustrialOrange,
+                        barColor = fuelTheme.primary,
                         valueFormatter = { "${Formatters.formatCurrency(it.amount)} (${it.count}x)" }
                     )
                     TollChartCategory.BY_MUNICIPALITY -> TollHorizontalBarSeries(
                         title = "Gasto por Município",
                         points = report.spendByMunicipality.take(10),
-                        barColor = NeonCyan,
+                        barColor = fuelTheme.highlight,
                         valueFormatter = { "${Formatters.formatCurrency(it.amount)} (${it.count}x)" }
                     )
                     TollChartCategory.PASSAGE_COUNT -> TollHorizontalBarSeries(
                         title = "Quantidade de Passagens por Período",
                         points = report.passageCountByPeriod.takeLast(12),
-                        barColor = StatusAmber,
+                        barColor = fuelTheme.secondary,
                         useCountAsMetric = true,
                         valueFormatter = { "${it.count} pass. (${Formatters.formatCurrency(it.amount)})" }
                     )
@@ -655,7 +662,7 @@ private fun TollHorizontalBarSeries(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = barColor,
+                                color = TextPrimary,
                                 fontSize = 10.5.sp
                             )
                         )
@@ -676,12 +683,13 @@ private fun TollHorizontalBarSeries(
 
 @Composable
 private fun TollEvolutionLineChart(points: List<TollChartPoint>) {
+    val fuelTheme = LocalFuelVisualTheme.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = "EVOLUÇÃO HISTÓRICA ACUMULADA",
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = FontFamily.Monospace,
-                color = TextMuted,
+                color = TextSecondary,
                 fontSize = 9.5.sp
             )
         )
@@ -706,7 +714,7 @@ private fun TollEvolutionLineChart(points: List<TollChartPoint>) {
             }
             AutovexCinematicLineChart(
                 points = cinematicPoints,
-                accentColor = IndustrialOrange,
+                accentColor = fuelTheme.primary,
                 valueFormatter = { Formatters.formatCurrency(it) },
                 height = 140.dp,
                 showAxes = true,
@@ -722,7 +730,7 @@ private fun TollEvolutionLineChart(points: List<TollChartPoint>) {
                 )
                 Text(
                     text = "${points.last().label}: ${Formatters.formatCurrency(points.last().cumulativeAmount)}",
-                    style = MaterialTheme.typography.labelSmall.copy(color = IndustrialOrange, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                 )
             }
         }
@@ -735,12 +743,14 @@ private fun TollPeriodComparisonCard(comparison: TollPeriodComparisonReport?) {
         TollChartEmptyState()
         return
     }
+    val fuelTheme = LocalFuelVisualTheme.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = comparison.comparisonTitle.uppercase(),
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = FontFamily.Monospace,
-                color = NeonCyan,
+                color = TextPrimary,
+                fontWeight = FontWeight.Bold,
                 fontSize = 10.sp
             )
         )
@@ -751,7 +761,7 @@ private fun TollPeriodComparisonCard(comparison: TollPeriodComparisonReport?) {
             TollKpiBox(
                 label = "Período Atual",
                 value = "${Formatters.formatCurrency(comparison.currentAmount)} (${comparison.currentCount}x)",
-                accent = IndustrialOrange,
+                accent = fuelTheme.primary,
                 modifier = Modifier.weight(1f)
             )
             TollKpiBox(
@@ -766,14 +776,13 @@ private fun TollPeriodComparisonCard(comparison: TollPeriodComparisonReport?) {
             )
         }
         if (comparison.previousHasData) {
-            val deltaColor = if (comparison.deltaAmount <= 0.0) StatusGreen else StatusRed
             val pctLabel = comparison.deltaPercent?.let { " (${Formatters.formatSignedPercent(it)})" }.orEmpty()
             Text(
                 text = "Variação: ${Formatters.formatCurrency(comparison.deltaAmount)}$pctLabel • ${comparison.deltaCount} passagem(ns)",
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
-                    color = deltaColor
+                    color = TextPrimary
                 )
             )
         }
@@ -782,17 +791,18 @@ private fun TollPeriodComparisonCard(comparison: TollPeriodComparisonReport?) {
 
 @Composable
 private fun TollChartEmptyState() {
+    val fuelTheme = LocalFuelVisualTheme.current
     Surface(
-        color = Color(0xFF10151D),
-        shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, Color(0xFF283444)),
+        color = blendDarkCrystalTint(fuelTheme.primary, 0.18f, alpha = 0.65f),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, fuelTheme.primary.copy(alpha = 0.38f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("toll_chart_empty_state")
     ) {
         Text(
             text = "Sem dados reais neste recorte para gerar o gráfico.",
-            style = MaterialTheme.typography.bodySmall.copy(color = TextMuted, fontSize = 11.sp),
+            style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 11.sp),
             modifier = Modifier.padding(14.dp)
         )
     }
@@ -806,21 +816,17 @@ internal fun TollFilterChip(
     onClick: () -> Unit,
     testTag: String? = null
 ) {
-    val motionEnabled = LocalMotionEnabled.current
     val interactionSource = remember { MutableInteractionSource() }
-    val bgColor by animateColorAsState(
-        targetValue = if (selected) accent.copy(alpha = 0.24f) else Color(0xFF151B24),
-        animationSpec = if (motionEnabled) tween(AutovexMotionTokens.CHIP_STATE_MS) else snap(),
-        label = "toll_chip_bg"
-    )
     Box(
         modifier = Modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .autovexPressScale(interactionSource)
             .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
-            .clip(CutCornerShape(6.dp))
-            .background(bgColor)
-            .border(1.dp, if (selected) accent else Color(0xFF334154), CutCornerShape(6.dp))
+            .opticalLiquidGlassChip(
+                isSelected = selected,
+                accentColor = accent,
+                cornerRadius = 14.dp
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(color = accent.copy(alpha = 0.45f)),

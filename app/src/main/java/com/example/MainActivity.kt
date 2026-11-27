@@ -8,10 +8,15 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.features.adx.AdxSyncViewModel
 import com.example.features.alerts.AlertsViewModel
 import com.example.features.backup.BackupViewModel
 import com.example.features.charts.ChartsViewModel
@@ -21,6 +26,7 @@ import com.example.features.fuel.FuelViewModel
 import com.example.features.integrity.DataIntegrityViewModel
 import com.example.features.intelligence.VehicleIntelligenceViewModel
 import com.example.features.maintenance.MaintenanceViewModel
+import com.example.features.opening.SmartOpeningScreen
 import com.example.features.opening.SmartOpeningViewModel
 import com.example.features.performance.VehiclePerformanceViewModel
 import com.example.features.report.GeneralPerformanceReportViewModel
@@ -32,6 +38,9 @@ import com.example.features.revenue.RevenueViewModel
 import com.example.maintenance.MaintenanceNotificationWorker
 import com.example.navigation.AutovexNavHost
 import com.example.ui.theme.AutovexTheme
+import com.example.ui.theme.FuelVisualTheme
+import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.rememberAnimatedFuelTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -47,7 +56,9 @@ class MainActivity : ComponentActivity() {
                 MaintenanceNotificationWorker.triggerImmediateCheck(applicationContext)
             },
             financialRepository = autovexApp.financialRepository,
-            alertDao = autovexApp.database.alertDao()
+            alertDao = autovexApp.database.alertDao(),
+            tripRepository = autovexApp.tripRepository,
+            adxDao = autovexApp.database.adxDao()
         )
     }
 
@@ -118,7 +129,8 @@ class MainActivity : ComponentActivity() {
             fuelRepository = autovexApp.fuelRepository,
             maintenanceRepository = autovexApp.maintenanceRepository,
             financialRepository = autovexApp.financialRepository,
-            alertDao = autovexApp.database.alertDao()
+            alertDao = autovexApp.database.alertDao(),
+            tripRepository = autovexApp.tripRepository
         )
     }
 
@@ -186,7 +198,8 @@ class MainActivity : ComponentActivity() {
             tollRepository = autovexApp.tollRepository,
             revenueRepository = autovexApp.revenueRepository,
             fuelRepository = autovexApp.fuelRepository,
-            operationalCoordinator = autovexApp.tripOperationalCoordinator
+            operationalCoordinator = autovexApp.tripOperationalCoordinator,
+            maintenanceRepository = autovexApp.maintenanceRepository
         )
     }
 
@@ -196,44 +209,86 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private val adxSyncViewModel: AdxSyncViewModel by viewModels {
+        AdxSyncViewModel.Factory(
+            database = autovexApp.database,
+            pairingManager = autovexApp.adxPairingManager,
+            packageExporter = autovexApp.adxPackageExporter,
+            receiptProcessor = autovexApp.adxReceiptProcessor,
+            historicalImportManager = autovexApp.historicalAdxImportManager
+        )
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val accentColorId by autovexApp.preferencesManager.vehicleAccentColor
-                .collectAsStateWithLifecycle(initialValue = "ORANGE")
-            val currentThemeColor = com.example.ui.theme.VehicleThemeColor.fromId(accentColorId)
-            val cardBorderAnimEnabled by autovexApp.preferencesManager.cardBorderAnimationEnabled
-                .collectAsStateWithLifecycle(initialValue = true)
+            val hasEnteredCockpit by smartOpeningViewModel.hasEnteredCockpit.collectAsStateWithLifecycle()
+            val openingUiState by smartOpeningViewModel.uiState.collectAsStateWithLifecycle()
+            val activeFuelTheme = rememberAnimatedFuelTheme(
+                targetTheme = openingUiState.telemetry.activeFuelType
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let {
+                        FuelVisualTheme.fromFuelName(
+                            fuelName = it,
+                            isActive = openingUiState.telemetry.isMeasurementActive
+                        )
+                    }
+                    ?: FuelVisualTheme.fromOpeningTheme(
+                        theme = openingUiState.telemetry.visualTheme,
+                        isActive = openingUiState.telemetry.isMeasurementActive
+                    )
+            )
+            var pendingOpenTripsAfterOpening by remember { mutableStateOf(false) }
 
             AutovexTheme(
-                accentColor = currentThemeColor,
-                cardBorderAnimationEnabled = cardBorderAnimEnabled
+                cardBorderAnimationEnabled = false
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color(0xFF090B0E))
-                ) {
-                    AutovexNavHost(
-                        dashboardViewModel = dashboardViewModel,
-                        fuelViewModel = fuelViewModel,
-                        maintenanceViewModel = maintenanceViewModel,
-                        chartsViewModel = chartsViewModel,
-                        vehicleProfileViewModel = vehicleProfileViewModel,
-                        backupViewModel = backupViewModel,
-                        financialViewModel = financialViewModel,
-                        vehiclePerformanceViewModel = vehiclePerformanceViewModel,
-                        vehicleIntelligenceViewModel = vehicleIntelligenceViewModel,
-                        alertsViewModel = alertsViewModel,
-                        tollManagementViewModel = tollManagementViewModel,
-                        smartOpeningViewModel = smartOpeningViewModel,
-                        dataIntegrityViewModel = dataIntegrityViewModel,
-                        smartTimelineViewModel = smartTimelineViewModel,
-                        generalPerformanceReportViewModel = generalPerformanceReportViewModel,
-                        tripViewModel = tripViewModel,
-                        revenueViewModel = revenueViewModel
-                    )
+                CompositionLocalProvider(LocalFuelVisualTheme provides activeFuelTheme) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFF0A0C0F))
+                    ) {
+                        if (!hasEnteredCockpit) {
+                            SmartOpeningScreen(
+                                uiState = openingUiState,
+                                onEnterCockpit = { smartOpeningViewModel.enterCockpit() },
+                                onRequestFinishTrip = { trip -> smartOpeningViewModel.requestFinishTrip(trip) },
+                                onConfirmFinishTrip = { tripId, endOdo, closeDay ->
+                                    smartOpeningViewModel.confirmFinishTrip(tripId, endOdo, closeDay)
+                                },
+                                onDismissFinishTrip = { smartOpeningViewModel.dismissFinishTripDialog() },
+                                onOpenTripsFromOpening = {
+                                    pendingOpenTripsAfterOpening = true
+                                    smartOpeningViewModel.enterCockpit()
+                                },
+                                onRetryEstimate = { smartOpeningViewModel.retryLoad() }
+                            )
+                        } else {
+                            AutovexNavHost(
+                                dashboardViewModel = dashboardViewModel,
+                                fuelViewModel = fuelViewModel,
+                                maintenanceViewModel = maintenanceViewModel,
+                                chartsViewModel = chartsViewModel,
+                                vehicleProfileViewModel = vehicleProfileViewModel,
+                                backupViewModel = backupViewModel,
+                                financialViewModel = financialViewModel,
+                                vehiclePerformanceViewModel = vehiclePerformanceViewModel,
+                                vehicleIntelligenceViewModel = vehicleIntelligenceViewModel,
+                                alertsViewModel = alertsViewModel,
+                                tollManagementViewModel = tollManagementViewModel,
+                                smartOpeningViewModel = smartOpeningViewModel,
+                                dataIntegrityViewModel = dataIntegrityViewModel,
+                                smartTimelineViewModel = smartTimelineViewModel,
+                                generalPerformanceReportViewModel = generalPerformanceReportViewModel,
+                                tripViewModel = tripViewModel,
+                                revenueViewModel = revenueViewModel,
+                                adxSyncViewModel = adxSyncViewModel,
+                                initialOpenTrips = pendingOpenTripsAfterOpening
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -7,8 +7,10 @@ import com.example.domain.model.ChartsAdvancedAnalytics
 import com.example.domain.model.CockpitMiniChartsData
 import com.example.domain.model.FuelConsumptionCycle
 import com.example.domain.model.FuelPeriodFilter
+import com.example.domain.model.FuelRefuelStatsReport
 import com.example.domain.model.FuelSmartSimulationReport
 import com.example.domain.model.FuelTypeCatalog
+import com.example.domain.model.RefuelFrequencyReport
 import com.example.domain.model.Vehicle
 
 data class FuelSimulatorUiState(
@@ -24,6 +26,12 @@ data class FuelSimulatorUiState(
     val intendedFuelName: String = FuelTypeCatalog.GASOLINA_COMUM,
     val showAdditionalFuels: Boolean = false,
     val report: FuelSmartSimulationReport = FuelSmartSimulationReport()
+)
+
+data class PendingCockpitOdometerTransfer(
+    val transferId: Long,
+    val odometerValue: Double,
+    val displayText: String
 )
 
 data class FuelUiState(
@@ -46,10 +54,15 @@ data class FuelUiState(
     val totalDistanceKm: Double = 0.0,
     val avgPricePerLiter: Double? = null,
     val lastEntry: FuelEntryEntity? = null,
+    val refuelStats: FuelRefuelStatsReport = FuelRefuelStatsReport(),
+    val refuelFrequency: RefuelFrequencyReport = RefuelFrequencyReport(),
 
     // Filters
     val selectedPeriodFilter: FuelPeriodFilter = FuelPeriodFilter.ALL,
     val selectedFuelTypeFilter: String = "TODOS",
+    val customPeriodStartMs: Long? = null,
+    val customPeriodEndMs: Long? = null,
+    val customPeriodLabel: String? = null,
 
     // Active Tab in FuelScreen: 0 = Abastecer (Form), 1 = Histórico, 2 = Simulador
     val selectedTab: Int = 0,
@@ -71,6 +84,7 @@ data class FuelUiState(
     val formIsFullTank: Boolean = true,
     val formNotes: String = "",
     val formErrorMessage: String? = null,
+    val pendingCockpitOdometerTransfer: PendingCockpitOdometerTransfer? = null,
 
     // Modals & UI Actions
     val entryToDelete: FuelEntryEntity? = null,

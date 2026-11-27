@@ -10,6 +10,7 @@ import com.example.core.pdf.GeneratedTripPdf
 import com.example.core.pdf.TripPdfExporter
 import com.example.core.pdf.TripPdfModality
 import com.example.database.entity.FuelEntryEntity
+import com.example.database.entity.MaintenanceEntryEntity
 import com.example.database.entity.RevenueEntryEntity
 import com.example.database.entity.RevenuePaymentEntity
 import com.example.database.entity.TollEntryEntity
@@ -18,6 +19,8 @@ import com.example.domain.model.AmbiguousTollAlert
 import com.example.domain.model.Vehicle
 import com.example.domain.model.DetailedTripReportRow
 import com.example.domain.model.GeneralTripReport
+import com.example.domain.model.MileageReconciliationEngine
+import com.example.domain.model.MileageReconciliationResult
 import com.example.domain.model.ProfessionalFinanceReport
 import com.example.domain.model.TripAnalyticsEngine
 import com.example.domain.model.TripChartBarItem
@@ -30,6 +33,7 @@ import com.example.domain.model.TripPurposeFilter
 import com.example.domain.model.TripReimbursementSummary
 import com.example.domain.model.TripTollFilter
 import com.example.domain.repository.FuelRepository
+import com.example.domain.repository.MaintenanceRepository
 import com.example.domain.repository.RevenueRepository
 import com.example.domain.repository.TollRepository
 import com.example.domain.repository.TripRepository
@@ -86,6 +90,8 @@ data class TripUiState(
     val editingTrip: TripEntryEntity? = null,
     val ambiguousTolls: List<AmbiguousTollAlert> = emptyList(),
     val generalReport: GeneralTripReport? = null,
+    val mileageReconciliation: MileageReconciliationResult? = null,
+    val filteredMileageReconciliation: MileageReconciliationResult? = null,
     val detailedRows: List<DetailedTripReportRow> = emptyList(),
     val professionalFinanceReport: ProfessionalFinanceReport? = null,
     val reimbursementSummary: TripReimbursementSummary? = null,
@@ -109,7 +115,8 @@ private data class TripRawInputs(
     val tolls: List<TollEntryEntity>,
     val revenues: List<RevenueEntryEntity>,
     val payments: List<RevenuePaymentEntity>,
-    val fuels: List<FuelEntryEntity>
+    val fuels: List<FuelEntryEntity>,
+    val maintenances: List<MaintenanceEntryEntity>
 )
 
 private data class TripUiControls(
@@ -133,7 +140,8 @@ class TripViewModel(
     private val tollRepository: TollRepository? = null,
     private val revenueRepository: RevenueRepository? = null,
     private val fuelRepository: FuelRepository? = null,
-    private val operationalCoordinator: TripOperationalCoordinator = TripOperationalCoordinator()
+    private val operationalCoordinator: TripOperationalCoordinator = TripOperationalCoordinator(),
+    private val maintenanceRepository: MaintenanceRepository? = null
 ) : ViewModel() {
 
     private val _selectedTab = MutableStateFlow(TripModuleTab.PAINEL)
@@ -145,6 +153,16 @@ class TripViewModel(
     private val _isGeneratingPdf = MutableStateFlow(false)
     private val _errorMessage = MutableStateFlow<String?>(null)
     private val _successMessage = MutableStateFlow<String?>(null)
+    private val _defaultRatePerKm = MutableStateFlow(0.99)
+
+    init {
+        viewModelScope.launch {
+            try {
+                val rate = tripRepository.getCurrentRatePerKm()
+                _defaultRatePerKm.value = rate
+            } catch (_: Exception) {}
+        }
+    }
 
     private val rawInputsFlow: Flow<TripRawInputs> = combine(
         combine(
@@ -160,9 +178,10 @@ class TripViewModel(
             tollRepository?.getAllEntries() ?: flowOf(emptyList()),
             revenueRepository?.getAllRevenues() ?: flowOf(emptyList()),
             revenueRepository?.getAllPayments() ?: flowOf(emptyList()),
-            fuelRepository?.getAllEntries() ?: flowOf(emptyList())
-        ) { tolls, revenues, payments, fuels ->
-            listOf(tolls, revenues, payments, fuels)
+            fuelRepository?.getAllEntries() ?: flowOf(emptyList()),
+            maintenanceRepository?.getAllHistory() ?: flowOf(emptyList())
+        ) { tolls, revenues, payments, fuels, maintenances ->
+            listOf(tolls, revenues, payments, fuels, maintenances)
         }
     ) { partA, partB ->
         @Suppress("UNCHECKED_CAST")
@@ -175,7 +194,8 @@ class TripViewModel(
             tolls = partB[0] as List<TollEntryEntity>,
             revenues = partB[1] as List<RevenueEntryEntity>,
             payments = partB[2] as List<RevenuePaymentEntity>,
-            fuels = partB[3] as List<FuelEntryEntity>
+            fuels = partB[3] as List<FuelEntryEntity>,
+            maintenances = partB[4] as List<MaintenanceEntryEntity>
         )
     }
 
@@ -252,6 +272,28 @@ class TripViewModel(
             it.category == "KM_REIMBURSEMENT" || it.category == "TOLL_REIMBURSEMENT"
         }
 
+        val mileageReconciliation = MileageReconciliationEngine.reconcile(
+            vehicle = raw.vehicle,
+            fuelEntries = raw.fuels,
+            tripEntries = raw.trips,
+            maintenanceEntries = raw.maintenances
+        )
+        val filteredMileageReconciliation = if (ctrl.filterState.period == TripPeriodFilter.ALL) {
+            mileageReconciliation
+        } else {
+            val (rangeStart, rangeEnd) = TripAnalyticsEngine.resolvePeriodBounds(
+                period = ctrl.filterState.period,
+                customStartMs = ctrl.filterState.customStartMs,
+                customEndMs = ctrl.filterState.customEndMs
+            )
+            MileageReconciliationEngine.reconcileForPeriod(
+                fullResult = mileageReconciliation,
+                tripEntries = raw.trips,
+                rangeStartMs = rangeStart,
+                rangeEndMs = rangeEnd
+            )
+        }
+
         TripUiState(
             selectedTab = ctrl.selectedTab,
             selectedReportCategory = ctrl.selectedReportCategory,
@@ -265,6 +307,7 @@ class TripViewModel(
             currentVehicleOdometer = currentOdo,
             suggestedOrigin = suggestedOrg,
             suggestedStartOdometer = suggestedOdo,
+            defaultRatePerKm = _defaultRatePerKm.value,
             homeAddress = raw.homeAddress,
             closedDays = raw.closedDays,
             recentDestinations = recentDests,
@@ -274,12 +317,19 @@ class TripViewModel(
             editingTrip = editingTripObj,
             ambiguousTolls = TripAnalyticsEngine.findAmbiguousTolls(raw.trips, raw.tolls),
             generalReport = TripAnalyticsEngine.buildGeneralReport(filtered),
+            mileageReconciliation = mileageReconciliation,
+            filteredMileageReconciliation = filteredMileageReconciliation,
             detailedRows = TripAnalyticsEngine.buildDetailedRows(filtered),
             professionalFinanceReport = TripAnalyticsEngine.buildProfessionalFinanceReport(filtered),
             reimbursementSummary = TripAnalyticsEngine.buildReimbursementSummary(raw.revenues),
             tripRevenues = tripRevenuesOnly,
             allPayments = raw.payments,
-            chartsBundle = TripAnalyticsEngine.buildChartsBundle(filtered, enriched, raw.fuels),
+            chartsBundle = TripAnalyticsEngine.buildChartsBundle(
+                filteredItems = filtered,
+                allEnrichedItems = enriched,
+                fuelEntries = raw.fuels,
+                reconciliation = filteredMileageReconciliation
+            ),
             selectedChartDetailBar = ctrl.selectedChartDetailBar,
             generatedPdf = ctrl.generatedPdf,
             isGeneratingPdf = ctrl.isGeneratingPdf,
@@ -524,7 +574,8 @@ class TripViewModel(
                 modality = modality,
                 items = snapshot.filteredTrips,
                 filterState = snapshot.filterState,
-                vehicleLabel = snapshot.vehicleDisplayLabel
+                vehicleLabel = snapshot.vehicleDisplayLabel,
+                reconciliation = snapshot.filteredMileageReconciliation
             ).onSuccess { pdf ->
                 _generatedPdf.value = pdf
                 _successMessage.value = "PDF '${modality.title}' gerado (${pdf.pageCount} pág.)."
@@ -555,7 +606,8 @@ class TripViewModel(
         private val tollRepository: TollRepository? = null,
         private val revenueRepository: RevenueRepository? = null,
         private val fuelRepository: FuelRepository? = null,
-        private val operationalCoordinator: TripOperationalCoordinator = TripOperationalCoordinator()
+        private val operationalCoordinator: TripOperationalCoordinator = TripOperationalCoordinator(),
+        private val maintenanceRepository: MaintenanceRepository? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -567,7 +619,8 @@ class TripViewModel(
                     tollRepository = tollRepository,
                     revenueRepository = revenueRepository,
                     fuelRepository = fuelRepository,
-                    operationalCoordinator = operationalCoordinator
+                    operationalCoordinator = operationalCoordinator,
+                    maintenanceRepository = maintenanceRepository
                 ) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class")

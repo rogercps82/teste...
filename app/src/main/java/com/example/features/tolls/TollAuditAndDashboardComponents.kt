@@ -68,17 +68,17 @@ import com.example.domain.model.TollReportReimbursementStatus
 import com.example.domain.model.TollSmartReimbursementDashboard
 import com.example.domain.model.TollTwoMonthsComparison
 import com.example.domain.model.TollWeeklySummary
+import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.TitaniumCard
+import com.example.ui.components.blendDarkCrystalTint
 import kotlin.math.abs
 
 @Composable
@@ -86,6 +86,7 @@ internal fun TollSmartReimbursementDashboardPanel(
     dashboard: TollSmartReimbursementDashboard,
     hasActiveFilters: Boolean
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val animatedProgress by animateFloatAsState(
         targetValue = (dashboard.reimbursedPercentByValue / 100.0).toFloat().coerceIn(0f, 1f),
         animationSpec = tween(420, easing = FastOutSlowInEasing),
@@ -107,7 +108,7 @@ internal fun TollSmartReimbursementDashboardPanel(
                     Icon(
                         Icons.Filled.AccountBalanceWallet,
                         contentDescription = null,
-                        tint = NeonCyan,
+                        tint = TextPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -127,23 +128,23 @@ internal fun TollSmartReimbursementDashboardPanel(
                                 "Visão consolidada • Ponderado pelo valor (R$)"
                             },
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = if (hasActiveFilters) IndustrialOrange else TextSecondary,
+                                color = TextSecondary,
                                 fontSize = 9.5.sp
                             )
                         )
                     }
                 }
                 Surface(
-                    color = StatusGreen.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(6.dp),
-                    border = BorderStroke(1.dp, StatusGreen.copy(alpha = 0.45f))
+                    color = StatusGreen.copy(alpha = 0.22f),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, StatusGreen.copy(alpha = 0.65f))
                 ) {
                     Text(
                         text = "${Formatters.formatNumber(dashboard.reimbursedPercentByValue, 1)}%",
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
-                            color = StatusGreen
+                            color = TextPrimary
                         ),
                         modifier = Modifier
                             .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -157,14 +158,14 @@ internal fun TollSmartReimbursementDashboardPanel(
                     .fillMaxWidth()
                     .height(8.dp)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(Color(0xFF10151D))
+                    .background(blendDarkCrystalTint(fuelTheme.primary, 0.22f, alpha = 0.65f))
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(animatedProgress)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(4.dp))
-                        .background(Brush.horizontalGradient(listOf(NeonCyan, StatusGreen)))
+                        .background(Brush.horizontalGradient(listOf(fuelTheme.primary, StatusGreen)))
                 )
             }
 
@@ -175,7 +176,7 @@ internal fun TollSmartReimbursementDashboardPanel(
                 TollKpiBox(
                     label = "Total Pago",
                     value = Formatters.formatCurrency(dashboard.paidTotalAmount),
-                    accent = IndustrialOrange,
+                    accent = fuelTheme.primary,
                     modifier = Modifier.weight(1f)
                 )
                 TollKpiBox(
@@ -211,7 +212,7 @@ internal fun TollSmartReimbursementDashboardPanel(
                             text = "Relatórios: ${dashboard.totalReportsCount}",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = FontFamily.Monospace,
-                                color = NeonCyan,
+                                color = TextPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp
                             ),
@@ -230,7 +231,7 @@ internal fun TollSmartReimbursementDashboardPanel(
                         )
                         ReportCountPill(
                             label = "Parcial: ${dashboard.partiallyReimbursedReportsCount}",
-                            color = NeonCyan,
+                            color = fuelTheme.primary,
                             modifier = Modifier.weight(1f)
                         )
                         ReportCountPill(
@@ -252,9 +253,9 @@ private fun ReportCountPill(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = color.copy(alpha = 0.12f),
-        shape = RoundedCornerShape(5.dp),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.35f)),
+        color = color.copy(alpha = 0.20f),
+        shape = RoundedCornerShape(7.dp),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.55f)),
         modifier = modifier
     ) {
         Text(
@@ -263,7 +264,7 @@ private fun ReportCountPill(
                 fontFamily = FontFamily.Monospace,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
-                color = color
+                color = TextPrimary
             ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -276,10 +277,11 @@ private fun ReportCountPill(
 internal fun TollBatchAuditBanner(
     audit: TollReportAuditSummary
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val accent = when {
         audit.hasAnyInconsistency -> StatusAmber
         audit.reconciliationAvailable && audit.matchesPdfTotal -> StatusGreen
-        else -> NeonCyan
+        else -> fuelTheme.primary
     }
     AutovexInsetField(
         cutCornerSize = 0.dp,
@@ -300,7 +302,7 @@ internal fun TollBatchAuditBanner(
                     Icon(
                         imageVector = if (audit.hasAnyInconsistency) Icons.Filled.Warning else Icons.Filled.FactCheck,
                         contentDescription = null,
-                        tint = accent,
+                        tint = TextPrimary,
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
@@ -308,7 +310,7 @@ internal fun TollBatchAuditBanner(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
-                            color = accent,
+                            color = TextPrimary,
                             fontSize = 10.sp
                         )
                     )
@@ -322,7 +324,7 @@ internal fun TollBatchAuditBanner(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = accent,
+                        color = TextPrimary,
                         fontSize = 9.5.sp
                     )
                 )
@@ -348,7 +350,7 @@ internal fun TollBatchAuditBanner(
             audit.inconsistencyReasons.forEach { reason ->
                 Text(
                     text = "• $reason",
-                    style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFFFFD88A), fontSize = 9.8.sp)
+                    style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.8.sp)
                 )
             }
         }
@@ -380,7 +382,7 @@ internal fun TollAuditOverviewPanel(
                     Icon(
                         imageVector = if (overview.reportsWithIssuesCount > 0) Icons.Filled.Warning else Icons.Filled.FactCheck,
                         contentDescription = null,
-                        tint = if (overview.reportsWithIssuesCount > 0) StatusAmber else StatusGreen,
+                        tint = TextPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Column {
@@ -400,7 +402,7 @@ internal fun TollAuditOverviewPanel(
                 }
                 Text(
                     text = if (expanded) "OCULTAR" else "VER",
-                    style = MaterialTheme.typography.labelSmall.copy(color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                 )
             }
 
@@ -458,7 +460,7 @@ internal fun TollAuditOverviewPanel(
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontFamily = FontFamily.Monospace,
                                                 fontWeight = FontWeight.Black,
-                                                color = rowColor,
+                                                color = TextPrimary,
                                                 fontSize = 10.sp
                                             ),
                                             maxLines = 1,
@@ -476,7 +478,7 @@ internal fun TollAuditOverviewPanel(
                                     audit.inconsistencyReasons.forEach { reason ->
                                         Text(
                                             text = "• $reason",
-                                            style = MaterialTheme.typography.labelSmall.copy(color = StatusAmber, fontSize = 9.5.sp)
+                                            style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.5.sp)
                                         )
                                     }
                                 }
@@ -495,6 +497,7 @@ internal fun TollMonthlyComparisonPanel(
     twoMonthsComparison: TollTwoMonthsComparison?,
     onSelectCompareMonths: (String?, String?) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         cutCornerSize = 10.dp,
         hasOrangeBottomGlow = false,
@@ -502,7 +505,7 @@ internal fun TollMonthlyComparisonPanel(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.CalendarMonth, contentDescription = null, tint = IndustrialOrange, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.CalendarMonth, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
                     Text(
@@ -548,7 +551,7 @@ internal fun TollMonthlyComparisonPanel(
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
-                                        color = NeonCyan
+                                        color = TextPrimary
                                     ),
                                     maxLines = 1,
                                     softWrap = false,
@@ -561,7 +564,7 @@ internal fun TollMonthlyComparisonPanel(
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Black,
-                                        color = IndustrialOrange
+                                        color = TextPrimary
                                     ),
                                     maxLines = 1,
                                     softWrap = false
@@ -573,7 +576,7 @@ internal fun TollMonthlyComparisonPanel(
                                     .fillMaxWidth()
                                     .height(7.dp)
                                     .clip(RoundedCornerShape(4.dp))
-                                    .background(Color(0xFF1A222E))
+                                    .background(blendDarkCrystalTint(fuelTheme.primary, 0.22f, alpha = 0.65f))
                             ) {
                                 if (reimbursedFrac > 0f) {
                                     Box(
@@ -599,26 +602,25 @@ internal fun TollMonthlyComparisonPanel(
                             ) {
                                 Text(
                                     text = "Reemb.: ${Formatters.formatCurrency(row.reimbursedAmount)} (${Formatters.formatNumber(row.reimbursedPercentByValue, 1)}%)",
-                                    style = MaterialTheme.typography.labelSmall.copy(color = StatusGreen, fontSize = 9.5.sp),
+                                    style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.5.sp),
                                     maxLines = 1,
                                     softWrap = false
                                 )
                                 Text(
                                     text = "Pendente: ${Formatters.formatCurrency(row.pendingAmount)}",
-                                    style = MaterialTheme.typography.labelSmall.copy(color = StatusAmber, fontSize = 9.5.sp),
+                                    style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.5.sp),
                                     maxLines = 1,
                                     softWrap = false
                                 )
                             }
 
                             row.previousMonthDeltaAmount?.let { delta ->
-                                val deltaColor = if (delta <= 0.0) StatusGreen else StatusRed
                                 val pctText = row.previousMonthDeltaPercent?.let { " (${Formatters.formatSignedPercent(it)})" }.orEmpty()
                                 Text(
                                     text = "Vs mês anterior: ${Formatters.formatCurrency(delta)}$pctText",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = FontFamily.Monospace,
-                                        color = deltaColor,
+                                        color = TextSecondary,
                                         fontSize = 9.5.sp
                                     )
                                 )
@@ -631,7 +633,7 @@ internal fun TollMonthlyComparisonPanel(
                     AutovexInsetField(
                         cutCornerSize = 0.dp,
                         cornerRadius = 8.dp,
-                        accentColor = NeonCyan,
+                        accentColor = fuelTheme.primary,
                         hasAccentSeam = true,
                         contentPadding = PaddingValues(10.dp),
                         testTag = "two_months_compare_box",
@@ -643,7 +645,7 @@ internal fun TollMonthlyComparisonPanel(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = NeonCyan,
+                                    color = TextPrimary,
                                     fontSize = 10.sp
                                 )
                             )
@@ -653,7 +655,7 @@ internal fun TollMonthlyComparisonPanel(
                                     TollFilterChip(
                                         label = item.monthLabel,
                                         selected = item.monthKey == twoMonthsComparison.monthA.monthKey,
-                                        accent = NeonCyan,
+                                        accent = fuelTheme.primary,
                                         onClick = { onSelectCompareMonths(item.monthKey, twoMonthsComparison.monthB.monthKey) }
                                     )
                                 }
@@ -664,12 +666,11 @@ internal fun TollMonthlyComparisonPanel(
                                     TollFilterChip(
                                         label = item.monthLabel,
                                         selected = item.monthKey == twoMonthsComparison.monthB.monthKey,
-                                        accent = IndustrialOrange,
+                                        accent = fuelTheme.highlight,
                                         onClick = { onSelectCompareMonths(twoMonthsComparison.monthA.monthKey, item.monthKey) }
                                     )
                                 }
                             }
-                            val diffColor = if (twoMonthsComparison.spentDeltaAmount <= 0.0) StatusGreen else StatusRed
                             val pctText = twoMonthsComparison.spentDeltaPercent?.let { " (${Formatters.formatSignedPercent(it)})" }.orEmpty()
                             Text(
                                 text = "${twoMonthsComparison.monthA.monthLabel} (${Formatters.formatCurrency(twoMonthsComparison.monthA.spentAmount)}) → ${twoMonthsComparison.monthB.monthLabel} (${Formatters.formatCurrency(twoMonthsComparison.monthB.spentAmount)})",
@@ -680,7 +681,7 @@ internal fun TollMonthlyComparisonPanel(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Black,
-                                    color = diffColor,
+                                    color = TextPrimary,
                                     fontSize = 10.sp
                                 )
                             )
@@ -715,7 +716,7 @@ internal fun TollReimbursementHistoryPanel(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Filled.History, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.History, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(18.dp))
                     Column {
                         Text(
                             text = "HISTÓRICO DE ALTERAÇÕES DE REEMBOLSO",
@@ -733,7 +734,7 @@ internal fun TollReimbursementHistoryPanel(
                 }
                 Text(
                     text = if (expanded) "OCULTAR" else "CONSULTAR",
-                    style = MaterialTheme.typography.labelSmall.copy(color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                 )
             }
 
@@ -782,7 +783,7 @@ internal fun TollReimbursementHistoryPanel(
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontFamily = FontFamily.Monospace,
                                                 fontWeight = FontWeight.Bold,
-                                                color = NeonCyan,
+                                                color = TextSecondary,
                                                 fontSize = 9.sp
                                             ),
                                             maxLines = 1,
@@ -792,7 +793,7 @@ internal fun TollReimbursementHistoryPanel(
                                     Text(
                                         text = "${if (log.previousReimbursed) "Reembolsado" else "Pendente"} → ${if (log.newReimbursed) "Reembolsado" else "Pendente"}",
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            color = transitionColor,
+                                            color = TextPrimary,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 10.sp
                                         )
@@ -816,19 +817,21 @@ internal fun TollPassageOriginDialog(
     origin: TollPassageOriginInfo,
     onDismiss: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = TitaniumCard,
+        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
+        shape = RoundedCornerShape(20.dp),
         modifier = Modifier.testTag("dialog_passage_origin"),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Filled.Info, contentDescription = null, tint = NeonCyan)
+                Icon(Icons.Filled.Info, contentDescription = null, tint = TextPrimary)
                 Text(
                     text = "ORIGEM DA PASSAGEM",
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = NeonCyan
+                        color = TextPrimary
                     )
                 )
             }
@@ -850,31 +853,32 @@ internal fun TollPassageOriginDialog(
                     text = locationLine,
                     style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
                 )
-                Surface(
-                    color = Color(0xFF10151D),
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, Color(0xFF283444))
+                AutovexInsetField(
+                    modifier = Modifier.fillMaxWidth(),
+                    cutCornerSize = 0.dp,
+                    cornerRadius = 8.dp,
+                    accentColor = fuelTheme.primary,
+                    hasAccentSeam = false,
+                    contentPadding = PaddingValues(10.dp)
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (isManual) {
-                            Text("Origem: ${origin.sourcePdfName}", style = MaterialTheme.typography.labelSmall.copy(color = IndustrialOrange, fontWeight = FontWeight.Bold))
+                            Text("Origem: ${origin.sourcePdfName}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
                             if (origin.entry.plaza.isNotBlank()) {
                                 Text("Praça de pedágio: ${origin.entry.plaza}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary))
                             }
                             if (origin.entry.paymentMethod.isNotBlank()) {
-                                Text("Forma de pagamento: ${origin.entry.paymentMethod}", style = MaterialTheme.typography.labelSmall.copy(color = NeonCyan))
+                                Text("Forma de pagamento: ${origin.entry.paymentMethod}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
                             }
                             Text(
                                 text = "Registrado em: ${origin.importedAt?.let(Formatters::formatDate) ?: Formatters.formatDate(origin.entry.createdAt)}",
                                 style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary)
                             )
                         } else {
-                            Text("PDF de origem: ${origin.sourcePdfName}", style = MaterialTheme.typography.labelSmall.copy(color = NeonCyan))
+                            Text("PDF de origem: ${origin.sourcePdfName}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
                             Text("Lote vinculado: ${origin.batchCode}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary))
                             Text("Período/Referência: ${origin.periodLabel}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
                             Text(
@@ -888,15 +892,19 @@ internal fun TollPassageOriginDialog(
                             origin.entry.reimbursedAt != null -> "Reembolsado em ${Formatters.formatDate(origin.entry.reimbursedAt)}"
                             else -> "Reembolsado (data não registrada)"
                         }
-                        Text("Situação: $reimbDateLabel", style = MaterialTheme.typography.labelSmall.copy(color = StatusGreen))
+                        Text("Situação: $reimbDateLabel", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.testTag("btn_close_passage_origin")) {
-                Text("FECHAR", color = NeonCyan, fontWeight = FontWeight.Bold)
-            }
+            AutovexGlassActionButton(
+                text = "FECHAR",
+                onClick = onDismiss,
+                accentColor = fuelTheme.primary,
+                isPrimary = true,
+                testTag = "btn_close_passage_origin"
+            )
         }
     )
 }
@@ -907,19 +915,21 @@ internal fun TollDuplicatePdfDialog(
     onCancelDuplicate: () -> Unit,
     onProceedAnyway: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AlertDialog(
         onDismissRequest = onProceedAnyway,
-        containerColor = TitaniumCard,
+        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
+        shape = RoundedCornerShape(20.dp),
         modifier = Modifier.testTag("dialog_duplicate_pdf_alert"),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Filled.Warning, contentDescription = null, tint = StatusAmber)
+                Icon(Icons.Filled.Warning, contentDescription = null, tint = TextPrimary)
                 Text(
                     text = "PDF POSSIVELMENTE DUPLICADO",
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
-                        color = StatusAmber
+                        color = TextPrimary
                     )
                 )
             }
@@ -930,42 +940,44 @@ internal fun TollDuplicatePdfDialog(
                     text = prompt.matchReason,
                     style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontWeight = FontWeight.SemiBold)
                 )
-                Surface(
-                    color = Color(0xFF10151D),
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, StatusAmber.copy(alpha = 0.45f))
+                AutovexInsetField(
+                    modifier = Modifier.fillMaxWidth(),
+                    cutCornerSize = 0.dp,
+                    cornerRadius = 8.dp,
+                    accentColor = StatusAmber,
+                    hasAccentSeam = true,
+                    contentPadding = PaddingValues(10.dp)
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text("PDF selecionado: ${prompt.incomingFileName}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
-                        Text("PDF já cadastrado: ${prompt.existingFileName}", style = MaterialTheme.typography.labelSmall.copy(color = NeonCyan, fontWeight = FontWeight.Bold))
+                        Text("PDF já cadastrado: ${prompt.existingFileName}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
                         Text("Lote correspondente: ${prompt.existingBatchCode}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary))
                         Text("Importado em: ${Formatters.formatDate(prompt.existingImportedAt)}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
                         Text("Período/Referência: ${prompt.existingWeekLabel}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
-                        Text("Passagens no lote: ${prompt.existingPassagesCount}", style = MaterialTheme.typography.labelSmall.copy(color = IndustrialOrange, fontWeight = FontWeight.Bold))
+                        Text("Passagens no lote: ${prompt.existingPassagesCount}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(
+            AutovexGlassActionButton(
+                text = "PROSSEGUIR NA PRÉVIA",
                 onClick = onProceedAnyway,
-                modifier = Modifier.testTag("btn_proceed_duplicate_pdf")
-            ) {
-                Text("PROSSEGUIR NA PRÉVIA", color = StatusAmber, fontWeight = FontWeight.Bold)
-            }
+                accentColor = StatusAmber,
+                isPrimary = true,
+                testTag = "btn_proceed_duplicate_pdf"
+            )
         },
         dismissButton = {
-            TextButton(
+            AutovexGlassActionButton(
+                text = "CANCELAR IMPORTAÇÃO",
                 onClick = onCancelDuplicate,
-                modifier = Modifier.testTag("btn_cancel_duplicate_pdf")
-            ) {
-                Text("CANCELAR IMPORTAÇÃO", color = StatusRed, fontWeight = FontWeight.Bold)
-            }
+                accentColor = StatusRed,
+                testTag = "btn_cancel_duplicate_pdf"
+            )
         }
     )
 }
@@ -976,9 +988,11 @@ internal fun TollDeleteBatchConfirmDialog(
     onDismiss: () -> Unit,
     onConfirmDelete: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = TitaniumCard,
+        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
+        shape = RoundedCornerShape(20.dp),
         modifier = Modifier.testTag("dialog_delete_toll_batch"),
         title = {
             Text(
@@ -986,7 +1000,7 @@ internal fun TollDeleteBatchConfirmDialog(
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    color = StatusRed
+                    color = TextPrimary
                 )
             )
         },
@@ -996,44 +1010,46 @@ internal fun TollDeleteBatchConfirmDialog(
                     text = "Esta ação removerá o relatório, todas as passagens vinculadas e seu histórico local de reembolso, sem gerar registros órfãos.",
                     style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
                 )
-                Surface(
-                    color = Color(0xFF10151D),
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, StatusRed.copy(alpha = 0.45f))
+                AutovexInsetField(
+                    modifier = Modifier.fillMaxWidth(),
+                    cutCornerSize = 0.dp,
+                    cornerRadius = 8.dp,
+                    accentColor = StatusRed,
+                    hasAccentSeam = true,
+                    contentPadding = PaddingValues(10.dp)
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("Arquivo PDF: ${summary.batch.sourceFileName}", style = MaterialTheme.typography.labelSmall.copy(color = NeonCyan, fontWeight = FontWeight.Bold))
+                        Text("Arquivo PDF: ${summary.batch.sourceFileName}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
                         Text("Lote / Período: ${summary.batch.batchCode} (${summary.batch.weekLabel})", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary))
                         Text("Passagens vinculadas: ${summary.passagesCount}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
-                        Text("Valor total: ${Formatters.formatCurrency(summary.totalAmount)}", style = MaterialTheme.typography.labelSmall.copy(color = IndustrialOrange, fontWeight = FontWeight.Bold))
+                        Text("Valor total: ${Formatters.formatCurrency(summary.totalAmount)}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
                         Text(
                             text = "Status do reembolso: ${summary.reimbursementStatus.label} (${Formatters.formatCurrency(summary.reimbursedAmount)} pago / ${Formatters.formatCurrency(summary.pendingReimbursementAmount)} pendente)",
-                            style = MaterialTheme.typography.labelSmall.copy(color = StatusAmber)
+                            style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary)
                         )
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(
+            AutovexGlassActionButton(
+                text = "EXCLUIR RELATÓRIO",
                 onClick = onConfirmDelete,
-                modifier = Modifier.testTag("btn_confirm_delete_toll_batch")
-            ) {
-                Text("EXCLUIR RELATÓRIO", color = StatusRed, fontWeight = FontWeight.Bold)
-            }
+                accentColor = StatusRed,
+                isPrimary = true,
+                testTag = "btn_confirm_delete_toll_batch"
+            )
         },
         dismissButton = {
-            TextButton(
+            AutovexGlassActionButton(
+                text = "CANCELAR",
                 onClick = onDismiss,
-                modifier = Modifier.testTag("btn_cancel_delete_toll_batch")
-            ) {
-                Text("CANCELAR", color = TextMuted)
-            }
+                accentColor = TextMuted,
+                testTag = "btn_cancel_delete_toll_batch"
+            )
         }
     )
 }

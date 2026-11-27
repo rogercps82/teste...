@@ -51,14 +51,20 @@ import com.example.features.charts.FilterChipButton
 import com.example.features.charts.HorizontalComparisonBarsPanel
 import com.example.features.charts.LineChartPanel
 import com.example.features.charts.SummaryBadgeCard
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.components.AutovexGlassIconButton
 import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexLoadingState
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.AutovexRaisedButton
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.NeonCyan
+import com.example.ui.components.DynamicFuelThemeStrip
+import com.example.ui.theme.AutovexFuelPalette
+import com.example.ui.theme.FuelVisualTheme
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.rememberAnimatedFuelTheme
 
 @Composable
 fun VehiclePerformanceScreen(
@@ -71,59 +77,54 @@ fun VehiclePerformanceScreen(
 ) {
     BackHandler(onBack = onNavigateBack)
 
+    val globalFuelTheme = LocalFuelVisualTheme.current
+    val perfTargetTheme = if (ChartsAdvancedAnalytics.isAllFilter(uiState.report.selectedFuelFilter)) {
+        globalFuelTheme.source
+    } else {
+        FuelVisualTheme.fromFuelName(uiState.report.selectedFuelFilter)
+    }
+    val perfFuelTheme = rememberAnimatedFuelTheme(perfTargetTheme)
+
+    CompositionLocalProvider(LocalFuelVisualTheme provides perfFuelTheme) {
     AutovexHudBackground(
         modifier = modifier
             .fillMaxSize()
             .testTag("performance_screen")
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            AutovexMetallicPanel(
-                cutCornerSize = 0.dp,
-                hasOrangeBottomGlow = true,
-                hasRivets = false,
-                testTag = "performance_header_panel"
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("performance_header_panel")
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier.testTag("btn_back_performance")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                DynamicFuelThemeStrip(
+                    fuelTheme = perfFuelTheme,
+                    title = "DESEMPENHO DO VEÍCULO",
+                    subtitle = uiState.vehicle?.let { "${it.brand} ${it.model} • Eficiência & Rentabilidade" }
+                        ?: "Eficiência & Rentabilidade Real",
+                    height = 104.dp,
+                    testTag = "performance_screen_dynamic_artwork",
+                    fadeTopEdge = false,
+                    leadingContent = {
+                        AutovexGlassIconButton(
+                            icon = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Voltar",
-                            tint = Color(0xFFFF9900)
+                            onClick = onNavigateBack,
+                            tint = TextPrimary,
+                            accentColor = perfFuelTheme.primary,
+                            size = 42.dp,
+                            testTag = "btn_back_performance"
+                        )
+                    },
+                    trailingContent = {
+                        Icon(
+                            imageVector = Icons.Filled.Speed,
+                            contentDescription = "Desempenho",
+                            tint = perfFuelTheme.highlight,
+                            modifier = Modifier.size(26.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "DESEMPENHO DO VEÍCULO",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 15.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                color = TextPrimary
-                            )
-                        )
-                        Text(
-                            text = uiState.vehicle?.let { "${it.brand} ${it.model} • Eficiência & Rentabilidade" }
-                                ?: "Eficiência & Rentabilidade Real",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.5.sp,
-                                color = NeonCyan
-                            )
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Filled.Speed,
-                        contentDescription = "Desempenho",
-                        tint = NeonCyan,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
+                )
             }
 
             if (uiState.isLoading) {
@@ -143,8 +144,8 @@ fun VehiclePerformanceScreen(
                         .testTag("performance_scroll_container"),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+
                     item {
-                        Spacer(modifier = Modifier.height(4.dp))
                         AutovexMetallicPanel(
                             cutCornerSize = 10.dp,
                             hasOrangeBottomGlow = false,
@@ -162,7 +163,7 @@ fun VehiclePerformanceScreen(
                                         FilterChipButton(
                                             label = if (isAll) "Todos" else fuel,
                                             isSelected = isSelected,
-                                            accentColor = NeonCyan,
+                                            accentColor = if (isAll) perfFuelTheme.primary else AutovexFuelPalette.forFuelName(fuel).accent,
                                             testTag = "perf_fuel_chip_${ChartsUiSectionTagHelper.slug(fuel)}",
                                             onClick = { onSelectFuelFilter(fuel) }
                                         )
@@ -173,13 +174,13 @@ fun VehiclePerformanceScreen(
                                     SummaryBadgeCard(
                                         label = "CONSUMO HISTÓRICO",
                                         value = report.historicalAvgKmL?.let { "${Formatters.formatNumber(it, 2)} km/L" } ?: "--",
-                                        accent = NeonCyan,
+                                        accent = perfFuelTheme.primary,
                                         modifier = Modifier.weight(1f)
                                     )
                                     SummaryBadgeCard(
                                         label = "CUSTO / KM HIST.",
                                         value = report.historicalAvgCostPerKm?.let { "R$ ${Formatters.formatNumber(it, 2)}/km" } ?: "--",
-                                        accent = IndustrialOrange,
+                                        accent = perfFuelTheme.highlight,
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -187,7 +188,7 @@ fun VehiclePerformanceScreen(
                                 AutovexInsetField(
                                     modifier = Modifier.fillMaxWidth(),
                                     cutCornerSize = 6.dp,
-                                    accentColor = Color(0xFFFF9900),
+                                    accentColor = perfFuelTheme.primary,
                                     hasAccentSeam = true,
                                     contentPadding = PaddingValues(10.dp)
                                 ) {
@@ -197,7 +198,7 @@ fun VehiclePerformanceScreen(
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontFamily = FontFamily.Monospace,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFFFF9900)
+                                                color = TextPrimary
                                             ),
                                             maxLines = 1,
                                             softWrap = false,
@@ -208,7 +209,7 @@ fun VehiclePerformanceScreen(
                                                 text = "• $insight",
                                                 style = MaterialTheme.typography.bodySmall.copy(
                                                     fontSize = 11.sp,
-                                                    color = Color(0xFFD6E2EE)
+                                                    color = TextSecondary
                                                 )
                                             )
                                         }
@@ -229,7 +230,7 @@ fun VehiclePerformanceScreen(
                     item {
                         AutovexRaisedButton(
                             onClick = onNavigateToGeneralReport,
-                            accentColor = IndustrialOrange,
+                            accentColor = perfFuelTheme.primary,
                             cutCornerSize = 7.dp,
                             extrudeX = 3.5.dp,
                             extrudeY = 4.5.dp,
@@ -249,7 +250,7 @@ fun VehiclePerformanceScreen(
                                     Icon(
                                         imageVector = Icons.Filled.Assessment,
                                         contentDescription = "Relatório Geral de Desempenho",
-                                        tint = IndustrialOrange,
+                                        tint = TextPrimary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -268,7 +269,7 @@ fun VehiclePerformanceScreen(
                                             text = "Consolidação financeira, consumo, manutenção, pedágios e comparação",
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontSize = 9.5.sp,
-                                                color = Color(0xFF9EADBD)
+                                                color = TextSecondary
                                             ),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -281,7 +282,7 @@ fun VehiclePerformanceScreen(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
-                                        color = IndustrialOrange,
+                                        color = TextPrimary,
                                         fontSize = 10.sp
                                     ),
                                     maxLines = 1,
@@ -297,7 +298,7 @@ fun VehiclePerformanceScreen(
                             title = "1. EVOLUÇÃO DO CONSUMO (KM/L)",
                             subtitle = "Curva real entre ciclos fechados de tanque cheio",
                             icon = Icons.Filled.Speed,
-                            accentColor = NeonCyan,
+                            accentColor = perfFuelTheme.primary,
                             points = report.consumptionSeries,
                             valueFormatter = { "${Formatters.formatNumber(it, 2)} km/L" },
                             legendText = "km/L por ciclo",
@@ -323,8 +324,8 @@ fun VehiclePerformanceScreen(
                             title = "2. COMPARATIVO ENTRE COMBUSTÍVEIS (R$/KM)",
                             subtitle = "Rentabilidade real medida sem regra fixa de 70%",
                             icon = Icons.AutoMirrored.Filled.CompareArrows,
-                            baseColor = Color(0xFF47637E),
-                            highlightColor = IndustrialOrange,
+                            baseColor = perfFuelTheme.secondary,
+                            highlightColor = perfFuelTheme.primary,
                             bars = compBars,
                             legendLabel = "Menor R$/km",
                             emptyMessage = "Complete ciclos homogêneos para comparar combustíveis reais deste veículo.",
@@ -338,7 +339,7 @@ fun VehiclePerformanceScreen(
                             title = "3. EVOLUÇÃO DO CUSTO POR KM (R$/KM)",
                             subtitle = "Custo real pago por quilômetro rodado em cada ciclo",
                             icon = Icons.Filled.AttachMoney,
-                            accentColor = Color(0xFFFF7A00),
+                            accentColor = perfFuelTheme.highlight,
                             points = report.costPerKmSeries,
                             valueFormatter = { "R$ ${Formatters.formatNumber(it, 2)}" },
                             legendText = "R$/km por ciclo",
@@ -364,8 +365,8 @@ fun VehiclePerformanceScreen(
                             title = "4. DESEMPENHO POR PERÍODO",
                             subtitle = "Rendimento médio real nas janelas de 7, 30, 90 dias e Ano",
                             icon = Icons.Filled.CalendarToday,
-                            baseColor = Color(0xFF3E6A85),
-                            highlightColor = NeonCyan,
+                            baseColor = perfFuelTheme.secondary,
+                            highlightColor = perfFuelTheme.primary,
                             bars = periodBars,
                             legendLabel = "Média do período",
                             emptyMessage = "Sem ciclos fechados disponíveis nas janelas de período.",
@@ -377,5 +378,6 @@ fun VehiclePerformanceScreen(
                 }
             }
         }
+    }
     }
 }

@@ -1,6 +1,10 @@
 package com.example.features.dashboard
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -13,15 +17,20 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -32,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Build
@@ -65,6 +75,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,14 +84,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import com.example.features.backup.BackupFreshnessCompactBanner
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -90,11 +111,16 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.core.util.Formatters
 import com.example.database.entity.MaintenancePlanEntity
+import com.example.domain.model.ComparisonWindowMode
 import com.example.domain.model.FuelCalculationUtils
 import com.example.domain.model.FuelTypeCatalog
+import com.example.domain.model.IntelligenceFuelScope
 import com.example.domain.model.MaintenanceDueStatus
+import com.example.features.fuel.FuelViewModel
 import com.example.ui.animations.autovexPressScale
 import com.example.ui.animations.rememberAnimatedCounterText
+import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexGlassTextField
 import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexIndustrialButton
 import com.example.ui.components.AutovexInsetField
@@ -105,8 +131,19 @@ import com.example.ui.components.AutovexTelemetryCard
 import com.example.ui.components.AutovexVehicleHero
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.TelemetryChartType
+import com.example.ui.components.autovexEdgeOpacityFeatherMask
+import com.example.ui.components.blendDarkCrystalTint
+import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.AnimatedFuelVisualTheme
 import com.example.ui.theme.AutovexColors
 import com.example.ui.theme.AutovexFuelPalette
+import com.example.ui.theme.FuelVisualTheme
+import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.rememberAnimatedFuelTheme
 import java.util.Locale
 
 @Composable
@@ -128,6 +165,8 @@ fun DashboardScreen(
     onNavigateToGeneralReport: () -> Unit = {},
     onNavigateToTrips: () -> Unit = {},
     onNavigateToRevenues: () -> Unit = {},
+    onSelectIntelligenceComparisonMode: (ComparisonWindowMode) -> Unit = {},
+    onSelectIntelligenceFuelScope: (IntelligenceFuelScope) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showOdometerDialog by remember { mutableStateOf(false) }
@@ -135,6 +174,12 @@ fun DashboardScreen(
     var planToConfirmFromCockpit by remember { mutableStateOf<MaintenancePlanEntity?>(null) }
     var odometerInputValue by remember { mutableStateOf("") }
     val snackbarHostState = remember { SnackbarHostState() }
+    val activeFuelTheme = rememberAnimatedFuelTheme(
+        targetTheme = FuelVisualTheme.fromFuelName(
+            fuelName = uiState.automaticMeasurement.activeFuelType.takeIf { uiState.automaticMeasurement.isActive },
+            isActive = uiState.automaticMeasurement.isActive
+        )
+    )
 
     LaunchedEffect(uiState.errorMessage, uiState.successMessage) {
         uiState.errorMessage?.let {
@@ -147,6 +192,7 @@ fun DashboardScreen(
         }
     }
 
+    CompositionLocalProvider(LocalFuelVisualTheme provides activeFuelTheme) {
     AutovexHudBackground(modifier = modifier) {
         if (uiState.isLoading) {
             Box(
@@ -169,7 +215,8 @@ fun DashboardScreen(
                 item {
                     AutovexVehicleHero(
                         vehicle = uiState.vehicle,
-                        onVehicleClick = onNavigateToVehicle
+                        onVehicleClick = onNavigateToVehicle,
+                        fuelTheme = activeFuelTheme
                     )
                 }
 
@@ -177,11 +224,13 @@ fun DashboardScreen(
                 item {
                     AutomaticMeasurementPanel(
                         uiState = uiState,
+                        fuelTheme = activeFuelTheme,
                         onAbastecerClick = { showFuelDialog = true },
                         onAdjustOdometerClick = {
-                            odometerInputValue = uiState.vehicle?.currentOdometer?.let {
-                                String.format(Locale.US, "%.0f", it)
-                            } ?: ""
+                            odometerInputValue = uiState.vehicle?.currentOdometer
+                                ?.takeIf { it > 0.0 }
+                                ?.let { FuelViewModel.formatExactOdometer(it) }
+                                ?: ""
                             showOdometerDialog = true
                         },
                         modifier = Modifier.padding(horizontal = 14.dp)
@@ -192,6 +241,7 @@ fun DashboardScreen(
                 item {
                     CockpitMaintenancePanel(
                         uiState = uiState,
+                        fuelTheme = activeFuelTheme,
                         onNavigateToMaintenance = onNavigateToMaintenance,
                         onQuickConfirmPlan = { plan -> planToConfirmFromCockpit = plan },
                         onNavigateToAlerts = onNavigateToAlerts,
@@ -204,6 +254,7 @@ fun DashboardScreen(
                 item {
                     CockpitShortcutsPanel(
                         activeAlertsCount = uiState.activeAlertsCount,
+                        fuelTheme = activeFuelTheme,
                         onNavigateToPerformance = onNavigateToPerformance,
                         onNavigateToFinancial = onNavigateToFinancial,
                         onNavigateToIntelligence = onNavigateToIntelligence,
@@ -222,6 +273,7 @@ fun DashboardScreen(
                 item {
                     MonthSummarySection(
                         uiState = uiState,
+                        fuelTheme = activeFuelTheme,
                         modifier = Modifier.padding(horizontal = 14.dp)
                     )
                 }
@@ -230,6 +282,18 @@ fun DashboardScreen(
                 item {
                     TwoColumnTelemetryGrid(
                         uiState = uiState,
+                        fuelTheme = activeFuelTheme,
+                        modifier = Modifier.padding(horizontal = 14.dp)
+                    )
+                }
+
+                // 5B. INTELLIGENCE ANALYTICS (PROJEÇÃO, EFICIÊNCIA, COMPARATIVO, CALENDÁRIO E VARIAÇÕES)
+                item {
+                    CockpitIntelligenceSection(
+                        snapshot = uiState.intelligence,
+                        fuelTheme = activeFuelTheme,
+                        onSelectComparisonMode = onSelectIntelligenceComparisonMode,
+                        onSelectFuelScope = onSelectIntelligenceFuelScope,
                         modifier = Modifier.padding(horizontal = 14.dp)
                     )
                 }
@@ -238,12 +302,13 @@ fun DashboardScreen(
                 item {
                     LastFuelEntryPanel(
                         uiState = uiState,
+                        fuelTheme = activeFuelTheme,
                         modifier = Modifier.padding(horizontal = 14.dp)
                     )
                 }
 
                 item {
-                    Spacer(modifier = Modifier.height(30.dp))
+                    Spacer(modifier = Modifier.height(110.dp))
                 }
             }
         }
@@ -270,10 +335,14 @@ fun DashboardScreen(
     }
 
     if (showFuelDialog) {
+        val preferredQuickFuel = uiState.automaticMeasurement.activeFuelType
+            ?.takeIf { uiState.automaticMeasurement.isActive && !it.contains("misto", ignoreCase = true) }
+            ?: uiState.lastFuelEntry?.fuelType
+            ?: uiState.vehicle?.fuelType
         QuickFuelDialog(
             currentOdometer = uiState.vehicle?.currentOdometer ?: 0.0,
             tankCapacityLiters = uiState.vehicle?.tankCapacityLiters,
-            defaultFuelType = FuelTypeCatalog.resolveFormDefault(uiState.vehicle?.fuelType),
+            defaultFuelType = FuelTypeCatalog.resolveFormDefault(preferredQuickFuel),
             isSubmitting = uiState.isSubmitting,
             onDismiss = { showFuelDialog = false },
             onConfirm = { odometer, liters, price, type, isFullTank ->
@@ -295,22 +364,26 @@ fun DashboardScreen(
             }
         )
     }
+    }
 }
 
 @Composable
 private fun AutomaticMeasurementPanel(
     uiState: DashboardUiState,
+    fuelTheme: AnimatedFuelVisualTheme,
     onAbastecerClick: () -> Unit,
     onAdjustOdometerClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val measurement = uiState.automaticMeasurement
     val isActive = measurement.isActive
+    val panelAccent = fuelTheme.primary
 
     AutovexMetallicPanel(
         modifier = modifier.fillMaxWidth(),
         cutCornerSize = 12.dp,
         hasOrangeBottomGlow = false,
+        accentColor = panelAccent,
         testTag = "panel_measurement_in_progress"
     ) {
         Column {
@@ -326,18 +399,18 @@ private fun AutomaticMeasurementPanel(
                     Icon(
                         imageVector = Icons.Filled.Timeline,
                         contentDescription = null,
-                        tint = if (isActive) Color(0xFFFF7A00) else Color(0xFF00E5FF),
-                        modifier = Modifier.size(20.dp)
+                        tint = fuelTheme.highlight,
+                        modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "MEDIÇÃO AUTOMÁTICA",
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
-                            fontSize = 12.sp,
-                            color = Color(0xFFF0F4FA),
-                            letterSpacing = 0.6.sp
+                            fontSize = 11.sp,
+                            color = TextPrimary,
+                            letterSpacing = 0.15.sp
                         ),
                         maxLines = 1,
                         softWrap = false,
@@ -352,30 +425,30 @@ private fun AutomaticMeasurementPanel(
                     transitionSpec = { fadeIn() togetherWith fadeOut() },
                     label = "dashboard_measurement_badge"
                 ) { (activeFlag, badgeText) ->
+                    val pillAccent = if (activeFlag) panelAccent else fuelTheme.highlight
                     Box(
                         modifier = Modifier
                             .testTag("badge_measurement_status")
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                if (activeFlag) {
-                                    Brush.horizontalGradient(listOf(Color(0xFF3B1D0E), Color(0xFF24140D)))
-                                } else {
-                                    Brush.horizontalGradient(listOf(Color(0xFF1A222D), Color(0xFF12171F)))
-                                }
-                            )
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(fuelTheme.badgeSurface)
                             .border(
                                 1.dp,
-                                if (activeFlag) AutovexColors.OrangePrimary else AutovexColors.CyanNeon.copy(alpha = 0.6f),
-                                RoundedCornerShape(12.dp)
+                                Brush.linearGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.78f),
+                                        pillAccent.copy(alpha = 0.85f)
+                                    )
+                                ),
+                                RoundedCornerShape(10.dp)
                             )
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = 8.dp, vertical = 3.5.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
-                                    .size(7.dp)
+                                    .size(6.5.dp)
                                     .clip(CircleShape)
-                                    .background(if (activeFlag) Color(0xFFFF9900) else AutovexColors.CyanNeon)
+                                    .background(if (activeFlag) fuelTheme.highlight else Color.White.copy(alpha = 0.85f))
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
@@ -384,7 +457,7 @@ private fun AutomaticMeasurementPanel(
                                     fontSize = 8.5.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Black,
-                                    color = if (activeFlag) Color(0xFFFFB300) else AutovexColors.CyanNeon
+                                    color = TextPrimary
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
@@ -402,7 +475,7 @@ private fun AutomaticMeasurementPanel(
                         .fillMaxWidth()
                         .testTag("measurement_active_fuel_banner"),
                     cutCornerSize = 5.dp,
-                    accentColor = Color(0xFF00E5FF),
+                    accentColor = panelAccent,
                     hasAccentSeam = true,
                     contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp)
                 ) {
@@ -418,7 +491,7 @@ private fun AutomaticMeasurementPanel(
                             Icon(
                                 imageVector = Icons.Filled.LocalGasStation,
                                 contentDescription = null,
-                                tint = Color(0xFF00E5FF),
+                                tint = fuelTheme.highlight,
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -426,7 +499,7 @@ private fun AutomaticMeasurementPanel(
                                 text = "Combustível em medição:",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 10.sp,
-                                    color = Color(0xFF9EB0C5)
+                                    color = TextSecondary
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
@@ -440,7 +513,7 @@ private fun AutomaticMeasurementPanel(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.5.sp,
-                                color = Color(0xFF00E5FF)
+                                color = fuelTheme.highlight
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -463,16 +536,16 @@ private fun AutomaticMeasurementPanel(
                         .clickable(onClick = onAdjustOdometerClick)
                         .testTag("tile_reference_odometer"),
                     cutCornerSize = 6.dp,
-                    accentColor = Color(0xFFFF7A00),
+                    accentColor = panelAccent,
                     hasAccentSeam = true,
-                    contentPadding = PaddingValues(7.dp)
+                    contentPadding = PaddingValues(8.dp)
                 ) {
                     Column {
                         Text(
                             text = if (isActive) "Km Inicial Ciclo" else "Odômetro Atual",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 9.sp,
-                                color = Color(0xFFACC0D6)
+                                color = TextSecondary
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -492,7 +565,7 @@ private fun AutomaticMeasurementPanel(
                                 fontSize = if (kmValueStr.length >= 10) 11.sp else 12.5.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Black,
-                                color = Color(0xFFF1F5FA)
+                                color = TextPrimary
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -504,7 +577,11 @@ private fun AutomaticMeasurementPanel(
                                 .fillMaxWidth(0.85f)
                                 .height(3.dp)
                                 .clip(RoundedCornerShape(2.dp))
-                                .background(Color(0xFFFF7A00))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color.White.copy(alpha = 0.85f), panelAccent)
+                                    )
+                                )
                         )
                     }
                 }
@@ -512,9 +589,9 @@ private fun AutomaticMeasurementPanel(
                 AutovexInsetField(
                     modifier = Modifier.weight(1.25f),
                     cutCornerSize = 6.dp,
-                    accentColor = Color(0xFF00E5FF),
+                    accentColor = panelAccent,
                     hasAccentSeam = true,
-                    contentPadding = PaddingValues(7.dp)
+                    contentPadding = PaddingValues(8.dp)
                 ) {
                     Column {
                         Row(
@@ -526,7 +603,7 @@ private fun AutomaticMeasurementPanel(
                                 text = "Parciais / Dist.",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 9.sp,
-                                    color = Color(0xFFACC0D6)
+                                    color = TextSecondary
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
@@ -537,7 +614,7 @@ private fun AutomaticMeasurementPanel(
                             Icon(
                                 imageVector = Icons.Filled.LocalGasStation,
                                 contentDescription = null,
-                                tint = Color(0xFF00E5FF),
+                                tint = fuelTheme.highlight,
                                 modifier = Modifier.size(12.dp)
                             )
                         }
@@ -552,7 +629,7 @@ private fun AutomaticMeasurementPanel(
                                 fontSize = if (partialStr.length >= 14) 9.5.sp else 11.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Black,
-                                color = Color(0xFFF1F5FA)
+                                color = TextPrimary
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -566,7 +643,7 @@ private fun AutomaticMeasurementPanel(
                                 .clip(RoundedCornerShape(2.dp))
                                 .background(
                                     Brush.horizontalGradient(
-                                        listOf(Color(0xFFFF6600), Color(0xFFFF9922), Color(0xFF00E5FF))
+                                        listOf(Color.White.copy(alpha = 0.85f), panelAccent, fuelTheme.secondary)
                                     )
                                 )
                         )
@@ -576,9 +653,9 @@ private fun AutomaticMeasurementPanel(
                 AutovexInsetField(
                     modifier = Modifier.weight(1.0f),
                     cutCornerSize = 6.dp,
-                    accentColor = Color(0xFFFFB800),
+                    accentColor = panelAccent,
                     hasAccentSeam = true,
-                    contentPadding = PaddingValues(7.dp)
+                    contentPadding = PaddingValues(8.dp)
                 ) {
                     Column {
                         Row(
@@ -590,7 +667,7 @@ private fun AutomaticMeasurementPanel(
                                 text = "Início",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 9.sp,
-                                    color = Color(0xFFACC0D6)
+                                    color = TextSecondary
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
@@ -600,7 +677,7 @@ private fun AutomaticMeasurementPanel(
                             Icon(
                                 imageVector = Icons.Filled.CalendarToday,
                                 contentDescription = null,
-                                tint = Color(0xFFFFB800),
+                                tint = fuelTheme.highlight,
                                 modifier = Modifier.size(11.dp)
                             )
                         }
@@ -615,7 +692,7 @@ private fun AutomaticMeasurementPanel(
                                 fontSize = 9.5.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFE2EAF4)
+                                color = TextPrimary
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -630,7 +707,7 @@ private fun AutomaticMeasurementPanel(
             AutovexInsetField(
                 modifier = Modifier.fillMaxWidth(),
                 cutCornerSize = 5.dp,
-                accentColor = if (isActive) Color(0xFFFF7A00) else Color(0xFF00E5FF),
+                accentColor = panelAccent,
                 hasAccentSeam = true,
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
             ) {
@@ -638,7 +715,7 @@ private fun AutomaticMeasurementPanel(
                     text = measurement.guidanceMessage,
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontSize = 11.sp,
-                        color = Color(0xFFD6E2EE)
+                        color = TextSecondary
                     )
                 )
             }
@@ -655,6 +732,7 @@ private fun AutomaticMeasurementPanel(
                     icon = Icons.Filled.LocalGasStation,
                     onClick = onAbastecerClick,
                     type = IndustrialButtonType.ORANGE_PRIMARY,
+                    accentColor = panelAccent,
                     enabled = !uiState.isSubmitting,
                     isLoading = uiState.isSubmitting,
                     modifier = Modifier.weight(1.2f),
@@ -664,6 +742,7 @@ private fun AutomaticMeasurementPanel(
                     text = "ODÔMETRO",
                     onClick = onAdjustOdometerClick,
                     type = IndustrialButtonType.STEEL_SECONDARY,
+                    accentColor = panelAccent,
                     enabled = !uiState.isSubmitting,
                     modifier = Modifier.weight(0.8f),
                     testTag = "btn_adjust_odometer_cockpit"
@@ -676,6 +755,7 @@ private fun AutomaticMeasurementPanel(
 @Composable
 private fun CockpitMaintenancePanel(
     uiState: DashboardUiState,
+    fuelTheme: AnimatedFuelVisualTheme,
     onNavigateToMaintenance: () -> Unit,
     onQuickConfirmPlan: (MaintenancePlanEntity) -> Unit,
     onNavigateToAlerts: () -> Unit,
@@ -685,11 +765,13 @@ private fun CockpitMaintenancePanel(
     val summary = uiState.maintenanceSummary
     val nextSnapshot = summary.nextMaintenance
     val hasAlert = summary.overdueCount > 0 || summary.upcomingCount > 0
+    val panelAccent = fuelTheme.primary
 
     AutovexMetallicPanel(
         modifier = modifier.fillMaxWidth(),
         cutCornerSize = 12.dp,
         hasOrangeBottomGlow = false,
+        accentColor = panelAccent,
         testTag = "panel_cockpit_maintenance"
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -702,7 +784,7 @@ private fun CockpitMaintenancePanel(
                     Icon(
                         imageVector = if (hasAlert) Icons.Filled.Warning else Icons.Filled.Build,
                         contentDescription = null,
-                        tint = if (summary.overdueCount > 0) Color(0xFFFF4444) else Color(0xFFFF9900),
+                        tint = if (summary.overdueCount > 0) Color(0xFFFF6B7A) else fuelTheme.highlight,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -712,7 +794,7 @@ private fun CockpitMaintenancePanel(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
                             fontSize = 12.sp,
-                            color = Color(0xFFF0F4FA)
+                            color = TextPrimary
                         ),
                         maxLines = 1,
                         softWrap = false,
@@ -721,10 +803,10 @@ private fun CockpitMaintenancePanel(
                 }
 
                 val badgeColor = when {
-                    summary.overdueCount > 0 -> Color(0xFFFF4444)
-                    summary.upcomingCount > 0 -> Color(0xFFFFB800)
-                    summary.configuredCount > 0 -> Color(0xFF28E07A)
-                    else -> Color(0xFF8CA0B5)
+                    summary.overdueCount > 0 -> Color(0xFFFF6B7A)
+                    summary.upcomingCount > 0 -> fuelTheme.highlight
+                    summary.configuredCount > 0 -> panelAccent
+                    else -> panelAccent
                 }
                 val badgeText = when {
                     summary.overdueCount > 0 -> "${summary.overdueCount} VENCIDA(S)"
@@ -735,17 +817,27 @@ private fun CockpitMaintenancePanel(
 
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(badgeColor.copy(alpha = 0.16f))
-                        .border(1.dp, badgeColor, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (summary.overdueCount > 0) badgeColor.copy(alpha = 0.24f) else fuelTheme.badgeSurface)
+                        .border(
+                            1.dp,
+                            Brush.linearGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.72f),
+                                    badgeColor.copy(alpha = 0.78f)
+                                )
+                            ),
+                            RoundedCornerShape(10.dp)
+                        )
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {
                     Text(
                         text = badgeText,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 9.sp,
+                            fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = badgeColor
+                            color = TextPrimary
                         )
                     )
                 }
@@ -755,16 +847,16 @@ private fun CockpitMaintenancePanel(
                 Text(
                     text = "Nenhuma revisão programada ainda. Configure seus prazos por data ou quilometragem para receber alertas offline.",
                     style = MaterialTheme.typography.bodySmall.copy(
-                        color = Color(0xFF9EADBD),
+                        color = TextSecondary,
                         fontSize = 11.5.sp
                     )
                 )
             } else {
                 val plan = nextSnapshot.plan
                 val statusColor = when (nextSnapshot.status) {
-                    MaintenanceDueStatus.OVERDUE -> Color(0xFFFF4444)
-                    MaintenanceDueStatus.UPCOMING -> Color(0xFFFFB800)
-                    else -> Color(0xFF00E5FF)
+                    MaintenanceDueStatus.OVERDUE -> Color(0xFFFF6B7A)
+                    MaintenanceDueStatus.UPCOMING -> fuelTheme.highlight
+                    else -> panelAccent
                 }
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
@@ -779,7 +871,7 @@ private fun CockpitMaintenancePanel(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = statusColor
+                                color = TextPrimary
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -791,7 +883,7 @@ private fun CockpitMaintenancePanel(
                         Text(
                             text = "Previsão: ${dueParts.ifBlank { nextSnapshot.criterion.label }}",
                             style = MaterialTheme.typography.bodySmall.copy(
-                                color = Color(0xFFE2EAF4),
+                                color = TextSecondary,
                                 fontSize = 11.5.sp
                             ),
                             maxLines = 1,
@@ -802,7 +894,7 @@ private fun CockpitMaintenancePanel(
                             Text(
                                 text = "+ ${summary.alertItems.size - 1} outro(s) item(ns) em alerta",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    color = Color(0xFFFFB800),
+                                    color = fuelTheme.highlight,
                                     fontSize = 10.5.sp
                                 ),
                                 maxLines = 1,
@@ -822,6 +914,7 @@ private fun CockpitMaintenancePanel(
                     text = "MANUTENÇÃO",
                     icon = Icons.Filled.Build,
                     type = IndustrialButtonType.STEEL_SECONDARY,
+                    accentColor = panelAccent,
                     onClick = onNavigateToMaintenance,
                     height = 42.dp,
                     modifier = Modifier.weight(1f),
@@ -832,6 +925,7 @@ private fun CockpitMaintenancePanel(
                         text = "CONFIRMAR",
                         icon = Icons.Filled.CheckCircle,
                         type = IndustrialButtonType.ORANGE_PRIMARY,
+                        accentColor = panelAccent,
                         onClick = { onQuickConfirmPlan(nextSnapshot.plan) },
                         height = 42.dp,
                         modifier = Modifier.weight(1f),
@@ -840,36 +934,34 @@ private fun CockpitMaintenancePanel(
                 }
             }
 
+            uiState.backupFreshness?.let { freshnessReport ->
+                BackupFreshnessCompactBanner(
+                    report = freshnessReport,
+                    onNavigateToBackup = onNavigateToBackup
+                )
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                TextButton(
+                val alertAccent = if (uiState.activeAlertsCount > 0) fuelTheme.highlight else panelAccent
+                AutovexGlassActionButton(
+                    text = if (uiState.activeAlertsCount > 0) "ALERTAS (${uiState.activeAlertsCount})" else "ALERTAS",
+                    icon = Icons.Filled.Notifications,
+                    accentColor = alertAccent,
                     onClick = onNavigateToAlerts,
-                    modifier = Modifier.testTag("btn_cockpit_alerts_link")
-                ) {
-                    Icon(
-                        Icons.Filled.Notifications,
-                        contentDescription = null,
-                        tint = if (uiState.activeAlertsCount > 0) Color(0xFFFFB800) else Color(0xFF00E5FF),
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = if (uiState.activeAlertsCount > 0) "ALERTAS (${uiState.activeAlertsCount})" else "CENTRAL DE ALERTAS",
-                        color = if (uiState.activeAlertsCount > 0) Color(0xFFFFB800) else Color(0xFF00E5FF),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                TextButton(
+                    modifier = Modifier.weight(1f),
+                    testTag = "btn_cockpit_alerts_link"
+                )
+                AutovexGlassActionButton(
+                    text = "BACKUP SAF",
+                    icon = Icons.Filled.Storage,
+                    accentColor = panelAccent,
                     onClick = onNavigateToBackup,
-                    modifier = Modifier.testTag("btn_cockpit_backup_link")
-                ) {
-                    Icon(Icons.Filled.Storage, contentDescription = null, tint = Color(0xFF9EADBD), modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("BACKUP SAF", color = Color(0xFF9EADBD), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
+                    modifier = Modifier.weight(1f),
+                    testTag = "btn_cockpit_backup_link"
+                )
             }
         }
     }
@@ -878,6 +970,7 @@ private fun CockpitMaintenancePanel(
 @Composable
 private fun CockpitShortcutsPanel(
     activeAlertsCount: Int,
+    fuelTheme: AnimatedFuelVisualTheme,
     onNavigateToPerformance: () -> Unit,
     onNavigateToFinancial: () -> Unit,
     onNavigateToIntelligence: () -> Unit,
@@ -890,9 +983,12 @@ private fun CockpitShortcutsPanel(
     onNavigateToBackup: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val panelAccent = fuelTheme.primary
+
     AutovexMetallicPanel(
         modifier = modifier.fillMaxWidth(),
         cutCornerSize = 12.dp,
+        accentColor = panelAccent,
         testTag = "panel_cockpit_shortcuts"
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -900,7 +996,7 @@ private fun CockpitShortcutsPanel(
                 Icon(
                     imageVector = Icons.Filled.Speed,
                     contentDescription = null,
-                    tint = Color(0xFF00E5FF),
+                    tint = fuelTheme.highlight,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -910,30 +1006,32 @@ private fun CockpitShortcutsPanel(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
                         fontSize = 12.sp,
-                        color = Color(0xFFF0F4FA)
+                        color = TextPrimary
                     )
                 )
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 CockpitShortcutTile(
-                    title = "Desempenho",
+                    title = "DESEMPENHO",
                     subtitle = "Tendências & Custos",
                     icon = Icons.Filled.TrendingUp,
-                    accent = Color(0xFF00E5FF),
+                    accent = panelAccent,
+                    iconTint = fuelTheme.highlight,
                     onClick = onNavigateToPerformance,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("btn_shortcut_performance")
                 )
                 CockpitShortcutTile(
-                    title = "Financeiro",
+                    title = "FINANCEIRO",
                     subtitle = "Custo Real / km",
                     icon = Icons.Filled.MonetizationOn,
-                    accent = Color(0xFFFFB800),
+                    accent = panelAccent,
+                    iconTint = fuelTheme.highlight,
                     onClick = onNavigateToFinancial,
                     modifier = Modifier
                         .weight(1f)
@@ -943,23 +1041,25 @@ private fun CockpitShortcutsPanel(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 CockpitShortcutTile(
-                    title = "Diagnóstico",
+                    title = "DIAGNÓSTICO",
                     subtitle = "Autonomia & Evolução",
                     icon = Icons.Filled.Analytics,
-                    accent = Color(0xFFFF7A00),
+                    accent = panelAccent,
+                    iconTint = fuelTheme.highlight,
                     onClick = onNavigateToIntelligence,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("btn_shortcut_intelligence")
                 )
                 CockpitShortcutTile(
-                    title = if (activeAlertsCount > 0) "Alertas ($activeAlertsCount)" else "Alertas",
+                    title = if (activeAlertsCount > 0) "ALERTAS ($activeAlertsCount)" else "ALERTAS",
                     subtitle = "Central Offline",
                     icon = Icons.Filled.Notifications,
-                    accent = if (activeAlertsCount > 0) Color(0xFFFF5252) else Color(0xFF28E07A),
+                    accent = panelAccent,
+                    iconTint = fuelTheme.highlight,
                     onClick = onNavigateToAlerts,
                     modifier = Modifier
                         .weight(1f)
@@ -969,23 +1069,25 @@ private fun CockpitShortcutsPanel(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 CockpitShortcutTile(
-                    title = "Linha do Tempo",
+                    title = "LINHA DO TEMPO",
                     subtitle = "Histórico Cronológico",
                     icon = Icons.Filled.Timeline,
-                    accent = Color(0xFF00E5FF),
+                    accent = panelAccent,
+                    iconTint = fuelTheme.highlight,
                     onClick = onNavigateToSmartTimeline,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("btn_shortcut_smart_timeline")
                 )
                 CockpitShortcutTile(
-                    title = "Relatório Geral",
+                    title = "RELATÓRIO GERAL",
                     subtitle = "Visão Consolidada",
                     icon = Icons.Filled.Assessment,
-                    accent = Color(0xFFFF7A00),
+                    accent = panelAccent,
+                    iconTint = fuelTheme.highlight,
                     onClick = onNavigateToGeneralReport,
                     modifier = Modifier
                         .weight(1f)
@@ -995,12 +1097,12 @@ private fun CockpitShortcutsPanel(
 
             AutovexRaisedButton(
                 onClick = onNavigateToTolls,
-                accentColor = Color(0xFF28E07A),
+                accentColor = panelAccent,
                 cutCornerSize = 7.dp,
                 extrudeX = 3.5.dp,
                 extrudeY = 4.5.dp,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                showBorder = false,
+                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 13.dp),
+                showBorder = true,
                 modifier = Modifier.fillMaxWidth(),
                 testTag = "btn_shortcut_tolls"
             ) {
@@ -1013,17 +1115,19 @@ private fun CockpitShortcutsPanel(
                         Icon(
                             imageVector = Icons.Filled.ReceiptLong,
                             contentDescription = null,
-                            tint = Color(0xFF28E07A),
-                            modifier = Modifier.size(16.dp)
+                            tint = fuelTheme.highlight,
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column {
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Gestão de Pedágios",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = Color(0xFF28E07A),
+                                text = "GESTÃO DE PEDÁGIOS",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = FontFamily.SansSerif,
+                                    color = TextPrimary,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 11.5.sp
+                                    fontSize = 11.5.sp,
+                                    letterSpacing = 0.5.sp
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
@@ -1032,8 +1136,9 @@ private fun CockpitShortcutsPanel(
                             Text(
                                 text = "Extratos Veloe PDF • Histórico & Reembolsáveis",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    color = Color(0xFF9EB0C4),
-                                    fontSize = 9.5.sp
+                                    fontFamily = FontFamily.SansSerif,
+                                    color = TextSecondary,
+                                    fontSize = 10.sp
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
@@ -1045,10 +1150,11 @@ private fun CockpitShortcutsPanel(
                     Text(
                         text = "ABRIR ➔",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            color = Color(0xFF28E07A),
+                            fontFamily = FontFamily.SansSerif,
+                            color = fuelTheme.highlight,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp
+                            fontSize = 10.sp,
+                            letterSpacing = 0.4.sp
                         ),
                         maxLines = 1,
                         softWrap = false
@@ -1058,12 +1164,12 @@ private fun CockpitShortcutsPanel(
 
             AutovexRaisedButton(
                 onClick = onNavigateToTrips,
-                accentColor = Color(0xFFFF7A00),
+                accentColor = panelAccent,
                 cutCornerSize = 7.dp,
                 extrudeX = 3.5.dp,
                 extrudeY = 4.5.dp,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                showBorder = false,
+                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 13.dp),
+                showBorder = true,
                 modifier = Modifier.fillMaxWidth(),
                 testTag = "btn_shortcut_trips"
             ) {
@@ -1076,17 +1182,19 @@ private fun CockpitShortcutsPanel(
                         Icon(
                             imageVector = Icons.Filled.DirectionsCar,
                             contentDescription = null,
-                            tint = Color(0xFFFF7A00),
-                            modifier = Modifier.size(16.dp)
+                            tint = fuelTheme.highlight,
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column {
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Módulo Viagens & Deslocamentos",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = Color(0xFFFF7A00),
+                                text = "MÓDULO VIAGENS & DESLOCAMENTOS",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = FontFamily.SansSerif,
+                                    color = TextPrimary,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 11.5.sp
+                                    fontSize = 11.5.sp,
+                                    letterSpacing = 0.5.sp
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
@@ -1095,8 +1203,9 @@ private fun CockpitShortcutsPanel(
                             Text(
                                 text = "Pessoal / Trabalho • Reembolsos • Odômetro",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    color = Color(0xFF9EB0C4),
-                                    fontSize = 9.5.sp
+                                    fontFamily = FontFamily.SansSerif,
+                                    color = TextSecondary,
+                                    fontSize = 10.sp
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
@@ -1108,10 +1217,11 @@ private fun CockpitShortcutsPanel(
                     Text(
                         text = "ABRIR ➔",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            color = Color(0xFFFF7A00),
+                            fontFamily = FontFamily.SansSerif,
+                            color = fuelTheme.highlight,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp
+                            fontSize = 10.sp,
+                            letterSpacing = 0.4.sp
                         ),
                         maxLines = 1,
                         softWrap = false
@@ -1121,12 +1231,12 @@ private fun CockpitShortcutsPanel(
 
             AutovexRaisedButton(
                 onClick = onNavigateToRevenues,
-                accentColor = Color(0xFF00E5FF),
+                accentColor = panelAccent,
                 cutCornerSize = 7.dp,
                 extrudeX = 3.5.dp,
                 extrudeY = 4.5.dp,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                showBorder = false,
+                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 13.dp),
+                showBorder = true,
                 modifier = Modifier.fillMaxWidth(),
                 testTag = "btn_shortcut_revenues"
             ) {
@@ -1139,17 +1249,19 @@ private fun CockpitShortcutsPanel(
                         Icon(
                             imageVector = Icons.Filled.MonetizationOn,
                             contentDescription = null,
-                            tint = Color(0xFF00E5FF),
-                            modifier = Modifier.size(16.dp)
+                            tint = fuelTheme.highlight,
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column {
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Módulo Receitas & Reembolsos",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = Color(0xFF00E5FF),
+                                text = "MÓDULO RECEITAS & REEMBOLSOS",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = FontFamily.SansSerif,
+                                    color = TextPrimary,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 11.5.sp
+                                    fontSize = 11.5.sp,
+                                    letterSpacing = 0.5.sp
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
@@ -1158,8 +1270,9 @@ private fun CockpitShortcutsPanel(
                             Text(
                                 text = "Ganhos • Pagamentos Parciais • Entradas",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    color = Color(0xFF9EB0C4),
-                                    fontSize = 9.5.sp
+                                    fontFamily = FontFamily.SansSerif,
+                                    color = TextSecondary,
+                                    fontSize = 10.sp
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
@@ -1171,10 +1284,11 @@ private fun CockpitShortcutsPanel(
                     Text(
                         text = "ABRIR ➔",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            color = Color(0xFF00E5FF),
+                            fontFamily = FontFamily.SansSerif,
+                            color = fuelTheme.highlight,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp
+                            fontSize = 10.sp,
+                            letterSpacing = 0.4.sp
                         ),
                         maxLines = 1,
                         softWrap = false
@@ -1184,12 +1298,12 @@ private fun CockpitShortcutsPanel(
 
             AutovexRaisedButton(
                 onClick = onNavigateToBackup,
-                accentColor = Color(0xFFA7B8C9),
+                accentColor = panelAccent,
                 cutCornerSize = 7.dp,
                 extrudeX = 3.5.dp,
                 extrudeY = 4.5.dp,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                showBorder = false,
+                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 13.dp),
+                showBorder = true,
                 modifier = Modifier.fillMaxWidth(),
                 testTag = "btn_shortcut_backup_bar"
             ) {
@@ -1202,16 +1316,18 @@ private fun CockpitShortcutsPanel(
                         Icon(
                             imageVector = Icons.Filled.Storage,
                             contentDescription = null,
-                            tint = Color(0xFFA7B8C9),
-                            modifier = Modifier.size(16.dp)
+                            tint = fuelTheme.highlight,
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Exportar & Restaurar Dados (JSON / SAF)",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = Color(0xFFA7B8C9),
+                            text = "EXPORTAR & RESTAURAR DADOS (JSON / SAF)",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = FontFamily.SansSerif,
+                                color = TextPrimary,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp
+                                fontSize = 11.sp,
+                                letterSpacing = 0.45.sp
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -1222,10 +1338,11 @@ private fun CockpitShortcutsPanel(
                     Text(
                         text = "ABRIR ➔",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            color = Color(0xFFA7B8C9),
+                            fontFamily = FontFamily.SansSerif,
+                            color = fuelTheme.highlight,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp
+                            fontSize = 10.sp,
+                            letterSpacing = 0.4.sp
                         ),
                         maxLines = 1,
                         softWrap = false
@@ -1242,6 +1359,7 @@ private fun CockpitShortcutTile(
     subtitle: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     accent: Color,
+    iconTint: Color = accent,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1250,50 +1368,132 @@ private fun CockpitShortcutTile(
         modifier = modifier,
         accentColor = accent,
         cutCornerSize = 8.dp,
-        extrudeX = 4.dp,
-        extrudeY = 5.dp,
-        contentPadding = PaddingValues(10.dp),
-        showBorder = false
+        extrudeX = 3.5.dp,
+        extrudeY = 4.5.dp,
+        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 13.dp),
+        showBorder = true
     ) {
-        Column(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = iconTint,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(modifier = Modifier.width(7.dp))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = title.uppercase(Locale("pt", "BR")),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.6.sp,
+                            letterSpacing = 0.15.sp,
+                            color = TextPrimary
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FontFamily.SansSerif,
+                            fontSize = 9.5.sp,
+                            color = TextSecondary
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(3.dp))
             Icon(
-                imageVector = icon,
-                contentDescription = title,
-                tint = accent,
-                modifier = Modifier.size(20.dp)
-            )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
-                    color = accent
-                ),
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.5.sp,
-                    color = Color(0xFF9EB0C4)
-                ),
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = iconTint.copy(alpha = 0.88f),
+                modifier = Modifier.size(16.dp)
             )
         }
+    }
+}
+
+/**
+ * Imagem temática dinâmica ao lado do título "RESUMO DO MÊS" no Cockpit.
+ * - Preserva exatamente as dimensões, proporção, posição e espaçamento definidos pelo container pai (`0.55f` × `60.dp`).
+ * - Acompanha automaticamente a categoria de combustível ativa via `fuelTheme.source.imageRes` (Neutro, Gasolina, Etanol, Diesel, GNV).
+ * - Integra-se organicamente ao background escuro com dissolução suave por transparência real nas bordas,
+ *   sem aparência de card, sem bordas, sem molduras e sem sombra flutuante.
+ */
+@Composable
+internal fun MonthSummaryDynamicFuelImage(
+    fuelTheme: AnimatedFuelVisualTheme,
+    modifier: Modifier = Modifier
+) {
+    val motionEnabled = LocalMotionEnabled.current
+
+    Box(
+        modifier = modifier
+            .testTag("cockpit_month_summary_fuel_image_container")
+            .autovexEdgeOpacityFeatherMask(
+                fadeTopEdge = true,
+                topOpaqueStart = 0.18f,
+                bottomFadeStart = 0.72f,
+                leftFadeWidth = 0.36f,
+                rightFadeWidth = 0.16f
+            )
+    ) {
+        Crossfade(
+            targetState = fuelTheme.source,
+            animationSpec = if (motionEnabled) {
+                tween(durationMillis = 420, easing = FastOutSlowInEasing)
+            } else {
+                snap()
+            },
+            label = "month_summary_fuel_artwork_crossfade"
+        ) { currentSource ->
+            Image(
+                painter = painterResource(id = currentSource.imageRes),
+                contentDescription = stringResource(id = currentSource.imageCdRes),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("cockpit_month_summary_fuel_image")
+            )
+        }
+
+        // Harmonização atmosférica discreta com a paleta do combustível ativo (sem borda ou elevação)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0.00f to fuelTheme.deepAmbient.copy(alpha = 0.52f),
+                            0.45f to Color.Transparent,
+                            1.00f to fuelTheme.deepAmbient.copy(alpha = 0.28f)
+                        )
+                    )
+                )
+        )
     }
 }
 
 @Composable
 private fun MonthSummarySection(
     uiState: DashboardUiState,
+    fuelTheme: AnimatedFuelVisualTheme,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -1309,32 +1509,29 @@ private fun MonthSummarySection(
                 Icon(
                     imageVector = Icons.Filled.InsertChart,
                     contentDescription = null,
-                    tint = Color(0xFFFF7A00),
+                    tint = fuelTheme.highlight,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Resumo do Mês",
+                    text = "RESUMO DO MÊS",
                     style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = FontFamily.SansSerif,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = Color(0xFFF0F4FA)
+                        fontSize = 15.sp,
+                        letterSpacing = 0.6.sp,
+                        color = TextPrimary
                     )
                 )
             }
 
-            Box(
+            MonthSummaryDynamicFuelImage(
+                fuelTheme = fuelTheme,
                 modifier = Modifier
                     .fillMaxWidth(0.55f)
+                    .fillMaxHeight()
                     .align(Alignment.CenterEnd)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.autovex_sports_car),
-                    contentDescription = "Carro Esportivo",
-                    contentScale = ContentScale.FillWidth,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            )
         }
 
         Spacer(modifier = Modifier.height(4.dp))
@@ -1347,7 +1544,8 @@ private fun MonthSummarySection(
                 title = "Gasto no Mês",
                 value = Formatters.formatCurrency(uiState.telemetry.monthFuelSpent),
                 icon = Icons.Filled.MonetizationOn,
-                iconColor = Color(0xFFFFB800),
+                iconColor = fuelTheme.primary,
+                accentColor = fuelTheme.primary,
                 chartType = TelemetryChartType.ORANGE_SPARKLINE,
                 chartValues = uiState.miniCharts.monthFuelSpentSeries,
                 animatedTargetValue = uiState.telemetry.monthFuelSpent,
@@ -1367,7 +1565,8 @@ private fun MonthSummarySection(
                 value = totalLitersVal,
                 unit = "L",
                 icon = Icons.Filled.LocalGasStation,
-                iconColor = Color(0xFFFFB800),
+                iconColor = fuelTheme.primary,
+                accentColor = fuelTheme.primary,
                 chartType = TelemetryChartType.ORANGE_BARS,
                 chartValues = uiState.miniCharts.monthFuelLitersSeries,
                 animatedTargetValue = uiState.telemetry.monthFuelLiters,
@@ -1383,7 +1582,8 @@ private fun MonthSummarySection(
             title = "Gasto Acumulado Total (Combustível + Serviços)",
             value = Formatters.formatCurrency(uiState.totalAccumulatedSpent),
             icon = Icons.Filled.MonetizationOn,
-            iconColor = Color(0xFF00E5FF),
+            iconColor = fuelTheme.primary,
+            accentColor = fuelTheme.primary,
             chartType = TelemetryChartType.CYAN_SPARKLINE,
             chartValues = uiState.miniCharts.accumulatedSpentSeries,
             animatedTargetValue = uiState.totalAccumulatedSpent,
@@ -1397,6 +1597,7 @@ private fun MonthSummarySection(
 @Composable
 private fun TwoColumnTelemetryGrid(
     uiState: DashboardUiState,
+    fuelTheme: AnimatedFuelVisualTheme,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -1416,7 +1617,8 @@ private fun TwoColumnTelemetryGrid(
                 value = consumoVal,
                 unit = if (uiState.telemetry.realKmL != null) "km/L" else null,
                 icon = Icons.Filled.LocalGasStation,
-                iconColor = Color(0xFF00E5FF),
+                iconColor = fuelTheme.primary,
+                accentColor = fuelTheme.primary,
                 chartType = TelemetryChartType.CYAN_SPARKLINE,
                 chartValues = uiState.miniCharts.consumptionKmLSeries,
                 animatedTargetValue = uiState.telemetry.realKmL,
@@ -1434,7 +1636,8 @@ private fun TwoColumnTelemetryGrid(
                 value = custoKmVal,
                 unit = if (uiState.telemetry.costPerKm != null) "R$/km" else null,
                 icon = Icons.Filled.DirectionsCar,
-                iconColor = Color(0xFFFF9900),
+                iconColor = fuelTheme.primary,
+                accentColor = fuelTheme.primary,
                 chartType = TelemetryChartType.ORANGE_SPARKLINE,
                 chartValues = uiState.miniCharts.costPerKmSeries,
                 animatedTargetValue = uiState.telemetry.costPerKm,
@@ -1457,7 +1660,8 @@ private fun TwoColumnTelemetryGrid(
                 value = precoMedioVal,
                 unit = if (uiState.telemetry.avgPricePerLiter != null) "/L" else null,
                 icon = Icons.Filled.Opacity,
-                iconColor = Color(0xFFFFB800),
+                iconColor = fuelTheme.primary,
+                accentColor = fuelTheme.primary,
                 chartType = TelemetryChartType.ORANGE_SPARKLINE,
                 chartValues = uiState.miniCharts.pricePerLiterSeries,
                 animatedTargetValue = uiState.telemetry.avgPricePerLiter,
@@ -1470,7 +1674,8 @@ private fun TwoColumnTelemetryGrid(
                 title = "Gastos Manutenção",
                 value = Formatters.formatCurrency(uiState.telemetry.totalExpensesSpent),
                 icon = Icons.Filled.Build,
-                iconColor = Color(0xFF00E5FF),
+                iconColor = fuelTheme.primary,
+                accentColor = fuelTheme.primary,
                 chartType = TelemetryChartType.CYAN_SPARKLINE,
                 chartValues = uiState.miniCharts.maintenanceSpendSeries,
                 animatedTargetValue = uiState.telemetry.totalExpensesSpent,
@@ -1489,7 +1694,8 @@ private fun TwoColumnTelemetryGrid(
             value = distValue,
             unit = "km",
             icon = Icons.Filled.DirectionsCar,
-            iconColor = Color(0xFFA4B4C6),
+            iconColor = fuelTheme.primary,
+            accentColor = fuelTheme.primary,
             chartType = TelemetryChartType.CYAN_SPARKLINE,
             chartValues = uiState.miniCharts.odometerSeries,
             animatedTargetValue = uiState.vehicle?.currentOdometer,
@@ -1503,18 +1709,22 @@ private fun TwoColumnTelemetryGrid(
 @Composable
 private fun LastFuelEntryPanel(
     uiState: DashboardUiState,
+    fuelTheme: AnimatedFuelVisualTheme,
     modifier: Modifier = Modifier
 ) {
+    val entry = uiState.lastFuelEntry
+    val lastFuelTheme = fuelTheme
+
     AutovexMetallicPanel(
         modifier = modifier.fillMaxWidth(),
         cutCornerSize = 12.dp,
         hasOrangeBottomGlow = true,
+        accentColor = lastFuelTheme.primary,
         testTag = "panel_ultimo_abastecimento"
     ) {
-        val entry = uiState.lastFuelEntry
         val dateDisplay = if (entry != null) Formatters.formatDate(entry.timestamp) else "--/--/---- --:--"
         val fuelType = entry?.fuelType ?: "--"
-        val fuelAccent = AutovexFuelPalette.forFuelName(entry?.fuelType).accent
+        val fuelAccent = lastFuelTheme.primary
         val priceL = entry?.pricePerLiter?.let { String.format(Locale.GERMAN, "R$ %.2f/L", it) } ?: "--"
         val kmDisplay = entry?.odometer?.let { String.format(Locale.GERMAN, "%,.0f km", it) } ?: "--"
         val totalDisplay = rememberAnimatedCounterText(
@@ -1532,7 +1742,7 @@ private fun LastFuelEntryPanel(
                     Icon(
                         imageVector = Icons.Filled.Flag,
                         contentDescription = null,
-                        tint = Color(0xFFFFB800),
+                        tint = lastFuelTheme.highlight,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -1541,7 +1751,7 @@ private fun LastFuelEntryPanel(
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFFFFFFF)
+                            color = TextPrimary
                         ),
                         maxLines = 1,
                         softWrap = false,
@@ -1561,7 +1771,7 @@ private fun LastFuelEntryPanel(
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(
                             text = "Data & Hora",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = Color(0xFF9DB0C4)),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextSecondary),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
@@ -1572,7 +1782,7 @@ private fun LastFuelEntryPanel(
                                 fontSize = 11.5.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFE6EEF8)
+                                color = TextPrimary
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -1581,16 +1791,19 @@ private fun LastFuelEntryPanel(
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = fuelAccent.copy(alpha = 0.14f),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, fuelAccent.copy(alpha = 0.65f))
+                                shape = RoundedCornerShape(6.dp),
+                                color = lastFuelTheme.badgeSurface,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.85f), fuelAccent))
+                                )
                             ) {
                                 Text(
                                     text = fuelType,
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = fuelAccent
+                                        color = TextPrimary
                                     ),
                                     maxLines = 1,
                                     softWrap = false,
@@ -1607,7 +1820,7 @@ private fun LastFuelEntryPanel(
                                     fontSize = 10.5.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFFFFFFF)
+                                    color = TextPrimary
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
@@ -1619,7 +1832,7 @@ private fun LastFuelEntryPanel(
                             Column(modifier = Modifier.weight(1f, fill = false)) {
                                 Text(
                                     text = "Quilometragem",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, color = Color(0xFF9DB0C4)),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, color = TextSecondary),
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis
@@ -1630,7 +1843,7 @@ private fun LastFuelEntryPanel(
                                         fontSize = 10.sp,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFE6EEF8)
+                                        color = TextPrimary
                                     ),
                                     maxLines = 1,
                                     softWrap = false,
@@ -1655,13 +1868,21 @@ private fun LastFuelEntryPanel(
                     .clip(CircleShape)
                     .background(
                         Brush.radialGradient(
-                            listOf(Color(0xFF38230E), Color(0xFF1C1309), Color(0xFF0D0904))
+                            listOf(
+                                Color(0x52FFFFFF),
+                                fuelAccent.copy(alpha = 0.34f),
+                                lastFuelTheme.deepAmbient.copy(alpha = 0.72f)
+                            )
                         )
                     )
                     .border(
-                        2.2.dp,
+                        1.8.dp,
                         Brush.linearGradient(
-                            listOf(Color(0xFFFFDF80), Color(0xFFFF9900), Color(0xFF7A4A00))
+                            listOf(
+                                Color.White.copy(alpha = 0.92f),
+                                fuelAccent.copy(alpha = 0.85f),
+                                lastFuelTheme.secondary.copy(alpha = 0.65f)
+                            )
                         ),
                         CircleShape
                     ),
@@ -1674,12 +1895,12 @@ private fun LastFuelEntryPanel(
                     Icon(
                         imageVector = Icons.Filled.MonetizationOn,
                         contentDescription = null,
-                        tint = Color(0xFFFFB800),
+                        tint = lastFuelTheme.highlight,
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
                         text = "Valor Total",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 7.5.sp, color = Color(0xFFC0CAD6)),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 7.5.sp, color = TextSecondary),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
@@ -1690,7 +1911,7 @@ private fun LastFuelEntryPanel(
                             fontSize = totalFontSize,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
-                            color = Color(0xFFFFB300)
+                            color = TextPrimary
                         ),
                         maxLines = 1,
                         softWrap = false,
@@ -1710,19 +1931,24 @@ private fun OdometerUpdateDialog(
     onDismiss: () -> Unit,
     onConfirm: (Double) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     var textValue by remember { mutableStateOf(initialValue) }
     var inputError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
-        containerColor = Color(0xFF1A202A),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier
+            .fillMaxWidth(0.92f)
+            .widthIn(max = 420.dp),
+        containerColor = blendDarkCrystalTint(fuelTheme.primary, mix = 0.14f, alpha = 0.96f),
         title = {
             Text(
                 text = "ATUALIZAR ODÔMETRO",
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFFF6600)
+                    color = TextPrimary
                 )
             )
         },
@@ -1730,11 +1956,11 @@ private fun OdometerUpdateDialog(
             Column {
                 Text(
                     text = "Odômetro atual registrado: ${Formatters.formatKm(currentKm)}",
-                    style = MaterialTheme.typography.bodyMedium.copy(color = Color(0xFFA5B2C2))
+                    style = MaterialTheme.typography.bodyMedium.copy(color = TextSecondary)
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
-                OutlinedTextField(
+                AutovexGlassTextField(
                     value = textValue,
                     onValueChange = {
                         textValue = it
@@ -1743,15 +1969,9 @@ private fun OdometerUpdateDialog(
                     label = { Text("Novo Odômetro (KM)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     isError = inputError != null,
-                    supportingText = inputError?.let { { Text(it, color = Color(0xFFFF3344)) } },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color(0xFFF2F5F9),
-                        unfocusedTextColor = Color(0xFFF2F5F9),
-                        focusedBorderColor = Color(0xFFFF6600),
-                        unfocusedBorderColor = Color(0xFF3F4A5B),
-                        focusedLabelColor = Color(0xFFFF6600),
-                        unfocusedLabelColor = Color(0xFF8897A9)
-                    ),
+                    supportingText = inputError?.let { { Text(it, color = TextPrimary) } },
+                    accentColor = fuelTheme.primary,
+                    singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("input_new_odometer")
@@ -1763,12 +1983,13 @@ private fun OdometerUpdateDialog(
                 text = "GRAVAR KM",
                 enabled = !isSubmitting,
                 isLoading = isSubmitting,
+                accentColor = fuelTheme.primary,
                 onClick = {
-                    val parsed = textValue.replace(",", ".").toDoubleOrNull()
+                    val parsed = FuelViewModel.parseOdometerInput(textValue)
                     if (parsed == null || !parsed.isFinite()) {
                         inputError = "Insira um valor numérico válido."
                     } else if (parsed < currentKm) {
-                        inputError = "O novo KM deve ser igual ou maior que $currentKm."
+                        inputError = "O novo KM deve ser igual ou maior que ${Formatters.formatKm(currentKm)}."
                     } else {
                         onConfirm(parsed)
                     }
@@ -1778,15 +1999,19 @@ private fun OdometerUpdateDialog(
             )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSubmitting) {
-                Text("CANCELAR", color = Color(0xFF8897A9))
-            }
+            AutovexGlassActionButton(
+                text = "CANCELAR",
+                onClick = onDismiss,
+                enabled = !isSubmitting,
+                accentColor = fuelTheme.highlight
+            )
         }
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun QuickFuelDialog(
+internal fun QuickFuelDialog(
     currentOdometer: Double,
     tankCapacityLiters: Double?,
     defaultFuelType: String,
@@ -1794,8 +2019,11 @@ private fun QuickFuelDialog(
     onDismiss: () -> Unit,
     onConfirm: (odometer: Double, liters: Double, price: Double, type: String, isFullTank: Boolean) -> Unit
 ) {
+    val parentFuelTheme = LocalFuelVisualTheme.current
     var odometerText by remember {
-        mutableStateOf(if (currentOdometer > 0.0) String.format(Locale.US, "%.0f", currentOdometer) else "")
+        mutableStateOf(
+            if (currentOdometer > 0.0) FuelViewModel.formatExactOdometer(currentOdometer) else ""
+        )
     }
     var litersText by remember { mutableStateOf("") }
     var priceText by remember { mutableStateOf("") }
@@ -1804,226 +2032,330 @@ private fun QuickFuelDialog(
     var isFullTank by remember { mutableStateOf(true) }
     var inputError by remember { mutableStateOf<String?>(null) }
 
+    val effectivePreviewFuel = if (selectedFuelOption.equals(FuelTypeCatalog.OUTROS, ignoreCase = true)) {
+        customFuelText.trim()
+    } else {
+        selectedFuelOption
+    }
+    val targetDialogFuelTheme = if (effectivePreviewFuel.isBlank()) {
+        parentFuelTheme.source
+    } else {
+        FuelVisualTheme.fromFuelName(fuelName = effectivePreviewFuel, isActive = true)
+    }
+    val dialogFuelTheme = rememberAnimatedFuelTheme(targetTheme = targetDialogFuelTheme)
+
     val parsedLiters = litersText.trim().replace(",", ".").toDoubleOrNull()
     val parsedPrice = priceText.trim().replace(",", ".").toDoubleOrNull()
     val previewTotal = if (parsedLiters != null && parsedPrice != null && parsedLiters > 0 && parsedPrice > 0) {
         FuelCalculationUtils.roundDecimal(parsedLiters * parsedPrice, 2)
     } else null
 
-    AlertDialog(
-        onDismissRequest = { if (!isSubmitting) onDismiss() },
-        containerColor = Color(0xFF1A202A),
-        title = {
-            Text(
-                text = "+ REGISTRAR ABASTECIMENTO",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFFF6600)
-                )
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "Tipo de Combustível",
-                    style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFFC4D2E1))
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(FuelTypeCatalog.selectorOptions) { fuel ->
-                        val isSelected = selectedFuelOption.equals(fuel, ignoreCase = true)
-                        Box(
-                            modifier = Modifier
-                                .clip(CutCornerShape(6.dp))
-                                .background(if (isSelected) Color(0xFFFF6600) else Color(0xFF222B36))
-                                .border(
-                                    1.dp,
-                                    if (isSelected) Color(0xFFFFB300) else Color(0xFF384656),
-                                    CutCornerShape(6.dp)
-                                )
-                                .clickable {
-                                    selectedFuelOption = fuel
-                                    inputError = null
-                                }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = fuel,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) Color.White else Color(0xFF9EADBD)
-                                )
-                            )
-                        }
-                    }
-                }
-
-                if (selectedFuelOption.equals(FuelTypeCatalog.OUTROS, ignoreCase = true)) {
-                    OutlinedTextField(
-                        value = customFuelText,
-                        onValueChange = {
-                            customFuelText = it
-                            inputError = null
-                        },
-                        label = { Text("Especificar Combustível") },
-                        singleLine = true,
-                        colors = quickDialogFieldColors(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                OutlinedTextField(
-                    value = odometerText,
-                    onValueChange = {
-                        odometerText = it
-                        inputError = null
-                    },
-                    label = { Text("Odômetro Atual (km)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    colors = quickDialogFieldColors(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = litersText,
-                    onValueChange = {
-                        litersText = it
-                        val candidateLiters = it.trim().replace(",", ".").toDoubleOrNull()
-                        val capError = if (candidateLiters != null && candidateLiters > 0 && tankCapacityLiters != null) {
-                            (FuelCalculationUtils.validateTankCapacityForSingleFill(candidateLiters, tankCapacityLiters)
-                                as? FuelCalculationUtils.ValidationResult.Error)?.message
-                        } else null
-                        inputError = capError
-                    },
-                    label = { Text("Litros Abastecidos (L)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    colors = quickDialogFieldColors(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = priceText,
-                    onValueChange = {
-                        priceText = it
-                        inputError = null
-                    },
-                    label = { Text("Preço por Litro (R$/L)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    colors = quickDialogFieldColors(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (previewTotal != null) {
+    CompositionLocalProvider(LocalFuelVisualTheme provides dialogFuelTheme) {
+        AlertDialog(
+            onDismissRequest = { if (!isSubmitting) onDismiss() },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            containerColor = blendDarkCrystalTint(dialogFuelTheme.primary, mix = 0.16f, alpha = 0.96f),
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 420.dp)
+                .testTag("dialog_quick_fuel"),
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Valor Total Estimado: ${Formatters.formatCurrency(previewTotal)}",
-                        style = MaterialTheme.typography.labelMedium.copy(
+                        text = "+ REGISTRAR ABASTECIMENTO",
+                        style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF00E5FF)
+                            color = TextPrimary
                         )
                     )
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = dialogFuelTheme.badgeSurface,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.80f),
+                                    dialogFuelTheme.primary,
+                                    dialogFuelTheme.highlight.copy(alpha = 0.65f)
+                                )
+                            )
+                        ),
+                        modifier = Modifier
+                            .semantics(mergeDescendants = true) {}
+                            .testTag("quick_fuel_dialog_fuel_badge")
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (isFullTank) Color(0xFFFF6600) else Color(0xFF222B36))
-                                .clickable { isFullTank = true }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.5.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Tanque Cheio",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isFullTank) Color.White else Color(0xFF9EADBD)
-                                )
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(dialogFuelTheme.highlight)
                             )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (!isFullTank) Color(0xFF00E5FF) else Color(0xFF222B36))
-                                .clickable { isFullTank = false }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Parcial",
+                                text = dialogFuelTheme.source.badgeLabel.uppercase(Locale("pt", "BR")),
                                 style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (!isFullTank) Color(0xFF07090C) else Color(0xFF9EADBD)
-                                )
+                                    fontSize = 9.sp,
+                                    letterSpacing = 0.5.sp,
+                                    color = TextPrimary
+                                ),
+                                maxLines = 1
                             )
                         }
                     }
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(
-                        text = "Marque somente quando completar o tanque.",
+                        text = "TIPO DE COMBUSTÍVEL",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.sp,
-                            color = Color(0xFF9EADBD)
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp,
+                            color = dialogFuelTheme.highlight
                         )
                     )
-                }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FuelTypeCatalog.selectorOptions.forEach { fuel ->
+                            val isSelected = selectedFuelOption.equals(fuel, ignoreCase = true)
+                            val chipAccent = if (isSelected) {
+                                dialogFuelTheme.primary
+                            } else {
+                                FuelVisualTheme.fromFuelName(fuel).primary
+                            }
+                            val optionTagSlug = fuel
+                                .lowercase(Locale.US)
+                                .replace(" ", "_")
+                            Box(
+                                modifier = Modifier
+                                    .testTag("quick_fuel_option_$optionTagSlug")
+                                    .defaultMinSize(minHeight = 44.dp)
+                                    .opticalLiquidGlassChip(
+                                        isSelected = isSelected,
+                                        accentColor = chipAccent,
+                                        cornerRadius = 14.dp
+                                    )
+                                    .clickable {
+                                        selectedFuelOption = fuel
+                                        inputError = null
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = fuel,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = FontFamily.SansSerif,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) TextPrimary else Color(0xEBFFFFFF)
+                                    ),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
 
-                if (inputError != null) {
-                    Text(text = inputError!!, color = Color(0xFFFF4444), fontSize = 11.5.sp)
-                }
-            }
-        },
-        confirmButton = {
-            AutovexIndustrialButton(
-                text = "SALVAR NO BANCO",
-                enabled = !isSubmitting,
-                isLoading = isSubmitting,
-                onClick = {
-                    val odo = odometerText.trim().replace(",", ".").toDoubleOrNull()
-                    val l = litersText.trim().replace(",", ".").toDoubleOrNull()
-                    val p = priceText.trim().replace(",", ".").toDoubleOrNull()
-                    val effectiveFuel = if (selectedFuelOption.equals(FuelTypeCatalog.OUTROS, ignoreCase = true)) {
-                        customFuelText.trim()
-                    } else {
-                        selectedFuelOption
+                    if (selectedFuelOption.equals(FuelTypeCatalog.OUTROS, ignoreCase = true)) {
+                        AutovexGlassTextField(
+                            value = customFuelText,
+                            onValueChange = {
+                                customFuelText = it
+                                inputError = null
+                            },
+                            label = { Text("Especificar Combustível") },
+                            accentColor = dialogFuelTheme.primary,
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
-                    val total = if (l != null && p != null) FuelCalculationUtils.roundDecimal(l * p, 2) else null
-                    val validation = FuelCalculationUtils.validateFuelEntry(
-                        odometer = odo,
-                        liters = l,
-                        pricePerLiter = p,
-                        totalPrice = total,
-                        fuelType = effectiveFuel,
-                        lastKnownOdometer = currentOdometer,
-                        isEditMode = false,
-                        tankCapacityLiters = tankCapacityLiters ?: -1.0
+
+                    AutovexGlassTextField(
+                        value = odometerText,
+                        onValueChange = {
+                            odometerText = it
+                            inputError = null
+                        },
+                        label = { Text("Odômetro Atual (km)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        accentColor = dialogFuelTheme.primary,
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("quick_fuel_odometer_input")
                     )
-                    if (validation is FuelCalculationUtils.ValidationResult.Error) {
-                        inputError = validation.message
-                    } else if (odo != null && l != null && p != null) {
-                        onConfirm(odo, l, p, effectiveFuel, isFullTank)
+
+                    AutovexGlassTextField(
+                        value = litersText,
+                        onValueChange = {
+                            litersText = it
+                            val candidateLiters = it.trim().replace(",", ".").toDoubleOrNull()
+                            val capError = if (candidateLiters != null && candidateLiters > 0 && tankCapacityLiters != null) {
+                                (FuelCalculationUtils.validateTankCapacityForSingleFill(candidateLiters, tankCapacityLiters)
+                                    as? FuelCalculationUtils.ValidationResult.Error)?.message
+                            } else null
+                            inputError = capError
+                        },
+                        label = { Text("Litros Abastecidos (L)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        accentColor = dialogFuelTheme.primary,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    AutovexGlassTextField(
+                        value = priceText,
+                        onValueChange = {
+                            priceText = it
+                            inputError = null
+                        },
+                        label = { Text("Preço por Litro (R$/L)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        accentColor = dialogFuelTheme.primary,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    if (previewTotal != null) {
+                        AutovexInsetField(
+                            modifier = Modifier.fillMaxWidth(),
+                            cutCornerSize = 6.dp,
+                            accentColor = dialogFuelTheme.primary,
+                            hasAccentSeam = true,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = "Valor Total Estimado: ${Formatters.formatCurrency(previewTotal)}",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    color = dialogFuelTheme.highlight
+                                )
+                            )
+                        }
                     }
-                },
-                type = IndustrialButtonType.ORANGE_PRIMARY
-            )
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSubmitting) {
-                Text("CANCELAR", color = Color(0xFF8897A9))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .opticalLiquidGlassChip(
+                                        isSelected = isFullTank,
+                                        accentColor = dialogFuelTheme.primary,
+                                        cornerRadius = 14.dp
+                                    )
+                                    .clickable { isFullTank = true }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Tanque Cheio",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isFullTank) TextPrimary else TextSecondary
+                                    )
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .opticalLiquidGlassChip(
+                                        isSelected = !isFullTank,
+                                        accentColor = dialogFuelTheme.primary,
+                                        cornerRadius = 14.dp
+                                    )
+                                    .clickable { isFullTank = false }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Parcial",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (!isFullTank) TextPrimary else TextSecondary
+                                    )
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Marque somente quando completar o tanque.",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                color = TextSecondary
+                            )
+                        )
+                    }
+
+                    if (inputError != null) {
+                        Text(text = inputError!!, color = Color(0xFFFF6B7A), fontSize = 11.5.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                AutovexIndustrialButton(
+                    text = "SALVAR NO BANCO",
+                    enabled = !isSubmitting,
+                    isLoading = isSubmitting,
+                    accentColor = dialogFuelTheme.primary,
+                    onClick = {
+                        val odo = FuelViewModel.parseOdometerInput(odometerText)
+                        val l = litersText.trim().replace(",", ".").toDoubleOrNull()
+                        val p = priceText.trim().replace(",", ".").toDoubleOrNull()
+                        val effectiveFuel = if (selectedFuelOption.equals(FuelTypeCatalog.OUTROS, ignoreCase = true)) {
+                            customFuelText.trim()
+                        } else {
+                            selectedFuelOption
+                        }
+                        val total = if (l != null && p != null) FuelCalculationUtils.roundDecimal(l * p, 2) else null
+                        val validation = FuelCalculationUtils.validateFuelEntry(
+                            odometer = odo,
+                            liters = l,
+                            pricePerLiter = p,
+                            totalPrice = total,
+                            fuelType = effectiveFuel,
+                            lastKnownOdometer = currentOdometer,
+                            isEditMode = false,
+                            tankCapacityLiters = tankCapacityLiters ?: -1.0
+                        )
+                        if (validation is FuelCalculationUtils.ValidationResult.Error) {
+                            inputError = validation.message
+                        } else if (odo != null && l != null && p != null) {
+                            onConfirm(odo, l, p, effectiveFuel, isFullTank)
+                        }
+                    },
+                    type = IndustrialButtonType.ORANGE_PRIMARY
+                )
+            },
+            dismissButton = {
+                AutovexGlassActionButton(
+                    text = "CANCELAR",
+                    onClick = onDismiss,
+                    enabled = !isSubmitting,
+                    accentColor = dialogFuelTheme.highlight
+                )
             }
-        }
-    )
+        )
+    }
 }
 
 @Composable
@@ -2034,6 +2366,7 @@ private fun CockpitMaintenanceConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: (completedKm: Double, paidValue: Double?, workshop: String, notes: String) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     var kmText by remember {
         mutableStateOf(if (currentOdometer > 0.0) String.format(Locale.US, "%.0f", currentOdometer) else "")
     }
@@ -2044,14 +2377,14 @@ private fun CockpitMaintenanceConfirmDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
-        containerColor = Color(0xFF1A202A),
+        containerColor = blendDarkCrystalTint(fuelTheme.primary, mix = 0.14f, alpha = 0.96f),
         title = {
             Text(
                 text = "CONFIRMAR MANUTENÇÃO",
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF00E5FF)
+                    color = TextPrimary
                 )
             )
         },
@@ -2059,43 +2392,43 @@ private fun CockpitMaintenanceConfirmDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = plan.name,
-                    style = MaterialTheme.typography.titleSmall.copy(color = Color(0xFFF2F6FA))
+                    style = MaterialTheme.typography.titleSmall.copy(color = TextPrimary)
                 )
-                OutlinedTextField(
+                AutovexGlassTextField(
                     value = kmText,
                     onValueChange = { kmText = it; errorMsg = null },
                     label = { Text("Quilometragem Realizada (km)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    accentColor = fuelTheme.primary,
                     singleLine = true,
-                    colors = quickDialogFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                AutovexGlassTextField(
                     value = valueText,
                     onValueChange = { valueText = it; errorMsg = null },
                     label = { Text("Valor Pago (R$) — Opcional") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    accentColor = fuelTheme.primary,
                     singleLine = true,
-                    colors = quickDialogFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                AutovexGlassTextField(
                     value = workshopText,
                     onValueChange = { workshopText = it },
                     label = { Text("Oficina (Opcional)") },
+                    accentColor = fuelTheme.primary,
                     singleLine = true,
-                    colors = quickDialogFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                AutovexGlassTextField(
                     value = notesText,
                     onValueChange = { notesText = it },
                     label = { Text("Observações (Opcional)") },
-                    colors = quickDialogFieldColors(),
+                    accentColor = fuelTheme.primary,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (errorMsg != null) {
-                    Text(text = errorMsg!!, color = Color(0xFFFF4444), fontSize = 11.5.sp)
+                    Text(text = errorMsg!!, color = Color(0xFFFF6B7A), fontSize = 11.5.sp)
                 }
             }
         },
@@ -2103,6 +2436,7 @@ private fun CockpitMaintenanceConfirmDialog(
             AutovexIndustrialButton(
                 text = "CONFIRMAR",
                 type = IndustrialButtonType.ORANGE_PRIMARY,
+                accentColor = fuelTheme.primary,
                 enabled = !isSubmitting,
                 isLoading = isSubmitting,
                 onClick = {
@@ -2119,19 +2453,22 @@ private fun CockpitMaintenanceConfirmDialog(
             )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSubmitting) {
-                Text("CANCELAR", color = Color(0xFF8897A9))
-            }
+            AutovexGlassActionButton(
+                text = "CANCELAR",
+                onClick = onDismiss,
+                enabled = !isSubmitting,
+                accentColor = fuelTheme.highlight
+            )
         }
     )
 }
 
 @Composable
 private fun quickDialogFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = Color(0xFFF2F5F9),
-    unfocusedTextColor = Color(0xFFF2F5F9),
-    focusedBorderColor = Color(0xFFFF6600),
-    unfocusedBorderColor = Color(0xFF3F4A5B),
-    focusedLabelColor = Color(0xFFFF9900),
-    unfocusedLabelColor = Color(0xFF8897A9)
+    focusedTextColor = TextPrimary,
+    unfocusedTextColor = TextPrimary,
+    focusedBorderColor = LocalFuelVisualTheme.current.primary,
+    unfocusedBorderColor = Color(0x66FFFFFF),
+    focusedLabelColor = TextPrimary,
+    unfocusedLabelColor = TextSecondary
 )

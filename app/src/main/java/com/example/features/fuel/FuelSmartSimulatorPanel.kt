@@ -60,12 +60,15 @@ import com.example.domain.model.FuelTypeCatalog
 import com.example.domain.model.SimulatedFuelOptionResult
 import com.example.domain.model.SimulatorReliabilityLevel
 import com.example.ui.charts.AutovexCinematicHorizontalBar
+import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexGlassTextField
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.AutovexRaisedButton
-import com.example.ui.theme.BrushedMetalBorder
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.NeonCyan
+import com.example.ui.components.blendDarkCrystalTint
+import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.FuelVisualTheme
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.SteelHighlight
@@ -85,6 +88,7 @@ fun FuelSmartSimulatorPanel(
     onResetSimulator: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val report = simulatorState.report
     val baselinesByKey = report.baselinesByFuel.associateBy { it.fuelKey }
 
@@ -135,7 +139,7 @@ fun FuelSmartSimulatorPanel(
                         Icon(
                             imageVector = Icons.Filled.Calculate,
                             contentDescription = "Simulador inteligente",
-                            tint = NeonCyan,
+                            tint = TextPrimary,
                             modifier = Modifier.size(20.dp)
                         )
                         Column {
@@ -151,32 +155,22 @@ fun FuelSmartSimulatorPanel(
                             Text(
                                 text = "Temporário • Sem regra dos 70% • Zero gravação no banco",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    color = NeonCyan,
+                                    color = TextSecondary,
                                     fontSize = 10.sp
                                 )
                             )
                         }
                     }
 
-                    TextButton(
+                    AutovexGlassActionButton(
+                        text = "LIMPAR",
+                        icon = Icons.Filled.RestartAlt,
+                        accentColor = fuelTheme.primary,
+                        minHeight = 36.dp,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                         onClick = onResetSimulator,
-                        modifier = Modifier.testTag("btn_reset_fuel_simulator")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.RestartAlt,
-                            contentDescription = "Limpar simulação",
-                            tint = IndustrialOrange,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "LIMPAR",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = IndustrialOrange
-                            )
-                        )
-                    }
+                        testTag = "btn_reset_fuel_simulator"
+                    )
                 }
 
                 Text(
@@ -205,7 +199,7 @@ fun FuelSmartSimulatorPanel(
                 AutovexRaisedButton(
                     onClick = onToggleAdditionalFuels,
                     modifier = Modifier.fillMaxWidth(),
-                    accentColor = NeonCyan,
+                    accentColor = fuelTheme.primary,
                     cutCornerSize = 6.dp,
                     extrudeX = 3.dp,
                     extrudeY = 4.dp,
@@ -224,7 +218,7 @@ fun FuelSmartSimulatorPanel(
                                 "Incluir Diesel, GNV e outros (${allAdditionalFuels.size})"
                             },
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = NeonCyan,
+                                color = TextPrimary,
                                 fontWeight = FontWeight.Bold
                             ),
                             modifier = Modifier.weight(1f),
@@ -238,7 +232,7 @@ fun FuelSmartSimulatorPanel(
                                 Icons.Filled.ExpandMore
                             },
                             contentDescription = null,
-                            tint = NeonCyan,
+                            tint = TextPrimary,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -294,10 +288,10 @@ fun FuelSmartSimulatorPanel(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         report.litersError?.let {
-                            Text(text = it, color = Color(0xFFFF9999), fontSize = 11.sp)
+                            Text(text = it, color = TextPrimary, fontSize = 11.sp)
                         }
                         report.distanceError?.let {
-                            Text(text = it, color = Color(0xFFFF9999), fontSize = 11.sp)
+                            Text(text = it, color = TextPrimary, fontSize = 11.sp)
                         }
                     }
                 }
@@ -318,17 +312,14 @@ fun FuelSmartSimulatorPanel(
                     items(intendedChoices) { fuel ->
                         val isSelected = ChartsAdvancedAnalytics.fuelKey(fuel) ==
                             ChartsAdvancedAnalytics.fuelKey(simulatorState.intendedFuelName)
+                        val chipAccent = FuelVisualTheme.fromFuelName(fuel).primary
                         Box(
                             modifier = Modifier
                                 .defaultMinSize(minHeight = 44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    if (isSelected) IndustrialOrange.copy(alpha = 0.24f) else Color(0xFF19202B)
-                                )
-                                .border(
-                                    1.dp,
-                                    if (isSelected) IndustrialOrange else BrushedMetalBorder.copy(alpha = 0.55f),
-                                    RoundedCornerShape(14.dp)
+                                .opticalLiquidGlassChip(
+                                    isSelected = isSelected,
+                                    accentColor = chipAccent,
+                                    cornerRadius = 14.dp
                                 )
                                 .clickable { onIntendedFuelChanged(fuel) }
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -339,7 +330,7 @@ fun FuelSmartSimulatorPanel(
                                 text = fuel,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) IndustrialOrange else TextSecondary
+                                    color = if (isSelected) Color.White else TextSecondary
                                 )
                             )
                         }
@@ -395,7 +386,7 @@ fun FuelSmartSimulatorPanel(
                     Icon(
                         imageVector = Icons.Filled.Info,
                         contentDescription = null,
-                        tint = NeonCyan,
+                        tint = TextPrimary,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
@@ -403,14 +394,14 @@ fun FuelSmartSimulatorPanel(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = NeonCyan
+                            color = TextPrimary
                         )
                     )
                 }
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
                     cutCornerSize = 6.dp,
-                    accentColor = NeonCyan,
+                    accentColor = fuelTheme.primary,
                     hasAccentSeam = false,
                     contentPadding = PaddingValues(10.dp)
                 ) {
@@ -462,7 +453,7 @@ private fun SimulatorFuelPriceRow(
             text = hintText,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontSize = 10.sp,
-                color = if (baselineAvgKmL != null) NeonCyan else TextMuted
+                color = if (baselineAvgKmL != null) TextSecondary else TextMuted
             )
         )
     }
@@ -477,24 +468,16 @@ private fun SimulatorNumericField(
     testTag: String,
     modifier: Modifier = Modifier
 ) {
-    OutlinedTextField(
+    val fuelTheme = LocalFuelVisualTheme.current
+    AutovexGlassTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp)) },
-        placeholder = { Text(placeholder, style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF5A6B7E))) },
+        label = { Text(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, color = TextSecondary)) },
+        placeholder = { Text(placeholder, style = MaterialTheme.typography.bodySmall.copy(color = TextMuted)) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         singleLine = true,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = NeonCyan,
-            unfocusedBorderColor = Color(0xFF384656),
-            focusedContainerColor = Color(0xFF161C24),
-            unfocusedContainerColor = Color(0xFF11161E),
-            focusedTextColor = TextPrimary,
-            unfocusedTextColor = Color(0xFFD6E2EE),
-            focusedLabelColor = NeonCyan,
-            unfocusedLabelColor = TextSecondary
-        ),
-        shape = CutCornerShape(6.dp),
+        accentColor = fuelTheme.primary,
+        cornerRadius = 12.dp,
         modifier = modifier
             .fillMaxWidth()
             .testTag(testTag)
@@ -506,10 +489,11 @@ private fun SimulatorBestOptionBanner(
     bestFuelName: String,
     summary: String
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     Surface(
-        shape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp),
-        color = Color(0xFF0E2118),
-        border = BorderStroke(1.2.dp, StatusGreen.copy(alpha = 0.7f)),
+        shape = RoundedCornerShape(16.dp),
+        color = blendDarkCrystalTint(fuelTheme.primary, mix = 0.24f, alpha = 0.62f),
+        border = BorderStroke(1.2.dp, fuelTheme.highlight.copy(alpha = 0.78f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("fuel_simulator_winner_banner")
@@ -524,7 +508,7 @@ private fun SimulatorBestOptionBanner(
             Icon(
                 imageVector = Icons.Filled.CheckCircle,
                 contentDescription = "Melhor opção econômica",
-                tint = StatusGreen,
+                tint = TextPrimary,
                 modifier = Modifier.size(22.dp)
             )
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -533,13 +517,13 @@ private fun SimulatorBestOptionBanner(
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
-                        color = StatusGreen
+                        color = TextPrimary
                     )
                 )
                 Text(
                     text = summary,
                     style = MaterialTheme.typography.bodySmall.copy(
-                        color = TextPrimary,
+                        color = TextSecondary,
                         fontSize = 11.5.sp,
                         lineHeight = 16.sp
                     )
@@ -569,7 +553,7 @@ private fun SimulatorCostPerKmBarsCard(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.CompareArrows,
                     contentDescription = null,
-                    tint = IndustrialOrange,
+                    tint = TextPrimary,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
@@ -577,16 +561,17 @@ private fun SimulatorCostPerKmBarsCard(
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = IndustrialOrange
+                        color = TextPrimary
                     )
                 )
             }
 
+            val fuelTheme = LocalFuelVisualTheme.current
             val barRevealKey = remember(comparable) { comparable.map { "${it.fuelName}:${it.costPerKm}" } }
             comparable.forEachIndexed { idx, item ->
                 val costKm = item.costPerKm ?: return@forEachIndexed
                 val fraction = (costKm / maxCostKm).toFloat().coerceIn(0.08f, 1f)
-                val barColor = if (item.isBestEconomicOption) StatusGreen else NeonCyan
+                val barColor = if (item.isBestEconomicOption) StatusGreen else fuelTheme.primary
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
@@ -613,7 +598,7 @@ private fun SimulatorCostPerKmBarsCard(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = barColor
+                                color = TextPrimary
                             )
                         )
                     }
@@ -640,8 +625,9 @@ private fun SimulatorFuelResultCard(
     desiredLiters: Double?,
     referenceBudgetReais: Double?
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val reliabilityColor = when (result.reliability) {
-        SimulatorReliabilityLevel.RELIABLE -> if (result.isBestEconomicOption) StatusGreen else NeonCyan
+        SimulatorReliabilityLevel.RELIABLE -> if (result.isBestEconomicOption) StatusGreen else fuelTheme.primary
         SimulatorReliabilityLevel.LOW_SAMPLE -> StatusAmber
         SimulatorReliabilityLevel.UNAVAILABLE -> SteelHighlight
     }
@@ -670,7 +656,7 @@ private fun SimulatorFuelResultCard(
                     Text(
                         text = result.reliabilityNote,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = reliabilityColor,
+                            color = TextSecondary,
                             fontSize = 10.sp
                         )
                     )
@@ -681,7 +667,7 @@ private fun SimulatorFuelResultCard(
                         SimBadge(text = "MAIS ECONÔMICO", color = StatusGreen)
                     }
                     if (result.isIntendedFuel) {
-                        SimBadge(text = "PRETENDIDO", color = IndustrialOrange)
+                        SimBadge(text = "PRETENDIDO", color = fuelTheme.primary)
                     }
                 }
             }
@@ -694,13 +680,13 @@ private fun SimulatorFuelResultCard(
                     SimMetricTile(
                         label = "Custo real/km",
                         value = "${Formatters.formatCurrency(result.costPerKm)}/km",
-                        accent = if (result.isBestEconomicOption) StatusGreen else NeonCyan,
+                        accent = if (result.isBestEconomicOption) StatusGreen else fuelTheme.primary,
                         modifier = Modifier.weight(1f)
                     )
                     SimMetricTile(
                         label = "Média do veículo",
                         value = "${Formatters.formatNumber(result.historicalAvgKmPerLiter, 2)} km/L",
-                        accent = TextPrimary,
+                        accent = fuelTheme.highlight,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -714,7 +700,7 @@ private fun SimulatorFuelResultCard(
                         SimMetricTile(
                             label = "Gasto p/ $distLabel",
                             value = Formatters.formatCurrency(distCost),
-                            accent = IndustrialOrange,
+                            accent = fuelTheme.primary,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -723,7 +709,7 @@ private fun SimulatorFuelResultCard(
                         SimMetricTile(
                             label = "Autonomia ($litersStr L)",
                             value = "${Formatters.formatNumber(distLiters, 0)} km",
-                            accent = NeonCyan,
+                            accent = fuelTheme.secondary,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -733,7 +719,7 @@ private fun SimulatorFuelResultCard(
                     AutovexInsetField(
                         modifier = Modifier.fillMaxWidth(),
                         cutCornerSize = 6.dp,
-                        accentColor = NeonCyan,
+                        accentColor = fuelTheme.primary,
                         hasAccentSeam = false,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
@@ -751,7 +737,7 @@ private fun SimulatorFuelResultCard(
                                 Text(
                                     text = "Com o mesmo gasto de ${Formatters.formatCurrency(referenceBudgetReais)}: roda ~${Formatters.formatNumber(result.estimatedDistanceForBudget, 0)} km",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        color = NeonCyan,
+                                        color = TextPrimary,
                                         fontSize = 11.sp
                                     )
                                 )
@@ -767,7 +753,7 @@ private fun SimulatorFuelResultCard(
                     Text(
                         text = "${Formatters.formatNumber(result.savingsVsBestPercent, 1)}% mais caro por km frente à melhor opção$diffStr.",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = StatusAmber,
+                            color = TextSecondary,
                             fontSize = 11.sp
                         )
                     )
@@ -787,7 +773,7 @@ private fun SimulatorFuelResultCard(
                         Icon(
                             imageVector = Icons.Filled.Warning,
                             contentDescription = null,
-                            tint = reliabilityColor,
+                            tint = TextPrimary,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
@@ -819,14 +805,15 @@ private fun SimulatorBreakEvenSection(insights: List<BreakEvenPairInsight>) {
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    color = NeonCyan
+                    color = TextPrimary
                 )
             )
+            val fuelTheme = LocalFuelVisualTheme.current
             insights.forEach { insight ->
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
                     cutCornerSize = 6.dp,
-                    accentColor = NeonCyan,
+                    accentColor = fuelTheme.primary,
                     hasAccentSeam = true,
                     contentPadding = PaddingValues(10.dp)
                 ) {
@@ -850,7 +837,7 @@ private fun SimulatorBreakEvenSection(insights: List<BreakEvenPairInsight>) {
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = IndustrialOrange
+                                    color = TextPrimary
                                 ),
                                 maxLines = 1,
                                 softWrap = false
@@ -874,9 +861,9 @@ private fun SimulatorBreakEvenSection(insights: List<BreakEvenPairInsight>) {
 @Composable
 private fun SimBadge(text: String, color: Color) {
     Surface(
-        shape = RoundedCornerShape(4.dp),
-        color = color.copy(alpha = 0.16f),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.6f))
+        shape = RoundedCornerShape(6.dp),
+        color = color.copy(alpha = 0.20f),
+        border = BorderStroke(1.dp, Color(0xAAFFFFFF))
     ) {
         Text(
             text = text,
@@ -884,7 +871,7 @@ private fun SimBadge(text: String, color: Color) {
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 fontSize = 9.sp,
-                color = color
+                color = TextPrimary
             ),
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         )
@@ -914,7 +901,7 @@ private fun SimMetricTile(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    color = TextMuted,
+                    color = TextSecondary,
                     fontSize = 10.sp
                 ),
                 maxLines = 1,
@@ -926,7 +913,7 @@ private fun SimMetricTile(
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    color = accent,
+                    color = TextPrimary,
                     fontSize = valueFontSize
                 ),
                 maxLines = 1,

@@ -22,7 +22,7 @@ class BackupWorker(
             val preferencesManager = PreferencesManager(applicationContext)
             val backupManager = BackupManager(applicationContext, database, preferencesManager)
 
-            val result = backupManager.createManualBackup()
+            val result = backupManager.createAutoBackup()
             if (result.isSuccess) {
                 Result.success()
             } else {

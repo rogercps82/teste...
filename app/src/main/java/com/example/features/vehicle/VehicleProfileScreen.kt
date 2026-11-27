@@ -59,11 +59,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.util.Formatters
 import com.example.ui.components.AutovexButton
+import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexGlassIconButton
+import com.example.ui.components.AutovexHudBackground
+import com.example.ui.components.AutovexInsetFormTextField
 import com.example.ui.components.AutovexMetallicCard
+import com.example.ui.components.AutovexMetallicPanel
+import com.example.ui.components.blendDarkCrystalTint
+import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.BrushedMetalBorder
-import com.example.ui.theme.GraphiteDark
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 
@@ -86,13 +91,12 @@ fun VehicleProfileScreen(
     onCancelOdometerUpdate: () -> Unit,
     onNavigateBack: () -> Unit,
     onDismissMessage: () -> Unit,
-    onSelectThemeColor: (VehicleThemeColor) -> Unit = {},
-    onToggleCardBorderAnimation: (Boolean) -> Unit = {},
     onNavigateToDataIntegrity: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onNavigateBack)
 
+    val fuelTheme = LocalFuelVisualTheme.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     var brand by remember { mutableStateOf("") }
@@ -133,34 +137,29 @@ fun VehicleProfileScreen(
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color(0xFF090B0E))
+    AutovexHudBackground(
+        modifier = modifier.fillMaxSize()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Header
-            Surface(
+            // Header em Liquid Glass 3D
+            AutovexMetallicPanel(
                 modifier = Modifier.fillMaxWidth(),
-                color = GraphiteDark,
-                border = androidx.compose.foundation.BorderStroke(1.dp, BrushedMetalBorder.copy(alpha = 0.5f))
+                cutCornerSize = 0.dp,
+                hasRivets = false,
+                hasOrangeBottomGlow = true
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
+                    AutovexGlassIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Voltar",
                         onClick = onNavigateBack,
-                        modifier = Modifier.testTag("btn_back_vehicle")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Voltar",
-                            tint = TextPrimary
-                        )
-                    }
+                        tint = TextPrimary,
+                        testTag = "btn_back_vehicle"
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
                             text = "CADASTRO DO VEÍCULO ÚNICO",
@@ -187,195 +186,11 @@ fun VehicleProfileScreen(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Card Seletor de Cor de Destaque do Veículo (Laranja, Amarelo, Verde, Vermelho, Roxo, Azul)
-                item {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    AutovexMetallicCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        glowAccent = uiState.selectedThemeColor.primaryColor,
-                        testTag = "card_theme_color_picker"
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    Text(
-                                        text = "COR DE DESTAQUE DO VEÍCULO",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold,
-                                            color = uiState.selectedThemeColor.primaryColor,
-                                            letterSpacing = 1.sp
-                                        )
-                                    )
-                                    Text(
-                                        text = "Personalize os acentos esportivos",
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            color = TextMuted,
-                                            fontSize = 10.5.sp
-                                        )
-                                    )
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(4.dp),
-                                    color = uiState.selectedThemeColor.primaryColor.copy(alpha = 0.2f),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, uiState.selectedThemeColor.primaryColor)
-                                ) {
-                                    Text(
-                                        text = uiState.selectedThemeColor.label.uppercase(),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            color = uiState.selectedThemeColor.primaryColor,
-                                            fontSize = 10.sp,
-                                            fontFamily = FontFamily.Monospace
-                                        ),
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                VehicleThemeColor.entries.forEach { colorOption ->
-                                    val isSelected = uiState.selectedThemeColor == colorOption
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier
-                                            .clickable { onSelectThemeColor(colorOption) }
-                                            .padding(2.dp)
-                                            .testTag("color_btn_${colorOption.id.lowercase()}")
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(42.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    Brush.radialGradient(
-                                                        listOf(colorOption.glowColor, colorOption.primaryColor, colorOption.darkShade)
-                                                    )
-                                                )
-                                                .border(
-                                                    width = if (isSelected) 3.dp else 1.2.dp,
-                                                    color = if (isSelected) Color.White else Color(0xFF3A4758),
-                                                    shape = CircleShape
-                                                ),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (isSelected) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Check,
-                                                    contentDescription = "Selecionado",
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
-                                        }
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = colorOption.label,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 9.sp,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                                color = if (isSelected) colorOption.primaryColor else TextMuted
-                                            )
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                item {
-                    AutovexMetallicCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        glowAccent = uiState.selectedThemeColor.primaryColor,
-                        testTag = "card_border_animation_toggle"
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .background(uiState.selectedThemeColor.primaryColor.copy(alpha = 0.15f), CutCornerShape(4.dp)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Palette,
-                                        contentDescription = null,
-                                        tint = uiState.selectedThemeColor.primaryColor,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                Column {
-                                    Text(
-                                        text = "ANIMAÇÃO DA BORDA",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold,
-                                            color = uiState.selectedThemeColor.primaryColor,
-                                            fontSize = 11.sp
-                                        )
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = "Pulso luminoso global",
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            color = TextMuted,
-                                            fontSize = 10.5.sp
-                                        )
-                                    )
-                                }
-                            }
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                listOf(true to "ATIVADA", false to "DESATIVADA").forEach { (enabledOpt, labelOpt) ->
-                                    val isActiveOpt = uiState.isCardBorderAnimationEnabled == enabledOpt
-                                    Surface(
-                                        shape = CutCornerShape(topStart = 6.dp, bottomEnd = 6.dp),
-                                        color = if (isActiveOpt) uiState.selectedThemeColor.primaryColor else Color(0xFF1D2430),
-                                        modifier = Modifier
-                                            .clickable { onToggleCardBorderAnimation(enabledOpt) }
-                                            .testTag("toggle_card_border_$enabledOpt")
-                                    ) {
-                                        Text(
-                                            text = labelOpt,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = FontFamily.Monospace,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 10.sp,
-                                                color = if (isActiveOpt) Color.Black else TextMuted
-                                            ),
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
                 item {
                     Spacer(modifier = Modifier.height(6.dp))
                     AutovexMetallicCard(
                         modifier = Modifier.fillMaxWidth(),
-                        glowAccent = NeonCyan,
+                        glowAccent = fuelTheme.primary,
                         testTag = "vehicle_info_card"
                     ) {
                         Column {
@@ -383,7 +198,7 @@ fun VehicleProfileScreen(
                                 text = "IDENTIFICAÇÃO PRINCIPAL",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
-                                    color = NeonCyan,
+                                    color = TextPrimary,
                                     letterSpacing = 1.sp
                                 )
                             )
@@ -393,23 +208,23 @@ fun VehicleProfileScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                OutlinedTextField(
+                                AutovexInsetFormTextField(
                                     value = brand,
                                     onValueChange = { brand = it },
-                                    label = { Text("Marca / Fabricante") },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("input_vehicle_brand"),
-                                    colors = industrialTextFieldColors()
+                                    label = "Marca / Fabricante",
+                                    placeholder = "Ex: Ford, VW...",
+                                    testTag = "input_vehicle_brand",
+                                    accentColor = fuelTheme.primary,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                OutlinedTextField(
+                                AutovexInsetFormTextField(
                                     value = model,
                                     onValueChange = { model = it },
-                                    label = { Text("Modelo") },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("input_vehicle_model"),
-                                    colors = industrialTextFieldColors()
+                                    label = "Modelo",
+                                    placeholder = "Ex: Ranger, Polo...",
+                                    testTag = "input_vehicle_model",
+                                    accentColor = fuelTheme.primary,
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
 
@@ -419,38 +234,39 @@ fun VehicleProfileScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                OutlinedTextField(
+                                AutovexInsetFormTextField(
                                     value = yearText,
                                     onValueChange = { yearText = it },
-                                    label = { Text("Ano Fabricação") },
+                                    label = "Ano Fabricação",
+                                    placeholder = "2026",
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("input_vehicle_year"),
-                                    colors = industrialTextFieldColors()
+                                    testTag = "input_vehicle_year",
+                                    accentColor = fuelTheme.primary,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                OutlinedTextField(
+                                AutovexInsetFormTextField(
                                     value = plate,
                                     onValueChange = { plate = it.uppercase() },
-                                    label = { Text("Placa") },
+                                    label = "Placa",
+                                    placeholder = "ABC1D23",
                                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("input_vehicle_plate"),
-                                    colors = industrialTextFieldColors()
+                                    testTag = "input_vehicle_plate",
+                                    accentColor = fuelTheme.primary,
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
 
                             Spacer(modifier = Modifier.height(10.dp))
 
-                            OutlinedTextField(
+                            AutovexInsetFormTextField(
                                 value = vin,
                                 onValueChange = { vin = it.uppercase() },
-                                label = { Text("Chassi / VIN (Opcional)") },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("input_vehicle_vin"),
-                                colors = industrialTextFieldColors()
+                                label = "Chassi / VIN (Opcional)",
+                                placeholder = "9BW...",
+                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                                testTag = "input_vehicle_vin",
+                                accentColor = fuelTheme.primary,
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
@@ -459,7 +275,7 @@ fun VehicleProfileScreen(
                 item {
                     AutovexMetallicCard(
                         modifier = Modifier.fillMaxWidth(),
-                        glowAccent = IndustrialOrange,
+                        glowAccent = fuelTheme.primary,
                         testTag = "vehicle_technical_card"
                     ) {
                         Column {
@@ -467,7 +283,7 @@ fun VehicleProfileScreen(
                                 text = "PARÂMETROS TÉCNICOS & CAPACIDADE",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
-                                    color = IndustrialOrange,
+                                    color = TextPrimary,
                                     letterSpacing = 1.sp
                                 )
                             )
@@ -477,24 +293,24 @@ fun VehicleProfileScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                OutlinedTextField(
+                                AutovexInsetFormTextField(
                                     value = fuelType,
                                     onValueChange = { fuelType = it },
-                                    label = { Text("Motorização (Flex, Diesel)") },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("input_vehicle_fuel_type"),
-                                    colors = industrialTextFieldColors()
+                                    label = "Motorização",
+                                    placeholder = "Flex, Diesel...",
+                                    testTag = "input_vehicle_fuel_type",
+                                    accentColor = fuelTheme.primary,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                OutlinedTextField(
+                                AutovexInsetFormTextField(
                                     value = tankCapacityText,
                                     onValueChange = { tankCapacityText = it },
-                                    label = { Text("Capacidade Tanque (L)") },
+                                    label = "Capacidade Tanque (L)",
+                                    placeholder = "55.0",
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("input_vehicle_tank"),
-                                    colors = industrialTextFieldColors()
+                                    testTag = "input_vehicle_tank",
+                                    accentColor = fuelTheme.primary,
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
 
@@ -513,25 +329,25 @@ fun VehicleProfileScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                OutlinedTextField(
+                                AutovexInsetFormTextField(
                                     value = initialOdometerText,
                                     onValueChange = { initialOdometerText = it },
-                                    label = { Text("Odômetro Inicial (KM)") },
+                                    label = "Odômetro Inicial (KM)",
+                                    placeholder = "0.0",
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("input_vehicle_initial_km"),
-                                    colors = industrialTextFieldColors()
+                                    testTag = "input_vehicle_initial_km",
+                                    accentColor = fuelTheme.primary,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                OutlinedTextField(
+                                AutovexInsetFormTextField(
                                     value = currentOdometerText,
                                     onValueChange = { currentOdometerText = it },
-                                    label = { Text("Odômetro Atual (KM)") },
+                                    label = "Odômetro Atual (KM)",
+                                    placeholder = "0.0",
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("input_vehicle_current_km"),
-                                    colors = industrialTextFieldColors()
+                                    testTag = "input_vehicle_current_km",
+                                    accentColor = fuelTheme.primary,
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
 
@@ -546,15 +362,16 @@ fun VehicleProfileScreen(
 
                             Spacer(modifier = Modifier.height(10.dp))
 
-                            OutlinedTextField(
+                            AutovexInsetFormTextField(
                                 value = notes,
                                 onValueChange = { notes = it },
-                                label = { Text("Observações Técnicas") },
+                                label = "Observações Técnicas",
+                                placeholder = "Notas sobre revisões...",
+                                singleLine = false,
                                 maxLines = 3,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("input_vehicle_notes"),
-                                colors = industrialTextFieldColors()
+                                testTag = "input_vehicle_notes",
+                                accentColor = fuelTheme.primary,
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
@@ -591,7 +408,7 @@ fun VehicleProfileScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     AutovexMetallicCard(
                         modifier = Modifier.fillMaxWidth(),
-                        glowAccent = NeonCyan,
+                        glowAccent = fuelTheme.primary,
                         testTag = "vehicle_data_integrity_card"
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -599,7 +416,7 @@ fun VehicleProfileScreen(
                                 text = "INTEGRIDADE & AUDITORIA",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
-                                    color = NeonCyan,
+                                    color = TextPrimary,
                                     letterSpacing = 1.sp
                                 )
                             )
@@ -642,7 +459,7 @@ fun VehicleProfileScreen(
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFFF881A)
+                        color = TextPrimary
                     )
                 )
             },
@@ -656,13 +473,13 @@ fun VehicleProfileScreen(
                     )
                     Text(
                         text = "Nova quilometragem: ${Formatters.formatNumber(newKm, 0)} km",
-                        style = MaterialTheme.typography.bodyMedium.copy(color = Color(0xFFFF881A), fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary, fontWeight = FontWeight.Bold)
                     )
                     if (uiState.inconsistencyMessage != null) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = uiState.inconsistencyMessage!!,
-                            color = Color(0xFFFF4444),
+                            color = TextPrimary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -675,23 +492,24 @@ fun VehicleProfileScreen(
                 }
             },
             confirmButton = {
-                TextButton(
+                AutovexGlassActionButton(
+                    text = "CONFIRMAR",
                     onClick = onConfirmOdometerUpdate,
-                    modifier = Modifier.testTag("btn_confirm_odometer_dialog")
-                ) {
-                    Text("CONFIRMAR", color = Color(0xFFFF881A), fontWeight = FontWeight.Bold)
-                }
+                    accentColor = fuelTheme.primary,
+                    isPrimary = true,
+                    testTag = "btn_confirm_odometer_dialog"
+                )
             },
             dismissButton = {
-                TextButton(
+                AutovexGlassActionButton(
+                    text = "CANCELAR",
                     onClick = onCancelOdometerUpdate,
-                    modifier = Modifier.testTag("btn_cancel_odometer_dialog")
-                ) {
-                    Text("CANCELAR", color = Color(0xFF90A0B3))
-                }
+                    accentColor = fuelTheme.highlight,
+                    testTag = "btn_cancel_odometer_dialog"
+                )
             },
-            containerColor = Color(0xFF13171F),
-            shape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp)
+            containerColor = blendDarkCrystalTint(fuelTheme.primary, mix = 0.14f, alpha = 0.96f),
+            shape = RoundedCornerShape(20.dp)
         )
     }
 }
@@ -700,9 +518,9 @@ fun VehicleProfileScreen(
 private fun industrialTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = TextPrimary,
     unfocusedTextColor = TextPrimary,
-    focusedBorderColor = IndustrialOrange,
+    focusedBorderColor = LocalFuelVisualTheme.current.primary,
     unfocusedBorderColor = BrushedMetalBorder,
-    focusedLabelColor = IndustrialOrange,
+    focusedLabelColor = TextPrimary,
     unfocusedLabelColor = TextMuted,
-    cursorColor = IndustrialOrange
+    cursorColor = TextPrimary
 )

@@ -1,162 +1,161 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageBitmapConfig
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
 
 /**
- * Fundo Automotivo Tecnológico Premium:
- * - Preto profundo automotivo (#06080A / #090C11).
- * - Linhas de circuito eletrônico com ângulos a 45 graus.
- * - Elementos HUD discretos (retículas de mira, anéis orbitais e grid de telemetria).
- * - Camadas de profundidade atmosférica com iluminação ciano e âmbar contida.
+ * Evita empilhamento duplicado de fundos full-screen quando o AutovexNavHost já fornece
+ * o plano de fundo fixo em fibra de carbono, mantendo compatibilidade para telas isoladas
+ * em previews e testes Robolectric.
+ */
+private val LocalHasAutovexHudBackground = compositionLocalOf { false }
+
+/**
+ * Gera um ladrilho de fibra de carbono 2x2 diagonal twill automotiva de alto contraste técnico:
+ * - Sulcos profundos de resina preta (#040608) contrastando contra filamentos trançados
+ *   em diagonal (#181F28 -> #2D3846 -> #1A222C), tornando a trama inconfundivelmente visível
+ *   entre e ao redor das placas metálicas usinadas.
+ */
+private fun buildCarbonFiberTile(tileSizePx: Int): ImageBitmap {
+    val size = tileSizePx.coerceIn(14, 36)
+    val s = size.toFloat()
+    val half = s / 2f
+    val bitmap = ImageBitmap(size, size, ImageBitmapConfig.Argb8888)
+    val canvas = Canvas(bitmap)
+
+    // 1. Base escura profunda da matriz de resina epóxi
+    val basePaint = Paint().apply { color = Color(0xFF06080B) }
+    canvas.drawRect(0f, 0f, s, s, basePaint)
+
+    // Cores dos filamentos da trama 2x2 diagonal
+    val trenchPaint = Paint().apply { color = Color(0xFF030406) }
+    val darkStrandPaint = Paint().apply { color = Color(0xFF10151C) }
+    val darkStrandSheenPaint = Paint().apply { color = Color(0xFF1A222D) }
+    val brightStrandBasePaint = Paint().apply { color = Color(0xFF1D2530) }
+    val brightStrandPeakPaint = Paint().apply { color = Color(0xFF303B4A) }
+    val brightStrandEdgePaint = Paint().apply { color = Color(0xFF242E3B) }
+
+    // Quadrante superior esquerdo: feixe iluminado diagonal (alto brilho metálico de fibra)
+    canvas.drawRect(0.5f, 0.5f, half - 0.5f, half - 0.5f, brightStrandBasePaint)
+    canvas.drawRect(1.0f, 1.0f, half - 1.0f, half * 0.62f, brightStrandPeakPaint)
+    canvas.drawRect(1.0f, half * 0.62f, half - 1.0f, half - 1.0f, brightStrandEdgePaint)
+    canvas.drawRect(0f, half - 1.0f, half, half, trenchPaint)
+    canvas.drawRect(half - 1.0f, 0f, half, half, trenchPaint)
+
+    // Quadrante inferior direito: continuidade do feixe iluminado diagonal
+    canvas.drawRect(half + 0.5f, half + 0.5f, s - 0.5f, s - 0.5f, brightStrandBasePaint)
+    canvas.drawRect(half + 1.0f, half + 1.0f, s - 1.0f, half + half * 0.62f, brightStrandPeakPaint)
+    canvas.drawRect(half + 1.0f, half + half * 0.62f, s - 1.0f, s - 1.0f, brightStrandEdgePaint)
+    canvas.drawRect(half, s - 1.0f, s, s, trenchPaint)
+    canvas.drawRect(s - 1.0f, half, s, s, trenchPaint)
+
+    // Quadrante superior direito: feixe cruzado em sombra
+    canvas.drawRect(half + 0.5f, 0.5f, s - 0.5f, half - 0.5f, darkStrandPaint)
+    canvas.drawRect(half + 1.0f, half * 0.25f, s - 1.0f, half * 0.72f, darkStrandSheenPaint)
+    canvas.drawRect(half, 0f, half + 1.0f, half, trenchPaint)
+    canvas.drawRect(half, half - 0.8f, s, half, trenchPaint)
+
+    // Quadrante inferior esquerdo: feixe cruzado em sombra
+    canvas.drawRect(0.5f, half + 0.5f, half - 0.5f, s - 0.5f, darkStrandPaint)
+    canvas.drawRect(1.0f, half + half * 0.25f, half - 1.0f, half + half * 0.72f, darkStrandSheenPaint)
+    canvas.drawRect(0f, half, 1.0f, s, trenchPaint)
+    canvas.drawRect(0f, s - 0.8f, half, s, trenchPaint)
+
+    // Micro-bisel diagonal sutil para reforçar o entrelaçamento 45° da fibra
+    val weavePath = Path().apply {
+        moveTo(0f, 0f)
+        lineTo(half * 0.35f, 0f)
+        lineTo(0f, half * 0.35f)
+        close()
+    }
+    canvas.drawPath(weavePath, trenchPaint)
+
+    return bitmap
+}
+
+/**
+ * Substrato Industrial Automotivo em Fibra de Carbono Escura Trançada — AUTOVEX 2.0:
+ * - Fundo escuro opaco em fibra de carbono 2x2 diagonal com trama claramente legível.
+ * - Iluminação técnica superior neutra e vinheta lateral profunda para destacar o volume 3D
+ *   das placas metálicas usinadas parafusadas sobre o chassi.
  */
 @Composable
 fun AutovexHudBackground(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF090C10),
-                        Color(0xFF050709),
-                        Color(0xFF030406),
-                        Color(0xFF070A0E)
+    if (LocalHasAutovexHudBackground.current) {
+        Box(modifier = modifier.fillMaxSize(), content = content)
+        return
+    }
+
+    CompositionLocalProvider(LocalHasAutovexHudBackground provides true) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val w = size.width
+                    val h = size.height
+                    val tilePx = (9.0f * density).toInt().coerceIn(14, 28)
+                    val carbonTile = buildCarbonFiberTile(tilePx)
+                    val carbonBrush = ShaderBrush(
+                        ImageShader(
+                            image = carbonTile,
+                            tileModeX = TileMode.Repeated,
+                            tileModeY = TileMode.Repeated
+                        )
                     )
-                )
-            )
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
 
-            // 1. Grid tecnológico com pontos e traços milimétricos discretos
-            val step = 44f
-            var gx = 0f
-            while (gx < w) {
-                drawLine(
-                    color = Color(0x0700E5FF),
-                    start = Offset(gx, 0f),
-                    end = Offset(gx, h),
-                    strokeWidth = 0.8f
-                )
-                gx += step
-            }
+                    // Iluminação ambiente neutra de painel técnico (sem tingimento global)
+                    val overheadSheen = Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.00f to Color(0x22DCE6F2),
+                            0.16f to Color(0x0ADCE6F2),
+                            0.55f to Color(0x14000000),
+                            1.00f to Color(0x52000000)
+                        ),
+                        startY = 0f,
+                        endY = h
+                    )
 
-            var gy = 0f
-            while (gy < h) {
-                drawLine(
-                    color = Color(0x0700E5FF),
-                    start = Offset(0f, gy),
-                    end = Offset(w, gy),
-                    strokeWidth = 0.8f
-                )
-                gy += step
-            }
+                    // Vinheta lateral industrial para profundidade estrutural
+                    val sideVignette = Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0.00f to Color(0x5A000000),
+                            0.12f to Color.Transparent,
+                            0.88f to Color.Transparent,
+                            1.00f to Color(0x5A000000)
+                        ),
+                        startX = 0f,
+                        endX = w
+                    )
 
-            // 2. Anéis HUD orbitais na baía do veículo holográfico (topo direito)
-            val bayCenter = Offset(w * 0.74f, h * 0.16f)
-
-            // Anel externo com traços segmentados
-            drawCircle(
-                color = Color(0x2200E5FF),
-                radius = 165f,
-                center = bayCenter,
-                style = Stroke(width = 1.2f)
-            )
-            drawCircle(
-                color = Color(0x20FF6600),
-                radius = 215f,
-                center = bayCenter,
-                style = Stroke(width = 1.5f)
-            )
-            drawCircle(
-                color = Color(0x1000E5FF),
-                radius = 280f,
-                center = bayCenter,
-                style = Stroke(width = 1f)
-            )
-
-            // Retícula de mira discreta no centro da baía
-            drawLine(
-                color = Color(0x2500E5FF),
-                start = Offset(bayCenter.x - 40f, bayCenter.y),
-                end = Offset(bayCenter.x + 40f, bayCenter.y),
-                strokeWidth = 1f
-            )
-            drawLine(
-                color = Color(0x2500E5FF),
-                start = Offset(bayCenter.x, bayCenter.y - 40f),
-                end = Offset(bayCenter.x, bayCenter.y + 40f),
-                strokeWidth = 1f
-            )
-
-            // 3. Traçado de circuito automotivo angular a 45°
-            val circuitPath1 = Path().apply {
-                moveTo(w * 0.04f, h * 0.08f)
-                lineTo(w * 0.32f, h * 0.08f)
-                lineTo(w * 0.40f, h * 0.12f)
-                lineTo(w * 0.82f, h * 0.12f)
-            }
-            drawPath(
-                path = circuitPath1,
-                brush = Brush.horizontalGradient(
-                    listOf(Color(0x12FF6600), Color(0x24FF7700), Color(0x12FF6600))
-                ),
-                style = Stroke(width = 1.5f, cap = StrokeCap.Round)
-            )
-
-            val circuitPath2 = Path().apply {
-                moveTo(w * 0.02f, h * 0.46f)
-                lineTo(w * 0.18f, h * 0.46f)
-                lineTo(w * 0.25f, h * 0.50f)
-                lineTo(w * 0.60f, h * 0.50f)
-            }
-            drawPath(
-                path = circuitPath2,
-                brush = Brush.horizontalGradient(
-                    listOf(Color(0x1000E5FF), Color(0x2200E5FF), Color(0x0800E5FF))
-                ),
-                style = Stroke(width = 1.2f, cap = StrokeCap.Round)
-            )
-
-            // Brilho difuso ambiental contido (gradientes radiais suaves)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x1800E5FF), Color.Transparent),
-                    center = bayCenter,
-                    radius = 360f
-                ),
-                radius = 360f,
-                center = bayCenter
-            )
-
-            val midGlow = Offset(w * 0.35f, h * 0.54f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x12FF6600), Color.Transparent),
-                    center = midGlow,
-                    radius = 380f
-                ),
-                radius = 380f,
-                center = midGlow
-            )
-        }
-
-        content()
+                    onDrawBehind {
+                        drawRect(color = Color(0xFF06080B), size = Size(w, h))
+                        drawRect(brush = carbonBrush, size = Size(w, h))
+                        drawRect(brush = overheadSheen, size = Size(w, h))
+                        drawRect(brush = sideVignette, size = Size(w, h))
+                    }
+                },
+            content = content
+        )
     }
 }

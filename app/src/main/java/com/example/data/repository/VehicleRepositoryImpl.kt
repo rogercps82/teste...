@@ -1,10 +1,17 @@
 package com.example.data.repository
 
 import androidx.room.withTransaction
+import com.example.adx.AdxCanonicalJson
+import com.example.adx.AdxMutationEvent
+import com.example.adx.AdxOutboxRecorder
+import com.example.adx.AdxProtocol
 import com.example.core.constants.AppConstants
 import com.example.core.datastore.PreferencesManager
 import com.example.data.mapper.VehicleMapper
 import com.example.database.AutovexDatabase
+import com.example.database.ExpenseScope
+import com.example.database.SyncUuidGenerator
+import com.example.database.SyncUuidStrategy
 import com.example.domain.model.FuelCalculationUtils
 import com.example.domain.model.FuelPeriodFilter
 import com.example.domain.model.Vehicle
@@ -37,14 +44,64 @@ class VehicleRepositoryImpl(
     }
 
     override suspend fun saveVehicle(vehicle: Vehicle) {
-        val entity = VehicleMapper.toEntity(
-            vehicle.copy(id = AppConstants.SINGLE_VEHICLE_ID)
-        )
-        vehicleDao.insertOrUpdate(entity)
+        database.withTransaction {
+            val existing = vehicleDao.getVehicle()
+            val preservedUuid = existing?.syncUuid?.takeIf { it.isNotBlank() }
+                ?: vehicle.syncUuid.takeIf { it.isNotBlank() }
+                ?: SyncUuidGenerator.newUuid()
+            val preservedStrategy = existing?.syncUuidStrategy?.takeIf { SyncUuidStrategy.isValid(it) }
+                ?: vehicle.syncUuidStrategy.takeIf { SyncUuidStrategy.isValid(it) }
+                ?: SyncUuidStrategy.PERSISTED_UUID_V4
+            val entity = VehicleMapper.toEntity(
+                vehicle.copy(
+                    id = AppConstants.SINGLE_VEHICLE_ID,
+                    createdAt = existing?.createdAt ?: vehicle.createdAt,
+                    syncUuid = preservedUuid,
+                    syncUuidStrategy = preservedStrategy
+                )
+            ).copy(deletedAt = existing?.deletedAt)
+            vehicleDao.insertOrUpdate(entity)
+            AdxOutboxRecorder.recordSingleMutationInCurrentTx(
+                database = database,
+                txOrigin = "REPOSITORY_VEHICLE_SAVE",
+                entityType = AdxProtocol.ENTITY_VEHICLES,
+                entitySyncUuid = entity.syncUuid,
+                operation = if (existing == null) AdxProtocol.OP_CREATE else AdxProtocol.OP_UPDATE,
+                payloadJson = AdxCanonicalJson.obj {
+                    put("syncUuid", entity.syncUuid)
+                    put("brand", entity.brand)
+                    put("model", entity.model)
+                    put("year", entity.year)
+                    put("plate", entity.plate)
+                    putDecimal("currentOdometer", entity.currentOdometer)
+                    put("updatedAt", entity.updatedAt)
+                },
+                timestampMillis = entity.updatedAt
+            )
+        }
     }
 
     override suspend fun updateOdometer(newKm: Double) {
-        vehicleDao.updateOdometer(newKm)
+        database.withTransaction {
+            val now = System.currentTimeMillis()
+            vehicleDao.updateOdometer(newKm, now)
+            val updated = vehicleDao.getVehicle()
+            if (updated != null && updated.syncUuid.isNotBlank()) {
+                AdxOutboxRecorder.recordSingleMutationInCurrentTx(
+                    database = database,
+                    txOrigin = "REPOSITORY_VEHICLE_ODOMETER",
+                    entityType = AdxProtocol.ENTITY_VEHICLES,
+                    entitySyncUuid = updated.syncUuid,
+                    operation = AdxProtocol.OP_UPDATE,
+                    payloadJson = AdxCanonicalJson.obj {
+                        put("syncUuid", updated.syncUuid)
+                        putDecimal("currentOdometer", updated.currentOdometer)
+                        put("updatedAt", updated.updatedAt)
+                    },
+                    timestampMillis = now
+                )
+            }
+        }
     }
 
     override fun getTelemetryFlow(): Flow<VehicleTelemetry> {
@@ -126,7 +183,12 @@ class VehicleRepositoryImpl(
         require(entry.totalPrice.isFinite() && entry.totalPrice > 0.0) { "Valor total inválido." }
 
         database.withTransaction {
-            val sanitizedEntry = entry.copy(vehicleId = AppConstants.SINGLE_VEHICLE_ID)
+            val sanitizedEntry = entry.copy(
+                vehicleId = AppConstants.SINGLE_VEHICLE_ID,
+                syncUuid = entry.syncUuid.takeIf { it.isNotBlank() } ?: SyncUuidGenerator.newUuid(),
+                expenseScope = ExpenseScope.normalize(entry.expenseScope),
+                updatedAt = System.currentTimeMillis()
+            )
             val vehicle = vehicleDao.getVehicle()
                 ?: throw IllegalArgumentException(FuelCalculationUtils.TANK_CAPACITY_MISSING_ERROR)
             val capacityCheck = FuelCalculationUtils.validateTankCapacityForSingleFill(
@@ -157,7 +219,43 @@ class VehicleRepositoryImpl(
             } else {
                 vehicle.initialOdometer
             }
-            vehicleDao.updateOdometer(targetOdometer)
+            val now = System.currentTimeMillis()
+            vehicleDao.updateOdometer(targetOdometer, now)
+            val txEvents = mutableListOf(
+                AdxMutationEvent(
+                    entityType = AdxProtocol.ENTITY_FUEL_ENTRIES,
+                    entitySyncUuid = sanitizedEntry.syncUuid,
+                    operation = AdxProtocol.OP_CREATE,
+                    payloadJson = AdxCanonicalJson.obj {
+                        put("syncUuid", sanitizedEntry.syncUuid)
+                        put("timestamp", sanitizedEntry.timestamp)
+                        putDecimal("odometer", sanitizedEntry.odometer)
+                        putDecimal("liters", sanitizedEntry.liters)
+                        putCents("totalAmountCents", sanitizedEntry.totalPrice)
+                        put("updatedAt", sanitizedEntry.updatedAt)
+                    }
+                )
+            )
+            if (targetOdometer != vehicle.currentOdometer && vehicle.syncUuid.isNotBlank()) {
+                txEvents.add(
+                    AdxMutationEvent(
+                        entityType = AdxProtocol.ENTITY_VEHICLES,
+                        entitySyncUuid = vehicle.syncUuid,
+                        operation = AdxProtocol.OP_UPDATE,
+                        payloadJson = AdxCanonicalJson.obj {
+                            put("syncUuid", vehicle.syncUuid)
+                            putDecimal("currentOdometer", targetOdometer)
+                            put("updatedAt", now)
+                        }
+                    )
+                )
+            }
+            AdxOutboxRecorder.recordMutationsInCurrentTx(
+                database = database,
+                txOrigin = "REPOSITORY_VEHICLE_ADD_FUEL",
+                events = txEvents,
+                timestampMillis = now
+            )
         }
     }
 

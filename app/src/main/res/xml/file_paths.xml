@@ -3,5 +3,7 @@
     <files-path name="toll_pdfs" path="autovex_toll_pdfs/" />
     <files-path name="backups" path="autovex_backups/" />
     <files-path name="trip_reports" path="autovex_trip_reports/" />
+    <files-path name="crash_diagnostics" path="autovex_crash_diagnostics/" />
+    <files-path name="adx_packages" path="adx_packages/" />
     <cache-path name="ocr_temp" path="ocr_temp/" />
 </paths>

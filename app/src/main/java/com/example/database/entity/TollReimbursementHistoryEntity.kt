@@ -1,10 +1,13 @@
 package com.example.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.example.core.constants.AppConstants
+import com.example.database.SyncUuidGenerator
+import com.example.database.SyncUuidStrategy
 
 /**
  * Registro de auditoria local das alterações de status de reembolso de pedágios.
@@ -37,7 +40,8 @@ import com.example.core.constants.AppConstants
         Index(value = ["vehicleId"]),
         Index(value = ["batchId"]),
         Index(value = ["tollEntryId"]),
-        Index(value = ["changedAt"])
+        Index(value = ["changedAt"]),
+        Index(value = ["syncUuid"], unique = true)
     ]
 )
 data class TollReimbursementHistoryEntity(
@@ -54,5 +58,10 @@ data class TollReimbursementHistoryEntity(
     val previousReimbursed: Boolean,
     val newReimbursed: Boolean,
     val operationType: String,
-    val changedAt: Long = System.currentTimeMillis()
+    val changedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "''") val syncUuid: String = SyncUuidGenerator.newUuid(),
+    @ColumnInfo(defaultValue = "'MIGRATION_ASSIGNED_V4'")
+    val syncUuidStrategy: String = SyncUuidStrategy.PERSISTED_UUID_V4,
+    @ColumnInfo(defaultValue = "0") val updatedAt: Long = System.currentTimeMillis(),
+    val deletedAt: Long? = null
 )

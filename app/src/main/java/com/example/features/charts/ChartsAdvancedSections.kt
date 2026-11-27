@@ -51,9 +51,15 @@ import com.example.domain.model.ChartsUiSectionTagHelper
 import com.example.domain.model.ConsumptionTrend
 import com.example.domain.model.FuelComparisonMetrics
 import com.example.domain.model.StationPerformanceMetrics
+import com.example.ui.charts.CrystalPeriodComparisonCard
+import com.example.ui.charts.MetricPolarity
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.theme.AutovexFuelPalette
+import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
 
 internal fun LazyListScope.fuelComparisonSectionItems(
     uiState: ChartsUiState,
@@ -64,6 +70,7 @@ internal fun LazyListScope.fuelComparisonSectionItems(
     val selectedKeys = comparison.selectedFuels.map { ChartsAdvancedAnalytics.fuelKey(it) }.toSet()
 
     item(key = "comparativo_selector") {
+        val fuelTheme = LocalFuelVisualTheme.current
         AutovexMetallicPanel(
             cutCornerSize = 10.dp,
             hasOrangeBottomGlow = true,
@@ -74,7 +81,7 @@ internal fun LazyListScope.fuelComparisonSectionItems(
                     title = "COMPARATIVO DE COMBUSTÍVEIS",
                     subtitle = "Selecione 2 ou mais combustíveis para comparar consumo real e R$/km",
                     icon = Icons.AutoMirrored.Filled.CompareArrows,
-                    accentColor = Color(0xFFFF9900)
+                    accentColor = fuelTheme.primary
                 )
 
                 LazyRow(
@@ -96,7 +103,7 @@ internal fun LazyListScope.fuelComparisonSectionItems(
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
                     cutCornerSize = 6.dp,
-                    accentColor = if (comparison.bestEconomicFuelName != null) Color(0xFF00E5FF) else Color(0xFFFFB800),
+                    accentColor = if (comparison.bestEconomicFuelName != null) fuelTheme.primary else Color(0xFFFFB800),
                     hasAccentSeam = true,
                     contentPadding = PaddingValues(10.dp),
                     testTag = "comparativo_verdict_banner"
@@ -107,14 +114,14 @@ internal fun LazyListScope.fuelComparisonSectionItems(
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (comparison.bestEconomicFuelName != null) Color(0xFF00E5FF) else Color(0xFFFFB800)
+                                color = TextPrimary
                             )
                         )
                         Text(
                             text = "Metodologia: o AUTOVEX avalia rentabilidade apenas com R$/km e km/L reais neste veículo, sem regra fixa de 70% e sem definir vencedor somente pelo preço/L.",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 9.5.sp,
-                                color = Color(0xFF8CA0B5)
+                                color = TextMuted
                             )
                         )
                     }
@@ -124,6 +131,7 @@ internal fun LazyListScope.fuelComparisonSectionItems(
     }
 
     item(key = "chart_compare_kml") {
+        val fuelTheme = LocalFuelVisualTheme.current
         val kmLBars = comparison.metrics
             .filter { it.avgKmPerLiter != null }
             .map {
@@ -139,8 +147,8 @@ internal fun LazyListScope.fuelComparisonSectionItems(
             title = "CONSUMO MÉDIO REAL POR COMBUSTÍVEL (KM/L)",
             subtitle = "Somente ciclos homogêneos completos (ciclos mistos excluídos)",
             icon = Icons.Filled.Speed,
-            baseColor = Color(0xFF4798B3),
-            highlightColor = Color(0xFF00E5FF),
+            baseColor = fuelTheme.secondary.copy(alpha = 0.72f),
+            highlightColor = fuelTheme.primary,
             bars = kmLBars,
             legendLabel = "Melhor consumo km/L",
             emptyMessage = "Sem ciclos fechados homogêneos para comparar km/L entre combustíveis neste recorte.",
@@ -149,6 +157,7 @@ internal fun LazyListScope.fuelComparisonSectionItems(
     }
 
     item(key = "chart_compare_cost_km") {
+        val fuelTheme = LocalFuelVisualTheme.current
         val costKmBars = comparison.metrics
             .filter { it.costPerKm != null }
             .map {
@@ -167,8 +176,8 @@ internal fun LazyListScope.fuelComparisonSectionItems(
             title = "CUSTO REAL POR QUILÔMETRO (R$/KM)",
             subtitle = "Menor R$/km indica melhor rentabilidade comprovada no veículo",
             icon = Icons.Filled.AttachMoney,
-            baseColor = Color(0xFF7B5742),
-            highlightColor = Color(0xFFFF7A00),
+            baseColor = fuelTheme.secondary.copy(alpha = 0.72f),
+            highlightColor = fuelTheme.primary,
             bars = costKmBars,
             legendLabel = "Melhor rentabilidade (menor R$/km)",
             emptyMessage = "Complete ciclos homogêneos em 2 ou mais combustíveis para comparar custo real por quilômetro.",
@@ -177,6 +186,7 @@ internal fun LazyListScope.fuelComparisonSectionItems(
     }
 
     item(key = "chart_compare_price_liter") {
+        val fuelTheme = LocalFuelVisualTheme.current
         val priceBars = comparison.metrics
             .filter { it.avgPricePerLiter != null }
             .map {
@@ -192,8 +202,8 @@ internal fun LazyListScope.fuelComparisonSectionItems(
             title = "PREÇO MÉDIO POR LITRO (R$/L) & GASTO",
             subtitle = "Referência de bomba — menor R$/L não garante menor R$/km",
             icon = Icons.Filled.LocalGasStation,
-            baseColor = Color(0xFF6B6554),
-            highlightColor = Color(0xFFFFB800),
+            baseColor = fuelTheme.secondary.copy(alpha = 0.72f),
+            highlightColor = fuelTheme.highlight,
             bars = priceBars,
             legendLabel = "Menor preço médio/L",
             emptyMessage = "Nenhum abastecimento registrado para os combustíveis selecionados neste recorte.",
@@ -202,6 +212,7 @@ internal fun LazyListScope.fuelComparisonSectionItems(
     }
 
     item(key = "chart_compare_total_spent") {
+        val fuelTheme = LocalFuelVisualTheme.current
         val spentBars = comparison.metrics
             .filter { it.totalSpent > 0.0 }
             .map {
@@ -217,8 +228,8 @@ internal fun LazyListScope.fuelComparisonSectionItems(
             title = "GASTO TOTAL POR COMBUSTÍVEL",
             subtitle = "Total investido no período e posto selecionados",
             icon = Icons.Filled.AttachMoney,
-            baseColor = Color(0xFF47637E),
-            highlightColor = Color(0xFFFF6600),
+            baseColor = fuelTheme.secondary.copy(alpha = 0.72f),
+            highlightColor = fuelTheme.primary,
             bars = spentBars,
             legendLabel = "Combustível mais econômico",
             emptyMessage = "Sem gastos no período para os combustíveis selecionados.",
@@ -251,7 +262,7 @@ private fun FuelComparisonDetailCard(metric: FuelComparisonMetrics) {
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
-                        color = accent
+                        color = TextPrimary
                     )
                 )
                 if (metric.isBestEconomic) {
@@ -260,13 +271,14 @@ private fun FuelComparisonDetailCard(metric: FuelComparisonMetrics) {
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF07090C),
+                            color = TextPrimary,
                             fontSize = 9.5.sp
                         ),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0xFF00E5FF))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(fuelSpec.accent.copy(alpha = 0.28f))
+                            .border(1.dp, fuelSpec.glow.copy(alpha = 0.78f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }
             }
@@ -275,19 +287,19 @@ private fun FuelComparisonDetailCard(metric: FuelComparisonMetrics) {
                 SummaryBadgeCard(
                     label = "CONSUMO REAL",
                     value = metric.avgKmPerLiter?.let { "${Formatters.formatNumber(it, 2)} km/L" } ?: "Indisponível",
-                    accent = Color(0xFF00E5FF),
+                    accent = fuelSpec.accent,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryBadgeCard(
                     label = "CUSTO / KM",
                     value = metric.costPerKm?.let { "R$ ${Formatters.formatNumber(it, 2)}/km" } ?: "Indisponível",
-                    accent = Color(0xFFFF7A00),
+                    accent = fuelSpec.accent,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryBadgeCard(
                     label = "PREÇO MÉDIO",
                     value = metric.avgPricePerLiter?.let { "R$ ${Formatters.formatNumber(it, 2)}/L" } ?: "--",
-                    accent = Color(0xFFFFB800),
+                    accent = fuelSpec.glow,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -312,7 +324,7 @@ private fun FuelComparisonDetailCard(metric: FuelComparisonMetrics) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         text = "Litros: ${Formatters.formatLiters(metric.totalLiters)} • Gasto: ${Formatters.formatCurrency(metric.totalSpent)} • ${metric.validCyclesCount} ciclo(s) válido(s)",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = Color(0xFFB5C4D4))
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = TextSecondary)
                     )
                     Text(
                         text = listOfNotNull(
@@ -320,12 +332,12 @@ private fun FuelComparisonDetailCard(metric: FuelComparisonMetrics) {
                             diffKmLText.takeIf { it.isNotEmpty() },
                             diffPriceText.takeIf { it.isNotEmpty() }
                         ).joinToString(" • "),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = Color(0xFF8CA0B5))
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted)
                     )
                     if (metric.mixedCyclesExcludedCount > 0) {
                         Text(
                             text = "${metric.mixedCyclesExcludedCount} ciclo(s) misto(s) excluído(s) para não distorcer a média pura deste combustível.",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = Color(0xFFFFB800))
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary)
                         )
                     }
                 }
@@ -378,19 +390,19 @@ internal fun LazyListScope.individualFuelSectionItems(
                     SummaryBadgeCard(
                         label = "MÉDIA HISTÓRICA",
                         value = individual.historicalAvgKmPerLiter?.let { "${Formatters.formatNumber(it, 2)} km/L" } ?: "--",
-                        accent = Color(0xFF00E5FF),
+                        accent = selectedFuelSpec.accent,
                         modifier = Modifier.weight(1f)
                     )
                     SummaryBadgeCard(
                         label = "NO PERÍODO",
                         value = individual.periodAvgKmPerLiter?.let { "${Formatters.formatNumber(it, 2)} km/L" } ?: "--",
-                        accent = Color(0xFFFF7A00),
+                        accent = selectedFuelSpec.accent,
                         modifier = Modifier.weight(1f)
                     )
                     SummaryBadgeCard(
                         label = "CUSTO / KM",
                         value = individual.periodCostPerKm?.let { "R$ ${Formatters.formatNumber(it, 2)}/km" } ?: "--",
-                        accent = Color(0xFFFFB800),
+                        accent = selectedFuelSpec.glow,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -399,19 +411,19 @@ internal fun LazyListScope.individualFuelSectionItems(
                     SummaryBadgeCard(
                         label = "PREÇO MÉDIO",
                         value = individual.periodAvgPricePerLiter?.let { "R$ ${Formatters.formatNumber(it, 2)}/L" } ?: "--",
-                        accent = Color(0xFFFFB800),
+                        accent = selectedFuelSpec.accent,
                         modifier = Modifier.weight(1f)
                     )
                     SummaryBadgeCard(
                         label = "VOLUME TOTAL",
                         value = Formatters.formatLiters(individual.periodTotalLiters),
-                        accent = Color(0xFF00E5FF),
+                        accent = selectedFuelSpec.accent,
                         modifier = Modifier.weight(1f)
                     )
                     SummaryBadgeCard(
                         label = "GASTO PERÍODO",
                         value = Formatters.formatCurrency(individual.periodTotalSpent),
-                        accent = Color(0xFFFF6600),
+                        accent = selectedFuelSpec.glow,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -435,7 +447,7 @@ internal fun LazyListScope.individualFuelSectionItems(
                     SummaryBadgeCard(
                         label = "VS PERÍODO ANT.",
                         value = vsPrevKmLText,
-                        accent = if ((individual.vsPreviousPeriodKmLPercent ?: 0.0) >= 0.0) Color(0xFF00E5FF) else Color(0xFFFF7A00),
+                        accent = if ((individual.vsPreviousPeriodKmLPercent ?: 0.0) >= 0.0) selectedFuelSpec.accent else Color(0xFFFF7A00),
                         modifier = Modifier.weight(1f)
                     )
                     SummaryBadgeCard(
@@ -449,7 +461,7 @@ internal fun LazyListScope.individualFuelSectionItems(
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
                     cutCornerSize = 6.dp,
-                    accentColor = if (individual.hasReliableEvaluation) Color(0xFF00E5FF) else Color(0xFFFFB800),
+                    accentColor = if (individual.hasReliableEvaluation) selectedFuelSpec.accent else Color(0xFFFFB800),
                     hasAccentSeam = true,
                     contentPadding = PaddingValues(10.dp),
                     testTag = "individual_intelligent_evaluation"
@@ -461,7 +473,7 @@ internal fun LazyListScope.individualFuelSectionItems(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.5.sp,
-                                color = Color(0xFFFF9900)
+                                color = TextMuted
                             )
                         )
                         Text(
@@ -470,13 +482,13 @@ internal fun LazyListScope.individualFuelSectionItems(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Black,
                                 fontSize = 12.5.sp,
-                                color = if (individual.hasReliableEvaluation) Color(0xFF00E5FF) else Color(0xFFFFB800)
+                                color = TextPrimary
                             )
                         )
                         individual.evaluationDetails.forEach { detail ->
                             Text(
                                 text = "• $detail",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = Color(0xFFDCE5F0))
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = TextSecondary)
                             )
                         }
                     }
@@ -509,7 +521,7 @@ internal fun LazyListScope.individualFuelSectionItems(
                         }
                         val trendColor = when (individual.trendStatus) {
                             ConsumptionTrend.IMPROVING -> Color(0xFF28E07A)
-                            ConsumptionTrend.STABLE -> Color(0xFF00E5FF)
+                            ConsumptionTrend.STABLE -> selectedFuelSpec.accent
                             ConsumptionTrend.WORSENING -> Color(0xFFFF5252)
                             ConsumptionTrend.INSUFFICIENT_DATA -> Color(0xFFFFB800)
                         }
@@ -519,26 +531,26 @@ internal fun LazyListScope.individualFuelSectionItems(
 
                         Text(
                             text = "No período: Melhor $periodBestTxt • Pior $periodWorstTxt",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = Color(0xFFC4D2E1))
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = TextSecondary)
                         )
                         Text(
                             text = "Melhor resultado histórico: $bestCycleTxt",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = Color(0xFF28E07A))
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = TextPrimary)
                         )
                         Text(
                             text = "Pior resultado histórico: $worstCycleTxt",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = Color(0xFFFF7A00))
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = TextSecondary)
                         )
                         Text(
                             text = "Melhor período de rendimento: $bestPeriodTxt",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = Color(0xFF00E5FF))
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = TextPrimary)
                         )
                         Text(
                             text = "Tendência: ${individual.trendStatus.label}$trendSuffix",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = trendColor
+                                color = TextPrimary
                             ),
                             modifier = Modifier.testTag("individual_trend_badge")
                         )
@@ -550,7 +562,7 @@ internal fun LazyListScope.individualFuelSectionItems(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 9.5.sp,
-                                    color = Color(0xFFFF9900)
+                                    color = TextPrimary
                                 )
                             )
                             individual.cycleVariations.takeLast(4).forEach { variation ->
@@ -560,14 +572,14 @@ internal fun LazyListScope.individualFuelSectionItems(
                                 } ?: " (base)"
                                 Text(
                                     text = "• Ciclo #${variation.cycleNumber} (${Formatters.formatShortDate(variation.dateMs)}): ${Formatters.formatNumber(variation.kmPerLiter, 2)} km/L$deltaLabel",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = Color(0xFFDCE5F0))
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary)
                                 )
                             }
                         }
                         if (individual.mixedCyclesInPeriod > 0) {
                             Text(
                                 text = "${individual.mixedCyclesInPeriod} ciclo(s) misto(s) ignorado(s) no cálculo de km/L de ${individual.selectedFuel}.",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = Color(0xFFFFB800))
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted)
                             )
                         }
                     }
@@ -595,7 +607,7 @@ internal fun LazyListScope.individualFuelSectionItems(
             title = "EVOLUÇÃO DO PREÇO/L — ${individual.selectedFuel.uppercase()}",
             subtitle = "Preço unitário pago nos abastecimentos deste combustível",
             icon = Icons.AutoMirrored.Filled.ShowChart,
-            accentColor = Color(0xFFFFB800),
+            accentColor = selectedFuelSpec.glow,
             points = individual.pricePoints,
             valueFormatter = { "R$ ${Formatters.formatNumber(it, 2)}/L" },
             legendText = "R$/L (${individual.selectedFuel})",
@@ -620,8 +632,8 @@ internal fun LazyListScope.individualFuelSectionItems(
             title = "DESEMPENHO ENTRE PERÍODOS — ${individual.selectedFuel.uppercase()}",
             subtitle = "Comparativo rápido de rendimento por janela temporal",
             icon = Icons.Filled.CalendarToday,
-            baseColor = Color(0xFF47637E),
-            highlightColor = Color(0xFF00E5FF),
+            baseColor = selectedFuelSpec.accent.copy(alpha = 0.56f),
+            highlightColor = selectedFuelSpec.accent,
             bars = periodBars,
             legendLabel = "Melhor período",
             emptyMessage = "Sem ciclos fechados para comparar períodos de ${individual.selectedFuel}.",
@@ -638,6 +650,7 @@ internal fun LazyListScope.stationPerformanceSectionItems(
     val fuelOptions = listOf(ChartsAdvancedAnalytics.FILTER_ALL) + uiState.advanced.filterOptions.availableFuels
 
     item(key = "postos_selector") {
+        val fuelTheme = LocalFuelVisualTheme.current
         AutovexMetallicPanel(
             cutCornerSize = 10.dp,
             hasOrangeBottomGlow = true,
@@ -648,7 +661,7 @@ internal fun LazyListScope.stationPerformanceSectionItems(
                     title = "DESEMPENHO POR POSTO",
                     subtitle = "Comparativo real entre postos — sem atribuição indevida de ciclos mistos",
                     icon = Icons.Filled.Storefront,
-                    accentColor = Color(0xFFFF9900)
+                    accentColor = fuelTheme.primary
                 )
 
                 LazyRow(
@@ -666,7 +679,7 @@ internal fun LazyListScope.stationPerformanceSectionItems(
                         FilterChipButton(
                             label = if (isAll) "Todos" else fuel,
                             isSelected = selected,
-                            accentColor = if (isAll) Color(0xFFFF6600) else AutovexFuelPalette.forFuelName(fuel).accent,
+                            accentColor = if (isAll) fuelTheme.primary else AutovexFuelPalette.forFuelName(fuel).accent,
                             testTag = "station_fuel_chip_${ChartsUiSectionTagHelper.slug(fuel)}",
                             onClick = { onSelectStationSectionFuel(fuel) }
                         )
@@ -677,19 +690,19 @@ internal fun LazyListScope.stationPerformanceSectionItems(
                     SummaryBadgeCard(
                         label = "MELHOR EFICIÊNCIA",
                         value = stationReport.bestEfficiencyStation ?: "Insuficiente",
-                        accent = Color(0xFF00E5FF),
+                        accent = fuelTheme.primary,
                         modifier = Modifier.weight(1f)
                     )
                     SummaryBadgeCard(
                         label = "MENOR R$/KM",
                         value = stationReport.lowestCostPerKmStation ?: "Insuficiente",
-                        accent = Color(0xFFFF7A00),
+                        accent = fuelTheme.primary,
                         modifier = Modifier.weight(1f)
                     )
                     SummaryBadgeCard(
                         label = "MENOR R$/L",
                         value = stationReport.lowestAvgPriceStation ?: "Insuficiente",
-                        accent = Color(0xFFFFB800),
+                        accent = fuelTheme.highlight,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -698,7 +711,7 @@ internal fun LazyListScope.stationPerformanceSectionItems(
                     AutovexInsetField(
                         modifier = Modifier.fillMaxWidth(),
                         cutCornerSize = 6.dp,
-                        accentColor = if (stationReport.hasSufficientSampleForWinner) Color(0xFF00E5FF) else Color(0xFFFFB800),
+                        accentColor = if (stationReport.hasSufficientSampleForWinner) fuelTheme.primary else Color(0xFFFFB800),
                         hasAccentSeam = !stationReport.hasSufficientSampleForWinner,
                         contentPadding = PaddingValues(10.dp),
                         testTag = "postos_verdict_banner"
@@ -707,7 +720,7 @@ internal fun LazyListScope.stationPerformanceSectionItems(
                             text = stationReport.verdictMessage,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 10.5.sp,
-                                color = if (stationReport.hasSufficientSampleForWinner) Color(0xFFDCE5F0) else Color(0xFFFFB800)
+                                color = TextPrimary
                             )
                         )
                     }
@@ -717,7 +730,7 @@ internal fun LazyListScope.stationPerformanceSectionItems(
                     AutovexInsetField(
                         modifier = Modifier.fillMaxWidth(),
                         cutCornerSize = 6.dp,
-                        accentColor = Color(0xFFFF9900),
+                        accentColor = fuelTheme.primary,
                         hasAccentSeam = true,
                         contentPadding = PaddingValues(10.dp),
                         testTag = "postos_mixed_cycles_notice"
@@ -727,7 +740,7 @@ internal fun LazyListScope.stationPerformanceSectionItems(
                                 Icon(
                                     imageVector = Icons.Filled.Warning,
                                     contentDescription = ChartsAdvancedAnalytics.MIXED_STATIONS_LABEL,
-                                    tint = Color(0xFFFF9900),
+                                    tint = TextPrimary,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -736,18 +749,18 @@ internal fun LazyListScope.stationPerformanceSectionItems(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFFFB800)
+                                        color = TextPrimary
                                     )
                                 )
                             }
                             Text(
                                 text = "Ciclos que envolveram postos diferentes não são atribuídos a nenhum posto individual para manter a integridade do rendimento.",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, color = Color(0xFFDCE5F0))
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, color = TextSecondary)
                             )
                             stationReport.mixedStationCycles.take(3).forEach { mixed ->
                                 Text(
                                     text = "• Ciclo #${mixed.cycleNumber} (${Formatters.formatNumber(mixed.kmPerLiter, 2)} km/L): ${mixed.involvedStationsLabel}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = Color(0xFF9EADBD))
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted)
                                 )
                             }
                         }
@@ -758,6 +771,7 @@ internal fun LazyListScope.stationPerformanceSectionItems(
     }
 
     item(key = "chart_station_kml") {
+        val fuelTheme = LocalFuelVisualTheme.current
         val stationKmLBars = stationReport.stations
             .filter { it.avgKmPerLiter != null }
             .map {
@@ -773,8 +787,8 @@ internal fun LazyListScope.stationPerformanceSectionItems(
             title = "RENDIMENTO COMPROVADO POR POSTO (KM/L)",
             subtitle = "Considera exclusivamente ciclos completos realizados integralmente no mesmo posto",
             icon = Icons.Filled.Speed,
-            baseColor = Color(0xFF4798B3),
-            highlightColor = Color(0xFF00E5FF),
+            baseColor = fuelTheme.secondary.copy(alpha = 0.72f),
+            highlightColor = fuelTheme.primary,
             bars = stationKmLBars,
             legendLabel = "Melhor eficiência",
             emptyMessage = "Nenhum ciclo completo exclusivo de um único posto neste período/combustível.",
@@ -783,6 +797,7 @@ internal fun LazyListScope.stationPerformanceSectionItems(
     }
 
     item(key = "chart_station_cost_km") {
+        val fuelTheme = LocalFuelVisualTheme.current
         val stationCostBars = stationReport.stations
             .filter { it.costPerKm != null }
             .map {
@@ -798,8 +813,8 @@ internal fun LazyListScope.stationPerformanceSectionItems(
             title = "CUSTO REAL POR QUILÔMETRO POR POSTO (R$/KM)",
             subtitle = "Menor R$/km indica melhor economia real comprovada (independente do preço/L)",
             icon = Icons.Filled.AttachMoney,
-            baseColor = Color(0xFF7B5742),
-            highlightColor = Color(0xFFFF7A00),
+            baseColor = fuelTheme.secondary.copy(alpha = 0.72f),
+            highlightColor = fuelTheme.primary,
             bars = stationCostBars,
             legendLabel = "Menor custo/km",
             emptyMessage = "Complete ciclos fechados exclusivos no mesmo posto para comparar R$/km real.",
@@ -808,6 +823,7 @@ internal fun LazyListScope.stationPerformanceSectionItems(
     }
 
     item(key = "chart_station_price") {
+        val fuelTheme = LocalFuelVisualTheme.current
         val stationPriceBars = stationReport.stations
             .filter { it.avgPricePerLiter != null }
             .map {
@@ -823,8 +839,8 @@ internal fun LazyListScope.stationPerformanceSectionItems(
             title = "PREÇO MÉDIO POR POSTO (R$/L)",
             subtitle = "Abastecimentos sem nome aparecem como POSTO NÃO INFORMADO",
             icon = Icons.Filled.LocalGasStation,
-            baseColor = Color(0xFF7B5742),
-            highlightColor = Color(0xFFFFB800),
+            baseColor = fuelTheme.secondary.copy(alpha = 0.72f),
+            highlightColor = fuelTheme.highlight,
             bars = stationPriceBars,
             legendLabel = "Menor preço médio/L",
             emptyMessage = "Nenhum abastecimento registrado neste recorte para agrupar por posto.",
@@ -839,6 +855,7 @@ internal fun LazyListScope.stationPerformanceSectionItems(
 
 @Composable
 private fun StationDetailCard(station: StationPerformanceMetrics) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         cutCornerSize = 8.dp,
         hasOrangeBottomGlow = station.isBestEfficiency || station.isLowestCostPerKm,
@@ -855,14 +872,14 @@ private fun StationDetailCard(station: StationPerformanceMetrics) {
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
-                        color = if (station.isBestEfficiency || station.isLowestCostPerKm) Color(0xFF00E5FF) else Color(0xFFF2F6FA)
+                        color = TextPrimary
                     )
                 )
                 Text(
                     text = "${station.refuelCount} abast.",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = FontFamily.Monospace,
-                        color = Color(0xFFFF9900)
+                        color = TextSecondary
                     )
                 )
             }
@@ -871,19 +888,19 @@ private fun StationDetailCard(station: StationPerformanceMetrics) {
                 SummaryBadgeCard(
                     label = "KM/L PURO",
                     value = station.avgKmPerLiter?.let { "${Formatters.formatNumber(it, 2)} km/L" } ?: "Sem ciclo puro",
-                    accent = Color(0xFF00E5FF),
+                    accent = fuelTheme.primary,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryBadgeCard(
                     label = "R$/KM PURO",
                     value = station.costPerKm?.let { "R$ ${Formatters.formatNumber(it, 2)}/km" } ?: "--",
-                    accent = Color(0xFFFF7A00),
+                    accent = fuelTheme.primary,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryBadgeCard(
                     label = "PREÇO MÉDIO",
                     value = station.avgPricePerLiter?.let { "R$ ${Formatters.formatNumber(it, 2)}/L" } ?: "--",
-                    accent = Color(0xFFFFB800),
+                    accent = fuelTheme.highlight,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -893,25 +910,21 @@ private fun StationDetailCard(station: StationPerformanceMetrics) {
             AutovexInsetField(
                 modifier = Modifier.fillMaxWidth(),
                 cutCornerSize = 6.dp,
-                accentColor = Color(0xFF00E5FF),
+                accentColor = fuelTheme.primary,
                 hasAccentSeam = false,
                 contentPadding = PaddingValues(8.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         text = "Litros: ${Formatters.formatLiters(station.totalLiters)} • Total: ${Formatters.formatCurrency(station.totalSpent)} • Melhor: $bestCycleStr • Pior: $worstCycleStr (${station.validCyclesCount} ciclo(s) puro(s))",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, color = Color(0xFF9EADBD))
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, color = TextSecondary)
                     )
                     if (station.reliabilityNote.isNotBlank()) {
                         Text(
                             text = station.reliabilityNote,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 9.5.sp,
-                                color = if (station.validCyclesCount >= ChartsAdvancedAnalytics.MIN_CYCLES_FOR_RANKING) {
-                                    Color(0xFF28E07A)
-                                } else {
-                                    Color(0xFFFFB800)
-                                }
+                                color = TextSecondary
                             )
                         )
                     }
@@ -922,7 +935,7 @@ private fun StationDetailCard(station: StationPerformanceMetrics) {
                         }
                         Text(
                             text = "Evolução: $evolutionText",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = Color(0xFF00E5FF))
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextPrimary)
                         )
                     }
                 }
@@ -941,6 +954,7 @@ internal fun LazyListScope.periodComparisonSectionItems(
     val delta = report.delta
 
     item(key = "periodos_selector") {
+        val fuelTheme = LocalFuelVisualTheme.current
         AutovexMetallicPanel(
             cutCornerSize = 10.dp,
             hasOrangeBottomGlow = true,
@@ -951,7 +965,7 @@ internal fun LazyListScope.periodComparisonSectionItems(
                     title = "ANÁLISE POR PERÍODO",
                     subtitle = "Compare desempenho do mesmo combustível em diferentes janelas temporais",
                     icon = Icons.Filled.CalendarToday,
-                    accentColor = Color(0xFF00E5FF)
+                    accentColor = fuelTheme.primary
                 )
 
                 LazyRow(
@@ -969,7 +983,7 @@ internal fun LazyListScope.periodComparisonSectionItems(
                         FilterChipButton(
                             label = if (isAll) "Todos" else fuel,
                             isSelected = selected,
-                            accentColor = if (isAll) Color(0xFF00E5FF) else AutovexFuelPalette.forFuelName(fuel).accent,
+                            accentColor = if (isAll) fuelTheme.primary else AutovexFuelPalette.forFuelName(fuel).accent,
                             testTag = "period_fuel_chip_${ChartsUiSectionTagHelper.slug(fuel)}",
                             onClick = { onSelectPeriodSectionFuel(fuel) }
                         )
@@ -978,14 +992,14 @@ internal fun LazyListScope.periodComparisonSectionItems(
 
                 Text(
                     text = "PERÍODO A (PRINCIPAL)",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, color = Color(0xFFFF9900))
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, color = TextPrimary)
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(ChartPeriodFilter.entries) { filter ->
                         FilterChipButton(
                             label = filter.label,
                             isSelected = report.periodASelection == filter,
-                            accentColor = Color(0xFFFF6600),
+                            accentColor = fuelTheme.primary,
                             testTag = "period_a_chip_${filter.name.lowercase()}",
                             onClick = { onSelectPeriodCompareTargets(filter, report.periodBSelection) }
                         )
@@ -994,14 +1008,14 @@ internal fun LazyListScope.periodComparisonSectionItems(
 
                 Text(
                     text = "PERÍODO B (REFERÊNCIA)",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, color = Color(0xFF00E5FF))
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, color = TextPrimary)
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(ChartPeriodFilter.entries) { filter ->
                         FilterChipButton(
                             label = filter.label,
                             isSelected = report.periodBSelection == filter,
-                            accentColor = Color(0xFF00E5FF),
+                            accentColor = fuelTheme.primary,
                             testTag = "period_b_chip_${filter.name.lowercase()}",
                             onClick = { onSelectPeriodCompareTargets(report.periodASelection, filter) }
                         )
@@ -1009,41 +1023,64 @@ internal fun LazyListScope.periodComparisonSectionItems(
                 }
 
                 if (delta != null) {
-                    AutovexInsetField(
-                        modifier = Modifier.fillMaxWidth(),
-                        cutCornerSize = 6.dp,
-                        accentColor = Color(0xFF00E5FF),
-                        hasAccentSeam = true,
-                        contentPadding = PaddingValues(10.dp),
-                        testTag = "period_delta_card"
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("period_delta_card"),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = "VARIAÇÃO: ${delta.periodALabel} vs ${delta.periodBLabel}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF00E5FF)
-                                )
+                        Text(
+                            text = "COMPARADOR INTELIGENTE: ${delta.periodALabel} vs ${delta.periodBLabel}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Black,
+                                color = TextPrimary
                             )
-                            val kmLDeltaStr = delta.kmPerLiterDeltaPercent?.let {
-                                "${if (it >= 0) "+" else ""}${Formatters.formatNumber(it, 1)}% (${Formatters.formatNumber(delta.kmPerLiterDeltaAbs ?: 0.0, 2)} km/L)"
-                            } ?: "Indisponível (faltam ciclos em um dos períodos)"
-                            val costDeltaStr = delta.costPerKmDeltaPercent?.let {
-                                "${if (it >= 0) "+" else ""}${Formatters.formatNumber(it, 1)}% (R$ ${Formatters.formatNumber(delta.costPerKmDeltaAbs ?: 0.0, 2)}/km)"
-                            } ?: "Indisponível"
-                            val priceDeltaStr = delta.avgPriceDeltaPercent?.let {
-                                "${if (it >= 0) "+" else ""}${Formatters.formatNumber(it, 1)}%"
-                            } ?: "--"
-                            Text(
-                                text = "Δ Consumo médio: $kmLDeltaStr",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = Color(0xFFF2F6FA))
-                            )
-                            Text(
-                                text = "Δ Custo/km: $costDeltaStr • Δ Preço/L: $priceDeltaStr",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = Color(0xFF9EADBD))
-                            )
-                        }
+                        )
+                        CrystalPeriodComparisonCard(
+                            metricTitle = "Consumo Médio Real",
+                            periodALabel = delta.periodALabel,
+                            periodBLabel = delta.periodBLabel,
+                            valueA = report.periodARow?.avgKmPerLiter,
+                            valueB = report.periodBRow?.avgKmPerLiter,
+                            polarity = MetricPolarity.HIGHER_IS_BETTER,
+                            valueFormatter = { "${Formatters.formatNumber(it, 2)} km/L" },
+                            deltaAbsFormatter = { d -> "${if (d >= 0) "+" else ""}${Formatters.formatNumber(d, 2)} km/L" },
+                            testTag = "period_cmp_kml"
+                        )
+                        CrystalPeriodComparisonCard(
+                            metricTitle = "Custo Real por Quilômetro",
+                            periodALabel = delta.periodALabel,
+                            periodBLabel = delta.periodBLabel,
+                            valueA = report.periodARow?.costPerKm,
+                            valueB = report.periodBRow?.costPerKm,
+                            polarity = MetricPolarity.LOWER_IS_BETTER,
+                            valueFormatter = { "R$ ${Formatters.formatNumber(it, 2)}/km" },
+                            deltaAbsFormatter = { d -> "${if (d >= 0) "+" else ""}R$ ${Formatters.formatNumber(d, 2)}/km" },
+                            testTag = "period_cmp_cost_km"
+                        )
+                        CrystalPeriodComparisonCard(
+                            metricTitle = "Preço Médio por Litro",
+                            periodALabel = delta.periodALabel,
+                            periodBLabel = delta.periodBLabel,
+                            valueA = report.periodARow?.avgPricePerLiter,
+                            valueB = report.periodBRow?.avgPricePerLiter,
+                            polarity = MetricPolarity.LOWER_IS_BETTER,
+                            valueFormatter = { "R$ ${Formatters.formatNumber(it, 2)}/L" },
+                            deltaAbsFormatter = { d -> "${if (d >= 0) "+" else ""}R$ ${Formatters.formatNumber(d, 2)}/L" },
+                            testTag = "period_cmp_price_l"
+                        )
+                        CrystalPeriodComparisonCard(
+                            metricTitle = "Total Gasto no Recorte",
+                            periodALabel = delta.periodALabel,
+                            periodBLabel = delta.periodBLabel,
+                            valueA = report.periodARow?.totalSpent,
+                            valueB = report.periodBRow?.totalSpent,
+                            polarity = MetricPolarity.NEUTRAL,
+                            valueFormatter = { Formatters.formatCurrency(it) },
+                            deltaAbsFormatter = { d -> "${if (d >= 0) "+" else ""}${Formatters.formatCurrency(d)}" },
+                            testTag = "period_cmp_total_spent"
+                        )
                     }
                 }
             }
@@ -1051,6 +1088,7 @@ internal fun LazyListScope.periodComparisonSectionItems(
     }
 
     item(key = "chart_period_comparison") {
+        val fuelTheme = LocalFuelVisualTheme.current
         val periodBars = report.rows
             .filter { it.avgKmPerLiter != null }
             .map {
@@ -1066,8 +1104,8 @@ internal fun LazyListScope.periodComparisonSectionItems(
             title = "CONSUMO MÉDIO POR PERÍODO",
             subtitle = "Somente ciclos completos concluídos dentro de cada janela",
             icon = Icons.Filled.Speed,
-            baseColor = Color(0xFF47637E),
-            highlightColor = Color(0xFF00E5FF),
+            baseColor = fuelTheme.secondary.copy(alpha = 0.72f),
+            highlightColor = fuelTheme.primary,
             bars = periodBars,
             legendLabel = "Melhor período",
             emptyMessage = "Sem ciclos concluídos para comparar períodos neste filtro.",
@@ -1076,6 +1114,7 @@ internal fun LazyListScope.periodComparisonSectionItems(
     }
 
     items(report.rows, key = { "period_row_${it.periodKey}" }) { row ->
+        val fuelTheme = LocalFuelVisualTheme.current
         AutovexMetallicPanel(
             cutCornerSize = 8.dp,
             hasOrangeBottomGlow = row.periodLabel == report.bestPeriodLabel,
@@ -1091,18 +1130,18 @@ internal fun LazyListScope.periodComparisonSectionItems(
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
-                            color = if (row.periodLabel == report.bestPeriodLabel) Color(0xFF00E5FF) else Color(0xFFFF9900)
+                            color = TextPrimary
                         )
                     )
                     Text(
                         text = "${row.validCyclesCount} ciclo(s) • ${row.entriesCount} abast.",
-                        style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF9EADBD))
+                        style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary)
                     )
                 }
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
                     cutCornerSize = 6.dp,
-                    accentColor = if (row.periodLabel == report.bestPeriodLabel) Color(0xFF00E5FF) else Color(0xFFFF9900),
+                    accentColor = fuelTheme.primary,
                     hasAccentSeam = false,
                     contentPadding = PaddingValues(8.dp)
                 ) {
@@ -1111,11 +1150,11 @@ internal fun LazyListScope.periodComparisonSectionItems(
                             text = "Consumo: ${row.avgKmPerLiter?.let { "${Formatters.formatNumber(it, 2)} km/L" } ?: "--"} • " +
                                 "R$/km: ${row.costPerKm?.let { "R$ ${Formatters.formatNumber(it, 2)}" } ?: "--"} • " +
                                 "Preço/L: ${row.avgPricePerLiter?.let { "R$ ${Formatters.formatNumber(it, 2)}" } ?: "--"}",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = Color(0xFFDCE5F0))
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = TextPrimary)
                         )
                         Text(
                             text = "Litros: ${Formatters.formatLiters(row.totalLiters)} • Total gasto: ${Formatters.formatCurrency(row.totalSpent)}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = Color(0xFF8CA0B5))
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary)
                         )
                     }
                 }
@@ -1136,6 +1175,7 @@ internal fun LazyListScope.bestResultsRankingsSectionItems(uiState: ChartsUiStat
     )
 
     item(key = "rankings_header") {
+        val fuelTheme = LocalFuelVisualTheme.current
         AutovexMetallicPanel(
             cutCornerSize = 10.dp,
             hasOrangeBottomGlow = true,
@@ -1146,11 +1186,11 @@ internal fun LazyListScope.bestResultsRankingsSectionItems(uiState: ChartsUiStat
                     title = "MELHORES RESULTADOS",
                     subtitle = "Rankings independentes com validação de amostra mínima",
                     icon = Icons.Filled.EmojiEvents,
-                    accentColor = Color(0xFFFFB800)
+                    accentColor = fuelTheme.primary
                 )
                 Text(
                     text = "Amostra mínima: ≥ ${ChartsAdvancedAnalytics.MIN_CYCLES_FOR_RANKING} ciclos completos homogêneos para consumo/rentabilidade e ≥ ${ChartsAdvancedAnalytics.MIN_ENTRIES_FOR_PRICE_RANKING} abastecimentos para preço/L.",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = Color(0xFF9EADBD))
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = TextSecondary)
                 )
             }
         }
@@ -1170,7 +1210,7 @@ internal fun LazyListScope.bestResultsRankingsSectionItems(uiState: ChartsUiStat
                 Icon(
                     imageVector = Icons.Filled.Info,
                     contentDescription = "Metodologia AUTOVEX",
-                    tint = Color(0xFF00E5FF),
+                    tint = TextPrimary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1180,14 +1220,14 @@ internal fun LazyListScope.bestResultsRankingsSectionItems(uiState: ChartsUiStat
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF00E5FF)
+                            color = TextPrimary
                         )
                     )
                     Text(
                         text = "• Consumo real (km/L) e custo/km usam exclusivamente ciclos fechados (Tanque Cheio → Tanque Cheio), acumulando parciais sem duplicar litros nem gastos.\n" +
                             "• Ciclos em aberto não são misturados com ciclos concluídos.\n" +
                             "• Menor preço/L ≠ melhor rentabilidade: a decisão econômica usa o R$/km real medido no próprio veículo.",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = Color(0xFFB5C4D4))
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = TextSecondary)
                     )
                 }
             }
@@ -1197,6 +1237,7 @@ internal fun LazyListScope.bestResultsRankingsSectionItems(uiState: ChartsUiStat
 
 @Composable
 private fun RankingCardPanel(card: BestResultRankingCard) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         cutCornerSize = 10.dp,
         hasOrangeBottomGlow = card.hasSufficientSample,
@@ -1213,7 +1254,7 @@ private fun RankingCardPanel(card: BestResultRankingCard) {
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFFF9900)
+                        color = TextPrimary
                     ),
                     modifier = Modifier.weight(1f)
                 )
@@ -1222,7 +1263,7 @@ private fun RankingCardPanel(card: BestResultRankingCard) {
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.sp,
-                        color = if (card.hasSufficientSample) Color(0xFF00E5FF) else Color(0xFF8CA0B5)
+                        color = if (card.hasSufficientSample) TextPrimary else TextMuted
                     )
                 )
             }
@@ -1231,7 +1272,7 @@ private fun RankingCardPanel(card: BestResultRankingCard) {
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
                     cutCornerSize = 6.dp,
-                    accentColor = Color(0xFF00E5FF),
+                    accentColor = fuelTheme.primary,
                     hasAccentSeam = true,
                     contentPadding = PaddingValues(10.dp)
                 ) {
@@ -1246,7 +1287,7 @@ private fun RankingCardPanel(card: BestResultRankingCard) {
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Black,
-                                    color = Color(0xFFF2F6FA)
+                                    color = TextPrimary
                                 ),
                                 modifier = Modifier.weight(1f),
                                 maxLines = 1,
@@ -1258,7 +1299,7 @@ private fun RankingCardPanel(card: BestResultRankingCard) {
                                 style = MaterialTheme.typography.titleSmall.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Black,
-                                    color = Color(0xFF00E5FF)
+                                    color = TextPrimary
                                 ),
                                 maxLines = 1,
                                 softWrap = false
@@ -1266,7 +1307,7 @@ private fun RankingCardPanel(card: BestResultRankingCard) {
                         }
                         Text(
                             text = card.secondaryDetailText,
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = Color(0xFF9EADBD))
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = TextSecondary)
                         )
                     }
                 }
@@ -1274,7 +1315,7 @@ private fun RankingCardPanel(card: BestResultRankingCard) {
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
                     cutCornerSize = 6.dp,
-                    accentColor = Color(0xFFFFB800),
+                    accentColor = fuelTheme.secondary,
                     hasAccentSeam = true,
                     contentPadding = PaddingValues(10.dp)
                 ) {
@@ -1284,12 +1325,12 @@ private fun RankingCardPanel(card: BestResultRankingCard) {
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFFB800)
+                                color = TextPrimary
                             )
                         )
                         Text(
                             text = card.secondaryDetailText,
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, color = Color(0xFF8CA0B5))
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, color = TextMuted)
                         )
                     }
                 }

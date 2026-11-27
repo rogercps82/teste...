@@ -74,18 +74,16 @@ import com.example.domain.model.RealCostPeriodFilter
 import com.example.domain.model.VehicleEvolutionTimelineItem
 import com.example.features.charts.FilterChipButton
 import com.example.features.charts.SummaryBadgeCard
-import com.example.ui.animations.rememberChartRevealProgress
-import com.example.ui.charts.draw3DElevatedLineRail
-import com.example.ui.charts.draw3DFloorStage
-import com.example.ui.charts.draw3DSphericalNode
-import com.example.ui.charts.draw3DStackedColumn
+import com.example.ui.charts.AutovexCinematicLineChart
+import com.example.ui.charts.AutovexCinematicStackedAndLineChart
+import com.example.ui.charts.CinematicPoint
+import com.example.ui.charts.CinematicStackedColumn
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.AutovexRaisedButton
-import com.example.ui.theme.AutovexMotionTokens
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.LocalMotionEnabled
-import com.example.ui.theme.NeonCyan
+import com.example.ui.components.opticalLiquidGlassInset
+import com.example.ui.theme.AutovexFuelPalette
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -98,11 +96,10 @@ internal enum class EvolutionDateTarget {
     PERIOD_B_END
 }
 
-private val ColorFuel = IndustrialOrange
-private val ColorPreventive = NeonCyan
+private val ColorPreventive = Color(0xFFDCE8F8)
 private val ColorCorrective = Color(0xFFFF5252)
 private val ColorOtherServ = Color(0xFFFFB800)
-private val ColorOtherFin = Color(0xFF8B9DC3)
+private val ColorOtherFin = Color(0xFFB388FF)
 
 internal fun LazyListScope.evolutionHistoryTabItems(
     uiState: VehicleIntelligenceUiState,
@@ -119,6 +116,7 @@ internal fun LazyListScope.evolutionHistoryTabItems(
 
     // 1. Cabeçalho & Filtros de Período / Combustível + Evolução de Odômetro
     item(key = "evo_header_controls") {
+        val fuelTheme = LocalFuelVisualTheme.current
         AutovexMetallicPanel(
             cutCornerSize = 10.dp,
             hasOrangeBottomGlow = true,
@@ -136,23 +134,23 @@ internal fun LazyListScope.evolutionHistoryTabItems(
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Black,
-                                color = IndustrialOrange
+                                color = TextPrimary
                             )
                         )
                         Text(
                             text = report.periodLabel,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.sp,
-                                color = NeonCyan
+                                color = TextSecondary
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                     Surface(
-                        color = NeonCyan.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(4.dp),
-                        border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.6f))
+                        color = fuelTheme.primary.copy(alpha = 0.22f),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, fuelTheme.primary.copy(alpha = 0.55f))
                     ) {
                         Text(
                             text = "OFICINA OFFLINE",
@@ -160,7 +158,7 @@ internal fun LazyListScope.evolutionHistoryTabItems(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.sp,
-                                color = NeonCyan
+                                color = TextPrimary
                             ),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
@@ -174,13 +172,13 @@ internal fun LazyListScope.evolutionHistoryTabItems(
                         value = if (report.startOdometerKm != null && report.endOdometerKm != null) {
                             "${Formatters.formatNumber(report.startOdometerKm, 0)} → ${Formatters.formatNumber(report.endOdometerKm, 0)} km"
                         } else "--",
-                        accent = NeonCyan,
+                        accent = fuelTheme.primary,
                         modifier = Modifier.weight(1.4f)
                     )
                     SummaryBadgeCard(
                         label = "KM NO RECORTE",
                         value = "${Formatters.formatNumber(report.totalTrackedOdometerGainKm, 0)} km",
-                        accent = IndustrialOrange,
+                        accent = fuelTheme.highlight,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -198,7 +196,7 @@ internal fun LazyListScope.evolutionHistoryTabItems(
                         FilterChipButton(
                             label = period.label,
                             isSelected = uiState.evolutionPeriodFilter == period,
-                            accentColor = IndustrialOrange,
+                            accentColor = fuelTheme.primary,
                             testTag = "evo_period_${period.name.lowercase()}",
                             onClick = { onSelectEvolutionPeriod(period) }
                         )
@@ -246,7 +244,7 @@ internal fun LazyListScope.evolutionHistoryTabItems(
                             FilterChipButton(
                                 label = if (isAll) "Todos" else fuel,
                                 isSelected = selected,
-                                accentColor = NeonCyan,
+                                accentColor = if (isAll) fuelTheme.primary else AutovexFuelPalette.forFuelName(fuel).accent,
                                 testTag = "evo_fuel_${ChartsUiSectionTagHelper.slug(fuel)}",
                                 onClick = { onSelectEvolutionFuel(fuel) }
                             )
@@ -258,16 +256,16 @@ internal fun LazyListScope.evolutionHistoryTabItems(
                     AutovexInsetField(
                         modifier = Modifier.fillMaxWidth(),
                         cutCornerSize = 6.dp,
-                        accentColor = NeonCyan,
+                        accentColor = fuelTheme.primary,
                         hasAccentSeam = false,
                         contentPadding = PaddingValues(8.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Info, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(15.dp))
+                            Icon(Icons.Filled.Info, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Integridade de consumo: ${report.excludedMixedCyclesCount} ciclo(s) misto(s) excluído(s) e ${report.openPartialEntriesCount} parcial(is) em aberto ignorado(s).",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = Color(0xFFB5C4D4))
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary)
                             )
                         }
                     }
@@ -313,6 +311,7 @@ internal fun LazyListScope.evolutionHistoryTabItems(
 
     // 7. Cabeçalho + Filtros da Linha do Tempo Cronológica Integrada
     item(key = "evo_timeline_header") {
+        val fuelTheme = LocalFuelVisualTheme.current
         AutovexMetallicPanel(
             cutCornerSize = 8.dp,
             hasOrangeBottomGlow = false,
@@ -325,7 +324,7 @@ internal fun LazyListScope.evolutionHistoryTabItems(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Timeline, contentDescription = null, tint = IndustrialOrange, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.Timeline, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "LINHA DO TEMPO CRONOLÓGICA",
@@ -340,7 +339,7 @@ internal fun LazyListScope.evolutionHistoryTabItems(
                         text = "${uiState.filteredEvolutionHistoryItems.size} evento(s)",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
-                            color = NeonCyan,
+                            color = TextSecondary,
                             fontSize = 10.sp
                         )
                     )
@@ -349,7 +348,7 @@ internal fun LazyListScope.evolutionHistoryTabItems(
                 AutovexRaisedButton(
                     onClick = onOpenFullTimeline,
                     modifier = Modifier.fillMaxWidth(),
-                    accentColor = IndustrialOrange,
+                    accentColor = fuelTheme.primary,
                     cutCornerSize = 8.dp,
                     extrudeX = 3.dp,
                     extrudeY = 4.dp,
@@ -378,7 +377,7 @@ internal fun LazyListScope.evolutionHistoryTabItems(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = IndustrialOrange,
+                                color = TextPrimary,
                                 fontSize = 10.sp
                             ),
                             maxLines = 1,
@@ -392,7 +391,7 @@ internal fun LazyListScope.evolutionHistoryTabItems(
                         FilterChipButton(
                             label = filter.label,
                             isSelected = uiState.evolutionHistoryFilter == filter,
-                            accentColor = NeonCyan,
+                            accentColor = fuelTheme.primary,
                             testTag = "evo_hist_filter_${filter.name.lowercase()}",
                             onClick = { onSelectEvolutionHistoryFilter(filter) }
                         )
@@ -429,10 +428,11 @@ private fun EvolutionDateChipButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexRaisedButton(
         onClick = onClick,
         modifier = modifier,
-        accentColor = NeonCyan,
+        accentColor = fuelTheme.primary,
         cutCornerSize = 6.dp,
         extrudeX = 3.dp,
         extrudeY = 4.dp,
@@ -450,13 +450,13 @@ private fun EvolutionDateChipButton(
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = NeonCyan
+                        color = TextPrimary
                     ),
                     maxLines = 1,
                     softWrap = false
                 )
             }
-            Icon(Icons.Filled.CalendarToday, contentDescription = label, tint = IndustrialOrange, modifier = Modifier.size(16.dp))
+            Icon(Icons.Filled.CalendarToday, contentDescription = label, tint = TextPrimary, modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -470,7 +470,7 @@ private fun EvolutionInterpretationsCard(interpretations: List<EvolutionInterpre
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Speed, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.Speed, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "INTERPRETAÇÃO HISTÓRICA",
@@ -482,11 +482,12 @@ private fun EvolutionInterpretationsCard(interpretations: List<EvolutionInterpre
                 )
             }
 
+            val fuelTheme = LocalFuelVisualTheme.current
             interpretations.forEach { item ->
                 val accent = when (item.sentiment) {
                     EvolutionSentiment.POSITIVE -> StatusGreen
-                    EvolutionSentiment.NEGATIVE -> Color(0xFFFF7A00)
-                    EvolutionSentiment.NEUTRAL -> NeonCyan
+                    EvolutionSentiment.NEGATIVE -> Color(0xFFFF6E6E)
+                    EvolutionSentiment.NEUTRAL -> fuelTheme.primary
                 }
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
@@ -500,12 +501,12 @@ private fun EvolutionInterpretationsCard(interpretations: List<EvolutionInterpre
                             text = item.title,
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = FontWeight.Bold,
-                                color = accent
+                                color = TextPrimary
                             )
                         )
                         Text(
                             text = item.description,
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = Color(0xFFDCE5F0))
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = TextSecondary)
                         )
                         Text(
                             text = item.basisNote,
@@ -527,7 +528,7 @@ private fun EvolutionConsumptionSection(seriesList: List<FuelConsumptionEvolutio
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.AutoMirrored.Filled.ShowChart, contentDescription = null, tint = IndustrialOrange, modifier = Modifier.size(18.dp))
+                Icon(Icons.AutoMirrored.Filled.ShowChart, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "EVOLUÇÃO DO CONSUMO (KM/L ISOLADO)",
@@ -545,12 +546,13 @@ private fun EvolutionConsumptionSection(seriesList: List<FuelConsumptionEvolutio
                     style = MaterialTheme.typography.bodySmall.copy(color = TextMuted, fontSize = 11.sp)
                 )
             } else {
+                val fuelTheme = LocalFuelVisualTheme.current
                 seriesList.forEachIndexed { idx, series ->
-                    if (idx > 0) HorizontalDivider(color = Color(0xFF202A38))
+                    if (idx > 0) HorizontalDivider(color = Color(0x45FFFFFF))
                     val dirColor = when (series.trendDirection) {
                         ConsumptionTrendDirection.IMPROVED -> StatusGreen
                         ConsumptionTrendDirection.WORSE -> Color(0xFFFF5252)
-                        ConsumptionTrendDirection.STABLE -> NeonCyan
+                        ConsumptionTrendDirection.STABLE -> fuelTheme.primary
                         ConsumptionTrendDirection.INSUFFICIENT -> Color(0xFFFFB800)
                     }
                     Column(
@@ -581,9 +583,9 @@ private fun EvolutionConsumptionSection(seriesList: List<FuelConsumptionEvolutio
                                 )
                             }
                             Surface(
-                                color = dirColor.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(4.dp),
-                                border = BorderStroke(1.dp, dirColor)
+                                color = dirColor.copy(alpha = 0.22f),
+                                shape = RoundedCornerShape(6.dp),
+                                border = BorderStroke(1.dp, dirColor.copy(alpha = 0.65f))
                             ) {
                                 Text(
                                     text = series.trendDirection.label.uppercase(),
@@ -591,7 +593,7 @@ private fun EvolutionConsumptionSection(seriesList: List<FuelConsumptionEvolutio
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 9.sp,
-                                        color = dirColor
+                                        color = TextPrimary
                                     ),
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
@@ -613,7 +615,7 @@ private fun EvolutionConsumptionSection(seriesList: List<FuelConsumptionEvolutio
 
                         Text(
                             text = series.trendExplanation,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, color = Color(0xFFC8D5E3))
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, color = TextSecondary)
                         )
                     }
                 }
@@ -628,110 +630,34 @@ private fun FuelConsumptionTrendChart(
     historicalAvg: Double?,
     lineColor: Color
 ) {
-    val values = points.map { it.kmPerLiter }
-    val allVals = values + listOfNotNull(historicalAvg)
-    val minVal = (allVals.minOrNull() ?: 0.0) * 0.92
-    val maxVal = ((allVals.maxOrNull() ?: 1.0) * 1.08).coerceAtLeast(minVal + 0.5)
-    val range = (maxVal - minVal).coerceAtLeast(0.1)
-
-    val motionEnabled = LocalMotionEnabled.current
-    val reveal = rememberChartRevealProgress(
-        revealKey = points.map { "${it.label}:${it.kmPerLiter}" } + historicalAvg,
-        durationMs = AutovexMotionTokens.LINE_CHART_DURATION_MS
-    )
-    val cachedPath = remember { Path() }
-    val cachedFill = remember { Path() }
-    val cachedReveal = remember { Path() }
-    val cachedMeasure = remember { PathMeasure() }
+    val cinematicPoints = remember(points) {
+        points.map { p ->
+            CinematicPoint(
+                label = p.label,
+                value = p.kmPerLiter,
+                subtitle = "Consumo real medido no ciclo"
+            )
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(6.dp))
-            .background(Color(0xFF0C1118))
-            .padding(8.dp)
+            .opticalLiquidGlassInset(cornerRadius = 12.dp)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(115.dp)
-        ) {
-            val padX = 12f
-            val padY = 12f
-            val stageDepth = 7f
-            val w = (size.width - 2 * padX).coerceAtLeast(1f)
-            val floorY = size.height - padY
-            val h = (floorY - stageDepth - padY).coerceAtLeast(1f)
-
-            draw3DFloorStage(
-                left = padX,
-                top = padY,
-                right = padX + w,
-                bottom = floorY,
-                floorDepth = stageDepth
-            )
-
-            // Linha de referência da média histórica
-            if (historicalAvg != null) {
-                val yAvg = padY + h - (((historicalAvg - minVal) / range).toFloat().coerceIn(0f, 1f) * h)
-                drawLine(
-                    color = Color(0xFF7589A3),
-                    start = Offset(padX, yAvg),
-                    end = Offset(padX + w, yAvg),
-                    strokeWidth = 2f,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
-                )
-            }
-
-            val coords = points.mapIndexed { idx, p ->
-                val x = if (points.size == 1) padX + w / 2f else padX + (idx.toFloat() / (points.size - 1)) * w
-                val y = padY + h - (((p.kmPerLiter - minVal) / range).toFloat().coerceIn(0f, 1f) * h)
-                Offset(x, y)
-            }
-            if (coords.isNotEmpty()) {
-                val effectiveReveal = if (motionEnabled) reveal else 1f
-                if (coords.size >= 2) {
-                    cachedPath.reset()
-                    cachedFill.reset()
-                    cachedFill.moveTo(coords.first().x, floorY - stageDepth * 0.25f)
-                    coords.forEachIndexed { i, pt ->
-                        if (i == 0) cachedPath.moveTo(pt.x, pt.y) else cachedPath.lineTo(pt.x, pt.y)
-                        cachedFill.lineTo(pt.x, pt.y)
-                    }
-                    cachedFill.lineTo(coords.last().x, floorY - stageDepth * 0.25f)
-                    cachedFill.close()
-
-                    val clipRight = padX + w * effectiveReveal
-                    clipRect(left = 0f, top = 0f, right = clipRight.coerceAtMost(size.width), bottom = size.height) {
-                        drawPath(
-                            path = cachedFill,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(lineColor.copy(alpha = 0.30f), Color.Transparent),
-                                startY = padY,
-                                endY = floorY
-                            )
-                        )
-                    }
-
-                    cachedMeasure.setPath(cachedPath, false)
-                    val totalLen = cachedMeasure.length
-                    if (totalLen > 0f) {
-                        cachedReveal.reset()
-                        cachedMeasure.getSegment(0f, (totalLen * effectiveReveal).coerceAtLeast(0.5f), cachedReveal, true)
-                        draw3DElevatedLineRail(revealPath = cachedReveal, accentColor = lineColor, strokeScale = 0.92f)
-                    }
-                }
-                coords.forEachIndexed { idx, pt ->
-                    val threshold = if (coords.size <= 1) 0f else idx.toFloat() / (coords.size - 1)
-                    val nodeScale = if (!motionEnabled || effectiveReveal >= 0.99f) 1f else {
-                        ((effectiveReveal - threshold) / 0.14f).coerceIn(0f, 1f)
-                    }
-                    if (nodeScale > 0.08f) {
-                        draw3DSphericalNode(center = pt, accentColor = lineColor, radius = 4.2f * nodeScale)
-                    }
-                }
-            }
-        }
+        AutovexCinematicLineChart(
+            points = cinematicPoints,
+            accentColor = lineColor,
+            valueFormatter = { "${Formatters.formatNumber(it, 2)} km/L" },
+            height = 122.dp,
+            showAxes = true,
+            interactiveTooltip = true,
+            referenceValue = historicalAvg,
+            referenceLabel = "Média hist.",
+            canvasTestTag = "evo_fuel_consumption_trend_canvas"
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -740,13 +666,15 @@ private fun FuelConsumptionTrendChart(
                 text = "${points.first().label}: ${Formatters.formatNumber(points.first().kmPerLiter, 2)} km/L",
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted)
             )
-            Text(
-                text = "Linha tracejada: média histórica",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = Color(0xFF7D8EA3))
-            )
+            if (historicalAvg != null) {
+                Text(
+                    text = "Tracejado: média histórica",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextMuted)
+                )
+            }
             Text(
                 text = "${points.last().label}: ${Formatters.formatNumber(points.last().kmPerLiter, 2)} km/L",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = lineColor, fontWeight = FontWeight.Bold)
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextPrimary, fontWeight = FontWeight.Bold)
             )
         }
     }
@@ -754,6 +682,7 @@ private fun FuelConsumptionTrendChart(
 
 @Composable
 private fun EvolutionCostPerKmCard(summary: EvolutionCostPerKmSummary) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         cutCornerSize = 8.dp,
         hasOrangeBottomGlow = false,
@@ -765,7 +694,7 @@ private fun EvolutionCostPerKmCard(summary: EvolutionCostPerKmSummary) {
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    color = IndustrialOrange
+                    color = TextPrimary
                 )
             )
 
@@ -773,13 +702,13 @@ private fun EvolutionCostPerKmCard(summary: EvolutionCostPerKmSummary) {
                 SummaryBadgeCard(
                     label = "R$/KM NO RECORTE",
                     value = summary.periodCostPerKm?.let { "R$ ${Formatters.formatNumber(it, 2)}/km" } ?: "Indisponível",
-                    accent = IndustrialOrange,
+                    accent = fuelTheme.primary,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryBadgeCard(
                     label = "R$/KM ACUMULADO",
                     value = summary.accumulatedCostPerKm?.let { "R$ ${Formatters.formatNumber(it, 2)}/km" } ?: "Indisponível",
-                    accent = NeonCyan,
+                    accent = fuelTheme.highlight,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -787,7 +716,7 @@ private fun EvolutionCostPerKmCard(summary: EvolutionCostPerKmSummary) {
             if (!summary.hasReliableCostPerKm && summary.unavailableReason != null) {
                 Text(
                     text = summary.unavailableReason,
-                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFFFD180), fontSize = 11.sp)
+                    style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 11.sp)
                 )
             }
 
@@ -806,7 +735,7 @@ private fun EvolutionCostPerKmCard(summary: EvolutionCostPerKmSummary) {
                 val lo = summary.lowestCostMonth
                 Text(
                     text = "Maior R$/km: ${hi.label} (R$ ${Formatters.formatNumber(hi.monthCostPerKm ?: 0.0, 2)}/km) • Menor: ${lo.label} (R$ ${Formatters.formatNumber(lo.monthCostPerKm ?: 0.0, 2)}/km)",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, color = Color(0xFFD6E2EE))
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, color = TextSecondary)
                 )
             }
 
@@ -821,16 +750,16 @@ private fun EvolutionCostPerKmCard(summary: EvolutionCostPerKmSummary) {
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
                     cutCornerSize = 6.dp,
-                    accentColor = NeonCyan,
+                    accentColor = fuelTheme.primary,
                     hasAccentSeam = false,
                     contentPadding = PaddingValues(8.dp)
                 ) {
                     Row(verticalAlignment = Alignment.Top) {
-                        Icon(Icons.Filled.Info, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Filled.Info, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = summary.priceVsEfficiencyNote,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = Color(0xFFB5C4D4))
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary)
                         )
                     }
                 }
@@ -841,94 +770,35 @@ private fun EvolutionCostPerKmCard(summary: EvolutionCostPerKmSummary) {
 
 @Composable
 private fun MonthlyCostPerKmChart(points: List<MonthlyCostEvolutionPoint>) {
-    val vals = points.mapNotNull { it.monthCostPerKm }
-    val minV = (vals.minOrNull() ?: 0.0) * 0.85
-    val maxV = ((vals.maxOrNull() ?: 1.0) * 1.15).coerceAtLeast(minV + 0.1)
-    val span = (maxV - minV).coerceAtLeast(0.05)
-
-    val motionEnabled = LocalMotionEnabled.current
-    val reveal = rememberChartRevealProgress(
-        revealKey = points.map { "${it.label}:${it.monthCostPerKm}" },
-        durationMs = AutovexMotionTokens.LINE_CHART_DURATION_MS
-    )
-    val cachedPath = remember { Path() }
-    val cachedFill = remember { Path() }
-    val cachedReveal = remember { Path() }
-    val cachedMeasure = remember { PathMeasure() }
+    val fuelTheme = LocalFuelVisualTheme.current
+    val cinematicPoints = remember(points) {
+        points.mapNotNull { p ->
+            val v = p.monthCostPerKm ?: return@mapNotNull null
+            CinematicPoint(
+                label = p.label,
+                value = v,
+                subtitle = "Total pago: ${Formatters.formatCurrency(p.totalPaid)}"
+            )
+        }
+    }
+    if (cinematicPoints.size < 2) return
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(6.dp))
-            .background(Color(0xFF0C1118))
-            .padding(8.dp)
+            .opticalLiquidGlassInset(cornerRadius = 12.dp)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Canvas(modifier = Modifier.fillMaxWidth().height(100.dp)) {
-            val padX = 12f
-            val padY = 10f
-            val stageDepth = 6.5f
-            val w = (size.width - 2 * padX).coerceAtLeast(1f)
-            val floorY = size.height - padY
-            val h = (floorY - stageDepth - padY).coerceAtLeast(1f)
-
-            draw3DFloorStage(
-                left = padX,
-                top = padY,
-                right = padX + w,
-                bottom = floorY,
-                floorDepth = stageDepth
-            )
-
-            val coords = points.mapIndexed { idx, p ->
-                val v = p.monthCostPerKm ?: 0.0
-                val x = if (points.size == 1) padX + w / 2f else padX + (idx.toFloat() / (points.size - 1)) * w
-                val y = padY + h - (((v - minV) / span).toFloat().coerceIn(0f, 1f) * h)
-                Offset(x, y)
-            }
-            if (coords.isNotEmpty()) {
-                val effectiveReveal = if (motionEnabled) reveal else 1f
-                if (coords.size >= 2) {
-                    cachedPath.reset()
-                    cachedFill.reset()
-                    cachedFill.moveTo(coords.first().x, floorY - stageDepth * 0.25f)
-                    coords.forEachIndexed { idx, pt ->
-                        if (idx == 0) cachedPath.moveTo(pt.x, pt.y) else cachedPath.lineTo(pt.x, pt.y)
-                        cachedFill.lineTo(pt.x, pt.y)
-                    }
-                    cachedFill.lineTo(coords.last().x, floorY - stageDepth * 0.25f)
-                    cachedFill.close()
-
-                    val clipRight = padX + w * effectiveReveal
-                    clipRect(left = 0f, top = 0f, right = clipRight.coerceAtMost(size.width), bottom = size.height) {
-                        drawPath(
-                            path = cachedFill,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(IndustrialOrange.copy(alpha = 0.28f), Color.Transparent),
-                                startY = padY,
-                                endY = floorY
-                            )
-                        )
-                    }
-
-                    cachedMeasure.setPath(cachedPath, false)
-                    val totalLen = cachedMeasure.length
-                    if (totalLen > 0f) {
-                        cachedReveal.reset()
-                        cachedMeasure.getSegment(0f, (totalLen * effectiveReveal).coerceAtLeast(0.5f), cachedReveal, true)
-                        draw3DElevatedLineRail(revealPath = cachedReveal, accentColor = IndustrialOrange, strokeScale = 0.90f)
-                    }
-                }
-                coords.forEachIndexed { idx, pt ->
-                    val threshold = if (coords.size <= 1) 0f else idx.toFloat() / (coords.size - 1)
-                    val nodeScale = if (!motionEnabled || effectiveReveal >= 0.99f) 1f else {
-                        ((effectiveReveal - threshold) / 0.14f).coerceIn(0f, 1f)
-                    }
-                    if (nodeScale > 0.08f) {
-                        draw3DSphericalNode(center = pt, accentColor = NeonCyan, radius = 4.2f * nodeScale)
-                    }
-                }
-            }
-        }
+        AutovexCinematicLineChart(
+            points = cinematicPoints,
+            accentColor = fuelTheme.primary,
+            valueFormatter = { "R$ ${Formatters.formatNumber(it, 2)}/km" },
+            height = 110.dp,
+            showAxes = true,
+            interactiveTooltip = true,
+            canvasTestTag = "evo_monthly_cost_per_km_canvas"
+        )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
                 text = "${points.first().label}: R$ ${Formatters.formatNumber(points.first().monthCostPerKm ?: 0.0, 2)}/km",
@@ -936,7 +806,7 @@ private fun MonthlyCostPerKmChart(points: List<MonthlyCostEvolutionPoint>) {
             )
             Text(
                 text = "${points.last().label}: R$ ${Formatters.formatNumber(points.last().monthCostPerKm ?: 0.0, 2)}/km",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = IndustrialOrange, fontWeight = FontWeight.Bold)
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextPrimary, fontWeight = FontWeight.Bold)
             )
         }
     }
@@ -944,6 +814,8 @@ private fun MonthlyCostPerKmChart(points: List<MonthlyCostEvolutionPoint>) {
 
 @Composable
 private fun EvolutionSpendingCard(summary: EvolutionSpendingSummary) {
+    val fuelTheme = LocalFuelVisualTheme.current
+    val colorFuel = fuelTheme.primary
     AutovexMetallicPanel(
         cutCornerSize = 8.dp,
         hasOrangeBottomGlow = false,
@@ -955,7 +827,7 @@ private fun EvolutionSpendingCard(summary: EvolutionSpendingSummary) {
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    color = NeonCyan
+                    color = TextPrimary
                 )
             )
 
@@ -975,71 +847,36 @@ private fun EvolutionSpendingCard(summary: EvolutionSpendingSummary) {
             }
 
             if (summary.monthlyPoints.isNotEmpty()) {
-                val maxMonth = summary.monthlyPoints.maxOf { it.totalPaid }.coerceAtLeast(1.0)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xFF0C1118))
-                        .padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    val visibleMonths = summary.monthlyPoints.takeLast(8)
-                    val motionEnabled = LocalMotionEnabled.current
-                    val spendReveal = rememberChartRevealProgress(
-                        revealKey = visibleMonths.map { "${it.label}:${it.totalPaid}" },
-                        durationMs = AutovexMotionTokens.BAR_CHART_DURATION_MS
-                    )
-                    Canvas(modifier = Modifier.fillMaxWidth().height(108.dp)) {
-                        val depthX = 5.5f
-                        val depthY = 4.5f
-                        val leftPad = 8f
-                        val rightPad = 8f + depthX
-                        val topPad = 6f + depthY
-                        val bottomPad = 8f
-                        val usableW = (size.width - leftPad - rightPad).coerceAtLeast(1f)
-                        val usableH = (size.height - topPad - bottomPad).coerceAtLeast(1f)
-                        val bottom = size.height - bottomPad
-
-                        draw3DFloorStage(
-                            left = leftPad,
-                            top = topPad - depthY * 0.4f,
-                            right = size.width - rightPad + depthX,
-                            bottom = bottom,
-                            floorDepth = 6.5f
-                        )
-
-                        val barCount = visibleMonths.size.coerceAtLeast(1)
-                        val slotW = usableW / barCount
-                        val barW = (slotW * 0.50f).coerceAtLeast(7f)
-                        val effectiveReveal = if (motionEnabled) spendReveal else 1f
-                        visibleMonths.forEachIndexed { idx, m ->
-                            val x = leftPad + idx * slotW + (slotW - barW - depthX * 0.4f) / 2f
-                            val delayStart = if (barCount <= 1) 0f else (idx.toFloat() / (barCount - 1)) * 0.35f
-                            val barScale = if (!motionEnabled || effectiveReveal >= 0.999f) 1f else {
-                                ((effectiveReveal - delayStart) / (1f - delayStart).coerceAtLeast(0.35f)).coerceIn(0f, 1f)
-                            }
-                            val segments = listOf(
-                                m.fuelPaid to ColorFuel,
+                val visibleMonths = summary.monthlyPoints.takeLast(8)
+                val stackedColumns = remember(visibleMonths, colorFuel) {
+                    visibleMonths.map { m ->
+                        CinematicStackedColumn(
+                            label = m.label,
+                            segments = listOf(
+                                m.fuelPaid to colorFuel,
                                 m.preventiveMaintenancePaid to ColorPreventive,
                                 m.correctiveMaintenancePaid to ColorCorrective,
                                 m.otherServicesMaintenancePaid to ColorOtherServ,
                                 m.otherManualPaid to ColorOtherFin
                             )
-                            draw3DStackedColumn(
-                                left = x,
-                                barW = barW,
-                                baseBottom = bottom,
-                                minTop = topPad,
-                                usableH = usableH,
-                                segments = segments,
-                                maxBar = maxMonth,
-                                barScale = barScale,
-                                depthX = depthX,
-                                depthY = depthY
-                            )
-                        }
+                        )
                     }
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .opticalLiquidGlassInset(cornerRadius = 12.dp)
+                        .padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AutovexCinematicStackedAndLineChart(
+                        columns = stackedColumns,
+                        lineColor = fuelTheme.highlight,
+                        height = 118.dp,
+                        segmentLabels = listOf("Comb.", "Prev.", "Corret.", "Outros Serv.", "Outras"),
+                        valueFormatter = { Formatters.formatCurrency(it) },
+                        canvasTestTag = "evo_monthly_spending_stacked_canvas"
+                    )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         visibleMonths.forEach { m ->
                             Text(
@@ -1049,7 +886,7 @@ private fun EvolutionSpendingCard(summary: EvolutionSpendingSummary) {
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        LegendDot(ColorFuel, "Comb.")
+                        LegendDot(colorFuel, "Comb.")
                         LegendDot(ColorPreventive, "Prev.")
                         LegendDot(ColorCorrective, "Corret.")
                         LegendDot(ColorOtherServ, "Serv.")
@@ -1068,7 +905,7 @@ private fun EvolutionSpendingCard(summary: EvolutionSpendingSummary) {
                 val lowNote = summary.lowestSpendMonth?.let { " • Menor: ${it.label} (${Formatters.formatCurrency(it.totalPaid)})" } ?: ""
                 Text(
                     text = "Maior despesa mensal: ${hi.label} (${Formatters.formatCurrency(hi.totalPaid)})$lowNote",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, color = Color(0xFFDCE5F0))
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, color = TextSecondary)
                 )
             }
 
@@ -1076,7 +913,7 @@ private fun EvolutionSpendingCard(summary: EvolutionSpendingSummary) {
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
                     cutCornerSize = 6.dp,
-                    accentColor = NeonCyan,
+                    accentColor = fuelTheme.primary,
                     hasAccentSeam = false,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                 ) {
@@ -1137,6 +974,7 @@ private fun EvolutionPeriodComparisonCard(
     onPickBStart: () -> Unit,
     onPickBEnd: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         cutCornerSize = 8.dp,
         hasOrangeBottomGlow = false,
@@ -1144,7 +982,7 @@ private fun EvolutionPeriodComparisonCard(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = null, tint = IndustrialOrange, modifier = Modifier.size(18.dp))
+                Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "COMPARAÇÃO ENTRE PERÍODOS",
@@ -1161,7 +999,7 @@ private fun EvolutionPeriodComparisonCard(
                     FilterChipButton(
                         label = mode.label,
                         isSelected = compareMode == mode,
-                        accentColor = IndustrialOrange,
+                        accentColor = fuelTheme.primary,
                         testTag = "evo_cmp_mode_${mode.name.lowercase()}",
                         onClick = { onSelectCompareMode(mode) }
                     )
@@ -1182,7 +1020,7 @@ private fun EvolutionPeriodComparisonCard(
                         FilterChipButton(
                             label = p.label,
                             isSelected = periodBFilter == p,
-                            accentColor = NeonCyan,
+                            accentColor = fuelTheme.primary,
                             testTag = "evo_period_b_${p.name.lowercase()}",
                             onClick = { onSelectPeriodB(p) }
                         )
@@ -1220,7 +1058,7 @@ private fun EvolutionPeriodComparisonCard(
                     text = comparison.title,
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontWeight = FontWeight.Bold,
-                        color = NeonCyan
+                        color = TextPrimary
                     )
                 )
                 Text(
@@ -1237,9 +1075,9 @@ private fun EvolutionPeriodComparisonCard(
                         contentPadding = PaddingValues(8.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Warning, contentDescription = null, tint = Color(0xFFFFB800), modifier = Modifier.size(15.dp))
+                            Icon(Icons.Filled.Warning, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = note, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = Color(0xFFFFD180)))
+                            Text(text = note, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary))
                         }
                     }
                 }
@@ -1271,13 +1109,13 @@ private fun EvolutionPeriodComparisonCard(
                 )
 
                 if (comparison.fuelComparisons.isNotEmpty()) {
-                    HorizontalDivider(color = Color(0xFF202A38))
+                    HorizontalDivider(color = Color(0x45FFFFFF))
                     Text(
                         text = "CONSUMO POR COMBUSTÍVEL (A vs B)",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontSize = 9.5.sp,
-                            color = IndustrialOrange
+                            color = TextPrimary
                         )
                     )
                     comparison.fuelComparisons.forEach { fc ->
@@ -1297,13 +1135,13 @@ private fun EvolutionPeriodComparisonCard(
                 }
 
                 if (comparison.categoryDeltas.isNotEmpty()) {
-                    HorizontalDivider(color = Color(0xFF202A38))
+                    HorizontalDivider(color = Color(0x45FFFFFF))
                     Text(
                         text = "GASTOS PAGOS POR CATEGORIA (A vs B)",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontSize = 9.5.sp,
-                            color = NeonCyan
+                            color = TextPrimary
                         )
                     )
                     comparison.categoryDeltas.forEach { cd ->
@@ -1327,10 +1165,11 @@ private fun ComparisonMetricRow(
     valueB: String,
     deltaPct: Double?
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexInsetField(
         modifier = Modifier.fillMaxWidth(),
         cutCornerSize = 4.dp,
-        accentColor = if (deltaPct != null) NeonCyan else Color(0xFF56677B),
+        accentColor = if (deltaPct != null) fuelTheme.primary else Color(0xFF56677B),
         hasAccentSeam = false,
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
     ) {
@@ -1358,7 +1197,7 @@ private fun ComparisonMetricRow(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
                     fontSize = 10.5.sp,
-                    color = if (deltaPct != null) NeonCyan else TextMuted
+                    color = if (deltaPct != null) TextPrimary else TextMuted
                 ),
                 maxLines = 1,
                 softWrap = false
@@ -1369,10 +1208,11 @@ private fun ComparisonMetricRow(
 
 @Composable
 private fun EvolutionTimelineItemCard(event: VehicleEvolutionTimelineItem) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val accent = when (event.sentiment) {
         EvolutionSentiment.POSITIVE -> StatusGreen
-        EvolutionSentiment.NEGATIVE -> Color(0xFFFF7A00)
-        EvolutionSentiment.NEUTRAL -> NeonCyan
+        EvolutionSentiment.NEGATIVE -> Color(0xFFFF6E6E)
+        EvolutionSentiment.NEUTRAL -> fuelTheme.primary
     }
     AutovexMetallicPanel(
         cutCornerSize = 8.dp,
@@ -1394,21 +1234,21 @@ private fun EvolutionTimelineItemCard(event: VehicleEvolutionTimelineItem) {
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontSize = 9.5.sp,
-                            color = accent
+                            color = TextSecondary
                         )
                     )
                     event.statusBadge?.let { badge ->
                         Surface(
-                            color = accent.copy(alpha = 0.14f),
-                            shape = RoundedCornerShape(3.dp),
-                            border = BorderStroke(0.5.dp, accent.copy(alpha = 0.5f))
+                            color = accent.copy(alpha = 0.22f),
+                            shape = RoundedCornerShape(5.dp),
+                            border = BorderStroke(1.dp, accent.copy(alpha = 0.60f))
                         ) {
                             Text(
                                 text = badge,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 8.5.sp,
-                                    color = accent
+                                    color = TextPrimary
                                 ),
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                             )
@@ -1441,7 +1281,7 @@ private fun EvolutionTimelineItemCard(event: VehicleEvolutionTimelineItem) {
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    color = accent
+                    color = TextPrimary
                 )
             )
         }

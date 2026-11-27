@@ -1,15 +1,53 @@
 package com.example.data.repository
 
+import androidx.room.withTransaction
+import com.example.adx.AdxCanonicalJson
+import com.example.adx.AdxMutationEvent
+import com.example.adx.AdxOutboxRecorder
+import com.example.adx.AdxProtocol
+import com.example.core.datastore.PreferencesManager
 import com.example.database.AutovexDatabase
+import com.example.database.SyncUuidGenerator
+import com.example.database.TollAssociationStatus
 import com.example.database.entity.TripEntryEntity
 import com.example.domain.repository.TripRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.Calendar
+import java.util.Collections
 
-class TripRepositoryImpl(private val database: AutovexDatabase) : TripRepository {
+class TripRepositoryImpl(
+    private val database: AutovexDatabase,
+    private val preferencesManager: PreferencesManager? = null
+) : TripRepository {
     private val tripDao = database.tripDao()
     private val tollDao = database.tollDao()
     private val revenueRepository = RevenueRepositoryImpl(database)
+
+    companion object {
+        private val manuallyAssignedTollIds = Collections.synchronizedSet(mutableSetOf<Long>())
+        private val associationMutex = Mutex()
+
+        fun isManuallyAssigned(tollId: Long): Boolean = manuallyAssignedTollIds.contains(tollId)
+        fun markManuallyAssigned(tollId: Long) { manuallyAssignedTollIds.add(tollId) }
+        fun unmarkManuallyAssigned(tollId: Long) { manuallyAssignedTollIds.remove(tollId) }
+        fun clearManualAssignments() { manuallyAssignedTollIds.clear() }
+    }
+
+    private suspend fun loadEffectiveManualTollIds(): Set<Long> {
+        val persisted = preferencesManager?.getManuallyAssignedTollIdsSync() ?: emptySet()
+        if (persisted.isNotEmpty()) {
+            manuallyAssignedTollIds.addAll(persisted)
+        }
+        return HashSet(manuallyAssignedTollIds)
+    }
+
+    private suspend fun clearManualMarks(tollIds: Collection<Long>) {
+        if (tollIds.isEmpty()) return
+        manuallyAssignedTollIds.removeAll(tollIds.toSet())
+        preferencesManager?.removeManuallyAssignedTolls(tollIds)
+    }
 
     override fun getAllTrips(): Flow<List<TripEntryEntity>> = tripDao.getAll()
 
@@ -45,6 +83,10 @@ class TripRepositoryImpl(private val database: AutovexDatabase) : TripRepository
                 return Result.failure(IllegalStateException("Já existe um deslocamento ativo em andamento. Finalize-o antes de iniciar outro."))
             }
 
+            val effectiveRate = if (ratePerKm > 0.0) ratePerKm else {
+                database.kmRateConfigDao().getEffectiveRateForTimestamp(1L, startTimestamp)?.ratePerKm ?: 0.99
+            }
+            val now = System.currentTimeMillis()
             val entry = TripEntryEntity(
                 vehicleId = 1L,
                 startTimestamp = startTimestamp,
@@ -54,10 +96,25 @@ class TripRepositoryImpl(private val database: AutovexDatabase) : TripRepository
                 startOdometer = startOdometer,
                 endOdometer = null,
                 purpose = purpose,
-                ratePerKm = if (ratePerKm > 0.0) ratePerKm else 0.99,
-                notes = notes.trim()
+                ratePerKm = effectiveRate,
+                notes = notes.trim(),
+                syncUuid = SyncUuidGenerator.newUuid(),
+                createdAt = now,
+                updatedAt = now
             )
-            val id = tripDao.insert(entry)
+            val id = database.withTransaction {
+                val insertedId = tripDao.insert(entry)
+                AdxOutboxRecorder.recordSingleMutationInCurrentTx(
+                    database = database,
+                    txOrigin = "REPOSITORY_TRIP_START",
+                    entityType = AdxProtocol.ENTITY_TRIP_ENTRIES,
+                    entitySyncUuid = entry.syncUuid,
+                    operation = AdxProtocol.OP_CREATE,
+                    payloadJson = tripPayload(entry),
+                    timestampMillis = now
+                )
+                insertedId
+            }
             Result.success(id)
         } catch (e: Exception) {
             Result.failure(e)
@@ -82,29 +139,58 @@ class TripRepositoryImpl(private val database: AutovexDatabase) : TripRepository
                 return Result.failure(IllegalArgumentException("O horário final deve ser posterior ao horário inicial."))
             }
 
-            val startCal = Calendar.getInstance().apply { timeInMillis = trip.startTimestamp }
-            val endCal = Calendar.getInstance().apply { timeInMillis = endTimestamp }
-            val sameDay = startCal.get(Calendar.YEAR) == endCal.get(Calendar.YEAR) &&
-                    startCal.get(Calendar.DAY_OF_YEAR) == endCal.get(Calendar.DAY_OF_YEAR)
-            if (!sameDay) {
-                return Result.failure(IllegalArgumentException("Regra obrigatória: todo deslocamento deve começar e terminar no mesmo dia."))
-            }
-
+            val now = System.currentTimeMillis()
             val updated = trip.copy(
                 endOdometer = endOdometer,
-                endTimestamp = endTimestamp
+                endTimestamp = endTimestamp,
+                updatedAt = now
             )
-            tripDao.insert(updated)
+            database.withTransaction {
+                val txEvents = mutableListOf<AdxMutationEvent>()
+                tripDao.insert(updated)
+                txEvents.add(
+                    AdxMutationEvent(
+                        entityType = AdxProtocol.ENTITY_TRIP_ENTRIES,
+                        entitySyncUuid = updated.syncUuid,
+                        operation = AdxProtocol.OP_UPDATE,
+                        payloadJson = tripPayload(updated)
+                    )
+                )
 
-            // Atualiza odômetro do veículo
-            val vehicle = database.vehicleDao().getVehicle()
-            if (vehicle != null && endOdometer > vehicle.currentOdometer) {
-                database.vehicleDao().insertOrUpdate(vehicle.copy(currentOdometer = endOdometer, updatedAt = System.currentTimeMillis()))
+                // Atualiza odômetro do veículo
+                val vehicle = database.vehicleDao().getVehicle()
+                if (vehicle != null && endOdometer > vehicle.currentOdometer) {
+                    val updatedVehicle = vehicle.copy(currentOdometer = endOdometer, updatedAt = now)
+                    database.vehicleDao().insertOrUpdate(updatedVehicle)
+                    if (updatedVehicle.syncUuid.isNotBlank()) {
+                        txEvents.add(
+                            AdxMutationEvent(
+                                entityType = AdxProtocol.ENTITY_VEHICLES,
+                                entitySyncUuid = updatedVehicle.syncUuid,
+                                operation = AdxProtocol.OP_UPDATE,
+                                payloadJson = AdxCanonicalJson.obj {
+                                    put("syncUuid", updatedVehicle.syncUuid)
+                                    putDecimal("currentOdometer", endOdometer)
+                                    put("updatedAt", now)
+                                }
+                            )
+                        )
+                    }
+                }
+                AdxOutboxRecorder.recordMutationsInCurrentTx(
+                    database = database,
+                    txOrigin = "REPOSITORY_TRIP_FINISH",
+                    events = txEvents,
+                    timestampMillis = now
+                )
             }
 
             // Associa pedágios nesta janela de tempo e sincroniza receitas
-            associateTollsForTrip(updated)
+            val otherAffectedTripIds = associateTollsForTrip(updated)
             revenueRepository.syncTripReimbursements(tripId)
+            otherAffectedTripIds.filter { it != tripId }.forEach { otherId ->
+                revenueRepository.syncTripReimbursements(otherId)
+            }
 
             Result.success(Unit)
         } catch (e: Exception) {
@@ -117,15 +203,78 @@ class TripRepositoryImpl(private val database: AutovexDatabase) : TripRepository
             if (trip.destination.isBlank()) {
                 return Result.failure(IllegalArgumentException("O destino é obrigatório."))
             }
-            if (trip.endOdometer != null && trip.endOdometer < trip.startOdometer) {
+            if (!trip.startOdometer.isFinite() || trip.startOdometer < 0.0) {
+                return Result.failure(IllegalArgumentException("Odômetro inicial inválido."))
+            }
+            if (trip.startTimestamp <= 0L) {
+                return Result.failure(IllegalArgumentException("O horário inicial é inválido."))
+            }
+            if ((trip.endTimestamp == null) != (trip.endOdometer == null)) {
+                return Result.failure(IllegalArgumentException("Informe data/hora e odômetro final juntos para concluir o deslocamento."))
+            }
+            val endOdo = trip.endOdometer
+            val endTs = trip.endTimestamp
+            if (endOdo != null && (!endOdo.isFinite() || endOdo < trip.startOdometer)) {
                 return Result.failure(IllegalArgumentException("O odômetro final não pode ser menor que o inicial."))
             }
-            tripDao.update(trip)
-
-            if (trip.endTimestamp != null) {
-                associateTollsForTrip(trip)
+            if (endTs != null && endTs < trip.startTimestamp) {
+                return Result.failure(IllegalArgumentException("O horário final deve ser posterior ao horário inicial."))
             }
-            revenueRepository.syncTripReimbursements(trip.id)
+            val now = System.currentTimeMillis()
+            val sanitizedTrip = database.withTransaction {
+                val existing = tripDao.getByIdSync(trip.id)
+                val sanitized = trip.copy(
+                    syncUuid = existing?.syncUuid?.takeIf { it.isNotBlank() }
+                        ?: SyncUuidGenerator.ensureUuid(trip.syncUuid, "trip_entries", trip.id),
+                    createdAt = existing?.createdAt?.takeIf { it > 0L } ?: trip.createdAt,
+                    updatedAt = now,
+                    deletedAt = existing?.deletedAt ?: trip.deletedAt
+                )
+                val txEvents = mutableListOf<AdxMutationEvent>()
+                tripDao.update(sanitized)
+                txEvents.add(
+                    AdxMutationEvent(
+                        entityType = AdxProtocol.ENTITY_TRIP_ENTRIES,
+                        entitySyncUuid = sanitized.syncUuid,
+                        operation = AdxProtocol.OP_UPDATE,
+                        payloadJson = tripPayload(sanitized)
+                    )
+                )
+                if (endOdo != null && endTs != null && sanitized.deletedAt == null) {
+                    val vehicle = database.vehicleDao().getVehicle()
+                    if (vehicle != null && endOdo > vehicle.currentOdometer) {
+                        val updatedVehicle = vehicle.copy(currentOdometer = endOdo, updatedAt = now)
+                        database.vehicleDao().insertOrUpdate(updatedVehicle)
+                        if (updatedVehicle.syncUuid.isNotBlank()) {
+                            txEvents.add(
+                                AdxMutationEvent(
+                                    entityType = AdxProtocol.ENTITY_VEHICLES,
+                                    entitySyncUuid = updatedVehicle.syncUuid,
+                                    operation = AdxProtocol.OP_UPDATE,
+                                    payloadJson = AdxCanonicalJson.obj {
+                                        put("syncUuid", updatedVehicle.syncUuid)
+                                        putDecimal("currentOdometer", endOdo)
+                                        put("updatedAt", now)
+                                    }
+                                )
+                            )
+                        }
+                    }
+                }
+                AdxOutboxRecorder.recordMutationsInCurrentTx(
+                    database = database,
+                    txOrigin = "REPOSITORY_TRIP_UPDATE",
+                    events = txEvents,
+                    timestampMillis = now
+                )
+                sanitized
+            }
+
+            val otherAffectedTripIds = associateTollsForTrip(sanitizedTrip)
+            revenueRepository.syncTripReimbursements(sanitizedTrip.id)
+            otherAffectedTripIds.filter { it != sanitizedTrip.id }.forEach { otherId ->
+                revenueRepository.syncTripReimbursements(otherId)
+            }
 
             Result.success(Unit)
         } catch (e: Exception) {
@@ -135,147 +284,369 @@ class TripRepositoryImpl(private val database: AutovexDatabase) : TripRepository
 
     override suspend fun deleteTrip(id: Long): Result<Unit> {
         return try {
+            val unlinkedTollIds = mutableListOf<Long>()
             // Desvincula pedágios e exclui todas as receitas + pagamentos associados à viagem
-            val allTolls = tollDao.getAllEntriesListSync()
-            allTolls.filter { it.tripId == id }.forEach { toll ->
-                tollDao.updateEntry(toll.copy(tripId = null))
+            associationMutex.withLock {
+                val now = System.currentTimeMillis()
+                database.withTransaction {
+                    val allTolls = tollDao.getAllEntriesListSync()
+                    val tollEvents = mutableListOf<AdxMutationEvent>()
+                    allTolls.filter { it.tripId == id }.forEach { toll ->
+                        val updatedToll = toll.copy(
+                            tripId = null,
+                            associationStatus = TollAssociationStatus.UNASSOCIATED,
+                            updatedAt = now
+                        )
+                        tollDao.updateEntry(updatedToll)
+                        unlinkedTollIds.add(toll.id)
+                        if (updatedToll.syncUuid.isNotBlank()) {
+                            tollEvents.add(
+                                AdxMutationEvent(
+                                    entityType = AdxProtocol.ENTITY_TOLL_ENTRIES,
+                                    entitySyncUuid = updatedToll.syncUuid,
+                                    operation = AdxProtocol.OP_UPDATE,
+                                    payloadJson = tollLinkPayload(updatedToll)
+                                )
+                            )
+                        }
+                    }
+                    if (tollEvents.isNotEmpty()) {
+                        AdxOutboxRecorder.recordMutationsInCurrentTx(
+                            database = database,
+                            txOrigin = "REPOSITORY_TRIP_DELETE_UNLINK_TOLLS",
+                            events = tollEvents,
+                            timestampMillis = now
+                        )
+                    }
+                }
+                clearManualMarks(unlinkedTollIds)
             }
             revenueRepository.deleteRevenuesForTrip(id)
-            tripDao.deleteById(id)
+            database.withTransaction {
+                val existingTrip = tripDao.getByIdSync(id)
+                tripDao.deleteById(id)
+                if (existingTrip != null && existingTrip.syncUuid.isNotBlank()) {
+                    AdxOutboxRecorder.recordSingleMutationInCurrentTx(
+                        database = database,
+                        txOrigin = "REPOSITORY_TRIP_DELETE",
+                        entityType = AdxProtocol.ENTITY_TRIP_ENTRIES,
+                        entitySyncUuid = existingTrip.syncUuid,
+                        operation = AdxProtocol.OP_DELETE
+                    )
+                }
+            }
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    override suspend fun reassociateTollsRetroactively(): Result<Int> {
-        return try {
-            val allTrips = tripDao.getAllListSync()
-            val workTrips = allTrips.filter {
-                it.purpose == "TRABALHO" && it.endTimestamp != null && it.endOdometer != null
-            }
-            val workTripsById = workTrips.associateBy { it.id }
-            val allTolls = tollDao.getAllEntriesListSync()
-
-            val affectedTripIds = mutableSetOf<Long>()
-            var updatedCount = 0
-
-            allTolls.forEach { toll ->
-                val matchingTrips = workTrips.filter { trip ->
-                    val endTs = trip.endTimestamp ?: return@filter false
-                    toll.passageTimestamp in trip.startTimestamp..endTs
+    override suspend fun reassociateTollsRetroactively(): Result<Int> =
+        associationMutex.withLock {
+            try {
+                val effectiveManualIds = loadEffectiveManualTollIds()
+                val allTrips = tripDao.getAllListSync()
+                val workTrips = allTrips.filter {
+                    it.purpose == "TRABALHO" && it.endTimestamp != null && it.endOdometer != null
                 }
+                val workTripsById = workTrips.associateBy { it.id }
+                val allTolls = tollDao.getAllEntriesListSync()
 
-                val currentLinkedTripId = toll.tripId
-                when {
-                    matchingTrips.size == 1 -> {
-                        // Respeita lançamentos manuais salvos intencionalmente sem vínculo
-                        if (toll.entryOrigin == "MANUAL" && currentLinkedTripId == null) {
-                            return@forEach
+                val affectedTripIds = mutableSetOf<Long>()
+                val staleManualTollIds = mutableListOf<Long>()
+                var updatedCount = 0
+
+                val now = System.currentTimeMillis()
+                val tollEvents = mutableListOf<AdxMutationEvent>()
+                database.withTransaction {
+                    allTolls.forEach { toll ->
+                        val matchingTrips = workTrips.filter { trip ->
+                            val endTs = trip.endTimestamp ?: return@filter false
+                            toll.passageTimestamp in trip.startTimestamp..endTs
                         }
-                        val targetTripId = matchingTrips.first().id
-                        if (currentLinkedTripId != targetTripId) {
-                            tollDao.updateEntry(toll.copy(tripId = targetTripId))
-                            if (currentLinkedTripId != null) affectedTripIds.add(currentLinkedTripId)
-                            affectedTripIds.add(targetTripId)
-                            updatedCount++
-                        }
-                    }
-                    matchingTrips.size > 1 -> {
-                        // Ambíguo: mais de um deslocamento profissional cobre o mesmo horário.
-                        // Se já apontava para um deles por escolha manual prévia, mantém; caso contrário, não chuta.
-                        if (currentLinkedTripId != null && currentLinkedTripId !in matchingTrips.map { it.id }) {
-                            tollDao.updateEntry(toll.copy(tripId = null))
-                            affectedTripIds.add(currentLinkedTripId)
-                            updatedCount++
-                        }
-                    }
-                    else -> {
-                        // Nenhum deslocamento profissional concluído cobre a passagem -> desvincula se estava ligado automaticamente a uma viagem inválida/pessoal
-                        if (currentLinkedTripId != null && currentLinkedTripId !in workTripsById) {
-                            tollDao.updateEntry(toll.copy(tripId = null))
-                            affectedTripIds.add(currentLinkedTripId)
-                            updatedCount++
-                        } else if (currentLinkedTripId != null) {
-                            val linkedTrip = workTripsById[currentLinkedTripId]
-                            val endTs = linkedTrip?.endTimestamp
-                            if (linkedTrip == null || endTs == null || toll.passageTimestamp !in linkedTrip.startTimestamp..endTs) {
-                                tollDao.updateEntry(toll.copy(tripId = null))
-                                affectedTripIds.add(currentLinkedTripId)
-                                updatedCount++
+
+                        val currentLinkedTripId = toll.tripId
+                        val isExplicitManual = toll.id in effectiveManualIds ||
+                            (toll.entryOrigin == "MANUAL" && currentLinkedTripId != null)
+                        when {
+                            matchingTrips.size == 1 -> {
+                                if (toll.entryOrigin == "MANUAL" && currentLinkedTripId == null && !isExplicitManual) {
+                                    return@forEach
+                                }
+                                val targetTripId = matchingTrips.first().id
+                                if (currentLinkedTripId != targetTripId || toll.associationStatus != TollAssociationStatus.ASSOCIATED) {
+                                    val updatedToll = toll.copy(
+                                        tripId = targetTripId,
+                                        associationStatus = TollAssociationStatus.ASSOCIATED,
+                                        updatedAt = now
+                                    )
+                                    tollDao.updateEntry(updatedToll)
+                                    tollEvents.add(tollUpdateEvent(updatedToll))
+                                    if (currentLinkedTripId != null) affectedTripIds.add(currentLinkedTripId)
+                                    affectedTripIds.add(targetTripId)
+                                    updatedCount++
+                                }
+                            }
+                            matchingTrips.size > 1 -> {
+                                if (isExplicitManual && currentLinkedTripId != null && currentLinkedTripId in matchingTrips.map { it.id }) {
+                                    // Preserva a escolha manual explícita do usuário
+                                } else {
+                                    if (currentLinkedTripId != null || toll.associationStatus != TollAssociationStatus.AMBIGUOUS) {
+                                        val updatedToll = toll.copy(
+                                            tripId = null,
+                                            associationStatus = TollAssociationStatus.AMBIGUOUS,
+                                            updatedAt = now
+                                        )
+                                        tollDao.updateEntry(updatedToll)
+                                        tollEvents.add(tollUpdateEvent(updatedToll))
+                                        if (currentLinkedTripId != null) affectedTripIds.add(currentLinkedTripId)
+                                        if (toll.id in effectiveManualIds) staleManualTollIds.add(toll.id)
+                                        updatedCount++
+                                    }
+                                }
+                            }
+                            else -> {
+                                if (currentLinkedTripId != null && currentLinkedTripId !in workTripsById) {
+                                    val updatedToll = toll.copy(
+                                        tripId = null,
+                                        associationStatus = TollAssociationStatus.UNASSOCIATED,
+                                        updatedAt = now
+                                    )
+                                    tollDao.updateEntry(updatedToll)
+                                    tollEvents.add(tollUpdateEvent(updatedToll))
+                                    affectedTripIds.add(currentLinkedTripId)
+                                    if (toll.id in effectiveManualIds) staleManualTollIds.add(toll.id)
+                                    updatedCount++
+                                } else if (currentLinkedTripId != null) {
+                                    val linkedTrip = workTripsById[currentLinkedTripId]
+                                    val endTs = linkedTrip?.endTimestamp
+                                    if (linkedTrip == null || endTs == null || toll.passageTimestamp !in linkedTrip.startTimestamp..endTs) {
+                                        val updatedToll = toll.copy(
+                                            tripId = null,
+                                            associationStatus = TollAssociationStatus.UNASSOCIATED,
+                                            updatedAt = now
+                                        )
+                                        tollDao.updateEntry(updatedToll)
+                                        tollEvents.add(tollUpdateEvent(updatedToll))
+                                        affectedTripIds.add(currentLinkedTripId)
+                                        if (toll.id in effectiveManualIds) staleManualTollIds.add(toll.id)
+                                        updatedCount++
+                                    }
+                                } else if (toll.associationStatus != TollAssociationStatus.UNASSOCIATED) {
+                                    val updatedToll = toll.copy(
+                                        associationStatus = TollAssociationStatus.UNASSOCIATED,
+                                        updatedAt = now
+                                    )
+                                    tollDao.updateEntry(updatedToll)
+                                    tollEvents.add(tollUpdateEvent(updatedToll))
+                                }
                             }
                         }
                     }
+                    if (tollEvents.isNotEmpty()) {
+                        AdxOutboxRecorder.recordMutationsInCurrentTx(
+                            database = database,
+                            txOrigin = "REPOSITORY_TRIP_REASSOCIATE_TOLLS",
+                            events = tollEvents,
+                            timestampMillis = now
+                        )
+                    }
                 }
+
+                clearManualMarks(staleManualTollIds)
+
+                affectedTripIds.forEach { tripId ->
+                    revenueRepository.syncTripReimbursements(tripId)
+                }
+                Result.success(updatedCount)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+    override suspend fun assignTollToTripManually(tollId: Long, tripId: Long?): Result<Unit> =
+        associationMutex.withLock {
+            try {
+                val toll = tollDao.getEntryById(tollId)
+                    ?: return@withLock Result.failure(IllegalArgumentException("Passagem de pedágio não encontrada."))
+                val previousTripId = toll.tripId
+                if (tripId != null) {
+                    val targetTrip = tripDao.getByIdSync(tripId)
+                        ?: return@withLock Result.failure(IllegalArgumentException("Deslocamento selecionado não encontrado."))
+                    if (targetTrip.purpose != "TRABALHO" || targetTrip.endOdometer == null) {
+                        return@withLock Result.failure(IllegalStateException("Somente deslocamentos profissionais concluídos aceitam vínculo de pedágio."))
+                    }
+                }
+                val newStatus = if (tripId != null) TollAssociationStatus.ASSOCIATED else TollAssociationStatus.UNASSOCIATED
+                val now = System.currentTimeMillis()
+                database.withTransaction {
+                    val updatedToll = toll.copy(
+                        tripId = tripId,
+                        associationStatus = newStatus,
+                        updatedAt = now
+                    )
+                    tollDao.updateEntry(updatedToll)
+                    if (updatedToll.syncUuid.isNotBlank()) {
+                        AdxOutboxRecorder.recordSingleMutationInCurrentTx(
+                            database = database,
+                            txOrigin = "REPOSITORY_TRIP_ASSIGN_TOLL_MANUAL",
+                            entityType = AdxProtocol.ENTITY_TOLL_ENTRIES,
+                            entitySyncUuid = updatedToll.syncUuid,
+                            operation = AdxProtocol.OP_UPDATE,
+                            payloadJson = tollLinkPayload(updatedToll),
+                            timestampMillis = now
+                        )
+                    }
+                }
+                if (tripId != null) {
+                    markManuallyAssigned(tollId)
+                    preferencesManager?.setTollManuallyAssigned(tollId, true)
+                } else {
+                    unmarkManuallyAssigned(tollId)
+                    preferencesManager?.setTollManuallyAssigned(tollId, false)
+                }
+                if (previousTripId != null && previousTripId != tripId) {
+                    revenueRepository.syncTripReimbursements(previousTripId)
+                }
+                if (tripId != null) {
+                    revenueRepository.syncTripReimbursements(tripId)
+                }
+                Result.success(Unit)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+    private suspend fun associateTollsForTrip(trip: TripEntryEntity): Set<Long> {
+        return associationMutex.withLock {
+            val effectiveManualIds = loadEffectiveManualTollIds()
+            val now = System.currentTimeMillis()
+            val allTolls = tollDao.getAllEntriesListSync()
+            val workTrips = tripDao.getAllListSync().filter {
+                it.purpose == "TRABALHO" && it.endTimestamp != null && it.endOdometer != null
             }
 
-            affectedTripIds.forEach { tripId ->
-                revenueRepository.syncTripReimbursements(tripId)
+            if (trip.purpose != "TRABALHO" || trip.endTimestamp == null) {
+                val unlinkedTollIds = mutableListOf<Long>()
+                database.withTransaction {
+                    val tollEvents = mutableListOf<AdxMutationEvent>()
+                    allTolls.filter { it.tripId == trip.id }.forEach { toll ->
+                        val updatedToll = toll.copy(
+                            tripId = null,
+                            associationStatus = TollAssociationStatus.UNASSOCIATED,
+                            updatedAt = now
+                        )
+                        tollDao.updateEntry(updatedToll)
+                        tollEvents.add(tollUpdateEvent(updatedToll))
+                        unlinkedTollIds.add(toll.id)
+                    }
+                    if (tollEvents.isNotEmpty()) {
+                        AdxOutboxRecorder.recordMutationsInCurrentTx(
+                            database = database,
+                            txOrigin = "REPOSITORY_TRIP_UNLINK_TOLLS",
+                            events = tollEvents,
+                            timestampMillis = now
+                        )
+                    }
+                }
+                clearManualMarks(unlinkedTollIds)
+                return@withLock emptySet()
             }
-            Result.success(updatedCount)
-        } catch (e: Exception) {
-            Result.failure(e)
+
+            val unlinkedTollIds = mutableListOf<Long>()
+            val affectedOtherTripIds = mutableSetOf<Long>()
+            database.withTransaction {
+                val tollEvents = mutableListOf<AdxMutationEvent>()
+                allTolls.forEach { toll ->
+                    val inWindow = toll.passageTimestamp in trip.startTimestamp..trip.endTimestamp
+                    val isExplicitManual = toll.id in effectiveManualIds ||
+                        (toll.entryOrigin == "MANUAL" && toll.tripId != null)
+                    if (inWindow) {
+                        val overlappingWorkTrips = workTrips.filter { wt ->
+                            val endTs = wt.endTimestamp ?: return@filter false
+                            toll.passageTimestamp in wt.startTimestamp..endTs
+                        }
+                        if (overlappingWorkTrips.size == 1 &&
+                            ((toll.entryOrigin != "MANUAL" && toll.tripId == null) || toll.tripId == trip.id) &&
+                            !isExplicitManual
+                        ) {
+                            if (toll.tripId != trip.id || toll.associationStatus != TollAssociationStatus.ASSOCIATED) {
+                                val updatedToll = toll.copy(
+                                    tripId = trip.id,
+                                    associationStatus = TollAssociationStatus.ASSOCIATED,
+                                    updatedAt = now
+                                )
+                                tollDao.updateEntry(updatedToll)
+                                tollEvents.add(tollUpdateEvent(updatedToll))
+                            }
+                        } else if (overlappingWorkTrips.size > 1 && !isExplicitManual) {
+                            if (toll.tripId != null || toll.associationStatus != TollAssociationStatus.AMBIGUOUS) {
+                                val previousTripId = toll.tripId
+                                if (previousTripId != null && previousTripId != trip.id) {
+                                    affectedOtherTripIds.add(previousTripId)
+                                }
+                                val updatedToll = toll.copy(
+                                    tripId = null,
+                                    associationStatus = TollAssociationStatus.AMBIGUOUS,
+                                    updatedAt = now
+                                )
+                                tollDao.updateEntry(updatedToll)
+                                tollEvents.add(tollUpdateEvent(updatedToll))
+                            }
+                        }
+                    } else if (toll.tripId == trip.id) {
+                        val updatedToll = toll.copy(
+                            tripId = null,
+                            associationStatus = TollAssociationStatus.UNASSOCIATED,
+                            updatedAt = now
+                        )
+                        tollDao.updateEntry(updatedToll)
+                        tollEvents.add(tollUpdateEvent(updatedToll))
+                        if (toll.id in effectiveManualIds) unlinkedTollIds.add(toll.id)
+                    }
+                }
+                if (tollEvents.isNotEmpty()) {
+                    AdxOutboxRecorder.recordMutationsInCurrentTx(
+                        database = database,
+                        txOrigin = "REPOSITORY_TRIP_ASSOCIATE_TOLLS",
+                        events = tollEvents,
+                        timestampMillis = now
+                    )
+                }
+            }
+            clearManualMarks(unlinkedTollIds)
+            affectedOtherTripIds
         }
     }
 
-    override suspend fun assignTollToTripManually(tollId: Long, tripId: Long?): Result<Unit> {
-        return try {
-            val toll = tollDao.getEntryById(tollId)
-                ?: return Result.failure(IllegalArgumentException("Passagem de pedágio não encontrada."))
-            val previousTripId = toll.tripId
-            if (tripId != null) {
-                val targetTrip = tripDao.getByIdSync(tripId)
-                    ?: return Result.failure(IllegalArgumentException("Deslocamento selecionado não encontrado."))
-                if (targetTrip.purpose != "TRABALHO" || targetTrip.endOdometer == null) {
-                    return Result.failure(IllegalStateException("Somente deslocamentos profissionais concluídos aceitam vínculo de pedágio."))
-                }
-            }
-            tollDao.updateEntry(toll.copy(tripId = tripId))
-            if (previousTripId != null && previousTripId != tripId) {
-                revenueRepository.syncTripReimbursements(previousTripId)
-            }
-            if (tripId != null) {
-                revenueRepository.syncTripReimbursements(tripId)
-            }
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    override suspend fun getCurrentRatePerKm(vehicleId: Long, timestamp: Long): Double {
+        return database.kmRateConfigDao().getEffectiveRateForTimestamp(vehicleId, timestamp)?.ratePerKm ?: 0.99
     }
 
-    private suspend fun associateTollsForTrip(trip: TripEntryEntity) {
-        // Sempre executa reavaliação completa para lidar com edição de finalidade (Trabalho -> Pessoal),
-        // alteração de horários e proteção contra ambiguidade entre deslocamentos sobrepostos.
-        val allTolls = tollDao.getAllEntriesListSync()
-        val workTrips = tripDao.getAllListSync().filter {
-            it.purpose == "TRABALHO" && it.endTimestamp != null && it.endOdometer != null
-        }
-
-        if (trip.purpose != "TRABALHO" || trip.endTimestamp == null) {
-            allTolls.filter { it.tripId == trip.id }.forEach { toll ->
-                tollDao.updateEntry(toll.copy(tripId = null))
-            }
-            return
-        }
-
-        allTolls.forEach { toll ->
-            val inWindow = toll.passageTimestamp in trip.startTimestamp..trip.endTimestamp
-            if (inWindow) {
-                val overlappingWorkTrips = workTrips.filter { wt ->
-                    val endTs = wt.endTimestamp ?: return@filter false
-                    toll.passageTimestamp in wt.startTimestamp..endTs
-                }
-                if (overlappingWorkTrips.size == 1 &&
-                    ((toll.entryOrigin != "MANUAL" && toll.tripId == null) || toll.tripId == trip.id)
-                ) {
-                    tollDao.updateEntry(toll.copy(tripId = trip.id))
-                } else if (overlappingWorkTrips.size > 1 && toll.tripId == trip.id) {
-                    // Se havia vínculo único mas agora há ambiguidade por edição, remove para revisão explícita
-                    tollDao.updateEntry(toll.copy(tripId = null))
-                }
-            } else if (toll.tripId == trip.id) {
-                tollDao.updateEntry(toll.copy(tripId = null))
-            }
-        }
+    private fun tripPayload(trip: TripEntryEntity) = AdxCanonicalJson.obj {
+        put("syncUuid", trip.syncUuid)
+        put("startTimestamp", trip.startTimestamp)
+        put("endTimestamp", trip.endTimestamp)
+        put("origin", trip.origin)
+        put("destination", trip.destination)
+        putDecimal("startOdometer", trip.startOdometer)
+        putDecimal("endOdometer", trip.endOdometer)
+        put("purpose", trip.purpose)
+        putCents("ratePerKmCents", trip.ratePerKm)
+        put("updatedAt", trip.updatedAt)
     }
+
+    private fun tollLinkPayload(toll: com.example.database.entity.TollEntryEntity) = AdxCanonicalJson.obj {
+        put("syncUuid", toll.syncUuid)
+        put("associationStatus", toll.associationStatus)
+        put("hasTripLink", toll.tripId != null)
+        put("updatedAt", toll.updatedAt)
+    }
+
+    private fun tollUpdateEvent(toll: com.example.database.entity.TollEntryEntity) = AdxMutationEvent(
+        entityType = AdxProtocol.ENTITY_TOLL_ENTRIES,
+        entitySyncUuid = toll.syncUuid,
+        operation = AdxProtocol.OP_UPDATE,
+        payloadJson = tollLinkPayload(toll)
+    )
 }

@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.core.datastore.PreferencesManager
 import com.example.database.entity.TripEntryEntity
+import com.example.domain.model.OpeningEstimateDiagnostic
+import com.example.domain.model.OpeningEstimateState
 import com.example.domain.model.SmartOpeningEstimator
 import com.example.domain.model.SmartOpeningTelemetry
 import com.example.domain.repository.FuelRepository
@@ -12,12 +14,16 @@ import com.example.domain.repository.TripRepository
 import com.example.domain.repository.VehicleRepository
 import com.example.features.trips.TripOperationalCoordinator
 import com.example.features.trips.TripOperationalSnapshot
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -26,16 +32,20 @@ import java.util.Locale
 
 data class SmartOpeningUiState(
     val isLoading: Boolean = true,
-    val telemetry: SmartOpeningTelemetry = SmartOpeningTelemetry(),
+    val telemetry: SmartOpeningTelemetry = SmartOpeningTelemetry(
+        estimateState = OpeningEstimateState.Loading()
+    ),
     val tripOperational: TripOperationalSnapshot = TripOperationalSnapshot(),
     val currentVehicleOdometer: Double = 0.0,
     val pendingFinishTripDialogTarget: TripEntryEntity? = null,
-    val tripFeedbackError: String? = null
+    val tripFeedbackError: String? = null,
+    val readErrorMessage: String? = null
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SmartOpeningViewModel(
-    vehicleRepository: VehicleRepository,
-    fuelRepository: FuelRepository,
+    private val vehicleRepository: VehicleRepository,
+    private val fuelRepository: FuelRepository,
     private val tripRepository: TripRepository? = null,
     private val preferencesManager: PreferencesManager? = null,
     private val operationalCoordinator: TripOperationalCoordinator = TripOperationalCoordinator()
@@ -46,8 +56,9 @@ class SmartOpeningViewModel(
 
     private val _dialogTripTarget = MutableStateFlow<TripEntryEntity?>(null)
     private val _feedbackError = MutableStateFlow<String?>(null)
+    private val _reloadTrigger = MutableStateFlow(0)
 
-    private val tripStream = combine(
+    private fun buildTripStream() = combine(
         tripRepository?.getAllTrips() ?: flowOf(emptyList()),
         tripRepository?.getActiveTrip() ?: flowOf(null),
         preferencesManager?.closedDays ?: flowOf(emptySet()),
@@ -63,29 +74,76 @@ class SmartOpeningViewModel(
         )
     }
 
-    val uiState: StateFlow<SmartOpeningUiState> = combine(
-        vehicleRepository.getVehicleFlow(),
-        fuelRepository.getAllEntries(),
-        tripStream,
-        _dialogTripTarget,
-        _feedbackError
-    ) { vehicle, fuelEntries, tripSnapshot, dialogTarget, errorMsg ->
-        SmartOpeningUiState(
-            isLoading = false,
-            telemetry = SmartOpeningEstimator.evaluate(
-                vehicle = vehicle,
-                fuelEntries = fuelEntries
-            ),
-            tripOperational = tripSnapshot,
-            currentVehicleOdometer = vehicle?.currentOdometer ?: 0.0,
-            pendingFinishTripDialogTarget = dialogTarget,
-            tripFeedbackError = errorMsg
+    val uiState: StateFlow<SmartOpeningUiState> = _reloadTrigger
+        .flatMapLatest {
+            combine(
+                vehicleRepository.getVehicleFlow(),
+                fuelRepository.getAllEntries(),
+                buildTripStream(),
+                _dialogTripTarget,
+                _feedbackError
+            ) { vehicle, fuelEntries, tripSnapshot, dialogTarget, errorMsg ->
+                SmartOpeningUiState(
+                    isLoading = false,
+                    telemetry = SmartOpeningEstimator.evaluate(
+                        vehicle = vehicle,
+                        fuelEntries = fuelEntries
+                    ),
+                    tripOperational = tripSnapshot,
+                    currentVehicleOdometer = vehicle?.currentOdometer ?: 0.0,
+                    pendingFinishTripDialogTarget = dialogTarget,
+                    tripFeedbackError = errorMsg,
+                    readErrorMessage = null
+                )
+            }
+                .onStart {
+                    emit(
+                        SmartOpeningUiState(
+                            isLoading = true,
+                            telemetry = SmartOpeningTelemetry(
+                                estimateState = OpeningEstimateState.Loading()
+                            )
+                        )
+                    )
+                }
+                .catch { error ->
+                    val errorDetail = error.message?.takeIf { it.isNotBlank() }
+                        ?: "Falha ao consultar os ciclos de abastecimento no banco local."
+                    emit(
+                        SmartOpeningUiState(
+                            isLoading = false,
+                            telemetry = SmartOpeningTelemetry(
+                                estimateState = OpeningEstimateState.Error(
+                                    message = SmartOpeningTelemetry.MSG_ESTIMATE_ERROR,
+                                    detail = errorDetail
+                                ),
+                                diagnostic = OpeningEstimateDiagnostic(
+                                    failureReason = "READ_ERROR: $errorDetail"
+                                )
+                            ),
+                            readErrorMessage = errorDetail
+                        )
+                    )
+                }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = SmartOpeningUiState(
+                isLoading = true,
+                telemetry = SmartOpeningTelemetry(
+                    estimateState = OpeningEstimateState.Loading()
+                )
+            )
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = SmartOpeningUiState(isLoading = true)
-    )
+
+    fun retryLoad() {
+        _reloadTrigger.value += 1
+    }
+
+    fun refresh() {
+        _reloadTrigger.value += 1
+    }
 
     fun enterCockpit() {
         _hasEnteredCockpit.value = true

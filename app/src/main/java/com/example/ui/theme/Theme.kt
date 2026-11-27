@@ -22,50 +22,50 @@ enum class VehicleThemeColor(
     ORANGE(
         id = "ORANGE",
         label = "Laranja",
-        primaryColor = Color(0xFFFF6600),
-        glowColor = Color(0xFFFF8800),
-        lightGlow = Color(0xFFFFDD44),
-        darkShade = Color(0xFF882200)
+        primaryColor = Color(0xFFFF7D00),
+        glowColor = Color(0xFFFFAE42),
+        lightGlow = Color(0xFFFFD88E),
+        darkShade = Color(0xFF9C4300)
     ),
     YELLOW(
         id = "YELLOW",
         label = "Amarelo",
-        primaryColor = Color(0xFFFFD600),
-        glowColor = Color(0xFFFFEA00),
-        lightGlow = Color(0xFFFFFF77),
-        darkShade = Color(0xFF886600)
+        primaryColor = Color(0xFFFFB81C),
+        glowColor = Color(0xFFFFD15C),
+        lightGlow = Color(0xFFFFE9A8),
+        darkShade = Color(0xFF9E6A00)
     ),
     GREEN(
         id = "GREEN",
         label = "Verde",
-        primaryColor = Color(0xFF00E676),
-        glowColor = Color(0xFF69F0AE),
-        lightGlow = Color(0xFFB9F6CA),
-        darkShade = Color(0xFF006622)
+        primaryColor = Color(0xFF22E27C),
+        glowColor = Color(0xFF63F2A3),
+        lightGlow = Color(0xFFA8FFD0),
+        darkShade = Color(0xFF147843)
     ),
     RED(
         id = "RED",
         label = "Vermelho",
-        primaryColor = Color(0xFFFF1744),
-        glowColor = Color(0xFFFF5252),
-        lightGlow = Color(0xFFFF8A80),
-        darkShade = Color(0xFF880011)
+        primaryColor = Color(0xFFFF2448),
+        glowColor = Color(0xFFFF5C77),
+        lightGlow = Color(0xFFFF9EAD),
+        darkShade = Color(0xFF940820)
     ),
     PURPLE(
         id = "PURPLE",
         label = "Roxo",
-        primaryColor = Color(0xFFD500F9),
-        glowColor = Color(0xFFE040FB),
-        lightGlow = Color(0xFFEA80FC),
-        darkShade = Color(0xFF550066)
+        primaryColor = Color(0xFFD926FF),
+        glowColor = Color(0xFFE66BFF),
+        lightGlow = Color(0xFFF2B3FF),
+        darkShade = Color(0xFF620080)
     ),
     BLUE(
         id = "BLUE",
         label = "Azul",
-        primaryColor = Color(0xFF00B0FF),
-        glowColor = Color(0xFF40C4FF),
-        lightGlow = Color(0xFF80D8FF),
-        darkShade = Color(0xFF004488)
+        primaryColor = Color(0xFF169EFF),
+        glowColor = Color(0xFF5CBFFF),
+        lightGlow = Color(0xFFA3DEFF),
+        darkShade = Color(0xFF0A4D8C)
     );
 
     companion object {
@@ -77,7 +77,7 @@ enum class VehicleThemeColor(
 
 val LocalVehicleThemeColor = staticCompositionLocalOf { VehicleThemeColor.ORANGE }
 val LocalMotionEnabled = staticCompositionLocalOf { true }
-val LocalCardBorderAnimationEnabled = staticCompositionLocalOf { true }
+val LocalCardBorderAnimationEnabled = staticCompositionLocalOf { false }
 
 private fun isSystemAnimatorEnabled(context: Context): Boolean {
     return runCatching {
@@ -91,17 +91,19 @@ private fun isSystemAnimatorEnabled(context: Context): Boolean {
 
 private val AutovexDarkColorScheme = darkColorScheme(
     primary = IndustrialOrange,
-    onPrimary = ObsidianBlack,
+    onPrimary = TitaniumWhite,
     primaryContainer = IndustrialOrangeGlow,
-    onPrimaryContainer = IndustrialOrangeBright,
+    onPrimaryContainer = TitaniumWhite,
 
-    secondary = NeonCyan,
-    onSecondary = ObsidianBlack,
+    secondary = LiquidCyan,
+    onSecondary = TitaniumWhite,
     secondaryContainer = NeonCyanGlow,
-    onSecondaryContainer = NeonCyanBright,
+    onSecondaryContainer = TitaniumWhite,
 
-    tertiary = SteelHighlight,
-    onTertiary = ObsidianBlack,
+    tertiary = LiquidViolet,
+    onTertiary = TitaniumWhite,
+    tertiaryContainer = LiquidVioletDeep,
+    onTertiaryContainer = TitaniumWhite,
 
     background = ObsidianBlack,
     onBackground = TextPrimary,
@@ -110,6 +112,11 @@ private val AutovexDarkColorScheme = darkColorScheme(
     onSurface = TextPrimary,
     surfaceVariant = TitaniumCard,
     onSurfaceVariant = TextSecondary,
+    surfaceContainerLowest = ObsidianBlack,
+    surfaceContainerLow = GraphiteDark,
+    surfaceContainer = GraphiteSurface,
+    surfaceContainerHigh = TitaniumCard,
+    surfaceContainerHighest = TitaniumCardElevated,
 
     outline = BrushedMetalBorder,
     outlineVariant = BrushedMetalLight
@@ -119,7 +126,7 @@ private val AutovexDarkColorScheme = darkColorScheme(
 fun AutovexTheme(
     accentColor: VehicleThemeColor = VehicleThemeColor.ORANGE,
     motionEnabledOverride: Boolean? = null,
-    cardBorderAnimationEnabled: Boolean = true,
+    cardBorderAnimationEnabled: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current

@@ -6,18 +6,25 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.core.datastore.PreferencesManager
 import com.example.database.AutovexDatabase
+import com.example.database.ExpenseScope
+import com.example.database.SyncUuidGenerator
+import com.example.database.TollAssociationStatus
 import com.example.database.entity.AlertRecordEntity
 import com.example.database.entity.FinancialEntryEntity
 import com.example.database.entity.FuelEntryEntity
+import com.example.database.entity.KmRateConfigEntity
 import com.example.database.entity.MaintenanceEntryEntity
 import com.example.database.entity.MaintenancePlanEntity
 import com.example.database.entity.MeasurementEntity
+import com.example.database.entity.RevenueEntryEntity
+import com.example.database.entity.RevenuePaymentEntity
 import com.example.database.entity.TollEntryEntity
 import com.example.database.entity.TollImportBatchEntity
 import com.example.database.entity.TollReimbursementHistoryEntity
 import com.example.database.entity.TripEntryEntity
 import com.example.database.entity.VehicleEntity
 import com.example.domain.model.DefaultMaintenanceCatalog
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.flow.first
@@ -35,7 +42,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
+@Config(sdk = [30], application = Application::class)
 class BackupManagerTest {
 
     private lateinit var context: Context
@@ -91,12 +98,16 @@ class BackupManagerTest {
         assertTrue(backupFile != null && backupFile.exists() && backupFile.length() > 0)
 
         val jsonText = backupFile!!.readText()
-        assertTrue(jsonText.contains("\"schema_version\": 8"))
+        assertTrue(jsonText.contains("\"schema_version\": 10"))
+        assertTrue(jsonText.contains("\"room_db_version\": 12"))
         assertTrue(jsonText.contains("\"maintenance_plans\""))
         assertTrue(jsonText.contains("\"alert_records\""))
         assertTrue(jsonText.contains("\"toll_import_batches\""))
         assertTrue(jsonText.contains("\"toll_entries\""))
         assertTrue(jsonText.contains("\"toll_reimbursement_history\""))
+        assertTrue(jsonText.contains("\"km_rate_configs\""))
+        assertTrue(jsonText.contains("\"integrity_sha256\""))
+        assertTrue(jsonText.contains("\"record_counts\""))
         assertTrue(jsonText.contains("ENGINE_OIL"))
         assertTrue(jsonText.contains("\"linkedMaintenanceId\": 40"))
         assertTrue(jsonText.contains("Troca de Oleo"))
@@ -302,7 +313,8 @@ class BackupManagerTest {
         val previewResult = backupManager.readBackupSummaryFromStream(ByteArrayInputStream(exportedBytes))
         assertTrue(previewResult.isSuccess)
         val preview = previewResult.getOrNull()!!
-        assertEquals(8, preview.schemaVersion)
+        assertEquals(10, preview.schemaVersion)
+        assertTrue(preview.integrityVerified)
         assertTrue(preview.vehicleLabel.contains("Pro GT"))
         assertEquals(1, preview.fuelCount)
         assertEquals(1, preview.alertsCount)
@@ -397,7 +409,7 @@ class BackupManagerTest {
 
         val backupFile = backupManager.createManualBackup().getOrThrow()
         val summary = backupManager.readBackupSummaryFromFile(backupFile).getOrThrow()
-        assertEquals(9, summary.schemaVersion)
+        assertEquals(10, summary.schemaVersion)
         assertEquals(1, summary.tollBatchesCount)
         assertEquals(1, summary.tollEntriesCount)
         assertEquals(1, summary.tollReimbursementHistoryCount)
@@ -581,7 +593,7 @@ class BackupManagerTest {
 
         val backupFile = backupManager.createManualBackup().getOrThrow()
         val preview = backupManager.readBackupSummaryFromFile(backupFile).getOrThrow()
-        assertEquals(9, preview.schemaVersion)
+        assertEquals(10, preview.schemaVersion)
         assertEquals(1, preview.tripsCount)
         assertEquals(1, preview.revenuesCount)
         assertEquals(1, preview.revenuePaymentsCount)
@@ -710,7 +722,7 @@ class BackupManagerTest {
         assertFalse(rawJson.contains("photoUri", ignoreCase = true))
 
         val summary = backupManager.readBackupSummaryFromFile(backupFile).getOrThrow()
-        assertEquals(9, summary.schemaVersion)
+        assertEquals(10, summary.schemaVersion)
         assertEquals(2, summary.maintenanceCount)
         assertEquals(1, summary.tollEntriesCount)
 
@@ -736,4 +748,722 @@ class BackupManagerTest {
         assertEquals("PIX", restoredManualToll.paymentMethod)
         assertEquals(tripId, restoredManualToll.tripId)
     }
+
+    @Test
+    fun restoreBackup_legacyV8Json_preservesFinancialsAndAssignsDeterministicUuidV5AndPersonalScope() = runBlocking {
+        val v8Json = """
+        {
+          "app": "AUTOVEX 2.0",
+          "schema_version": 8,
+          "timestamp": 1760000000000,
+          "vehicle": {
+            "id": 1,
+            "brand": "Hyundai",
+            "model": "Creta",
+            "year": 2024,
+            "plate": "V8T-0001",
+            "initialOdometer": 10000.0,
+            "currentOdometer": 12000.0
+          },
+          "fuel_entries": [
+            {
+              "id": 10,
+              "vehicleId": 1,
+              "timestamp": 1760001000000,
+              "odometer": 11500.0,
+              "liters": 40.0,
+              "pricePerLiter": 5.80,
+              "totalPrice": 232.0,
+              "fuelType": "Gasolina Comum",
+              "isFullTank": true
+            }
+          ],
+          "trip_entries": [
+            {
+              "id": 20,
+              "vehicleId": 1,
+              "startTimestamp": 1760000000000,
+              "endTimestamp": 1760003600000,
+              "origin": "Campinas",
+              "destination": "SP",
+              "startOdometer": 11400.0,
+              "endOdometer": 11500.0,
+              "purpose": "TRABALHO",
+              "ratePerKm": 1.35,
+              "tollCost": 14.20
+            }
+          ],
+          "revenue_entries": [
+            {
+              "id": 30,
+              "vehicleId": 1,
+              "category": "KM_REIMBURSEMENT",
+              "description": "Reembolso KM V8",
+              "totalAmount": 135.0,
+              "receivedAmount": 60.0,
+              "status": "PARCIALMENTE_RECEBIDA",
+              "referenceDate": 1760000000000,
+              "payer": "Empresa",
+              "tripId": 20
+            }
+          ],
+          "revenue_payments": [
+            {
+              "id": 40,
+              "revenueId": 30,
+              "amount": 60.0,
+              "paymentDate": 1760005000000,
+              "notes": "Parcial V8"
+            }
+          ]
+        }
+        """.trimIndent()
+
+        val v8File = File(context.cacheDir, "compat_v8.json")
+        v8File.writeText(v8Json)
+
+        val res = backupManager.restoreBackup(v8File)
+        assertTrue("Restore v8 failed: ${res.exceptionOrNull()}", res.isSuccess)
+
+        val vehicle = database.vehicleDao().getVehicle()!!
+        assertEquals(SyncUuidGenerator.deterministicUuidV5("vehicles", 1L), vehicle.syncUuid)
+
+        val fuel = database.fuelDao().getAllEntriesListSync().single()
+        assertEquals(ExpenseScope.PERSONAL, fuel.expenseScope)
+        assertEquals(SyncUuidGenerator.deterministicUuidV5("fuel_entries", 10L), fuel.syncUuid)
+
+        val trip = database.tripDao().getAllListSync().single()
+        assertEquals(1.35, trip.ratePerKm, 0.0001)
+        assertEquals(SyncUuidGenerator.deterministicUuidV5("trip_entries", 20L), trip.syncUuid)
+
+        val rev = database.revenueDao().getAllRevenuesListSync().single()
+        assertEquals(135.0, rev.totalAmount, 0.001)
+        assertEquals(60.0, rev.receivedAmount, 0.001)
+        assertEquals("PARCIALMENTE_RECEBIDA", rev.status)
+        assertNull(rev.requestedAt)
+        assertEquals(SyncUuidGenerator.deterministicUuidV5("revenue_entries", 30L), rev.syncUuid)
+
+        val pay = database.revenueDao().getAllPaymentsSync().single()
+        assertEquals(SyncUuidGenerator.deterministicUuidV5("revenue_payments", 40L), pay.syncUuid)
+
+        // Seed automático de km_rate_configs (0.99) quando ausente no backup legado
+        val kmRates = database.kmRateConfigDao().getAllListSync()
+        assertEquals(1, kmRates.size)
+        assertEquals(0.99, kmRates.single().ratePerKm, 0.0001)
+        assertNull(kmRates.single().effectiveTo)
+    }
+
+    @Test
+    fun restoreBackup_legacyV9PortableSafJson_preservesRatePerKmTollsRevenuesAndGeneratesDeterministicUuidV5() = runBlocking {
+        val v9Json = """
+        {
+          "app": "AUTOVEX 2.0",
+          "schema_version": 9,
+          "timestamp": 1765000000000,
+          "backup_type": "PORTABLE_SAF",
+          "vehicle": {
+            "id": 1,
+            "brand": "Hyundai",
+            "model": "Creta MotoE20",
+            "year": 2024,
+            "plate": "SAF-0009",
+            "initialOdometer": 20000.0,
+            "currentOdometer": 25000.0
+          },
+          "trip_entries": [
+            {
+              "id": 100,
+              "vehicleId": 1,
+              "startTimestamp": 1765000000000,
+              "endTimestamp": 1765003600000,
+              "origin": "Campinas",
+              "destination": "Jundiaí",
+              "startOdometer": 24900.0,
+              "endOdometer": 24950.0,
+              "purpose": "TRABALHO",
+              "ratePerKm": 1.10,
+              "tollCost": 14.20,
+              "isResidence": false,
+              "notes": ""
+            }
+          ],
+          "toll_entries": [
+            {
+              "id": 200,
+              "vehicleId": 1,
+              "batchId": null,
+              "batchCode": "",
+              "sourcePdfName": "",
+              "passageTimestamp": 1765001000000,
+              "dateText": "10/11/2025",
+              "timeText": "08:30",
+              "concessionaire": "CCR AutoBAn",
+              "highway": "SP-348",
+              "municipality": "Jundiaí",
+              "plaza": "Campo Limpo",
+              "paymentMethod": "PIX",
+              "entryOrigin": "MANUAL",
+              "amount": 14.20,
+              "isPaid": true,
+              "isReimbursable": true,
+              "isReimbursed": false,
+              "reimbursedAt": null,
+              "tripId": 100,
+              "createdAt": 1765001000000,
+              "updatedAt": 1765001000000
+            },
+            {
+              "id": 201,
+              "vehicleId": 1,
+              "batchId": null,
+              "batchCode": "",
+              "sourcePdfName": "",
+              "passageTimestamp": 1765001500000,
+              "dateText": "10/11/2025",
+              "timeText": "08:40",
+              "concessionaire": "CCR AutoBAn",
+              "highway": "SP-348",
+              "municipality": "Jundiaí",
+              "plaza": "Itupeva",
+              "paymentMethod": "PIX",
+              "entryOrigin": "MANUAL",
+              "amount": 14.20,
+              "isPaid": true,
+              "isReimbursable": true,
+              "isReimbursed": false,
+              "reimbursedAt": null,
+              "tripId": null,
+              "createdAt": 1765001500000,
+              "updatedAt": 1765001500000
+            }
+          ]
+        }
+        """.trimIndent()
+
+        val res = backupManager.importBackupFromStream(
+            inputStream = ByteArrayInputStream(v9Json.toByteArray(Charsets.UTF_8)),
+            createSafetyBackupFirst = false
+        )
+        assertTrue("Restore v9 PORTABLE_SAF failed: ${res.exceptionOrNull()}", res.isSuccess)
+
+        val tolls = database.tollDao().getAllEntriesListSync().sortedBy { it.id }
+        assertEquals(2, tolls.size)
+        assertEquals(TollAssociationStatus.ASSOCIATED, tolls[0].associationStatus)
+        assertEquals(100L, tolls[0].tripId)
+        assertEquals(TollAssociationStatus.UNASSOCIATED, tolls[1].associationStatus)
+        assertNull(tolls[1].tripId)
+        assertEquals(64, tolls[0].dedupKey.length)
+        assertEquals(SyncUuidGenerator.deterministicUuidV5("toll_entries", 200L), tolls[0].syncUuid)
+        assertEquals(SyncUuidGenerator.deterministicUuidV5("toll_entries", 201L), tolls[1].syncUuid)
+        assertEquals(1.10, database.tripDao().getAllListSync().single().ratePerKm, 0.0001)
+    }
+
+    @Test
+    fun backupAndRestore_v10PreservesSyncUuidsExpenseScopeWorkKmRateConfigsAndReimbursementRequestFields() = runBlocking {
+        val now = 1_770_000_000_000L
+        val customVehicleUuid = "aaaaaaaa-1111-4222-8333-444444444444"
+        val customFuelUuid = "bbbbbbbb-1111-4222-8333-444444444444"
+        val customRevUuid = "cccccccc-1111-4222-8333-444444444444"
+        val customRateUuid = "dddddddd-1111-4222-8333-444444444444"
+
+        database.vehicleDao().insertOrUpdate(
+            VehicleEntity(
+                id = 1L,
+                brand = "Hyundai",
+                model = "Creta V10",
+                year = 2025,
+                plate = "V10-2026",
+                initialOdometer = 10000.0,
+                currentOdometer = 15000.0,
+                syncUuid = customVehicleUuid
+            )
+        )
+        database.fuelDao().insert(
+            FuelEntryEntity(
+                id = 10L,
+                vehicleId = 1L,
+                timestamp = now,
+                odometer = 15000.0,
+                liters = 40.0,
+                pricePerLiter = 6.0,
+                totalPrice = 240.0,
+                fuelType = "Gasolina Comum",
+                syncUuid = customFuelUuid,
+                expenseScope = ExpenseScope.WORK,
+                updatedAt = now + 100L
+            )
+        )
+        database.revenueDao().insertRevenue(
+            RevenueEntryEntity(
+                id = 20L,
+                vehicleId = 1L,
+                category = "KM_REIMBURSEMENT",
+                description = "Reembolso Solicitado",
+                totalAmount = 250.0,
+                receivedAmount = 0.0,
+                status = "PENDENTE",
+                referenceDate = now,
+                syncUuid = customRevUuid,
+                requestedAt = now + 5000L,
+                requestedAmount = 250.0,
+                requestBatchCode = "REQ-2026-01"
+            )
+        )
+        database.kmRateConfigDao().insert(
+            KmRateConfigEntity(
+                id = 1L,
+                vehicleId = 1L,
+                syncUuid = customRateUuid,
+                ratePerKm = 1.25,
+                effectiveFrom = now,
+                effectiveTo = null,
+                notes = "Reajuste 2026",
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+
+        val backupFile = backupManager.createManualBackup().getOrThrow()
+        val summary = backupManager.readBackupSummaryFromFile(backupFile).getOrThrow()
+        assertEquals(10, summary.schemaVersion)
+        assertTrue(summary.integrityVerified)
+        assertEquals(1, summary.kmRateConfigsCount)
+        assertTrue(summary.unknownTopLevelFields.isEmpty())
+
+        // Limpa todas as tabelas e restaura
+        database.kmRateConfigDao().clearAll()
+        database.revenueDao().clearAllRevenues()
+        database.fuelDao().clearAll()
+        database.vehicleDao().deleteVehicle()
+
+        val restoreRes = backupManager.restoreBackup(backupFile)
+        assertTrue("Restore v10 failed: ${restoreRes.exceptionOrNull()}", restoreRes.isSuccess)
+
+        // UUIDs, expenseScope=WORK, km_rate_configs e campos de solicitação 100% preservados
+        assertEquals(customVehicleUuid, database.vehicleDao().getVehicle()?.syncUuid)
+
+        val restoredFuel = database.fuelDao().getAllEntriesListSync().single()
+        assertEquals(customFuelUuid, restoredFuel.syncUuid)
+        assertEquals(ExpenseScope.WORK, restoredFuel.expenseScope)
+
+        val restoredRev = database.revenueDao().getAllRevenuesListSync().single()
+        assertEquals(customRevUuid, restoredRev.syncUuid)
+        assertEquals(now + 5000L, restoredRev.requestedAt)
+        assertEquals(250.0, restoredRev.requestedAmount!!, 0.001)
+        assertEquals("REQ-2026-01", restoredRev.requestBatchCode)
+
+        val restoredRate = database.kmRateConfigDao().getAllListSync().single()
+        assertEquals(customRateUuid, restoredRate.syncUuid)
+        assertEquals(1.25, restoredRate.ratePerKm, 0.0001)
+        assertEquals("Reajuste 2026", restoredRate.notes)
+        assertNull(restoredRate.effectiveTo)
+    }
+
+    @Test
+    fun validateBackup_v10RejectsTamperedSha256AndRecordCountsMismatch() = runBlocking {
+        database.vehicleDao().insertOrUpdate(
+            VehicleEntity(id = 1L, brand = "AUTOVEX", model = "Integrity", year = 2026, plate = "INT-0001")
+        )
+        database.fuelDao().insert(
+            FuelEntryEntity(id = 1L, vehicleId = 1L, timestamp = 1000L, odometer = 1000.0, liters = 30.0, pricePerLiter = 6.0, totalPrice = 180.0, fuelType = "Gasolina Comum")
+        )
+
+        val validFile = backupManager.createManualBackup().getOrThrow()
+        val validJson = JSONObject(validFile.readText(Charsets.UTF_8))
+
+        // 1. Adultera um valor mantendo o integrity_sha256 antigo -> DEVE falhar
+        val tamperedShaObj = JSONObject(validJson.toString())
+        tamperedShaObj.getJSONObject("vehicle").put("model", "ADULTERADO")
+        val tamperedShaFile = File(context.cacheDir, "tampered_sha_v10.json")
+        tamperedShaFile.writeText(tamperedShaObj.toString(2))
+        val shaResult = backupManager.restoreBackup(tamperedShaFile)
+        assertTrue("SHA-256 adulterado deve falhar na restauração", shaResult.isFailure)
+        assertTrue(shaResult.exceptionOrNull()?.message?.contains("SHA-256", ignoreCase = true) == true)
+
+        // 2. Adultera record_counts (sem integrity_sha256) -> DEVE falhar na validação de contagens
+        val tamperedCountsObj = JSONObject(validJson.toString())
+        tamperedCountsObj.remove("integrity_sha256")
+        tamperedCountsObj.getJSONObject("record_counts").put("fuel_entries", 99)
+        val tamperedCountsFile = File(context.cacheDir, "tampered_counts_v10.json")
+        tamperedCountsFile.writeText(tamperedCountsObj.toString(2))
+        val countsResult = backupManager.restoreBackup(tamperedCountsFile)
+        assertTrue("Divergência em record_counts deve falhar na restauração", countsResult.isFailure)
+        assertTrue(
+            "Mensagem esperada deveria indicar contagem divergente, mas foi: ${countsResult.exceptionOrNull()?.message}",
+            countsResult.exceptionOrNull()?.message?.contains("contagem divergente", ignoreCase = true) == true
+        )
+
+        // Banco original permanece intocado
+        assertEquals("Integrity", database.vehicleDao().getVehicle()?.model)
+    }
+
+    @Test
+    fun readBackupSummary_diagnosesUnknownTopLevelFieldsWithoutSilentlyDiscarding() = runBlocking {
+        database.vehicleDao().insertOrUpdate(
+            VehicleEntity(id = 1L, brand = "AUTOVEX", model = "Diag", year = 2026, plate = "DIA-0001")
+        )
+        val validFile = backupManager.createManualBackup().getOrThrow()
+        val jsonObj = JSONObject(validFile.readText(Charsets.UTF_8)).apply {
+            put("future_extra_block", JSONObject().put("k", "v"))
+            put("another_unknown_field", org.json.JSONArray(listOf(1, 2, 3)))
+        }
+        // Recalcula integrity_sha256 válido sobre o payload contendo campos desconhecidos
+        val updatedSha = backupManager.computePayloadIntegritySha256(jsonObj)
+        jsonObj.put("integrity_sha256", updatedSha)
+
+        val preview = backupManager.readBackupSummaryFromStream(
+            ByteArrayInputStream(jsonObj.toString(2).toByteArray(Charsets.UTF_8))
+        ).getOrThrow()
+
+        assertTrue(preview.integrityVerified)
+        assertEquals(
+            listOf("another_unknown_field", "future_extra_block"),
+            preview.unknownTopLevelFields
+        )
+    }
+
+    @Test
+    fun restoreBackup_literalFrozenV10PortableSaf_preservesHistoricalUuidsAndAssignsV4ToPlansAndHistory() = runBlocking {
+        val histVehicleUuid = "11111111-1111-5111-8111-111111111111"
+        val histFuelUuid = "22222222-2222-5222-8222-222222222222"
+        val v10Json = """
+        {
+          "app": "AUTOVEX 2.0",
+          "schema_version": 10,
+          "room_db_version": 11,
+          "backup_type": "PORTABLE_SAF",
+          "timestamp": 1771000000000,
+          "vehicle": {
+            "id": 1,
+            "brand": "Hyundai",
+            "model": "Creta V10 Frozen",
+            "year": 2025,
+            "plate": "V10F-001",
+            "initialOdometer": 10000.0,
+            "currentOdometer": 12000.0,
+            "syncUuid": "$histVehicleUuid"
+          },
+          "fuel_entries": [
+            {
+              "id": 10,
+              "vehicleId": 1,
+              "timestamp": 1771000100000,
+              "odometer": 12000.0,
+              "liters": 40.0,
+              "pricePerLiter": 6.0,
+              "totalPrice": 240.0,
+              "fuelType": "Gasolina Comum",
+              "isFullTank": true,
+              "syncUuid": "$histFuelUuid",
+              "expenseScope": "WORK",
+              "updatedAt": 1771000100000
+            }
+          ],
+          "maintenance_plans": [
+            {
+              "id": 1,
+              "vehicleId": 1,
+              "itemKey": "ENGINE_OIL",
+              "name": "Troca de óleo do motor",
+              "isCustom": false,
+              "criterion": "KM",
+              "intervalKm": 10000.0,
+              "nextDueKm": 20000.0,
+              "notes": "",
+              "createdAt": 1771000000000,
+              "updatedAt": 1771000000000
+            }
+          ],
+          "toll_import_batches": [
+            {
+              "id": 1,
+              "vehicleId": 1,
+              "batchCode": "VEL-V10",
+              "sourceFileName": "v10.pdf",
+              "sourceFileSha256": "sha_v10",
+              "storedPdfPath": "",
+              "weekStartMs": 1771000000000,
+              "weekEndMs": 1771604800000,
+              "weekLabel": "Sem V10",
+              "pageCount": 1,
+              "importedAt": 1771000000000
+            }
+          ],
+          "toll_entries": [
+            {
+              "id": 1,
+              "vehicleId": 1,
+              "batchId": 1,
+              "batchCode": "VEL-V10",
+              "sourcePdfName": "v10.pdf",
+              "passageTimestamp": 1771000200000,
+              "dateText": "01/02/2026",
+              "timeText": "10:00",
+              "concessionaire": "CCR",
+              "highway": "SP-348",
+              "municipality": "Jundiaí",
+              "amount": 14.20,
+              "isPaid": true,
+              "isReimbursable": true,
+              "isReimbursed": true,
+              "reimbursedAt": 1771000300000,
+              "createdAt": 1771000200000,
+              "updatedAt": 1771000300000
+            }
+          ],
+            "toll_reimbursement_history": [
+            {
+              "id": 1,
+              "vehicleId": 1,
+              "batchId": 1,
+              "tollEntryId": 1,
+              "batchCode": "VEL-V10",
+              "sourcePdfName": "v10.pdf",
+              "passageDateText": "01/02/2026",
+              "passageTimeText": "10:00",
+              "concessionaire": "CCR",
+              "amount": 14.20,
+              "previousReimbursed": false,
+              "newReimbursed": true,
+              "operationType": "INDIVIDUAL",
+              "changedAt": 1771000300000
+            }
+          ],
+          "record_counts": {
+            "vehicles": 1,
+            "fuel_entries": 1,
+            "maintenance_plans": 1,
+            "toll_import_batches": 1,
+            "toll_entries": 1,
+            "toll_reimbursement_history": 1
+          }
+        }
+        """.trimIndent()
+
+        val v10JsonObj = JSONObject(v10Json).apply {
+            put("integrity_sha256", backupManager.computePayloadIntegritySha256(this))
+        }
+
+        val result = backupManager.importBackupFromStream(
+            inputStream = ByteArrayInputStream(v10JsonObj.toString(2).toByteArray(Charsets.UTF_8)),
+            createSafetyBackupFirst = false
+        )
+        assertTrue("Restore v10 literal failed: ${result.exceptionOrNull()}", result.isSuccess)
+
+        val vehicle = database.vehicleDao().getVehicle()!!
+        assertEquals(histVehicleUuid, vehicle.syncUuid)
+        assertEquals(com.example.database.SyncUuidStrategy.HISTORICAL_UNVERIFIED_ORIGIN, vehicle.syncUuidStrategy)
+
+        val fuel = database.fuelDao().getAllEntriesListSync().single()
+        assertEquals(histFuelUuid, fuel.syncUuid)
+        assertEquals(com.example.database.SyncUuidStrategy.HISTORICAL_UNVERIFIED_ORIGIN, fuel.syncUuidStrategy)
+        assertEquals(ExpenseScope.WORK, fuel.expenseScope)
+
+        val plan = database.maintenancePlanDao().getAllListSync().single()
+        assertTrue(SyncUuidGenerator.isValidUuidV4(plan.syncUuid))
+        assertEquals(com.example.database.SyncUuidStrategy.MIGRATION_ASSIGNED_V4, plan.syncUuidStrategy)
+
+        val hist = database.tollDao().getAllReimbursementHistoryListSync().single()
+        assertTrue(SyncUuidGenerator.isValidUuidV4(hist.syncUuid))
+        assertEquals(com.example.database.SyncUuidStrategy.MIGRATION_ASSIGNED_V4, hist.syncUuidStrategy)
+        assertEquals(1771000300000L, hist.updatedAt)
+    }
+
+    @Test
+    fun backupAndRestore_v11RoundTripPreservesStrategiesDeletedAtPlansHistoryAndManualTollPreferencesAndResetsTransientAdxState() = runBlocking {
+        val now = 1_780_000_000_000L
+        val vehicleUuid = SyncUuidGenerator.newUuid()
+        val planUuid = SyncUuidGenerator.newUuid()
+        val histUuid = SyncUuidGenerator.newUuid()
+
+        database.vehicleDao().insertOrUpdate(
+            VehicleEntity(
+                id = 1L,
+                brand = "Hyundai",
+                model = "Creta V11",
+                year = 2026,
+                plate = "V11-2026",
+                initialOdometer = 10000.0,
+                currentOdometer = 15000.0,
+                syncUuid = vehicleUuid,
+                syncUuidStrategy = com.example.database.SyncUuidStrategy.PERSISTED_UUID_V4,
+                deletedAt = null
+            )
+        )
+        database.maintenancePlanDao().insert(
+            MaintenancePlanEntity(
+                id = 1L,
+                vehicleId = 1L,
+                itemKey = "ENGINE_OIL",
+                name = "Óleo",
+                criterion = "KM",
+                intervalKm = 10000.0,
+                syncUuid = planUuid,
+                syncUuidStrategy = com.example.database.SyncUuidStrategy.MIGRATION_ASSIGNED_V4,
+                deletedAt = now + 500L,
+                createdAt = now,
+                updatedAt = now + 500L
+            )
+        )
+        database.tollDao().insertEntry(
+            TollEntryEntity(
+                id = 1L,
+                vehicleId = 1L,
+                passageTimestamp = now,
+                dateText = "10/03/2026",
+                timeText = "09:00",
+                concessionaire = "CCR",
+                highway = "SP-348",
+                municipality = "Jundiaí",
+                amount = 14.20,
+                isPaid = true,
+                isReimbursable = true,
+                isReimbursed = true,
+                reimbursedAt = now + 1000L,
+                createdAt = now,
+                updatedAt = now + 1000L
+            )
+        )
+        database.tollDao().insertReimbursementHistory(
+            TollReimbursementHistoryEntity(
+                id = 1L,
+                vehicleId = 1L,
+                batchId = null,
+                tollEntryId = 1L,
+                batchCode = "",
+                sourcePdfName = "",
+                passageDateText = "10/03/2026",
+                passageTimeText = "09:00",
+                concessionaire = "CCR",
+                amount = 14.20,
+                previousReimbursed = false,
+                newReimbursed = true,
+                operationType = "INDIVIDUAL",
+                changedAt = now + 1000L,
+                syncUuid = histUuid,
+                syncUuidStrategy = com.example.database.SyncUuidStrategy.HISTORICAL_UNVERIFIED_ORIGIN,
+                updatedAt = now + 2000L,
+                deletedAt = now + 3000L
+            )
+        )
+        preferencesManager.setTollManuallyAssigned(1L, true)
+        preferencesManager.setTollManuallyAssigned(99L, true)
+
+        // Cria estado ADX pré-existente antes da restauração
+        val adxDao = database.adxDao()
+        val oldDeviceUuid = SyncUuidGenerator.newUuid()
+        val oldEpochUuid = SyncUuidGenerator.newUuid()
+        adxDao.upsertCursorState(
+            com.example.database.entity.AdxCursorStateEntity(
+                id = 1,
+                deviceInstanceUuid = oldDeviceUuid,
+                syncEpochUuid = oldEpochUuid,
+                lastConfirmedChangeSeq = 42L,
+                lastExportedChangeSeq = 50L,
+                lastFullExportAt = now - 5000L,
+                lastIncrementalExportAt = now - 1000L,
+                lastReceiptAt = now - 500L
+            )
+        )
+        val seq = adxDao.insertTxLog(
+            com.example.database.entity.AdxTxLogEntity(
+                txOrigin = "USER",
+                createdAt = now,
+                txStatus = "COMMITTED"
+            )
+        )
+        adxDao.insertOutboxItems(
+            listOf(
+                com.example.database.entity.AdxOutboxItemEntity(
+                    changeId = SyncUuidGenerator.newUuid(),
+                    changeSeq = seq,
+                    entityType = "vehicles",
+                    entitySyncUuid = vehicleUuid,
+                    operation = "UPSERT",
+                    itemDigestSha256 = "a".repeat(64)
+                )
+            )
+        )
+        adxDao.insertTombstones(
+            listOf(
+                com.example.database.entity.AdxTombstoneEntity(
+                    changeId = SyncUuidGenerator.newUuid(),
+                    changeSeq = seq,
+                    entityType = "fuel_entries",
+                    entitySyncUuid = SyncUuidGenerator.newUuid(),
+                    deletedAt = now,
+                    itemDigestSha256 = "b".repeat(64)
+                )
+            )
+        )
+        adxDao.insertConsumedReceipt(
+            com.example.database.entity.AdxConsumedReceiptEntity(
+                receiptId = SyncUuidGenerator.newUuid(),
+                packageId = SyncUuidGenerator.newUuid(),
+                peerDeviceUuid = SyncUuidGenerator.newUuid(),
+                peerKeyFingerprint = "c".repeat(64),
+                receiptRootSha256 = "d".repeat(64),
+                consumedAt = now
+            )
+        )
+        val pairingKey = com.example.database.entity.AdxPairingKeyEntity(
+            keyId = SyncUuidGenerator.newUuid(),
+            role = "PEER_VERIFICATION",
+            algorithm = "ECDSA_P256",
+            publicKeySpkiBase64 = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEtest",
+            fingerprintSha256 = "e".repeat(64),
+            keystoreAlias = null,
+            pairedAt = now,
+            revokedAt = null
+        )
+        adxDao.upsertPairingKey(pairingKey)
+
+        val backupFile = backupManager.createManualBackup().getOrThrow()
+        val json = JSONObject(backupFile.readText(Charsets.UTF_8))
+        assertEquals(10, json.getInt("schema_version"))
+        assertEquals(12, json.getInt("room_db_version"))
+        assertEquals(
+            setOf("1", "99"),
+            json.getJSONObject("preferences").getJSONArray("manual_toll_assignments").let { arr ->
+                buildSet { for (i in 0 until arr.length()) add(arr.getString(i)) }
+            }
+        )
+
+        // Modifica preferências locais antes de restaurar
+        preferencesManager.restoreManualTollAssignments(setOf(555L))
+
+        val restoreResult = backupManager.restoreBackup(backupFile)
+        assertTrue("Restore v11 failed: ${restoreResult.exceptionOrNull()}", restoreResult.isSuccess)
+
+        val restoredPlan = database.maintenancePlanDao().getAllListSync().single()
+        assertEquals(planUuid, restoredPlan.syncUuid)
+        assertEquals(com.example.database.SyncUuidStrategy.MIGRATION_ASSIGNED_V4, restoredPlan.syncUuidStrategy)
+        assertEquals(now + 500L, restoredPlan.deletedAt)
+
+        val restoredHistory = database.tollDao().getAllReimbursementHistoryListSync().single()
+        assertEquals(histUuid, restoredHistory.syncUuid)
+        assertEquals(com.example.database.SyncUuidStrategy.HISTORICAL_UNVERIFIED_ORIGIN, restoredHistory.syncUuidStrategy)
+        assertEquals(now + 2000L, restoredHistory.updatedAt)
+        assertEquals(now + 3000L, restoredHistory.deletedAt)
+
+        assertEquals(setOf(1L, 99L), preferencesManager.manuallyAssignedTollIds.first())
+
+        // Estado ADX transitório deve ter sido zerado, epoch rotacionado, deviceUuid e pairing_keys preservados
+        assertTrue(adxDao.getAllTxLogsSync().isEmpty())
+        assertTrue(adxDao.getAllOutboxItemsSync().isEmpty())
+        assertTrue(adxDao.getAllTombstonesSync().isEmpty())
+        assertTrue(adxDao.getAllConsumedReceiptsSync().isEmpty())
+        assertEquals(listOf(pairingKey), adxDao.getAllPairingKeysSync())
+
+        val cursorAfterRestore = adxDao.getCursorState()!!
+        assertEquals(oldDeviceUuid, cursorAfterRestore.deviceInstanceUuid)
+        assertTrue(SyncUuidGenerator.isValidUuidV4(cursorAfterRestore.syncEpochUuid))
+        assertTrue(cursorAfterRestore.syncEpochUuid != oldEpochUuid)
+        assertEquals(0L, cursorAfterRestore.lastConfirmedChangeSeq)
+        assertEquals(0L, cursorAfterRestore.lastExportedChangeSeq)
+        assertNull(cursorAfterRestore.lastFullExportAt)
+        assertNull(cursorAfterRestore.lastIncrementalExportAt)
+        assertNull(cursorAfterRestore.lastReceiptAt)
+    }
 }
+

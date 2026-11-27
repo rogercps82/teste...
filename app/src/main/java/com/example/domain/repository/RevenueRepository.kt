@@ -25,6 +25,18 @@ interface RevenueRepository {
         notes: String
     ): Result<Unit>
 
+    suspend fun requestReimbursement(
+        revenueId: Long,
+        requestedAmount: Double,
+        requestBatchCode: String,
+        requestedAt: Long
+    ): Result<Unit>
+
+    suspend fun cancelRevenue(
+        revenueId: Long,
+        reason: String
+    ): Result<Unit>
+
     suspend fun deleteRevenue(id: Long): Result<Unit>
     suspend fun deleteRevenuesForTrip(tripId: Long): Result<Unit>
     suspend fun deletePayment(paymentId: Long): Result<Unit>

@@ -1,9 +1,12 @@
 package com.example.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.database.SyncUuidGenerator
+import com.example.database.SyncUuidStrategy
 
 /**
  * Plano individual de manutenção preventiva (itens padrão e personalizados).
@@ -21,7 +24,8 @@ import androidx.room.PrimaryKey
     ],
     indices = [
         Index(value = ["vehicleId"]),
-        Index(value = ["itemKey"], unique = true)
+        Index(value = ["itemKey"], unique = true),
+        Index(value = ["syncUuid"], unique = true)
     ]
 )
 data class MaintenancePlanEntity(
@@ -43,5 +47,9 @@ data class MaintenancePlanEntity(
     val notes: String = "",
     val lastNotifiedAlertKey: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "''") val syncUuid: String = SyncUuidGenerator.newUuid(),
+    @ColumnInfo(defaultValue = "'MIGRATION_ASSIGNED_V4'")
+    val syncUuidStrategy: String = SyncUuidStrategy.PERSISTED_UUID_V4,
+    val deletedAt: Long? = null
 )

@@ -9,14 +9,21 @@ import com.example.domain.model.ChartsAdvancedBundle
 import com.example.domain.model.ChartsDashboardReport
 import com.example.domain.model.ChartsDomainUtils
 import com.example.domain.model.ChartsSectionTab
+import com.example.domain.model.FuelRefuelStatsEngine
+import com.example.domain.model.FuelRefuelStatsReport
+import com.example.domain.model.RefuelFrequencyEngine
+import com.example.domain.model.RefuelFrequencyReport
 import com.example.domain.model.Vehicle
 import com.example.domain.repository.FuelRepository
 import com.example.domain.repository.MaintenanceRepository
 import com.example.domain.repository.VehicleRepository
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
@@ -51,13 +58,16 @@ data class ChartsUiState(
     val periodCompareA: ChartPeriodFilter = ChartPeriodFilter.LAST_30_DAYS,
     val periodCompareB: ChartPeriodFilter = ChartPeriodFilter.LAST_90_DAYS,
     val report: ChartsDashboardReport = ChartsDashboardReport(),
-    val advanced: ChartsAdvancedBundle = ChartsAdvancedBundle()
+    val advanced: ChartsAdvancedBundle = ChartsAdvancedBundle(),
+    val refuelStats: FuelRefuelStatsReport = FuelRefuelStatsReport(),
+    val refuelFrequency: RefuelFrequencyReport = RefuelFrequencyReport()
 )
 
 class ChartsViewModel(
     fuelRepository: FuelRepository,
     maintenanceRepository: MaintenanceRepository,
-    vehicleRepository: VehicleRepository
+    vehicleRepository: VehicleRepository,
+    computationDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
 
     private val _controls = MutableStateFlow(ChartsControlsState())
@@ -93,6 +103,20 @@ class ChartsViewModel(
             periodCompareB = controls.periodCompareB
         )
 
+        val refuelStats = FuelRefuelStatsEngine.consolidateForChartPeriod(
+            entries = fuelEntries,
+            chartPeriod = controls.selectedFilter,
+            customStartMs = controls.customStartDateMs,
+            customEndMs = controls.customEndDateMs
+        )
+
+        val refuelFrequency = RefuelFrequencyEngine.analyzeForChartPeriod(
+            entries = fuelEntries,
+            chartPeriod = controls.selectedFilter,
+            customStartMs = controls.customStartDateMs,
+            customEndMs = controls.customEndDateMs
+        )
+
         ChartsUiState(
             isLoading = false,
             vehicle = vehicle,
@@ -109,9 +133,11 @@ class ChartsViewModel(
             periodCompareA = controls.periodCompareA,
             periodCompareB = controls.periodCompareB,
             report = report,
-            advanced = advanced
+            advanced = advanced,
+            refuelStats = refuelStats,
+            refuelFrequency = refuelFrequency
         )
-    }.stateIn(
+    }.flowOn(computationDispatcher).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = ChartsUiState(isLoading = true)

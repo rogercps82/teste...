@@ -74,6 +74,8 @@ import com.example.domain.model.SmartTimelineSentiment
 import com.example.domain.model.SmartTimelineSortOrder
 import com.example.features.charts.FilterChipButton
 import com.example.ui.components.AutovexDatePickerDialog
+import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexGlassIconButton
 import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexIndustrialButton
 import com.example.ui.components.AutovexInsetField
@@ -81,12 +83,14 @@ import com.example.ui.components.AutovexInsetSearchField
 import com.example.ui.components.AutovexLoadingState
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.NeonCyan
+import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.AutovexFuelPalette
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.components.blendDarkCrystalTint
 
 private enum class TimelineDateTarget {
     START,
@@ -122,6 +126,7 @@ fun SmartTimelineScreen(
         !ChartsAdvancedAnalytics.isAllFilter(uiState.financialCategoryFilter) ||
         uiState.searchQuery.isNotBlank()
 
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexHudBackground(
         modifier = modifier
             .fillMaxSize()
@@ -139,19 +144,16 @@ fun SmartTimelineScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
+                    AutovexGlassIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Voltar",
                         onClick = onNavigateBack,
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            .testTag("btn_back_smart_timeline")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Voltar",
-                            tint = IndustrialOrange
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
+                        tint = TextPrimary,
+                        accentColor = fuelTheme.primary,
+                        size = 42.dp,
+                        testTag = "btn_back_smart_timeline"
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "LINHA DO TEMPO INTELIGENTE",
@@ -169,7 +171,7 @@ fun SmartTimelineScreen(
                                 ?: "Histórico cronológico consolidado",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.5.sp,
-                                color = NeonCyan
+                                color = TextSecondary
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -178,7 +180,7 @@ fun SmartTimelineScreen(
                     Icon(
                         imageVector = Icons.Filled.Timeline,
                         contentDescription = "Linha do tempo",
-                        tint = IndustrialOrange,
+                        tint = TextPrimary,
                         modifier = Modifier.size(26.dp)
                     )
                 }
@@ -221,7 +223,7 @@ fun SmartTimelineScreen(
                             AutovexInsetField(
                                 cutCornerSize = 0.dp,
                                 cornerRadius = 8.dp,
-                                accentColor = NeonCyan,
+                                accentColor = fuelTheme.primary,
                                 hasAccentSeam = true,
                                 contentPadding = PaddingValues(10.dp),
                                 modifier = Modifier.fillMaxWidth()
@@ -230,7 +232,7 @@ fun SmartTimelineScreen(
                                     Icon(
                                         imageVector = Icons.Filled.Info,
                                         contentDescription = null,
-                                        tint = NeonCyan,
+                                        tint = TextPrimary,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -238,7 +240,7 @@ fun SmartTimelineScreen(
                                         text = "${uiState.report.unknownReimbursementDatesCount} reembolso(s) antigo(s) sem timestamp salvo aparecem sinalizados como \"Data não registrada\", sem alteração artificial de data.",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontSize = 10.sp,
-                                            color = Color(0xFFB5C4D4)
+                                            color = TextSecondary
                                         )
                                     )
                                 }
@@ -335,6 +337,7 @@ private fun TimelineFilterControlsPanel(
     onSelectFinancialCategoryFilter: (String) -> Unit,
     onClearAllFilters: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         cutCornerSize = 10.dp,
         hasOrangeBottomGlow = false,
@@ -356,53 +359,58 @@ private fun TimelineFilterControlsPanel(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
+                AutovexInsetField(
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = 48.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF131A24))
-                        .border(1.dp, NeonCyan.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
                         .clickable(onClick = onToggleSortOrder)
-                        .padding(horizontal = 10.dp, vertical = 8.dp)
                         .testTag("btn_timeline_sort_toggle"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    cutCornerSize = 0.dp,
+                    cornerRadius = 8.dp,
+                    accentColor = fuelTheme.primary,
+                    hasAccentSeam = true,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "ORDEM",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, color = TextMuted)
-                        )
-                        Text(
-                            text = uiState.sortOrder.label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                color = NeonCyan,
-                                fontSize = 10.5.sp
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "ORDEM",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, color = TextMuted)
+                            )
+                            Text(
+                                text = uiState.sortOrder.label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextPrimary,
+                                    fontSize = 10.5.sp
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Filled.SwapVert,
+                            contentDescription = "Alternar ordenação",
+                            tint = TextPrimary,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-                    Icon(
-                        imageVector = Icons.Filled.SwapVert,
-                        contentDescription = "Alternar ordenação",
-                        tint = IndustrialOrange,
-                        modifier = Modifier.size(18.dp)
-                    )
                 }
 
                 Row(
                     modifier = Modifier
                         .defaultMinSize(minHeight = 48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (uiState.showAdvancedFilters) IndustrialOrange.copy(alpha = 0.2f) else Color(0xFF131A24))
-                        .border(
-                            1.dp,
-                            if (uiState.showAdvancedFilters) IndustrialOrange else Color(0xFF344254),
-                            RoundedCornerShape(8.dp)
+                        .opticalLiquidGlassChip(
+                            isSelected = uiState.showAdvancedFilters,
+                            accentColor = fuelTheme.primary,
+                            cornerRadius = 14.dp
                         )
                         .clickable(onClick = onToggleAdvancedFilters)
                         .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -413,7 +421,7 @@ private fun TimelineFilterControlsPanel(
                     Icon(
                         imageVector = Icons.Filled.FilterList,
                         contentDescription = "Filtros avançados",
-                        tint = if (uiState.showAdvancedFilters) IndustrialOrange else TextSecondary,
+                        tint = if (uiState.showAdvancedFilters) TextPrimary else TextSecondary,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
@@ -421,7 +429,7 @@ private fun TimelineFilterControlsPanel(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = if (uiState.showAdvancedFilters) IndustrialOrange else TextPrimary,
+                            color = TextPrimary,
                             fontSize = 10.5.sp
                         )
                     )
@@ -437,7 +445,7 @@ private fun TimelineFilterControlsPanel(
                     FilterChipButton(
                         label = "Todos (${uiState.report.countsByType.values.sum()})",
                         isSelected = uiState.selectedTypes.isEmpty(),
-                        accentColor = IndustrialOrange,
+                        accentColor = fuelTheme.primary,
                         testTag = "timeline_type_all",
                         onClick = onClearTypeFilters
                     )
@@ -447,7 +455,7 @@ private fun TimelineFilterControlsPanel(
                     FilterChipButton(
                         label = "${type.label} ($count)",
                         isSelected = type in uiState.selectedTypes,
-                        accentColor = NeonCyan,
+                        accentColor = fuelTheme.primary,
                         testTag = "timeline_type_${type.name.lowercase()}",
                         onClick = { onToggleTypeFilter(type) }
                     )
@@ -457,7 +465,7 @@ private fun TimelineFilterControlsPanel(
             // Filtros expandíveis: Período, Combustível e Categoria Financeira
             AnimatedVisibility(visible = uiState.showAdvancedFilters) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HorizontalDivider(color = Color(0xFF222D3D))
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
 
                     Text(
                         text = "PERÍODO (${uiState.report.periodLabel})",
@@ -472,7 +480,7 @@ private fun TimelineFilterControlsPanel(
                             FilterChipButton(
                                 label = period.label,
                                 isSelected = uiState.periodFilter == period,
-                                accentColor = IndustrialOrange,
+                                accentColor = fuelTheme.primary,
                                 testTag = "timeline_period_${period.name.lowercase()}",
                                 onClick = { onSelectPeriodFilter(period) }
                             )
@@ -518,10 +526,11 @@ private fun TimelineFilterControlsPanel(
                                 } else {
                                     ChartsAdvancedAnalytics.fuelKey(fuel) == ChartsAdvancedAnalytics.fuelKey(uiState.fuelFilter)
                                 }
+                                val chipAccent = if (isAll) fuelTheme.primary else AutovexFuelPalette.forFuelName(fuel).accent
                                 FilterChipButton(
                                     label = if (isAll) "Todos" else fuel,
                                     isSelected = selected,
-                                    accentColor = NeonCyan,
+                                    accentColor = chipAccent,
                                     testTag = "timeline_fuel_${ChartsUiSectionTagHelper.slug(fuel)}",
                                     onClick = { onSelectFuelFilter(fuel) }
                                 )
@@ -550,7 +559,7 @@ private fun TimelineFilterControlsPanel(
                                 FilterChipButton(
                                     label = label,
                                     isSelected = selected,
-                                    accentColor = Color(0xFFFFB800),
+                                    accentColor = fuelTheme.primary,
                                     testTag = "timeline_fincat_${id.lowercase()}",
                                     onClick = { onSelectFinancialCategoryFilter(id) }
                                 )
@@ -571,7 +580,7 @@ private fun TimelineFilterControlsPanel(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.sp,
-                        color = NeonCyan
+                        color = TextSecondary
                     )
                 )
                 if (hasAnyFilter) {
@@ -581,7 +590,7 @@ private fun TimelineFilterControlsPanel(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.5.sp,
-                            color = IndustrialOrange
+                            color = TextPrimary
                         ),
                         modifier = Modifier
                             .defaultMinSize(minHeight = 32.dp)
@@ -602,29 +611,37 @@ private fun TimelineDateChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    val fuelTheme = LocalFuelVisualTheme.current
+    AutovexInsetField(
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
             .clip(RoundedCornerShape(6.dp))
-            .background(Color(0xFF141A24))
-            .border(1.dp, Color(0xFF334154), RoundedCornerShape(6.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+            .clickable(onClick = onClick),
+        cutCornerSize = 0.dp,
+        cornerRadius = 6.dp,
+        accentColor = fuelTheme.primary,
+        hasAccentSeam = false,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Column {
-            Text(text = label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextMuted))
-            Text(
-                text = dateText,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    color = NeonCyan
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text(text = label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextMuted))
+                Text(
+                    text = dateText,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
                 )
-            )
+            }
+            Icon(Icons.Filled.CalendarToday, contentDescription = label, tint = TextPrimary, modifier = Modifier.size(16.dp))
         }
-        Icon(Icons.Filled.CalendarToday, contentDescription = label, tint = IndustrialOrange, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -633,14 +650,15 @@ private fun TimelineEventRowCard(
     event: SmartTimelineEvent,
     onClick: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val accent = when (event.filterType) {
-        SmartTimelineFilterType.FUEL -> IndustrialOrange
-        SmartTimelineFilterType.CYCLES -> NeonCyan
+        SmartTimelineFilterType.FUEL -> fuelTheme.primary
+        SmartTimelineFilterType.CYCLES -> fuelTheme.highlight
         SmartTimelineFilterType.MAINTENANCE -> if (event.sentiment == SmartTimelineSentiment.WARNING) Color(0xFFFF5252) else Color(0xFFFFB800)
         SmartTimelineFilterType.ODOMETER -> Color(0xFF9EB4CC)
         SmartTimelineFilterType.FINANCIAL -> Color(0xFFFFB800)
         SmartTimelineFilterType.TOLLS -> StatusGreen
-        SmartTimelineFilterType.REIMBURSEMENTS -> NeonCyan
+        SmartTimelineFilterType.REIMBURSEMENTS -> fuelTheme.primary
     }
     val icon: ImageVector = when (event.filterType) {
         SmartTimelineFilterType.FUEL -> Icons.Filled.LocalGasStation
@@ -670,14 +688,14 @@ private fun TimelineEventRowCard(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(accent.copy(alpha = 0.14f))
-                    .border(1.dp, accent.copy(alpha = 0.55f), CircleShape),
+                    .background(accent.copy(alpha = 0.22f))
+                    .border(1.dp, accent.copy(alpha = 0.65f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = event.filterType.label,
-                    tint = accent,
+                    tint = Color.White,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -694,24 +712,28 @@ private fun TimelineEventRowCard(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontSize = 9.5.sp,
-                            color = if (event.isDateUnknown) Color(0xFFFFB800) else accent
+                            color = TextSecondary
                         )
                     )
-                    Surface(
-                        color = accent.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(4.dp),
-                        border = BorderStroke(0.5.dp, accent.copy(alpha = 0.5f))
-                    ) {
-                        Text(
-                            text = event.badgeText,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = accent
-                            ),
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                        )
+                    if (event.badgeText.equals("CORRETIVA", ignoreCase = true)) {
+                        com.example.ui.components.AutovexCorrectiveBadge(label = event.badgeText)
+                    } else {
+                        Surface(
+                            color = Color(0x2EFFFFFF),
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.55f))
+                        ) {
+                            Text(
+                                text = event.badgeText,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                ),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                 }
 
@@ -746,7 +768,7 @@ private fun TimelineEventRowCard(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
                         fontSize = 12.sp,
-                        color = accent
+                        color = TextPrimary
                     )
                 )
                 event.secondaryMetric?.let { sec ->
@@ -824,19 +846,24 @@ private fun TimelineEventDetailDialog(
     onDismiss: () -> Unit,
     onNavigateToOrigin: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF151C26),
+        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
         title = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = event.badgeText,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        color = IndustrialOrange
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (event.badgeText.equals("CORRETIVA", ignoreCase = true)) {
+                    com.example.ui.components.AutovexCorrectiveBadge(label = event.badgeText)
+                } else {
+                    Text(
+                        text = event.badgeText,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = TextSecondary
+                        )
                     )
-                )
+                }
                 Text(
                     text = event.title,
                     style = MaterialTheme.typography.titleMedium.copy(
@@ -890,12 +917,12 @@ private fun TimelineEventDetailDialog(
             )
         },
         dismissButton = {
-            TextButton(
+            AutovexGlassActionButton(
+                text = "FECHAR",
                 onClick = onDismiss,
-                modifier = Modifier.testTag("btn_timeline_close_detail")
-            ) {
-                Text("FECHAR", color = NeonCyan)
-            }
+                accentColor = fuelTheme.primary,
+                testTag = "btn_timeline_close_detail"
+            )
         }
     )
 }

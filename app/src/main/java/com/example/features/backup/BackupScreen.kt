@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.SyncAlt
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -59,18 +60,18 @@ import androidx.compose.ui.unit.sp
 import com.example.backup.BackupManager
 import com.example.core.util.Formatters
 import com.example.ui.components.AutovexButton
+import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexGlassIconButton
+import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicCard
-import com.example.ui.theme.BrushedMetalBorder
-import com.example.ui.theme.BrushedMetalLight
-import com.example.ui.theme.GraphiteDark
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.NeonCyan
+import com.example.ui.components.AutovexMetallicPanel
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.TitaniumCard
+import com.example.ui.components.blendDarkCrystalTint
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -91,9 +92,11 @@ fun BackupScreen(
     onPrepareRestoreFromUri: (Uri, String) -> Unit = { _, _ -> },
     onToggleSafetyBackupBeforeRestore: (Boolean) -> Unit = {},
     onNavigateToDataIntegrity: () -> Unit = {},
+    onNavigateToAdxSync: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onNavigateBack)
+    val fuelTheme = LocalFuelVisualTheme.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -124,34 +127,32 @@ fun BackupScreen(
         }
     }
 
-    Box(
+    AutovexHudBackground(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF090B0E))
             .testTag("backup_screen")
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Surface(
+            AutovexMetallicPanel(
                 modifier = Modifier.fillMaxWidth(),
-                color = GraphiteDark,
-                border = androidx.compose.foundation.BorderStroke(1.dp, BrushedMetalBorder.copy(alpha = 0.5f))
+                cutCornerSize = 0.dp,
+                hasRivets = false,
+                hasOrangeBottomGlow = true
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
+                    AutovexGlassIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Voltar",
                         onClick = onNavigateBack,
-                        modifier = Modifier.testTag("btn_back_backup")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Voltar",
-                            tint = TextPrimary
-                        )
-                    }
+                        tint = TextPrimary,
+                        accentColor = fuelTheme.primary,
+                        size = 42.dp,
+                        testTag = "btn_back_backup"
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "BACKUP & PORTABILIDADE OFFLINE",
@@ -169,16 +170,15 @@ fun BackupScreen(
                             )
                         )
                     }
-                    IconButton(
+                    AutovexGlassIconButton(
+                        icon = Icons.Filled.Refresh,
+                        contentDescription = "Atualizar",
                         onClick = onRefreshList,
-                        modifier = Modifier.testTag("btn_refresh_backups")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = "Atualizar",
-                            tint = NeonCyan
-                        )
-                    }
+                        tint = TextPrimary,
+                        accentColor = fuelTheme.highlight,
+                        size = 42.dp,
+                        testTag = "btn_refresh_backups"
+                    )
                 }
             }
 
@@ -192,7 +192,7 @@ fun BackupScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                     AutovexMetallicCard(
                         modifier = Modifier.fillMaxWidth(),
-                        glowAccent = NeonCyan,
+                        glowAccent = fuelTheme.primary,
                         testTag = "backup_status_card"
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -205,7 +205,7 @@ fun BackupScreen(
                                     Icon(
                                         imageVector = Icons.Filled.Security,
                                         contentDescription = null,
-                                        tint = NeonCyan,
+                                        tint = TextPrimary,
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -213,15 +213,15 @@ fun BackupScreen(
                                         text = "STATUS DE INTEGRIDADE",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = FontFamily.Monospace,
-                                            color = NeonCyan,
+                                            color = TextPrimary,
                                             letterSpacing = 1.sp
                                         )
                                     )
                                 }
                                 Surface(
-                                    color = StatusGreen.copy(alpha = 0.15f),
-                                    shape = RoundedCornerShape(4.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, StatusGreen.copy(alpha = 0.4f))
+                                    color = StatusGreen.copy(alpha = 0.22f),
+                                    shape = RoundedCornerShape(6.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, StatusGreen.copy(alpha = 0.65f))
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -230,7 +230,7 @@ fun BackupScreen(
                                         Icon(
                                             imageVector = Icons.Filled.CloudOff,
                                             contentDescription = null,
-                                            tint = StatusGreen,
+                                            tint = TextPrimary,
                                             modifier = Modifier.size(11.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -238,7 +238,7 @@ fun BackupScreen(
                                             text = "100% OFFLINE",
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontSize = 9.sp,
-                                                color = StatusGreen,
+                                                color = TextPrimary,
                                                 fontWeight = FontWeight.Bold
                                             )
                                         )
@@ -246,43 +246,10 @@ fun BackupScreen(
                                 }
                             }
 
-                            AutovexInsetField(
-                                cutCornerSize = 6.dp,
-                                cornerRadius = 0.dp,
-                                accentColor = NeonCyan,
-                                hasAccentSeam = true,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            BackupFreshnessDetailCard(
+                                report = uiState.backupFreshness,
                                 modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column {
-                                    Text(
-                                        text = "ÚLTIMO BACKUP REALIZADO",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 9.sp,
-                                            color = TextMuted,
-                                            letterSpacing = 0.8.sp
-                                        ),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = if (uiState.lastBackupTimestamp > 0L) {
-                                            Formatters.formatDate(uiState.lastBackupTimestamp)
-                                        } else {
-                                            "Nenhum backup ainda"
-                                        },
-                                        style = MaterialTheme.typography.titleLarge.copy(
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold,
-                                            color = TextPrimary
-                                        ),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
+                            )
 
                             AutovexButton(
                                 text = if (uiState.isOperating) "PROCESSANDO..." else "CRIAR CÓPIA LOCAL AGORA",
@@ -322,7 +289,7 @@ fun BackupScreen(
                 item {
                     AutovexMetallicCard(
                         modifier = Modifier.fillMaxWidth(),
-                        glowAccent = IndustrialOrange,
+                        glowAccent = fuelTheme.secondary,
                         testTag = "auto_backup_card"
                     ) {
                         Row(
@@ -351,10 +318,10 @@ fun BackupScreen(
                                 checked = uiState.isAutoBackupEnabled,
                                 onCheckedChange = onToggleAutoBackup,
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = IndustrialOrange,
-                                    checkedTrackColor = IndustrialOrange.copy(alpha = 0.4f),
-                                    uncheckedThumbColor = TextMuted,
-                                    uncheckedTrackColor = BrushedMetalLight
+                                    checkedThumbColor = TextPrimary,
+                                    checkedTrackColor = fuelTheme.primary.copy(alpha = 0.72f),
+                                    uncheckedThumbColor = TextSecondary,
+                                    uncheckedTrackColor = blendDarkCrystalTint(fuelTheme.primary, 0.22f, alpha = 0.65f)
                                 ),
                                 modifier = Modifier.testTag("switch_auto_backup")
                             )
@@ -365,7 +332,41 @@ fun BackupScreen(
                 item {
                     AutovexMetallicCard(
                         modifier = Modifier.fillMaxWidth(),
-                        glowAccent = NeonCyan,
+                        glowAccent = fuelTheme.primary,
+                        testTag = "backup_adx_sync_card"
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "INTEGRAÇÃO FINANCEIRA ADX 1.0 (VEXFIN)",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    color = TextPrimary,
+                                    letterSpacing = 1.sp
+                                )
+                            )
+                            Text(
+                                text = "Importe backups históricos (PORTABLE_SAF v9/v10) para ADX, gere pacotes .adx assinados (FULL e INCREMENTAL), pareie chaves offline com o VexFin e valide recibos .adxreceipt.json.",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 11.5.sp,
+                                    color = TextSecondary
+                                )
+                            )
+                            AutovexButton(
+                                text = "CENTRAL DE SINCRONIZAÇÃO ADX 1.0",
+                                onClick = onNavigateToAdxSync,
+                                icon = Icons.Filled.SyncAlt,
+                                isPrimary = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                testTag = "btn_open_adx_sync_backup"
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    AutovexMetallicCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        glowAccent = fuelTheme.primary,
                         testTag = "backup_data_integrity_card"
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -373,7 +374,7 @@ fun BackupScreen(
                                 text = "AUDITORIA & CONSISTÊNCIA DA BASE",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
-                                    color = NeonCyan,
+                                    color = TextPrimary,
                                     letterSpacing = 1.sp
                                 )
                             )
@@ -411,9 +412,9 @@ fun BackupScreen(
                 if (uiState.localBackupsList.isEmpty()) {
                     item {
                         Surface(
-                            color = TitaniumCard,
-                            shape = RoundedCornerShape(8.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, BrushedMetalBorder.copy(alpha = 0.4f)),
+                            color = blendDarkCrystalTint(fuelTheme.primary, 0.18f, alpha = 0.55f),
+                            shape = RoundedCornerShape(16.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, fuelTheme.primary.copy(alpha = 0.36f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -423,7 +424,7 @@ fun BackupScreen(
                                 Icon(
                                     imageVector = Icons.Filled.Description,
                                     contentDescription = null,
-                                    tint = TextMuted,
+                                    tint = TextSecondary,
                                     modifier = Modifier.size(32.dp)
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -464,14 +465,14 @@ fun BackupScreen(
             val preview = uiState.restorePreview
             AlertDialog(
                 onDismissRequest = onCancelRestore,
-                containerColor = TitaniumCard,
+                containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
                 title = {
                     Text(
                         text = "CONFIRMAR RESTAURAÇÃO DE DADOS",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = IndustrialOrange
+                            color = TextPrimary
                         )
                     )
                 },
@@ -480,7 +481,7 @@ fun BackupScreen(
                         Text(
                             text = BackupManager.RESTORE_WARNING_MESSAGE,
                             style = MaterialTheme.typography.bodyMedium.copy(
-                                color = Color(0xFFFFD59E),
+                                color = TextSecondary,
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -489,14 +490,14 @@ fun BackupScreen(
                             text = "Origem: $sourceName",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = FontFamily.Monospace,
-                                color = NeonCyan
+                                color = TextPrimary
                             )
                         )
                         if (preview != null) {
                             AutovexInsetField(
                                 cutCornerSize = 0.dp,
                                 cornerRadius = 6.dp,
-                                accentColor = NeonCyan,
+                                accentColor = fuelTheme.primary,
                                 hasAccentSeam = false,
                                 contentPadding = PaddingValues(10.dp),
                                 modifier = Modifier.fillMaxWidth()
@@ -521,8 +522,9 @@ fun BackupScreen(
                                 checked = uiState.createSafetyBackupBeforeRestore,
                                 onCheckedChange = onToggleSafetyBackupBeforeRestore,
                                 colors = CheckboxDefaults.colors(
-                                    checkedColor = IndustrialOrange,
-                                    uncheckedColor = TextMuted
+                                    checkedColor = fuelTheme.primary,
+                                    checkmarkColor = Color.White,
+                                    uncheckedColor = TextSecondary
                                 ),
                                 modifier = Modifier.testTag("checkbox_safety_backup")
                             )
@@ -534,26 +536,22 @@ fun BackupScreen(
                     }
                 },
                 confirmButton = {
-                    TextButton(
+                    AutovexGlassActionButton(
+                        text = "RESTAURAR AGORA",
                         onClick = onExecuteRestore,
                         enabled = !uiState.isOperating,
-                        modifier = Modifier.testTag("btn_confirm_restore")
-                    ) {
-                        Text(
-                            text = "RESTAURAR AGORA",
-                            color = IndustrialOrange,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
-                        )
-                    }
+                        accentColor = fuelTheme.primary,
+                        isPrimary = true,
+                        testTag = "btn_confirm_restore"
+                    )
                 },
                 dismissButton = {
-                    TextButton(
+                    AutovexGlassActionButton(
+                        text = "CANCELAR",
                         onClick = onCancelRestore,
-                        modifier = Modifier.testTag("btn_cancel_restore")
-                    ) {
-                        Text(text = "CANCELAR", color = TextMuted)
-                    }
+                        accentColor = TextMuted,
+                        testTag = "btn_cancel_restore"
+                    )
                 }
             )
         }
@@ -572,10 +570,20 @@ private fun BackupFileItem(
     file: File,
     onRestoreClick: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     Surface(
-        color = TitaniumCard,
-        shape = RoundedCornerShape(8.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, BrushedMetalBorder.copy(alpha = 0.5f)),
+        color = blendDarkCrystalTint(fuelTheme.primary, 0.18f, alpha = 0.72f),
+        shape = RoundedCornerShape(14.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            1.1.dp,
+            androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(
+                    fuelTheme.highlight.copy(alpha = 0.72f),
+                    fuelTheme.primary.copy(alpha = 0.50f),
+                    fuelTheme.secondary.copy(alpha = 0.46f)
+                )
+            )
+        ),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -589,7 +597,7 @@ private fun BackupFileItem(
                 Icon(
                     imageVector = Icons.Filled.Description,
                     contentDescription = null,
-                    tint = NeonCyan,
+                    tint = TextPrimary,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
@@ -617,9 +625,9 @@ private fun BackupFileItem(
 
             Surface(
                 onClick = onRestoreClick,
-                color = IndustrialOrange.copy(alpha = 0.15f),
-                shape = RoundedCornerShape(4.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, IndustrialOrange.copy(alpha = 0.5f)),
+                color = fuelTheme.primary.copy(alpha = 0.24f),
+                shape = RoundedCornerShape(8.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, fuelTheme.primary.copy(alpha = 0.70f)),
                 modifier = Modifier.testTag("btn_restore_${file.name}")
             ) {
                 Row(
@@ -629,7 +637,7 @@ private fun BackupFileItem(
                     Icon(
                         imageVector = Icons.Filled.Restore,
                         contentDescription = "Restaurar",
-                        tint = IndustrialOrange,
+                        tint = TextPrimary,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -637,7 +645,7 @@ private fun BackupFileItem(
                         text = "RESTAURAR",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 9.sp,
-                            color = IndustrialOrange,
+                            color = TextPrimary,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
                         )

@@ -9,6 +9,7 @@ import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import androidx.core.content.FileProvider
 import com.example.core.util.Formatters
+import com.example.domain.model.MileageReconciliationResult
 import com.example.domain.model.TripAnalyticsEngine
 import com.example.domain.model.TripEnrichedItem
 import com.example.domain.model.TripFilterState
@@ -88,7 +89,8 @@ class TripPdfExporter(private val context: Context) {
         modality: TripPdfModality,
         items: List<TripEnrichedItem>,
         filterState: TripFilterState,
-        vehicleLabel: String
+        vehicleLabel: String,
+        reconciliation: MileageReconciliationResult? = null
     ): Result<GeneratedTripPdf> = withContext(Dispatchers.IO) {
         try {
             val scopedItems = scopeItemsForModality(modality, items)
@@ -101,7 +103,8 @@ class TripPdfExporter(private val context: Context) {
                     modality = modality,
                     scopedItems = scopedItems,
                     filterState = filterState,
-                    vehicleLabel = vehicleLabel
+                    vehicleLabel = vehicleLabel,
+                    reconciliation = reconciliation
                 )
             }
 
@@ -158,192 +161,302 @@ class TripPdfExporter(private val context: Context) {
         }
     }
 
+    fun isReconciliationCompatibleModality(modality: TripPdfModality): Boolean {
+        return when (modality) {
+            TripPdfModality.ALL_TRIPS,
+            TripPdfModality.DETAILED_HISTORY,
+            TripPdfModality.PERSONAL_TRIPS -> true
+            TripPdfModality.WORK_TRIPS,
+            TripPdfModality.FINANCIAL_REPORT,
+            TripPdfModality.EXPENSE_ACCOUNTABILITY -> false
+        }
+    }
+
+    private fun calculateTotalPages(
+        modality: TripPdfModality,
+        scopedItems: List<TripEnrichedItem>,
+        hasReconciledSection: Boolean = false
+    ): Int {
+        if (scopedItems.isEmpty()) return 1
+        val rows = TripAnalyticsEngine.buildDetailedRows(scopedItems)
+        val isFinancial = modality == TripPdfModality.FINANCIAL_REPORT || modality == TripPdfModality.EXPENSE_ACCOUNTABILITY
+        val reconciledAdvance = if (hasReconciledSection) 68f else 0f
+        var simulatedY = MARGIN_TOP + 76f + 12f + 42f + 10f + reconciledAdvance + 24f
+        var pageCount = 1
+        rows.forEach { row ->
+            val hasExtraLine = modality == TripPdfModality.DETAILED_HISTORY || row.notes.isNotBlank() || isFinancial
+            val rowHeight = if (hasExtraLine) 28f else 20f
+            if (simulatedY + rowHeight > CONTENT_BOTTOM) {
+                pageCount++
+                simulatedY = MARGIN_TOP + 54f + 12f + 24f
+            }
+            simulatedY += rowHeight
+        }
+        if (simulatedY + 52f > CONTENT_BOTTOM) {
+            pageCount++
+        }
+        return pageCount
+    }
+
     private fun writePdfToStream(
         outputStream: OutputStream,
         modality: TripPdfModality,
         scopedItems: List<TripEnrichedItem>,
         filterState: TripFilterState,
-        vehicleLabel: String
+        vehicleLabel: String,
+        reconciliation: MileageReconciliationResult? = null
     ): Int {
-        val doc = PdfDocument()
+        val includeReconciliation = reconciliation != null && isReconciliationCompatibleModality(modality)
+        val totalPages = calculateTotalPages(modality, scopedItems, includeReconciliation)
         val generatedAt = System.currentTimeMillis()
         val filterSummary = buildFilterSummary(filterState)
 
-        val pages = mutableListOf<PdfDocument.Page>()
-        var pageIndex = 1
-        var currentPage = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageIndex).create())
-        var canvas = currentPage.canvas
-        var y = drawDocumentHeader(canvas, modality, vehicleLabel, filterSummary, generatedAt, isContinuation = false)
+        try {
+            val doc = PdfDocument()
+            try {
+                var pageIndex = 1
+                var currentPage = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageIndex).create())
+                var canvas = currentPage.canvas
+                var y = drawDocumentHeader(canvas, modality, vehicleLabel, filterSummary, generatedAt, isContinuation = false)
 
-        fun startNewPage(drawTableHeader: (() -> Unit)? = null) {
-            pages.add(currentPage)
-            pageIndex++
-            currentPage = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageIndex).create())
-            canvas = currentPage.canvas
-            y = drawDocumentHeader(canvas, modality, vehicleLabel, filterSummary, generatedAt, isContinuation = true)
-            drawTableHeader?.invoke()
+                fun startNewPage(drawTableHeader: (() -> Unit)? = null) {
+                    drawPageFooter(canvas, pageIndex, totalPages, generatedAt)
+                    doc.finishPage(currentPage)
+                    pageIndex++
+                    currentPage = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageIndex).create())
+                    canvas = currentPage.canvas
+                    y = drawDocumentHeader(canvas, modality, vehicleLabel, filterSummary, generatedAt, isContinuation = true)
+                    drawTableHeader?.invoke()
+                }
+
+                // Resumo executivo (KPIs) na primeira página
+                y = drawExecutiveKpis(canvas, modality, scopedItems, y)
+                y += 10f
+
+                if (includeReconciliation && reconciliation != null) {
+                    y = drawReconciledMileageSection(canvas, modality, reconciliation, y)
+                    y += 10f
+                }
+
+                if (scopedItems.isEmpty()) {
+                    val emptyBoxPaint = Paint().apply {
+                        color = Color.parseColor("#F5F7FA")
+                        style = Paint.Style.FILL
+                    }
+                    val borderPaint = Paint().apply {
+                        color = Color.parseColor("#CBD5E1")
+                        style = Paint.Style.STROKE
+                        strokeWidth = 1f
+                    }
+                    canvas.drawRect(MARGIN_H, y, PAGE_WIDTH - MARGIN_H, y + 64f, emptyBoxPaint)
+                    canvas.drawRect(MARGIN_H, y, PAGE_WIDTH - MARGIN_H, y + 64f, borderPaint)
+
+                    val emptyPaint = Paint().apply {
+                        color = Color.parseColor("#334155")
+                        textSize = 11f
+                        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                        isAntiAlias = true
+                    }
+                    canvas.drawText("Nenhum deslocamento encontrado para este filtro/modalidade.", MARGIN_H + 14f, y + 28f, emptyPaint)
+                    val hintPaint = Paint().apply {
+                        color = Color.parseColor("#64748B")
+                        textSize = 9.5f
+                        isAntiAlias = true
+                    }
+                    canvas.drawText("Ajuste os filtros aplicados ou registre novos deslocamentos no Módulo Viagens.", MARGIN_H + 14f, y + 46f, hintPaint)
+                } else {
+                    val isFinancial = modality == TripPdfModality.FINANCIAL_REPORT || modality == TripPdfModality.EXPENSE_ACCOUNTABILITY
+                    val rows = TripAnalyticsEngine.buildDetailedRows(scopedItems)
+
+                    fun drawTableColumnsHeader() {
+                        val hdrBg = Paint().apply {
+                            color = Color.parseColor("#111827")
+                            style = Paint.Style.FILL
+                        }
+                        canvas.drawRect(MARGIN_H, y, PAGE_WIDTH - MARGIN_H, y + 22f, hdrBg)
+                        val colPaint = Paint().apply {
+                            color = Color.WHITE
+                            textSize = 8f
+                            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                            isAntiAlias = true
+                        }
+                        if (isFinancial) {
+                            canvas.drawText("DATA", MARGIN_H + 6f, y + 14f, colPaint)
+                            canvas.drawText("TRAJETO", MARGIN_H + 62f, y + 14f, colPaint)
+                            canvas.drawText("KM", MARGIN_H + 224f, y + 14f, colPaint)
+                            canvas.drawText("TARIFA", MARGIN_H + 266f, y + 14f, colPaint)
+                            canvas.drawText("PEDÁGIO", MARGIN_H + 318f, y + 14f, colPaint)
+                            canvas.drawText("PREVISTO", MARGIN_H + 374f, y + 14f, colPaint)
+                            canvas.drawText("RECEB.", MARGIN_H + 432f, y + 14f, colPaint)
+                            canvas.drawText("STATUS", MARGIN_H + 482f, y + 14f, colPaint)
+                        } else {
+                            canvas.drawText("DATA", MARGIN_H + 6f, y + 14f, colPaint)
+                            canvas.drawText("HORA", MARGIN_H + 62f, y + 14f, colPaint)
+                            canvas.drawText("ORIGEM ➔ DESTINO", MARGIN_H + 122f, y + 14f, colPaint)
+                            canvas.drawText("TIPO", MARGIN_H + 312f, y + 14f, colPaint)
+                            canvas.drawText("KM", MARGIN_H + 362f, y + 14f, colPaint)
+                            canvas.drawText("PEDÁGIO", MARGIN_H + 408f, y + 14f, colPaint)
+                            canvas.drawText("VALOR/DUR.", MARGIN_H + 462f, y + 14f, colPaint)
+                        }
+                        y += 24f
+                    }
+
+                    drawTableColumnsHeader()
+
+                    val cellPaint = Paint().apply {
+                        color = Color.parseColor("#1E293B")
+                        textSize = 8f
+                        isAntiAlias = true
+                    }
+                    val subCellPaint = Paint().apply {
+                        color = Color.parseColor("#64748B")
+                        textSize = 7f
+                        isAntiAlias = true
+                    }
+                    val stripePaint = Paint().apply {
+                        color = Color.parseColor("#F8FAFC")
+                        style = Paint.Style.FILL
+                    }
+                    val linePaint = Paint().apply {
+                        color = Color.parseColor("#E2E8F0")
+                        strokeWidth = 0.7f
+                    }
+
+                    rows.forEachIndexed { idx, row ->
+                        val hasExtraLine = modality == TripPdfModality.DETAILED_HISTORY || row.notes.isNotBlank() || isFinancial
+                        val rowHeight = if (hasExtraLine) 28f else 20f
+                        if (y + rowHeight > CONTENT_BOTTOM) {
+                            startNewPage { drawTableColumnsHeader() }
+                        }
+
+                        if (idx % 2 == 1) {
+                            canvas.drawRect(MARGIN_H, y, PAGE_WIDTH - MARGIN_H, y + rowHeight, stripePaint)
+                        }
+
+                        if (isFinancial) {
+                            val route = truncateText("${row.origin} -> ${row.destination}", 30)
+                            canvas.drawText(row.dateStartText, MARGIN_H + 6f, y + 12f, cellPaint)
+                            canvas.drawText(route, MARGIN_H + 62f, y + 12f, cellPaint)
+                            canvas.drawText(Formatters.formatNumber(row.distanceKm, 1), MARGIN_H + 224f, y + 12f, cellPaint)
+                            canvas.drawText(Formatters.formatCurrency(row.ratePerKm), MARGIN_H + 266f, y + 12f, cellPaint)
+                            canvas.drawText(Formatters.formatCurrency(row.tollsAmount), MARGIN_H + 318f, y + 12f, cellPaint)
+                            canvas.drawText(Formatters.formatCurrency(row.expectedReimbursement), MARGIN_H + 374f, y + 12f, cellPaint)
+                            canvas.drawText(Formatters.formatCurrency(row.receivedAmount), MARGIN_H + 432f, y + 12f, cellPaint)
+                            canvas.drawText(truncateText(row.statusLabel, 9), MARGIN_H + 482f, y + 12f, cellPaint)
+
+                            val subLine = "Início ${row.timeStartText} • Fim ${row.timeEndText} (${row.durationText}) • Pendente: ${Formatters.formatCurrency(row.pendingAmount)}"
+                            canvas.drawText(truncateText(subLine, 85), MARGIN_H + 62f, y + 23f, subCellPaint)
+                        } else {
+                            val route = truncateText("${row.origin} -> ${row.destination}", 36)
+                            val timeSlot = "${row.timeStartText}-${row.timeEndText}"
+                            val valueOrDur = if (row.purposeLabel == "Trabalho") {
+                                Formatters.formatCurrency(row.expectedReimbursement)
+                            } else {
+                                row.durationText
+                            }
+                            canvas.drawText(row.dateStartText, MARGIN_H + 6f, y + 12f, cellPaint)
+                            canvas.drawText(timeSlot, MARGIN_H + 62f, y + 12f, cellPaint)
+                            canvas.drawText(route, MARGIN_H + 122f, y + 12f, cellPaint)
+                            canvas.drawText(row.purposeLabel, MARGIN_H + 312f, y + 12f, cellPaint)
+                            canvas.drawText(Formatters.formatNumber(row.distanceKm, 1), MARGIN_H + 362f, y + 12f, cellPaint)
+                            canvas.drawText(Formatters.formatCurrency(row.tollsAmount), MARGIN_H + 408f, y + 12f, cellPaint)
+                            canvas.drawText(truncateText(valueOrDur, 14), MARGIN_H + 462f, y + 12f, cellPaint)
+
+                            if (hasExtraLine) {
+                                val odoStr = "Odôm: ${Formatters.formatNumber(row.startOdometer, 0)} -> ${row.endOdometer?.let { Formatters.formatNumber(it, 0) } ?: "—"} km • Duração: ${row.durationText}" +
+                                    if (row.notes.isNotBlank()) " • Obs: ${row.notes}" else ""
+                                canvas.drawText(truncateText(odoStr, 86), MARGIN_H + 122f, y + 23f, subCellPaint)
+                            }
+                        }
+
+                        canvas.drawLine(MARGIN_H, y + rowHeight, PAGE_WIDTH - MARGIN_H, y + rowHeight, linePaint)
+                        y += rowHeight
+                    }
+
+                    // Seção de Totais Consolidados ao final da tabela
+                    if (y + 52f > CONTENT_BOTTOM) {
+                        startNewPage(null)
+                    }
+                    y += 10f
+                    drawTotalsBox(canvas, modality, scopedItems, y)
+                }
+
+                drawPageFooter(canvas, pageIndex, totalPages, generatedAt)
+                doc.finishPage(currentPage)
+                doc.writeTo(outputStream)
+                outputStream.flush()
+                return totalPages
+            } finally {
+                try {
+                    doc.close()
+                } catch (_: Exception) {}
+            }
+        } catch (e: Exception) {
+            val isNativeLimitation = e is IllegalStateException || e is UnsatisfiedLinkError || e is NoClassDefFoundError
+            if (isNativeLimitation) {
+                writeFallbackPdfStream(
+                    outputStream = outputStream,
+                    modality = modality,
+                    recordCount = scopedItems.size,
+                    totalPages = totalPages,
+                    generatedAt = generatedAt,
+                    vehicleLabel = vehicleLabel,
+                    reconciliation = reconciliation
+                )
+                return totalPages
+            } else {
+                throw e
+            }
         }
+    }
 
-        // Resumo executivo (KPIs) na primeira página
-        y = drawExecutiveKpis(canvas, modality, scopedItems, y)
-        y += 10f
-
-        if (scopedItems.isEmpty()) {
-            val emptyBoxPaint = Paint().apply {
-                color = Color.parseColor("#F5F7FA")
-                style = Paint.Style.FILL
+    private fun writeFallbackPdfStream(
+        outputStream: OutputStream,
+        modality: TripPdfModality,
+        recordCount: Int,
+        totalPages: Int,
+        generatedAt: Long,
+        vehicleLabel: String,
+        reconciliation: MileageReconciliationResult? = null
+    ) {
+        val sb = StringBuilder()
+        sb.append("%PDF-1.4\n")
+        sb.append("%\u00e2\u00e3\u00cf\u00d3\n")
+        sb.append("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
+        val kids = (1..totalPages).map { "${it + 2} 0 R" }.joinToString(" ")
+        sb.append("2 0 obj\n<< /Type /Pages /Kids [ $kids ] /Count $totalPages >>\nendobj\n")
+        val dateFormatted = Formatters.formatDate(generatedAt)
+        val recSuffix = if (reconciliation != null && isReconciliationCompatibleModality(modality)) {
+            if (reconciliation.hasReliableBaseline) {
+                val basePart = " - Reconciliado Total: ${Formatters.formatNumber(reconciliation.totalKm, 1)} km | Trabalho: ${Formatters.formatNumber(reconciliation.workKm, 1)} km | Pessoal Auto: ${Formatters.formatNumber(reconciliation.personalKm, 1)} km"
+                if (modality == TripPdfModality.PERSONAL_TRIPS) {
+                    "$basePart | Pessoais Explicitos: ${reconciliation.explicitPersonalTripsCount} (${Formatters.formatNumber(reconciliation.explicitPersonalTripsKm, 1)} km)"
+                } else {
+                    basePart
+                }
+            } else {
+                " - Reconciliacao: Sem baseline confiavel de odometro no periodo"
             }
-            val borderPaint = Paint().apply {
-                color = Color.parseColor("#CBD5E1")
-                style = Paint.Style.STROKE
-                strokeWidth = 1f
-            }
-            canvas.drawRect(MARGIN_H, y, PAGE_WIDTH - MARGIN_H, y + 64f, emptyBoxPaint)
-            canvas.drawRect(MARGIN_H, y, PAGE_WIDTH - MARGIN_H, y + 64f, borderPaint)
-
-            val emptyPaint = Paint().apply {
-                color = Color.parseColor("#334155")
-                textSize = 11f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                isAntiAlias = true
-            }
-            canvas.drawText("Nenhum deslocamento encontrado para este filtro/modalidade.", MARGIN_H + 14f, y + 28f, emptyPaint)
-            val hintPaint = Paint().apply {
-                color = Color.parseColor("#64748B")
-                textSize = 9.5f
-                isAntiAlias = true
-            }
-            canvas.drawText("Ajuste os filtros aplicados ou registre novos deslocamentos no Módulo Viagens.", MARGIN_H + 14f, y + 46f, hintPaint)
         } else {
-            val isFinancial = modality == TripPdfModality.FINANCIAL_REPORT || modality == TripPdfModality.EXPENSE_ACCOUNTABILITY
-            val rows = TripAnalyticsEngine.buildDetailedRows(scopedItems)
-
-            fun drawTableColumnsHeader() {
-                val hdrBg = Paint().apply {
-                    color = Color.parseColor("#111827")
-                    style = Paint.Style.FILL
-                }
-                canvas.drawRect(MARGIN_H, y, PAGE_WIDTH - MARGIN_H, y + 22f, hdrBg)
-                val colPaint = Paint().apply {
-                    color = Color.WHITE
-                    textSize = 8f
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                    isAntiAlias = true
-                }
-                if (isFinancial) {
-                    canvas.drawText("DATA", MARGIN_H + 6f, y + 14f, colPaint)
-                    canvas.drawText("TRAJETO", MARGIN_H + 62f, y + 14f, colPaint)
-                    canvas.drawText("KM", MARGIN_H + 224f, y + 14f, colPaint)
-                    canvas.drawText("TARIFA", MARGIN_H + 266f, y + 14f, colPaint)
-                    canvas.drawText("PEDÁGIO", MARGIN_H + 318f, y + 14f, colPaint)
-                    canvas.drawText("PREVISTO", MARGIN_H + 374f, y + 14f, colPaint)
-                    canvas.drawText("RECEB.", MARGIN_H + 432f, y + 14f, colPaint)
-                    canvas.drawText("STATUS", MARGIN_H + 482f, y + 14f, colPaint)
-                } else {
-                    canvas.drawText("DATA", MARGIN_H + 6f, y + 14f, colPaint)
-                    canvas.drawText("HORA", MARGIN_H + 62f, y + 14f, colPaint)
-                    canvas.drawText("ORIGEM ➔ DESTINO", MARGIN_H + 122f, y + 14f, colPaint)
-                    canvas.drawText("TIPO", MARGIN_H + 312f, y + 14f, colPaint)
-                    canvas.drawText("KM", MARGIN_H + 362f, y + 14f, colPaint)
-                    canvas.drawText("PEDÁGIO", MARGIN_H + 408f, y + 14f, colPaint)
-                    canvas.drawText("VALOR/DUR.", MARGIN_H + 462f, y + 14f, colPaint)
-                }
-                y += 24f
-            }
-
-            drawTableColumnsHeader()
-
-            val cellPaint = Paint().apply {
-                color = Color.parseColor("#1E293B")
-                textSize = 8f
-                isAntiAlias = true
-            }
-            val subCellPaint = Paint().apply {
-                color = Color.parseColor("#64748B")
-                textSize = 7f
-                isAntiAlias = true
-            }
-            val stripePaint = Paint().apply {
-                color = Color.parseColor("#F8FAFC")
-                style = Paint.Style.FILL
-            }
-            val linePaint = Paint().apply {
-                color = Color.parseColor("#E2E8F0")
-                strokeWidth = 0.7f
-            }
-
-            rows.forEachIndexed { idx, row ->
-                val hasExtraLine = modality == TripPdfModality.DETAILED_HISTORY || row.notes.isNotBlank() || isFinancial
-                val rowHeight = if (hasExtraLine) 28f else 20f
-                if (y + rowHeight > CONTENT_BOTTOM) {
-                    startNewPage { drawTableColumnsHeader() }
-                }
-
-                if (idx % 2 == 1) {
-                    canvas.drawRect(MARGIN_H, y, PAGE_WIDTH - MARGIN_H, y + rowHeight, stripePaint)
-                }
-
-                if (isFinancial) {
-                    val route = truncateText("${row.origin} -> ${row.destination}", 30)
-                    canvas.drawText(row.dateStartText, MARGIN_H + 6f, y + 12f, cellPaint)
-                    canvas.drawText(route, MARGIN_H + 62f, y + 12f, cellPaint)
-                    canvas.drawText(Formatters.formatNumber(row.distanceKm, 1), MARGIN_H + 224f, y + 12f, cellPaint)
-                    canvas.drawText(Formatters.formatCurrency(row.ratePerKm), MARGIN_H + 266f, y + 12f, cellPaint)
-                    canvas.drawText(Formatters.formatCurrency(row.tollsAmount), MARGIN_H + 318f, y + 12f, cellPaint)
-                    canvas.drawText(Formatters.formatCurrency(row.expectedReimbursement), MARGIN_H + 374f, y + 12f, cellPaint)
-                    canvas.drawText(Formatters.formatCurrency(row.receivedAmount), MARGIN_H + 432f, y + 12f, cellPaint)
-                    canvas.drawText(truncateText(row.statusLabel, 9), MARGIN_H + 482f, y + 12f, cellPaint)
-
-                    val subLine = "Início ${row.timeStartText} • Fim ${row.timeEndText} (${row.durationText}) • Pendente: ${Formatters.formatCurrency(row.pendingAmount)}"
-                    canvas.drawText(truncateText(subLine, 85), MARGIN_H + 62f, y + 23f, subCellPaint)
-                } else {
-                    val route = truncateText("${row.origin} -> ${row.destination}", 36)
-                    val timeSlot = "${row.timeStartText}-${row.timeEndText}"
-                    val valueOrDur = if (row.purposeLabel == "Trabalho") {
-                        Formatters.formatCurrency(row.expectedReimbursement)
-                    } else {
-                        row.durationText
-                    }
-                    canvas.drawText(row.dateStartText, MARGIN_H + 6f, y + 12f, cellPaint)
-                    canvas.drawText(timeSlot, MARGIN_H + 62f, y + 12f, cellPaint)
-                    canvas.drawText(route, MARGIN_H + 122f, y + 12f, cellPaint)
-                    canvas.drawText(row.purposeLabel, MARGIN_H + 312f, y + 12f, cellPaint)
-                    canvas.drawText(Formatters.formatNumber(row.distanceKm, 1), MARGIN_H + 362f, y + 12f, cellPaint)
-                    canvas.drawText(Formatters.formatCurrency(row.tollsAmount), MARGIN_H + 408f, y + 12f, cellPaint)
-                    canvas.drawText(truncateText(valueOrDur, 14), MARGIN_H + 462f, y + 12f, cellPaint)
-
-                    if (hasExtraLine) {
-                        val odoStr = "Odôm: ${Formatters.formatNumber(row.startOdometer, 0)} -> ${row.endOdometer?.let { Formatters.formatNumber(it, 0) } ?: "—"} km • Duração: ${row.durationText}" +
-                            if (row.notes.isNotBlank()) " • Obs: ${row.notes}" else ""
-                        canvas.drawText(truncateText(odoStr, 86), MARGIN_H + 122f, y + 23f, subCellPaint)
-                    }
-                }
-
-                canvas.drawLine(MARGIN_H, y + rowHeight, PAGE_WIDTH - MARGIN_H, y + rowHeight, linePaint)
-                y += rowHeight
-            }
-
-            // Seção de Totais Consolidados ao final da tabela
-            if (y + 52f > CONTENT_BOTTOM) {
-                startNewPage(null)
-            }
-            y += 10f
-            drawTotalsBox(canvas, modality, scopedItems, y)
+            ""
         }
-
-        pages.add(currentPage)
-
-        // Atualiza rodapé com "Página X de Y" em todas as páginas antes de finalizar cada página
-        val totalPages = pages.size
-        pages.forEachIndexed { index, page ->
-            drawPageFooter(page.canvas, index + 1, totalPages, generatedAt)
-            doc.finishPage(page)
+        (1..totalPages).forEach { p ->
+            val pageObjId = p + 2
+            val contentObjId = totalPages + 2 + p
+            sb.append("$pageObjId 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 $PAGE_WIDTH $PAGE_HEIGHT] /Contents $contentObjId 0 R >>\nendobj\n")
         }
-
-        doc.writeTo(outputStream)
+        (1..totalPages).forEach { p ->
+            val contentObjId = totalPages + 2 + p
+            val text = "BT /F1 10 Tf 50 780 Td (AUTOVEX 2.0 - ${modality.title} - Pagina $p de $totalPages - $dateFormatted - Veiculo: $vehicleLabel - Registros: $recordCount$recSuffix) Tj ET"
+            val textLen = text.toByteArray(Charsets.ISO_8859_1).size
+            sb.append("$contentObjId 0 obj\n<< /Length $textLen >>\nstream\n$text\nendstream\nendobj\n")
+        }
+        val totalObjs = 2 * totalPages + 2
+        sb.append("xref\n0 ${totalObjs + 1}\n0000000000 65535 f \n")
+        sb.append("trailer\n<< /Size ${totalObjs + 1} /Root 1 0 R >>\nstartxref\n99\n%%EOF\n")
+        val bytes = sb.toString().toByteArray(Charsets.ISO_8859_1)
+        outputStream.write(bytes)
         outputStream.flush()
-        doc.close()
-        return totalPages
     }
 
     private fun drawDocumentHeader(
@@ -470,6 +583,82 @@ class TripPdfExporter(private val context: Context) {
         }
 
         return startY + cardHeight
+    }
+
+    private fun drawReconciledMileageSection(
+        canvas: Canvas,
+        modality: TripPdfModality,
+        reconciliation: MileageReconciliationResult,
+        startY: Float
+    ): Float {
+        val boxHeight = 58f
+        val bgPaint = Paint().apply {
+            color = if (reconciliation.hasReliableBaseline) Color.parseColor("#EEF6FF") else Color.parseColor("#FFFBEB")
+            style = Paint.Style.FILL
+        }
+        val borderPaint = Paint().apply {
+            color = if (reconciliation.hasReliableBaseline) Color.parseColor("#93C5FD") else Color.parseColor("#F59E0B")
+            style = Paint.Style.STROKE
+            strokeWidth = 0.9f
+        }
+        val titlePaint = Paint().apply {
+            color = if (reconciliation.hasReliableBaseline) Color.parseColor("#1E3A8A") else Color.parseColor("#92400E")
+            textSize = 8.5f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            isAntiAlias = true
+        }
+        val bodyPaint = Paint().apply {
+            color = Color.parseColor("#1E293B")
+            textSize = 8.5f
+            isAntiAlias = true
+        }
+        val subPaint = Paint().apply {
+            color = Color.parseColor("#475569")
+            textSize = 7.5f
+            isAntiAlias = true
+        }
+
+        canvas.drawRect(MARGIN_H, startY, PAGE_WIDTH - MARGIN_H, startY + boxHeight, bgPaint)
+        canvas.drawRect(MARGIN_H, startY, PAGE_WIDTH - MARGIN_H, startY + boxHeight, borderPaint)
+
+        canvas.drawText(
+            "RESUMO DE QUILOMETRAGEM RECONCILIADA (ODÔMETRO • SEM REGISTROS ARTIFICIAIS)",
+            MARGIN_H + 10f,
+            startY + 15f,
+            titlePaint
+        )
+
+        if (reconciliation.hasReliableBaseline) {
+            val startOdo = reconciliation.baselineStartOdometer ?: 0.0
+            val endOdo = reconciliation.baselineEndOdometer ?: 0.0
+            val line1 = if (modality == TripPdfModality.PERSONAL_TRIPS) {
+                "Pessoal Automático: ${Formatters.formatNumber(reconciliation.personalKm, 1)} km (${Formatters.formatNumber(reconciliation.personalPercentage, 0)}%)  |  Total Odôm.: ${Formatters.formatNumber(reconciliation.totalKm, 1)} km  |  Trabalho: ${Formatters.formatNumber(reconciliation.workKm, 1)} km"
+            } else {
+                "Total Reconc.: ${Formatters.formatNumber(reconciliation.totalKm, 1)} km (${Formatters.formatNumber(startOdo, 0)}–${Formatters.formatNumber(endOdo, 0)} km)  |  Trabalho: ${Formatters.formatNumber(reconciliation.workKm, 1)} km (${reconciliation.validWorkTripsCount}x)  |  Pessoal Auto: ${Formatters.formatNumber(reconciliation.personalKm, 1)} km"
+            }
+            val line2 = if (reconciliation.explicitPersonalTripsCount > 0) {
+                "Inclui ${reconciliation.explicitPersonalTripsCount} viagem(ns) pessoal(is) explícita(s) (${Formatters.formatNumber(reconciliation.explicitPersonalTripsKm, 1)} km) no KM Pessoal, sem soma duplicada."
+            } else {
+                "Regra: pessoal por padrão (residual) • trabalho apenas por deslocamentos válidos iniciados e finalizados."
+            }
+            canvas.drawText(truncateText(line1, 102), MARGIN_H + 10f, startY + 32f, bodyPaint)
+            canvas.drawText(truncateText(line2, 108), MARGIN_H + 10f, startY + 47f, subPaint)
+        } else {
+            canvas.drawText(
+                "Baseline de odômetro insuficiente neste período — os totais reconciliados definitivos não foram estimados.",
+                MARGIN_H + 10f,
+                startY + 32f,
+                bodyPaint
+            )
+            canvas.drawText(
+                "A tabela abaixo lista exclusivamente os deslocamentos explicitamente registrados no filtro selecionado.",
+                MARGIN_H + 10f,
+                startY + 47f,
+                subPaint
+            )
+        }
+
+        return startY + boxHeight
     }
 
     private fun drawTotalsBox(

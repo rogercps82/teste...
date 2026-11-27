@@ -6,10 +6,13 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,10 +24,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.example.domain.model.FuelPeriodFilter
+import com.example.domain.model.FuelRefuelStatsEngine
+import com.example.features.adx.AdxSyncScreen
+import com.example.features.adx.AdxSyncViewModel
 import com.example.features.alerts.AlertsCenterScreen
 import com.example.features.alerts.AlertsViewModel
 import com.example.features.backup.BackupScreen
@@ -60,10 +69,15 @@ import com.example.features.trips.TripViewModel
 import com.example.features.revenue.RevenueScreen
 import com.example.features.revenue.RevenueViewModel
 import com.example.ui.animations.AutovexDecelEasing
+import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexMetallicNavigation
 import com.example.ui.components.AutovexNavItem
 import com.example.ui.theme.AutovexMotionTokens
+import com.example.ui.theme.FuelVisualTheme
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.rememberAnimatedFuelTheme
+import com.example.ui.theme.toStaticAnimated
 
 @Composable
 fun AutovexNavHost(
@@ -85,9 +99,11 @@ fun AutovexNavHost(
     generalPerformanceReportViewModel: GeneralPerformanceReportViewModel? = null,
     tripViewModel: TripViewModel? = null,
     revenueViewModel: RevenueViewModel? = null,
-    navController: NavHostController = rememberNavController()
+    adxSyncViewModel: AdxSyncViewModel? = null,
+    navController: NavHostController = rememberNavController(),
+    initialOpenTrips: Boolean = false
 ) {
-    var pendingOpenTripsAfterOpening by remember { mutableStateOf(false) }
+    var pendingOpenTripsAfterOpening by remember { mutableStateOf(initialOpenTrips) }
 
     if (smartOpeningViewModel != null) {
         val hasEnteredCockpit by smartOpeningViewModel.hasEnteredCockpit.collectAsStateWithLifecycle()
@@ -105,6 +121,7 @@ fun AutovexNavHost(
                     pendingOpenTripsAfterOpening = true
                     smartOpeningViewModel.enterCockpit()
                 },
+                onRetryEstimate = { smartOpeningViewModel.retryLoad() },
                 modifier = modifier
             )
             return
@@ -120,16 +137,41 @@ fun AutovexNavHost(
         }
     }
 
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route ?: AutovexDestination.Dashboard.route
+    val rootDashboardState by dashboardViewModel.uiState.collectAsStateWithLifecycle()
+    val unifiedFuelTheme = rememberAnimatedFuelTheme(
+        targetTheme = FuelVisualTheme.fromFuelName(
+            fuelName = rootDashboardState.automaticMeasurement.activeFuelType
+                .takeIf { rootDashboardState.automaticMeasurement.isActive },
+            isActive = rootDashboardState.automaticMeasurement.isActive
+        )
+    )
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = Color(0xFF07090C),
-        bottomBar = {
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val rawCurrentRoute = navBackStackEntry?.destination?.route ?: AutovexDestination.Dashboard.route
+    val currentRoute = if (rawCurrentRoute.startsWith(AutovexDestination.FuelModule.route)) {
+        AutovexDestination.FuelModule.route
+    } else {
+        rawCurrentRoute
+    }
+
+    val isFinancialRoute = currentRoute == AutovexDestination.FinancialModule.route ||
+        currentRoute == AutovexDestination.TollManagement.route ||
+        currentRoute == AutovexDestination.RevenueModule.route
+    val neutralFinancialTheme = FuelVisualTheme.Neutral.toStaticAnimated()
+    val effectiveFuelTheme = if (isFinancialRoute) neutralFinancialTheme else unifiedFuelTheme
+
+    CompositionLocalProvider(LocalFuelVisualTheme provides effectiveFuelTheme) {
+    AutovexHudBackground(modifier = modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            bottomBar = {
             AutovexMetallicNavigation(
                 selectedRoute = currentRoute,
                 onItemSelected = { navItem ->
+                    if (currentRoute == AutovexDestination.FuelModule.route && navItem != AutovexNavItem.ABASTECER) {
+                        fuelViewModel.clearTransientCockpitTransfer(resetUneditedForm = true)
+                    }
                     if (navItem == AutovexNavItem.INICIO) {
                         if (currentRoute != AutovexDestination.Dashboard.route) {
                             val poppedToCockpit = navController.popBackStack(
@@ -178,6 +220,10 @@ fun AutovexNavHost(
                 if (motionEnabled) {
                     slideIntoContainer(
                         towards = AnimatedContentTransitionScope.SlideDirection.Left,
+                        animationSpec = tween(navDuration, easing = AutovexDecelEasing),
+                        initialOffset = { it / 5 }
+                    ) + scaleIn(
+                        initialScale = 0.968f,
                         animationSpec = tween(navDuration, easing = AutovexDecelEasing)
                     ) + fadeIn(tween(navDuration))
                 } else {
@@ -189,8 +235,11 @@ fun AutovexNavHost(
                     slideOutOfContainer(
                         towards = AnimatedContentTransitionScope.SlideDirection.Left,
                         animationSpec = tween(navDuration, easing = AutovexDecelEasing),
-                        targetOffset = { it / 4 }
-                    ) + fadeOut(tween(navDuration / 2))
+                        targetOffset = { it / 7 }
+                    ) + scaleOut(
+                        targetScale = 0.978f,
+                        animationSpec = tween(navDuration, easing = AutovexDecelEasing)
+                    ) + fadeOut(tween((navDuration * 0.65f).toInt()))
                 } else {
                     ExitTransition.None
                 }
@@ -200,7 +249,10 @@ fun AutovexNavHost(
                     slideIntoContainer(
                         towards = AnimatedContentTransitionScope.SlideDirection.Right,
                         animationSpec = tween(navDuration, easing = AutovexDecelEasing),
-                        initialOffset = { it / 4 }
+                        initialOffset = { it / 6 }
+                    ) + scaleIn(
+                        initialScale = 0.975f,
+                        animationSpec = tween(navDuration, easing = AutovexDecelEasing)
                     ) + fadeIn(tween(navDuration))
                 } else {
                     EnterTransition.None
@@ -210,8 +262,12 @@ fun AutovexNavHost(
                 if (motionEnabled) {
                     slideOutOfContainer(
                         towards = AnimatedContentTransitionScope.SlideDirection.Right,
+                        animationSpec = tween(navDuration, easing = AutovexDecelEasing),
+                        targetOffset = { it / 5 }
+                    ) + scaleOut(
+                        targetScale = 0.968f,
                         animationSpec = tween(navDuration, easing = AutovexDecelEasing)
-                    ) + fadeOut(tween(navDuration / 2))
+                    ) + fadeOut(tween((navDuration * 0.65f).toInt()))
                 } else {
                     ExitTransition.None
                 }
@@ -264,11 +320,72 @@ fun AutovexNavHost(
                     onNavigateToRevenues = {
                         navController.navigate(AutovexDestination.RevenueModule.route)
                     },
+                    onSelectIntelligenceComparisonMode = { mode ->
+                        dashboardViewModel.selectIntelligenceComparisonMode(mode)
+                    },
+                    onSelectIntelligenceFuelScope = { scope ->
+                        dashboardViewModel.selectIntelligenceFuelScope(scope)
+                    },
                     onDismissMessage = { dashboardViewModel.clearMessages() }
                 )
             }
 
-            composable(AutovexDestination.FuelModule.route) {
+            composable(
+                route = AutovexDestination.FuelModule.ROUTE_PATTERN,
+                arguments = listOf(
+                    navArgument(AutovexDestination.FuelModule.ARG_TAB) {
+                        type = NavType.IntType
+                        defaultValue = -1
+                    },
+                    navArgument(AutovexDestination.FuelModule.ARG_FUEL_FILTER) {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
+                    navArgument(AutovexDestination.FuelModule.ARG_PERIOD_FILTER) {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
+                    navArgument(AutovexDestination.FuelModule.ARG_CUSTOM_START_MS) {
+                        type = NavType.LongType
+                        defaultValue = -1L
+                    },
+                    navArgument(AutovexDestination.FuelModule.ARG_CUSTOM_END_MS) {
+                        type = NavType.LongType
+                        defaultValue = -1L
+                    },
+                    navArgument(AutovexDestination.FuelModule.ARG_PERIOD_LABEL) {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    }
+                )
+            ) { backStackEntry ->
+                val tabArg = backStackEntry.arguments?.getInt(AutovexDestination.FuelModule.ARG_TAB) ?: -1
+                val fuelFilterArg = AutovexDestination.FuelModule.decodeNavArg(
+                    backStackEntry.arguments?.getString(AutovexDestination.FuelModule.ARG_FUEL_FILTER)
+                )
+                val periodFilterArg = AutovexDestination.FuelModule.decodeNavArg(
+                    backStackEntry.arguments?.getString(AutovexDestination.FuelModule.ARG_PERIOD_FILTER)
+                )
+                val customStartArg = backStackEntry.arguments?.getLong(AutovexDestination.FuelModule.ARG_CUSTOM_START_MS) ?: -1L
+                val customEndArg = backStackEntry.arguments?.getLong(AutovexDestination.FuelModule.ARG_CUSTOM_END_MS) ?: -1L
+                val periodLabelArg = AutovexDestination.FuelModule.decodeNavArg(
+                    backStackEntry.arguments?.getString(AutovexDestination.FuelModule.ARG_PERIOD_LABEL)
+                )
+
+                LaunchedEffect(backStackEntry.id, tabArg, fuelFilterArg, periodFilterArg, customStartArg, customEndArg) {
+                    if (tabArg == 1 || fuelFilterArg.isNotBlank()) {
+                        val parsedPeriod = FuelPeriodFilter.entries.firstOrNull { it.name == periodFilterArg }
+                            ?: FuelPeriodFilter.ALL
+                        fuelViewModel.openFilteredHistory(
+                            fuelFilter = fuelFilterArg.ifBlank { FuelRefuelStatsEngine.FILTER_ALL },
+                            periodFilter = parsedPeriod,
+                            customStartMs = customStartArg.takeIf { it > 0L },
+                            customEndMs = customEndArg.takeIf { it > 0L },
+                            customPeriodLabel = periodLabelArg.takeIf { it.isNotBlank() }
+                        )
+                    }
+                }
+
                 val fuelUiState by fuelViewModel.uiState.collectAsStateWithLifecycle()
                 FuelScreen(
                     uiState = fuelUiState,
@@ -293,7 +410,10 @@ fun AutovexNavHost(
                     onDismissDetail = { fuelViewModel.dismissDetail() },
                     onSetPeriodFilter = { period -> fuelViewModel.setPeriodFilter(period) },
                     onSetFuelTypeFilter = { fuelType -> fuelViewModel.setFuelTypeFilter(fuelType) },
-                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateBack = {
+                        fuelViewModel.clearTransientCockpitTransfer(resetUneditedForm = true)
+                        navController.popBackStack()
+                    },
                     onDismissUserMessage = { fuelViewModel.clearUserMessage() },
                     onSimulatorPriceChanged = { fuel, price -> fuelViewModel.onSimulatorPriceChanged(fuel, price) },
                     onSimulatorDesiredLitersChanged = { liters -> fuelViewModel.onSimulatorDesiredLitersChanged(liters) },
@@ -303,7 +423,20 @@ fun AutovexNavHost(
                     onResetSimulator = { fuelViewModel.resetSimulator() },
                     onNavigateToSmartTimeline = {
                         navController.navigate(AutovexDestination.SmartTimeline.route)
-                    }
+                    },
+                    onConsumeCockpitOdometerTransfer = { transferId ->
+                        fuelViewModel.consumeCockpitOdometerTransfer(transferId)
+                    },
+                    onOpenFilteredHistory = { fuelFilter ->
+                        fuelViewModel.openFilteredHistory(
+                            fuelFilter = fuelFilter,
+                            periodFilter = fuelUiState.selectedPeriodFilter,
+                            customStartMs = fuelUiState.customPeriodStartMs,
+                            customEndMs = fuelUiState.customPeriodEndMs,
+                            customPeriodLabel = fuelUiState.customPeriodLabel
+                        )
+                    },
+                    onClearHistoryFilters = { fuelViewModel.clearHistoryFilters() }
                 )
             }
 
@@ -338,6 +471,26 @@ fun AutovexNavHost(
                     },
                     onNavigateToGeneralReport = {
                         navController.navigate(AutovexDestination.GeneralPerformanceReport.route)
+                    },
+                    onOpenFilteredFuelHistory = { fuelFilter, periodFilter, customStartMs, customEndMs, periodLabel ->
+                        fuelViewModel.openFilteredHistory(
+                            fuelFilter = fuelFilter,
+                            periodFilter = periodFilter,
+                            customStartMs = customStartMs,
+                            customEndMs = customEndMs,
+                            customPeriodLabel = periodLabel
+                        )
+                        navController.navigate(
+                            AutovexDestination.FuelModule.createFilteredHistoryRoute(
+                                fuelFilter = fuelFilter,
+                                periodFilter = periodFilter,
+                                customStartMs = customStartMs,
+                                customEndMs = customEndMs,
+                                periodLabel = periodLabel
+                            )
+                        ) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -357,15 +510,45 @@ fun AutovexNavHost(
                         navController.popBackStack()
                     },
                     onDismissMessage = { vehicleProfileViewModel.clearMessage() },
-                    onSelectThemeColor = { color -> vehicleProfileViewModel.selectThemeColor(color) },
-                    onToggleCardBorderAnimation = { enabled -> vehicleProfileViewModel.setCardBorderAnimationEnabled(enabled) },
                     onNavigateToDataIntegrity = {
                         navController.navigate(AutovexDestination.DataIntegrity.route)
                     }
                 )
             }
 
+            composable(AutovexDestination.AdxSync.route) {
+                val context = LocalContext.current
+                adxSyncViewModel?.let { vm ->
+                    val uiState by vm.uiState.collectAsStateWithLifecycle()
+                    AdxSyncScreen(
+                        uiState = uiState,
+                        onGenerateFullPackage = { vm.generateFullPackage() },
+                        onGenerateIncrementalPackage = { vm.generateIncrementalPackage() },
+                        onGenerateIncrementalPackageWithErrors = { vm.generateIncrementalPackageWithErrors() },
+                        onSharePackage = { pkg -> vm.prepareSharePackage(pkg) },
+                        onConsumePendingShare = { vm.consumePendingShare() },
+                        onImportReceiptUri = { uri -> vm.importReceiptFromUri(uri) },
+                        onRegisterVexFinKey = { spki, fp -> vm.requestRegisterVexFinKey(spki, fp) },
+                        onConfirmReplaceVexFinKey = { vm.confirmReplaceVexFinKey() },
+                        onCancelReplaceVexFinKey = { vm.cancelReplaceVexFinKey() },
+                        onRevokeVexFinKey = { vm.revokeTrustedVexFinKey() },
+                        onRequeueProblematicItems = { vm.requeueProblematicItems() },
+                        onExportErrorReport = { vm.exportErrorDiagnosticReport() },
+                        onExportForensicAudit = { vm.exportForensicAudit(context) },
+                        onOpenHistoricalImport = { vm.openHistoricalImportPanel() },
+                        onDismissHistoricalImport = { vm.dismissHistoricalImportPanel() },
+                        onSelectHistoricalBackupUri = { uri, name -> vm.selectHistoricalBackupUri(uri, name) },
+                        onResimulateHistoricalImport = { vm.resimulateHistoricalImport() },
+                        onConfirmHistoricalImport = { vm.confirmHistoricalImport() },
+                        onNotifyInfo = { msg -> vm.notifyInfo(msg) },
+                        onDismissMessage = { vm.clearMessages() },
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+            }
+
             composable(AutovexDestination.FinancialModule.route) {
+                CompositionLocalProvider(LocalFuelVisualTheme provides neutralFinancialTheme) {
                 val uiState by financialViewModel.uiState.collectAsStateWithLifecycle()
                 FinancialExpensesScreen(
                     uiState = uiState,
@@ -396,6 +579,7 @@ fun AutovexNavHost(
                         financialViewModel.toggleTollReimbursed(entry)
                     }
                 )
+                }
             }
 
             composable(AutovexDestination.PerformanceModule.route) {
@@ -418,6 +602,9 @@ fun AutovexNavHost(
                 VehicleIntelligenceScreen(
                     uiState = uiState,
                     onSelectTab = { tab -> vehicleIntelligenceViewModel.selectTab(tab) },
+                    onSelectHubPeriod = { period -> vehicleIntelligenceViewModel.selectHubPeriod(period) },
+                    onSelectHubFuel = { fuel -> vehicleIntelligenceViewModel.selectHubFuel(fuel) },
+                    onSelectHubCategory = { cat -> vehicleIntelligenceViewModel.selectHubCategory(cat) },
                     onSelectDiagnosticFuel = { fuel -> vehicleIntelligenceViewModel.selectDiagnosticFuel(fuel) },
                     onSelectDiagnosticPeriod = { period -> vehicleIntelligenceViewModel.selectDiagnosticPeriod(period) },
                     onSelectAutonomyFuel = { fuel -> vehicleIntelligenceViewModel.selectAutonomyFuel(fuel) },
@@ -482,11 +669,15 @@ fun AutovexNavHost(
                     },
                     onNavigateToDataIntegrity = {
                         navController.navigate(AutovexDestination.DataIntegrity.route)
+                    },
+                    onNavigateToAdxSync = {
+                        navController.navigate(AutovexDestination.AdxSync.route)
                     }
                 )
             }
 
             composable(AutovexDestination.TollManagement.route) {
+                CompositionLocalProvider(LocalFuelVisualTheme provides neutralFinancialTheme) {
                 tollManagementViewModel?.let { vm ->
                     val tollContext = LocalContext.current
                     val uiState by vm.uiState.collectAsStateWithLifecycle()
@@ -569,6 +760,7 @@ fun AutovexNavHost(
                         onShowOcrDetails = { vm.showOcrDetailsDialog() },
                         onDismissOcrDetails = { vm.dismissOcrDetailsDialog() }
                     )
+                }
                 }
             }
 
@@ -693,6 +885,7 @@ fun AutovexNavHost(
             }
 
             composable(AutovexDestination.RevenueModule.route) {
+                CompositionLocalProvider(LocalFuelVisualTheme provides neutralFinancialTheme) {
                 revenueViewModel?.let { vm ->
                     val uiState by vm.uiState.collectAsStateWithLifecycle()
                     RevenueScreen(
@@ -709,7 +902,10 @@ fun AutovexNavHost(
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }
+                }
             }
         }
+        }
+    }
     }
 }

@@ -27,4 +27,5 @@ interface TripRepository {
     suspend fun deleteTrip(id: Long): Result<Unit>
     suspend fun reassociateTollsRetroactively(): Result<Int>
     suspend fun assignTollToTripManually(tollId: Long, tripId: Long?): Result<Unit>
+    suspend fun getCurrentRatePerKm(vehicleId: Long = 1L, timestamp: Long = System.currentTimeMillis()): Double
 }

@@ -1,9 +1,12 @@
 package com.example.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.database.SyncUuidGenerator
+import com.example.database.SyncUuidStrategy
 
 @Entity(
     tableName = "revenue_entries",
@@ -25,7 +28,8 @@ import androidx.room.PrimaryKey
         Index(value = ["vehicleId"]),
         Index(value = ["tripId"]),
         Index(value = ["category"]),
-        Index(value = ["status"])
+        Index(value = ["status"]),
+        Index(value = ["syncUuid"], unique = true)
     ]
 )
 data class RevenueEntryEntity(
@@ -41,5 +45,13 @@ data class RevenueEntryEntity(
     val notes: String = "",
     val tripId: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "''")
+    val syncUuid: String = SyncUuidGenerator.newUuid(),
+    @ColumnInfo(defaultValue = "'HISTORICAL_UNVERIFIED_ORIGIN'")
+    val syncUuidStrategy: String = SyncUuidStrategy.PERSISTED_UUID_V4,
+    val requestedAt: Long? = null,
+    val requestedAmount: Double? = null,
+    val requestBatchCode: String? = null,
+    val deletedAt: Long? = null
 )

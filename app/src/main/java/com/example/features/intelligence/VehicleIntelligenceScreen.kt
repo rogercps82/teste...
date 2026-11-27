@@ -50,14 +50,15 @@ import com.example.domain.model.DiagnosticPeriodFilter
 import com.example.domain.model.EvolutionCompareMode
 import com.example.domain.model.EvolutionEventCategory
 import com.example.domain.model.EvolutionHistoryFilter
+import com.example.domain.model.HubInsightCategory
 import com.example.domain.model.RealCostPeriodFilter
 import com.example.ui.components.AutovexDatePickerDialog
+import com.example.ui.components.AutovexGlassIconButton
 import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexLoadingState
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.AutovexRaisedButton
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
@@ -65,6 +66,9 @@ import com.example.ui.theme.TextSecondary
 fun VehicleIntelligenceScreen(
     uiState: VehicleIntelligenceUiState,
     onSelectTab: (IntelligenceTab) -> Unit,
+    onSelectHubPeriod: (DiagnosticPeriodFilter) -> Unit = {},
+    onSelectHubFuel: (String) -> Unit = {},
+    onSelectHubCategory: (HubInsightCategory?) -> Unit = {},
     onSelectDiagnosticFuel: (String) -> Unit,
     onSelectDiagnosticPeriod: (DiagnosticPeriodFilter) -> Unit = {},
     onSelectAutonomyFuel: (String) -> Unit = {},
@@ -85,6 +89,7 @@ fun VehicleIntelligenceScreen(
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onNavigateBack)
+    val fuelTheme = LocalFuelVisualTheme.current
     var selectedFindingForDetail by remember { mutableStateOf<DiagnosticFinding?>(null) }
     var activeDateTarget by remember { mutableStateOf<EvolutionDateTarget?>(null) }
 
@@ -104,17 +109,16 @@ fun VehicleIntelligenceScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
+                    AutovexGlassIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Voltar",
                         onClick = onNavigateBack,
-                        modifier = Modifier.testTag("btn_back_intelligence")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Voltar",
-                            tint = Color(0xFFFF9900)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
+                        tint = TextPrimary,
+                        accentColor = fuelTheme.primary,
+                        size = 42.dp,
+                        testTag = "btn_back_intelligence"
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "INTELIGÊNCIA VEICULAR",
@@ -129,14 +133,14 @@ fun VehicleIntelligenceScreen(
                             text = "Diagnóstico estatístico, autonomia & evolução offline",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.5.sp,
-                                color = NeonCyan
+                                color = TextSecondary
                             )
                         )
                     }
                     Icon(
                         imageVector = Icons.Filled.Analytics,
                         contentDescription = "Inteligência",
-                        tint = Color(0xFFFF9900),
+                        tint = TextPrimary,
                         modifier = Modifier.size(26.dp)
                     )
                 }
@@ -152,31 +156,32 @@ fun VehicleIntelligenceScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFF0C1016))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     IntelligenceTab.entries.forEach { tab ->
                         val selected = uiState.selectedTab == tab
                         AutovexRaisedButton(
                             onClick = { onSelectTab(tab) },
                             isSelected = selected,
-                            accentColor = IndustrialOrange,
+                            accentColor = fuelTheme.primary,
                             cutCornerSize = 6.dp,
                             extrudeX = 3.dp,
                             extrudeY = 4.dp,
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp),
                             testTag = tab.testTag
                         ) {
                             Text(
                                 text = tab.label,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
-                                    fontSize = 10.sp,
+                                    fontSize = 9.5.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) IndustrialOrange else TextSecondary
+                                    color = if (selected) TextPrimary else TextSecondary
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
@@ -196,6 +201,12 @@ fun VehicleIntelligenceScreen(
                     item { Spacer(modifier = Modifier.height(2.dp)) }
 
                     when (uiState.selectedTab) {
+                        IntelligenceTab.CENTRAL -> intelligenceHubTabItems(
+                            uiState = uiState,
+                            onSelectHubPeriod = onSelectHubPeriod,
+                            onSelectHubFuel = onSelectHubFuel,
+                            onSelectHubCategory = onSelectHubCategory
+                        )
                         IntelligenceTab.DIAGNOSTICO -> diagnosticTabItems(
                             uiState = uiState,
                             onSelectDiagnosticFuel = onSelectDiagnosticFuel,

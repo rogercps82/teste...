@@ -491,4 +491,126 @@ class SmartOpeningScreenAndNavigationTest {
         composeRule.onNodeWithTag("smart_opening_screen").assertIsDisplayed()
         freshStore.clear()
     }
+
+    @Test
+    fun estimateCard_displaysProjectionBadgeAvgAndAccumulatedLiters_andUpdatesOnCycleFinalizationAndReturnToOpening() {
+        // Semeia 4 ciclos completos de Etanol a 8.0 km/L + ciclo 5 em andamento com 20 L parciais
+        runBlocking {
+            vehicleRepository.updateOdometer(85_000.0)
+            database.fuelDao().insertAll(
+                listOf(
+                    FuelEntryEntity(odometer = 80_000.0, liters = 40.0, pricePerLiter = 3.8, totalPrice = 152.0, fuelType = "Etanol", isFullTank = true, timestamp = 1_700_000_000_000L),
+                    FuelEntryEntity(odometer = 80_320.0, liters = 40.0, pricePerLiter = 3.8, totalPrice = 152.0, fuelType = "Etanol", isFullTank = true, timestamp = 1_700_100_000_000L),
+                    FuelEntryEntity(odometer = 80_640.0, liters = 40.0, pricePerLiter = 3.8, totalPrice = 152.0, fuelType = "Etanol", isFullTank = true, timestamp = 1_700_200_000_000L),
+                    FuelEntryEntity(odometer = 80_960.0, liters = 40.0, pricePerLiter = 3.8, totalPrice = 152.0, fuelType = "Etanol", isFullTank = true, timestamp = 1_700_300_000_000L),
+                    FuelEntryEntity(odometer = 81_280.0, liters = 40.0, pricePerLiter = 3.8, totalPrice = 152.0, fuelType = "Etanol", isFullTank = true, timestamp = 1_700_400_000_000L),
+                    FuelEntryEntity(odometer = 81_480.0, liters = 20.0, pricePerLiter = 3.9, totalPrice = 78.0, fuelType = "Etanol", isFullTank = false, timestamp = 1_700_500_000_000L)
+                )
+            )
+        }
+        setAppContent()
+
+        composeRule.onNodeWithTag("smart_opening_estimate_card").performScrollTo()
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodesWithText("85.160 km", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("smart_opening_estimate_projection_badge")
+            .assertTextContains("PROJEÇÃO")
+        composeRule.onNodeWithTag("smart_opening_estimate_cycles_badge")
+            .assertTextContains("4 CICLOS")
+        composeRule.onNodeWithTag("smart_opening_estimate_avg")
+            .assertTextContains("8,00 km/L", substring = true)
+        composeRule.onNodeWithTag("smart_opening_estimate_liters")
+            .assertTextContains("20,00 L", substring = true)
+
+        // Entra no Cockpit, finaliza o ciclo 5 com 10 km/L (400 km / 40 L), abre ciclo 6 com 20 L parciais
+        // Nova média: 1680 / 200 = 8.40 km/L; odômetro 86.000 -> projeção 86.000 + 20 * 8.4 = 86.168 km
+        enterCockpitFromOpening()
+        runBlocking {
+            database.fuelDao().insertAll(
+                listOf(
+                    FuelEntryEntity(odometer = 81_680.0, liters = 20.0, pricePerLiter = 3.9, totalPrice = 78.0, fuelType = "Etanol", isFullTank = true, timestamp = 1_700_600_000_000L),
+                    FuelEntryEntity(odometer = 85_500.0, liters = 20.0, pricePerLiter = 3.9, totalPrice = 78.0, fuelType = "Etanol", isFullTank = false, timestamp = 1_700_700_000_000L)
+                )
+            )
+            vehicleRepository.updateOdometer(86_000.0)
+        }
+
+        // Retorna para a Tela de Abertura (nova instância de abertura) -> deve exibir projeção atualizada
+        val returnedStore = ViewModelStore()
+        val returnedOpeningVm = ViewModelProvider(
+            returnedStore,
+            SmartOpeningViewModel.Factory(
+                vehicleRepository = vehicleRepository,
+                fuelRepository = fuelRepository
+            )
+        )[SmartOpeningViewModel::class.java]
+        activeOpeningViewModelState = returnedOpeningVm
+
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodesWithTag("smart_opening_estimate_card")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("smart_opening_estimate_card").performScrollTo()
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodesWithText("86.168 km", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("smart_opening_estimate_cycles_badge")
+            .assertTextContains("5 CICLOS")
+        composeRule.onNodeWithTag("smart_opening_estimate_avg")
+            .assertTextContains("8,40 km/L", substring = true)
+        returnedStore.clear()
+    }
+
+    @Test
+    fun scenario10_readError_showsErrorStateWithRetryAndNeverClaimsUnfinishedCycle_thenRecoversOnRetry() {
+        var shouldFail = true
+        val flakyFuelRepo = object : com.example.domain.repository.FuelRepository by fuelRepository {
+            override fun getAllEntries(): kotlinx.coroutines.flow.Flow<List<FuelEntryEntity>> =
+                kotlinx.coroutines.flow.flow {
+                    if (shouldFail) {
+                        throw IllegalStateException("Falha simulada na leitura do Room")
+                    }
+                    fuelRepository.getAllEntries().collect { emit(it) }
+                }
+        }
+
+        seedEthanolHistoryAndActiveCycle()
+        val errorStore = ViewModelStore()
+        val errorOpeningVm = ViewModelProvider(
+            errorStore,
+            SmartOpeningViewModel.Factory(
+                vehicleRepository = vehicleRepository,
+                fuelRepository = flakyFuelRepo
+            )
+        )[SmartOpeningViewModel::class.java]
+
+        setAppContent(openingVm = errorOpeningVm)
+
+        composeRule.onNodeWithTag("smart_opening_estimate_card").performScrollTo()
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodesWithTag("smart_opening_estimate_error")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("smart_opening_estimate_value")
+            .assertTextContains(SmartOpeningTelemetry.MSG_ESTIMATE_ERROR)
+        assertTrue(
+            composeRule.onAllNodesWithText("finalizar", substring = true)
+                .fetchSemanticsNodes().isEmpty()
+        )
+
+        // Recupera ao clicar em "Tentar novamente"
+        shouldFail = false
+        composeRule.onNodeWithTag("btn_retry_opening_estimate").performClick()
+
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodesWithText("85.160 km", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("smart_opening_estimate_value")
+            .assertTextContains("85.160 km")
+        errorStore.clear()
+    }
 }

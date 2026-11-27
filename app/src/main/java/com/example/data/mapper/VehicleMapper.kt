@@ -1,5 +1,7 @@
 package com.example.data.mapper
 
+import com.example.database.SyncUuidGenerator
+import com.example.database.SyncUuidStrategy
 import com.example.database.entity.VehicleEntity
 import com.example.domain.model.Vehicle
 
@@ -20,11 +22,16 @@ object VehicleMapper {
             currentOdometer = entity.currentOdometer,
             notes = entity.notes,
             createdAt = entity.createdAt,
-            updatedAt = entity.updatedAt
+            updatedAt = entity.updatedAt,
+            syncUuid = entity.syncUuid,
+            syncUuidStrategy = entity.syncUuidStrategy
         )
     }
 
     fun toEntity(domain: Vehicle): VehicleEntity {
+        val resolvedUuid = SyncUuidGenerator.ensureUuid(domain.syncUuid, "vehicles", domain.id)
+        val resolvedStrategy = domain.syncUuidStrategy.trim().takeIf { SyncUuidStrategy.isValid(it) }
+            ?: if (domain.syncUuid.isBlank()) SyncUuidStrategy.PERSISTED_UUID_V4 else SyncUuidStrategy.HISTORICAL_UNVERIFIED_ORIGIN
         return VehicleEntity(
             id = domain.id,
             brand = domain.brand,
@@ -38,7 +45,9 @@ object VehicleMapper {
             currentOdometer = domain.currentOdometer,
             notes = domain.notes,
             createdAt = domain.createdAt,
-            updatedAt = System.currentTimeMillis()
+            updatedAt = System.currentTimeMillis(),
+            syncUuid = resolvedUuid,
+            syncUuidStrategy = resolvedStrategy
         )
     }
 }

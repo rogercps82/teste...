@@ -63,6 +63,8 @@ import com.example.domain.model.IntegrityCategory
 import com.example.domain.model.IntegrityCategorySummary
 import com.example.domain.model.IntegrityFinding
 import com.example.domain.model.IntegrityStatus
+import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexGlassIconButton
 import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexIndustrialButton
 import com.example.ui.components.AutovexInsetField
@@ -70,10 +72,9 @@ import com.example.ui.components.AutovexLoadingState
 import com.example.ui.components.AutovexMetallicCard
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
-import com.example.ui.theme.BrushedMetalBorder
-import com.example.ui.theme.GraphiteDark
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.NeonCyan
+import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.components.opticalLiquidGlassSurface
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
@@ -81,7 +82,7 @@ import com.example.ui.theme.SteelHighlight
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.TitaniumCard
+import com.example.ui.components.blendDarkCrystalTint
 
 @Composable
 fun DataIntegrityScreen(
@@ -97,6 +98,7 @@ fun DataIntegrityScreen(
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onNavigateBack)
+    val fuelTheme = LocalFuelVisualTheme.current
 
     AutovexHudBackground(
         modifier = modifier
@@ -114,17 +116,16 @@ fun DataIntegrityScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
+                    AutovexGlassIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Voltar",
                         onClick = onNavigateBack,
-                        modifier = Modifier.testTag("btn_back_integrity")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Voltar",
-                            tint = TextPrimary
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
+                        tint = TextPrimary,
+                        accentColor = fuelTheme.primary,
+                        size = 42.dp,
+                        testTag = "btn_back_integrity"
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "CENTRAL DE INTEGRIDADE DOS DADOS",
@@ -141,22 +142,21 @@ fun DataIntegrityScreen(
                             text = "Diagnóstico somente leitura • Nenhuma alteração automática",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.5.sp,
-                                color = NeonCyan
+                                color = TextSecondary
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    IconButton(
+                    AutovexGlassIconButton(
+                        icon = Icons.Filled.Refresh,
+                        contentDescription = "Reverificar integridade",
                         onClick = onRefreshAudit,
-                        modifier = Modifier.testTag("btn_refresh_integrity")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = "Reverificar integridade",
-                            tint = NeonCyan
-                        )
-                    }
+                        tint = TextPrimary,
+                        accentColor = fuelTheme.highlight,
+                        size = 42.dp,
+                        testTag = "btn_refresh_integrity"
+                    )
                 }
             }
 
@@ -272,6 +272,7 @@ fun DataIntegrityScreen(
 
 @Composable
 private fun IntegritySummaryCard(report: DataIntegrityReport) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val (statusColor, statusIcon) = statusVisuals(report.overallStatus)
 
     AutovexMetallicCard(
@@ -293,7 +294,7 @@ private fun IntegritySummaryCard(report: DataIntegrityReport) {
                     Icon(
                         imageVector = statusIcon,
                         contentDescription = report.overallStatus.label,
-                        tint = statusColor,
+                        tint = TextPrimary,
                         modifier = Modifier.size(24.dp)
                     )
                     Column {
@@ -311,7 +312,7 @@ private fun IntegritySummaryCard(report: DataIntegrityReport) {
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Black,
-                                color = statusColor
+                                color = TextPrimary
                             ),
                             modifier = Modifier.testTag("data_integrity_overall_status")
                         )
@@ -320,14 +321,14 @@ private fun IntegritySummaryCard(report: DataIntegrityReport) {
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = statusColor.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, statusColor.copy(alpha = 0.55f))
+                    color = statusColor.copy(alpha = 0.22f),
+                    border = BorderStroke(1.dp, statusColor.copy(alpha = 0.65f))
                 ) {
                     Text(
                         text = Formatters.formatShortDate(report.evaluatedAtMs),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
-                            color = statusColor,
+                            color = TextPrimary,
                             fontSize = 10.sp
                         ),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -342,7 +343,7 @@ private fun IntegritySummaryCard(report: DataIntegrityReport) {
                 IntegrityStatCell(
                     label = "Verificações",
                     value = report.totalChecksCount.toString(),
-                    color = NeonCyan,
+                    color = fuelTheme.primary,
                     testTag = "integrity_count_total",
                     modifier = Modifier.weight(1f)
                 )
@@ -420,7 +421,7 @@ private fun IntegrityStatCell(
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    color = color,
+                    color = TextPrimary,
                     fontSize = valueFontSize
                 ),
                 maxLines = 1,
@@ -433,10 +434,11 @@ private fun IntegrityStatCell(
 
 @Composable
 private fun ReadOnlyGuaranteeBanner() {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexInsetField(
         cutCornerSize = 0.dp,
         cornerRadius = 8.dp,
-        accentColor = NeonCyan,
+        accentColor = fuelTheme.primary,
         hasAccentSeam = true,
         contentPadding = PaddingValues(12.dp),
         testTag = "integrity_readonly_banner",
@@ -450,7 +452,7 @@ private fun ReadOnlyGuaranteeBanner() {
             Icon(
                 imageVector = Icons.Filled.Security,
                 contentDescription = "Proteção de dados",
-                tint = NeonCyan,
+                tint = TextPrimary,
                 modifier = Modifier.size(20.dp)
             )
             Text(
@@ -471,19 +473,18 @@ private fun IntegrityCategoryCard(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val (statusColor, _) = statusVisuals(summary.status)
     val catIcon = categoryIcon(summary.category)
 
-    Surface(
-        shape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp),
-        color = if (isSelected) Color(0xFF19222E) else TitaniumCard,
-        border = BorderStroke(
-            width = if (isSelected) 1.5.dp else 1.dp,
-            color = if (isSelected) NeonCyan else statusColor.copy(alpha = 0.45f)
-        ),
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
+            .opticalLiquidGlassSurface(
+                cornerRadius = 16.dp,
+                accentColor = if (isSelected) fuelTheme.primary else statusColor
+            )
             .clickable(onClick = onClick)
             .testTag("integrity_category_${summary.category.name.lowercase()}")
     ) {
@@ -498,14 +499,14 @@ private fun IntegrityCategoryCard(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(statusColor.copy(alpha = 0.14f))
-                    .border(1.dp, statusColor.copy(alpha = 0.45f), RoundedCornerShape(8.dp)),
+                    .background(statusColor.copy(alpha = 0.22f))
+                    .border(1.dp, statusColor.copy(alpha = 0.65f), RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = catIcon,
                     contentDescription = summary.category.label,
-                    tint = statusColor,
+                    tint = TextPrimary,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -525,9 +526,9 @@ private fun IntegrityCategoryCard(
                         )
                     )
                     Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = statusColor.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.55f))
+                        shape = RoundedCornerShape(6.dp),
+                        color = statusColor.copy(alpha = 0.22f),
+                        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.65f))
                     ) {
                         Text(
                             text = summary.status.label.uppercase(),
@@ -535,7 +536,7 @@ private fun IntegrityCategoryCard(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.sp,
-                                color = statusColor
+                                color = TextPrimary
                             ),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
@@ -561,6 +562,7 @@ private fun IntegrityFilterSection(
     onSelectStatus: (IntegrityStatus?) -> Unit,
     onClearFilters: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         cutCornerSize = 8.dp,
         hasOrangeBottomGlow = false,
@@ -582,12 +584,13 @@ private fun IntegrityFilterSection(
                     )
                 )
                 if (selectedCategory != null || selectedStatus != null) {
-                    TextButton(
+                    AutovexGlassActionButton(
+                        text = "LIMPAR",
                         onClick = onClearFilters,
-                        modifier = Modifier.testTag("btn_clear_integrity_filters")
-                    ) {
-                        Text("LIMPAR", color = NeonCyan, fontSize = 11.sp)
-                    }
+                        accentColor = fuelTheme.primary,
+                        minHeight = 36.dp,
+                        testTag = "btn_clear_integrity_filters"
+                    )
                 }
             }
 
@@ -596,7 +599,7 @@ private fun IntegrityFilterSection(
                     IntegrityChip(
                         label = "Todos os status",
                         isSelected = selectedStatus == null,
-                        accentColor = NeonCyan,
+                        accentColor = fuelTheme.primary,
                         onClick = { onSelectStatus(null) }
                     )
                 }
@@ -616,7 +619,7 @@ private fun IntegrityFilterSection(
                     IntegrityChip(
                         label = "Todas categorias",
                         isSelected = selectedCategory == null,
-                        accentColor = IndustrialOrange,
+                        accentColor = fuelTheme.primary,
                         onClick = { onSelectCategory(null) }
                     )
                 }
@@ -624,7 +627,7 @@ private fun IntegrityFilterSection(
                     IntegrityChip(
                         label = cat.label,
                         isSelected = selectedCategory == cat,
-                        accentColor = IndustrialOrange,
+                        accentColor = fuelTheme.primary,
                         onClick = { onSelectCategory(cat) }
                     )
                 }
@@ -643,13 +646,7 @@ private fun IntegrityChip(
     Box(
         modifier = Modifier
             .defaultMinSize(minHeight = 40.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isSelected) accentColor.copy(alpha = 0.22f) else Color(0xFF18202A))
-            .border(
-                1.dp,
-                if (isSelected) accentColor else BrushedMetalBorder.copy(alpha = 0.55f),
-                RoundedCornerShape(14.dp)
-            )
+            .opticalLiquidGlassChip(isSelected = isSelected, accentColor = accentColor, cornerRadius = 14.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
@@ -658,7 +655,7 @@ private fun IntegrityChip(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                color = if (isSelected) accentColor else TextSecondary
+                color = if (isSelected) TextPrimary else TextSecondary
             )
         )
     }
@@ -671,13 +668,11 @@ private fun IntegrityFindingCard(
 ) {
     val (statusColor, statusIcon) = statusVisuals(finding.status)
 
-    Surface(
-        shape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp),
-        color = TitaniumCard,
-        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.55f)),
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
+            .opticalLiquidGlassSurface(cornerRadius = 16.dp, accentColor = statusColor)
             .clickable(onClick = onClick)
             .testTag("integrity_finding_${finding.id}")
     ) {
@@ -700,7 +695,7 @@ private fun IntegrityFindingCard(
                     Icon(
                         imageVector = statusIcon,
                         contentDescription = finding.status.label,
-                        tint = statusColor,
+                        tint = TextPrimary,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
@@ -714,9 +709,9 @@ private fun IntegrityFindingCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = statusColor.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, statusColor.copy(alpha = 0.55f))
+                    shape = RoundedCornerShape(6.dp),
+                    color = statusColor.copy(alpha = 0.22f),
+                    border = BorderStroke(1.dp, statusColor.copy(alpha = 0.65f))
                 ) {
                     Text(
                         text = finding.status.label.uppercase(),
@@ -724,7 +719,7 @@ private fun IntegrityFindingCard(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             fontSize = 9.sp,
-                            color = statusColor
+                            color = TextPrimary
                         ),
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
@@ -758,7 +753,7 @@ private fun IntegrityFindingCard(
                     text = finding.relatedRecordLabel ?: "Toque para orientação manual",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = FontFamily.Monospace,
-                        color = NeonCyan,
+                        color = TextPrimary,
                         fontSize = 10.sp
                     ),
                     maxLines = 1,
@@ -769,7 +764,7 @@ private fun IntegrityFindingCard(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = "Ver detalhes",
-                    tint = NeonCyan,
+                    tint = TextPrimary,
                     modifier = Modifier.size(15.dp)
                 )
             }
@@ -783,13 +778,12 @@ private fun EmptyIntegrityFindingsCard(
     overallStatus: IntegrityStatus,
     onClearFilters: () -> Unit
 ) {
-    val accent = if (overallStatus == IntegrityStatus.ALL_GOOD) StatusGreen else NeonCyan
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = TitaniumCard,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+    val fuelTheme = LocalFuelVisualTheme.current
+    val accent = if (overallStatus == IntegrityStatus.ALL_GOOD) StatusGreen else fuelTheme.primary
+    Box(
         modifier = Modifier
             .fillMaxWidth()
+            .opticalLiquidGlassSurface(cornerRadius = 16.dp, accentColor = accent)
             .testTag("integrity_empty_findings_card")
     ) {
         Column(
@@ -802,7 +796,7 @@ private fun EmptyIntegrityFindingsCard(
             Icon(
                 imageVector = Icons.Filled.VerifiedUser,
                 contentDescription = null,
-                tint = accent,
+                tint = TextPrimary,
                 modifier = Modifier.size(36.dp)
             )
             Text(
@@ -844,12 +838,13 @@ private fun IntegrityFindingDetailDialog(
     onDismiss: () -> Unit,
     onNavigateToModule: (String) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val (statusColor, statusIcon) = statusVisuals(finding.status)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = GraphiteDark,
-        shape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp),
+        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
+        shape = RoundedCornerShape(20.dp),
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -858,7 +853,7 @@ private fun IntegrityFindingDetailDialog(
                 Icon(
                     imageVector = statusIcon,
                     contentDescription = finding.status.label,
-                    tint = statusColor,
+                    tint = TextPrimary,
                     modifier = Modifier.size(22.dp)
                 )
                 Column {
@@ -867,7 +862,7 @@ private fun IntegrityFindingDetailDialog(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = statusColor
+                            color = TextSecondary
                         )
                     )
                     Text(
@@ -895,7 +890,7 @@ private fun IntegrityFindingDetailDialog(
                     AutovexInsetField(
                         cutCornerSize = 0.dp,
                         cornerRadius = 8.dp,
-                        accentColor = NeonCyan,
+                        accentColor = fuelTheme.primary,
                         hasAccentSeam = false,
                         contentPadding = PaddingValues(10.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -906,7 +901,7 @@ private fun IntegrityFindingDetailDialog(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = NeonCyan,
+                                    color = TextPrimary,
                                     fontSize = 10.sp
                                 )
                             )
@@ -937,7 +932,7 @@ private fun IntegrityFindingDetailDialog(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = statusColor,
+                                color = TextPrimary,
                                 fontSize = 10.sp
                             )
                         )
@@ -956,26 +951,22 @@ private fun IntegrityFindingDetailDialog(
         confirmButton = {
             val module = finding.targetModule
             if (module != null) {
-                TextButton(
+                AutovexGlassActionButton(
+                    text = "IR PARA ${module.label.uppercase()}",
                     onClick = { onNavigateToModule(module.route) },
-                    modifier = Modifier.testTag("btn_integrity_go_to_module")
-                ) {
-                    Text(
-                        text = "IR PARA ${module.label.uppercase()}",
-                        color = IndustrialOrange,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
+                    accentColor = fuelTheme.primary,
+                    isPrimary = true,
+                    testTag = "btn_integrity_go_to_module"
+                )
             }
         },
         dismissButton = {
-            TextButton(
+            AutovexGlassActionButton(
+                text = "FECHAR",
                 onClick = onDismiss,
-                modifier = Modifier.testTag("btn_integrity_close_detail")
-            ) {
-                Text("FECHAR", color = TextSecondary)
-            }
+                accentColor = TextSecondary,
+                testTag = "btn_integrity_close_detail"
+            )
         }
     )
 }

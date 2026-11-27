@@ -134,30 +134,55 @@ class VehicleProfileViewModel(
                 _isSaving.value = true
                 _message.value = null to null
                 try {
+                    if (tankCapacity == null || !tankCapacity.isFinite() || tankCapacity <= 0.0) {
+                        _message.value = "Informe uma capacidade do tanque válida (maior que zero litros)." to null
+                        return@withLock
+                    }
+
+                    val newOdometer = currentOdometer ?: 0.0
+                    if (!newOdometer.isFinite() || newOdometer < 0.0) {
+                        _message.value = "Informe um odômetro atual válido." to null
+                        return@withLock
+                    }
+
+                    val initOdo = initialOdometer ?: 0.0
+                    if (!initOdo.isFinite() || initOdo < 0.0) {
+                        _message.value = "Informe um odômetro inicial válido." to null
+                        return@withLock
+                    }
+
                     val current = repository.getVehicle()
                     val prevOdometer = current?.currentOdometer ?: 0.0
-                    val newOdometer = currentOdometer ?: 0.0
+                    val maxHistorical = repository.getMaxHistoricalOdometer()
+                    val isOdometerChanged = current != null && abs(newOdometer - prevOdometer) > 0.001
+                    val isLowerThanHistorical = maxHistorical > 0.0 && newOdometer + 0.001 < maxHistorical
 
-                    // Se a quilometragem foi reduzida, exige confirmação explícita para evitar erros
-                    if (newOdometer < prevOdometer) {
-                        val diff = prevOdometer - newOdometer
+                    // Qualquer alteração manual do odômetro ou valor inferior ao histórico exige confirmação explícita
+                    if (isOdometerChanged || isLowerThanHistorical) {
                         _pendingCurrentOdometer.value = newOdometer
                         _pendingVehicleData.value = PendingVehicleData(
                             brand = brand,
                             model = model,
-                            year = year ?: 0,
+                            year = year ?: (current?.year ?: 2026),
                             plate = plate,
                             vin = vin,
                             fuelType = fuelType,
-                            tankCapacity = tankCapacity ?: 0.0,
-                            initialOdometer = initialOdometer ?: 0.0,
+                            tankCapacity = tankCapacity,
+                            initialOdometer = initOdo,
                             currentOdometer = newOdometer,
                             notes = notes
                         )
-                        _inconsistencyMessage.value = "O odômetro informado (${Formatters.formatNumber(newOdometer, 0)} km) é inferior ao registrado anteriormente (${Formatters.formatNumber(prevOdometer, 0)} km - redução de ${Formatters.formatNumber(diff, 0)} km). Deseja confirmar essa correção manual?"
+                        _inconsistencyMessage.value = when {
+                            isLowerThanHistorical ->
+                                "Atenção: o odômetro informado (${Formatters.formatNumber(newOdometer, 0)} km) é inferior ao maior registro histórico (${Formatters.formatNumber(maxHistorical, 0)} km) em abastecimentos ou manutenções."
+                            current != null && newOdometer + 0.001 < prevOdometer -> {
+                                val diff = prevOdometer - newOdometer
+                                "O odômetro informado (${Formatters.formatNumber(newOdometer, 0)} km) é inferior ao registrado anteriormente (${Formatters.formatNumber(prevOdometer, 0)} km - redução de ${Formatters.formatNumber(diff, 0)} km). Deseja confirmar essa correção manual?"
+                            }
+                            else -> null
+                        }
                         _showOdometerConfirmation.value = true
-                        _isSaving.value = false
-                        return@launch
+                        return@withLock
                     }
 
                     val nowTs = System.currentTimeMillis()
@@ -165,12 +190,12 @@ class VehicleProfileViewModel(
                         id = AppConstants.SINGLE_VEHICLE_ID,
                         brand = brand.trim().ifEmpty { "AUTOVEX" },
                         model = model.trim().ifEmpty { "GT" },
-                        year = year ?: 2026,
+                        year = year ?: (current?.year ?: 2026),
                         plate = plate.trim().uppercase(),
                         vin = vin.trim().uppercase(),
                         fuelType = fuelType.trim().ifEmpty { "Flex" },
-                        tankCapacityLiters = tankCapacity ?: 50.0,
-                        initialOdometer = initialOdometer ?: 0.0,
+                        tankCapacityLiters = tankCapacity,
+                        initialOdometer = initOdo,
                         currentOdometer = newOdometer,
                         notes = notes.trim(),
                         createdAt = current?.createdAt ?: nowTs,
@@ -200,7 +225,12 @@ class VehicleProfileViewModel(
         viewModelScope.launch {
             writeMutex.withLock {
                 _isSaving.value = true
+                _message.value = null to null
                 try {
+                    if (!pending.tankCapacity.isFinite() || pending.tankCapacity <= 0.0) {
+                        _message.value = "Informe uma capacidade do tanque válida (maior que zero litros)." to null
+                        return@withLock
+                    }
                     val current = repository.getVehicle()
                     val prevOdometer = current?.currentOdometer
                     val nowTs = System.currentTimeMillis()

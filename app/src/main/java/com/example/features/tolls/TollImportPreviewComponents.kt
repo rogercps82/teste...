@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -72,18 +73,22 @@ import com.example.domain.model.TollImportDocumentDraft
 import com.example.domain.model.TollMultiImportSummary
 import com.example.domain.model.TollPassageDraft
 import com.example.domain.model.TollUnparsedLine
+import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexGlassIconButton
+import com.example.ui.components.AutovexGlassTextField
 import com.example.ui.components.AutovexIndustrialButton
+import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.NeonCyan
+import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.TitaniumCard
+import com.example.ui.components.blendDarkCrystalTint
 import kotlin.math.abs
 
 @Composable
@@ -102,6 +107,7 @@ internal fun TollImportPreviewSection(
     onSaveAllDrafts: () -> Unit,
     onCancelAll: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val activeDraft = drafts.firstOrNull { it.draftId == activeDraftId } ?: drafts.firstOrNull()
     var showUnparsedExpanded by remember(activeDraft?.draftId) { mutableStateOf(true) }
 
@@ -122,29 +128,30 @@ internal fun TollImportPreviewSection(
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
-                            color = IndustrialOrange
+                            color = TextPrimary
                         )
                     )
                     Text(
                         text = "${summary.totalSelectedPassages} selecionada(s) • ${Formatters.formatCurrency(summary.totalSelectedAmount)}" +
                             if (summary.totalDuplicatesDetected > 0) " • ${summary.totalDuplicatesDetected} duplicada(s)" else "",
-                        style = MaterialTheme.typography.labelSmall.copy(color = NeonCyan, fontSize = 10.5.sp)
+                        style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.5.sp)
                     )
                 }
-                TextButton(
+                AutovexGlassActionButton(
+                    text = "CANCELAR",
                     onClick = onCancelAll,
                     enabled = !isSaving,
-                    modifier = Modifier.testTag("btn_cancel_toll_import")
-                ) {
-                    Text("CANCELAR", color = StatusRed, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                }
+                    accentColor = StatusRed,
+                    minHeight = 36.dp,
+                    testTag = "btn_cancel_toll_import"
+                )
             }
 
             if (summary.failedFilesCount > 0 || summary.totalUnparsedLines > 0) {
                 Surface(
-                    color = StatusAmber.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(6.dp),
-                    border = BorderStroke(1.dp, StatusAmber.copy(alpha = 0.5f)),
+                    color = StatusAmber.copy(alpha = 0.20f),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, StatusAmber.copy(alpha = 0.60f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -152,7 +159,7 @@ internal fun TollImportPreviewSection(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Filled.Warning, contentDescription = null, tint = StatusAmber, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.Warning, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(18.dp))
                         Text(
                             text = buildString {
                                 if (summary.failedFilesCount > 0) {
@@ -162,7 +169,7 @@ internal fun TollImportPreviewSection(
                                     append("${summary.totalUnparsedLines} linha(s) incompleta(s) aguardando revisão/recuperação.")
                                 }
                             },
-                            style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFFFFD88A), fontSize = 10.5.sp)
+                            style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontSize = 10.5.sp)
                         )
                     }
                 }
@@ -177,12 +184,10 @@ internal fun TollImportPreviewSection(
                         TollDocumentStatus.WARNING_UNPARSED, TollDocumentStatus.WARNING_DUPLICATE_FILE -> StatusAmber
                         else -> StatusRed
                     }
-                    Surface(
-                        color = if (selected) statusColor.copy(alpha = 0.18f) else Color(0xFF10151D),
-                        shape = CutCornerShape(6.dp),
-                        border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) statusColor else Color(0xFF334154)),
+                    Box(
                         modifier = Modifier
                             .testTag("preview_file_chip_${doc.sourceFileName}")
+                            .opticalLiquidGlassChip(isSelected = selected, accentColor = statusColor, cornerRadius = 14.dp)
                             .clickable { onSelectDraft(doc.draftId) }
                     ) {
                         Row(
@@ -190,7 +195,7 @@ internal fun TollImportPreviewSection(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Icon(Icons.Filled.Description, contentDescription = null, tint = statusColor, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Filled.Description, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(14.dp))
                             Column {
                                 Text(
                                     text = doc.sourceFileName,
@@ -204,7 +209,7 @@ internal fun TollImportPreviewSection(
                                 )
                                 Text(
                                     text = "${doc.selectedPassages.size}/${doc.passages.size} • ${doc.pageCount} pág.",
-                                    style = MaterialTheme.typography.labelSmall.copy(color = statusColor, fontSize = 9.sp)
+                                    style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.sp)
                                 )
                             }
                             IconButton(
@@ -213,7 +218,7 @@ internal fun TollImportPreviewSection(
                                     .size(28.dp)
                                     .testTag("btn_remove_draft_${doc.sourceFileName}")
                             ) {
-                                Icon(Icons.Filled.Close, contentDescription = "Remover arquivo", tint = TextMuted, modifier = Modifier.size(14.dp))
+                                Icon(Icons.Filled.Close, contentDescription = "Remover arquivo", tint = TextSecondary, modifier = Modifier.size(14.dp))
                             }
                         }
                     }
@@ -221,14 +226,16 @@ internal fun TollImportPreviewSection(
             }
 
             if (activeDraft != null) {
-                Surface(
-                    color = Color(0xFF10151D),
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, Color(0xFF283444)),
-                    modifier = Modifier.fillMaxWidth()
+                AutovexInsetField(
+                    modifier = Modifier.fillMaxWidth(),
+                    cutCornerSize = 0.dp,
+                    cornerRadius = 8.dp,
+                    accentColor = fuelTheme.primary,
+                    hasAccentSeam = false,
+                    contentPadding = PaddingValues(10.dp)
                 ) {
                     Column(
-                        modifier = Modifier.padding(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Row(
@@ -241,7 +248,7 @@ internal fun TollImportPreviewSection(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = NeonCyan
+                                    color = TextPrimary
                                 )
                             )
                             Text(
@@ -259,9 +266,9 @@ internal fun TollImportPreviewSection(
                             val matchesPdf = diff <= 0.01
                             val recColor = if (matchesPdf) StatusGreen else StatusAmber
                             Surface(
-                                color = recColor.copy(alpha = 0.10f),
-                                shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(1.dp, recColor.copy(alpha = 0.4f)),
+                                color = recColor.copy(alpha = 0.20f),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, recColor.copy(alpha = 0.55f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 4.dp)
@@ -281,7 +288,7 @@ internal fun TollImportPreviewSection(
                                             fontFamily = FontFamily.Monospace,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 9.5.sp,
-                                            color = recColor
+                                            color = TextPrimary
                                         )
                                     )
                                     Text(
@@ -298,7 +305,8 @@ internal fun TollImportPreviewSection(
                             Text(
                                 text = err,
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    color = if (activeDraft.canSave) StatusAmber else StatusRed,
+                                    color = TextPrimary,
+                                    fontWeight = FontWeight.SemiBold,
                                     fontSize = 11.sp
                                 ),
                                 modifier = Modifier.padding(top = 4.dp)
@@ -310,9 +318,9 @@ internal fun TollImportPreviewSection(
                 // Linhas incompletas ou não interpretadas automaticamente
                 if (activeDraft.unparsedLines.isNotEmpty()) {
                     Surface(
-                        color = Color(0xFF23180F),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, StatusAmber.copy(alpha = 0.55f)),
+                        color = Color(0x452A1B0E),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, StatusAmber.copy(alpha = 0.65f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("toll_unparsed_panel")
@@ -330,12 +338,12 @@ internal fun TollImportPreviewSection(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
-                                        color = StatusAmber
+                                        color = TextPrimary
                                     )
                                 )
                                 Text(
                                     text = if (showUnparsedExpanded) "OCULTAR" else "REVISAR",
-                                    style = MaterialTheme.typography.labelSmall.copy(color = NeonCyan, fontSize = 10.sp)
+                                    style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                                 )
                             }
 
@@ -346,20 +354,21 @@ internal fun TollImportPreviewSection(
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     activeDraft.unparsedLines.forEach { line ->
-                                        Surface(
-                                            color = Color(0xFF141820),
-                                            shape = RoundedCornerShape(6.dp),
-                                            border = BorderStroke(1.dp, Color(0xFF3E3024))
+                                        AutovexInsetField(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            cutCornerSize = 0.dp,
+                                            cornerRadius = 6.dp,
+                                            accentColor = StatusAmber,
+                                            hasAccentSeam = true,
+                                            contentPadding = PaddingValues(8.dp)
                                         ) {
                                             Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(8.dp),
+                                                modifier = Modifier.fillMaxWidth(),
                                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
                                                 Text(
                                                     text = "Pág. ${line.pageNumber}, Linha ${line.lineNumber} • ${line.reason}",
-                                                    style = MaterialTheme.typography.labelSmall.copy(color = StatusAmber, fontSize = 10.sp)
+                                                    style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                                                 )
                                                 Text(
                                                     text = line.rawText,
@@ -373,21 +382,22 @@ internal fun TollImportPreviewSection(
                                                 )
                                                 Row(
                                                     modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.End
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                                                 ) {
-                                                    TextButton(
-                                                        onClick = { onDismissUnparsedLine(activeDraft.draftId, line.id) }
-                                                    ) {
-                                                        Text("DESCARTAR", color = TextMuted, fontSize = 10.sp)
-                                                    }
-                                                    TextButton(
+                                                    AutovexGlassActionButton(
+                                                        text = "DESCARTAR",
+                                                        onClick = { onDismissUnparsedLine(activeDraft.draftId, line.id) },
+                                                        accentColor = TextMuted,
+                                                        minHeight = 36.dp
+                                                    )
+                                                    AutovexGlassActionButton(
+                                                        text = "RECUPERAR / EDITAR",
+                                                        icon = Icons.Filled.Build,
                                                         onClick = { onRecoverUnparsedLine(activeDraft.draftId, line) },
-                                                        modifier = Modifier.testTag("btn_recover_unparsed_${line.lineNumber}")
-                                                    ) {
-                                                        Icon(Icons.Filled.Build, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(13.dp))
-                                                        Spacer(modifier = Modifier.width(4.dp))
-                                                        Text("RECUPERAR / EDITAR", color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                                                    }
+                                                        accentColor = fuelTheme.primary,
+                                                        minHeight = 36.dp,
+                                                        testTag = "btn_recover_unparsed_${line.lineNumber}"
+                                                    )
                                                 }
                                             }
                                         }
@@ -451,25 +461,30 @@ private fun DraftPassageCard(
     onToggleSelected: () -> Unit,
     onEdit: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val isDuplicate = passage.duplicateStatus != TollDuplicateStatus.NONE
     val borderColor by animateColorAsState(
         targetValue = when {
-            !passage.isSelectedToSave -> Color(0xFF28313E)
+            !passage.isSelectedToSave -> Color(0x45FFFFFF)
             isDuplicate -> StatusAmber
-            else -> NeonCyan.copy(alpha = 0.5f)
+            else -> Color(0x78FFFFFF)
         },
         animationSpec = tween(220),
         label = "draft_card_border"
     )
     val bgColor by animateColorAsState(
-        targetValue = if (passage.isSelectedToSave) Color(0xFF131923) else Color(0xFF0E1218),
+        targetValue = if (passage.isSelectedToSave) {
+            blendDarkCrystalTint(fuelTheme.primary, 0.22f, alpha = 0.78f)
+        } else {
+            blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.55f)
+        },
         animationSpec = tween(220),
         label = "draft_card_bg"
     )
 
     Surface(
         color = bgColor,
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, borderColor),
         modifier = Modifier
             .fillMaxWidth()
@@ -486,7 +501,7 @@ private fun DraftPassageCard(
                         checked = passage.isSelectedToSave,
                         onCheckedChange = { onToggleSelected() },
                         colors = CheckboxDefaults.colors(
-                            checkedColor = IndustrialOrange,
+                            checkedColor = fuelTheme.primary,
                             uncheckedColor = TextMuted
                         ),
                         modifier = Modifier.testTag("chk_draft_passage_$index")
@@ -506,7 +521,7 @@ private fun DraftPassageCard(
                             text = "${passage.dateText} • ${passage.timeText} • Pág. ${passage.pageNumber}",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = FontFamily.Monospace,
-                                color = NeonCyan,
+                                color = TextSecondary,
                                 fontSize = 10.sp
                             )
                         )
@@ -518,7 +533,7 @@ private fun DraftPassageCard(
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
-                        color = if (passage.isSelectedToSave) IndustrialOrange else TextMuted
+                        color = if (passage.isSelectedToSave) TextPrimary else TextMuted
                     ),
                     maxLines = 1,
                     softWrap = false
@@ -535,25 +550,25 @@ private fun DraftPassageCard(
                     style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.5.sp),
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(
+                AutovexGlassIconButton(
+                    icon = Icons.Filled.Edit,
+                    contentDescription = "Editar passagem na prévia",
                     onClick = onEdit,
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
-                        .testTag("btn_edit_draft_passage_$index")
-                ) {
-                    Icon(Icons.Filled.Edit, contentDescription = "Editar passagem na prévia", tint = NeonCyan, modifier = Modifier.size(16.dp))
-                }
+                    tint = TextPrimary,
+                    size = 40.dp,
+                    testTag = "btn_edit_draft_passage_$index"
+                )
             }
 
             if (isDuplicate) {
                 Surface(
-                    color = StatusAmber.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(4.dp),
-                    border = BorderStroke(1.dp, StatusAmber.copy(alpha = 0.45f))
+                    color = StatusAmber.copy(alpha = 0.22f),
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(1.dp, StatusAmber.copy(alpha = 0.65f))
                 ) {
                     Text(
                         text = "${passage.duplicateStatus.label}: ${passage.duplicateNote.orEmpty()}",
-                        style = MaterialTheme.typography.labelSmall.copy(color = StatusAmber, fontSize = 9.5.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 9.5.sp),
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                     )
                 }
@@ -639,25 +654,27 @@ internal fun TollPassageEditorDialog(
         }
     }
 
+    val fuelTheme = LocalFuelVisualTheme.current
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = IndustrialOrange,
+        focusedBorderColor = fuelTheme.primary,
         unfocusedBorderColor = Color(0xFF3A4858),
         focusedTextColor = TextPrimary,
         unfocusedTextColor = TextPrimary,
-        focusedLabelColor = IndustrialOrange,
+        focusedLabelColor = fuelTheme.primary,
         unfocusedLabelColor = TextMuted
     )
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = TitaniumCard,
+        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
+        shape = RoundedCornerShape(20.dp),
         title = {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
-                    color = IndustrialOrange
+                    color = TextPrimary
                 )
             )
         },
@@ -669,7 +686,7 @@ internal fun TollPassageEditorDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    AutovexGlassTextField(
                         value = dateText,
                         onValueChange = {
                             dateText = it
@@ -677,12 +694,12 @@ internal fun TollPassageEditorDialog(
                         },
                         label = { Text("Data (dd/MM/aaaa)") },
                         singleLine = true,
-                        colors = fieldColors,
+                        accentColor = fuelTheme.primary,
                         modifier = Modifier
                             .weight(1.2f)
                             .testTag("input_toll_date")
                     )
-                    OutlinedTextField(
+                    AutovexGlassTextField(
                         value = timeText,
                         onValueChange = {
                             timeText = it
@@ -690,62 +707,62 @@ internal fun TollPassageEditorDialog(
                         },
                         label = { Text("Horário (HH:mm)") },
                         singleLine = true,
-                        colors = fieldColors,
+                        accentColor = fuelTheme.primary,
                         modifier = Modifier
                             .weight(0.9f)
                             .testTag("input_toll_time")
                     )
                 }
-                OutlinedTextField(
+                AutovexGlassTextField(
                     value = concessionaire,
                     onValueChange = { concessionaire = it },
                     label = { Text(if (isManualOrigin) "Concessionária *" else "Concessionária (exata do PDF) *") },
                     singleLine = true,
-                    colors = fieldColors,
+                    accentColor = fuelTheme.primary,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("input_toll_concessionaire")
                 )
-                OutlinedTextField(
+                AutovexGlassTextField(
                     value = highway,
                     onValueChange = { highway = it },
                     label = { Text("Rodovia") },
                     singleLine = true,
-                    colors = fieldColors,
+                    accentColor = fuelTheme.primary,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("input_toll_highway")
                 )
                 if (isManualOrigin) {
-                    OutlinedTextField(
+                    AutovexGlassTextField(
                         value = plaza,
                         onValueChange = { plaza = it },
                         label = { Text("Praça de pedágio") },
                         singleLine = true,
-                        colors = fieldColors,
+                        accentColor = fuelTheme.primary,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("input_toll_plaza")
                     )
                 } else {
-                    OutlinedTextField(
+                    AutovexGlassTextField(
                         value = municipality,
                         onValueChange = { municipality = it },
                         label = { Text("Município") },
                         singleLine = true,
-                        colors = fieldColors,
+                        accentColor = fuelTheme.primary,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("input_toll_municipality")
                     )
                 }
-                OutlinedTextField(
+                AutovexGlassTextField(
                     value = amountRaw,
                     onValueChange = { amountRaw = it },
                     label = { Text("Valor (R$) *") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    colors = fieldColors,
+                    accentColor = fuelTheme.primary,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("input_toll_amount")
@@ -759,21 +776,21 @@ internal fun TollPassageEditorDialog(
                     ) {
                         com.example.domain.model.TollPaymentMethod.entries.forEach { method ->
                             val selected = paymentMethod == method
-                            Surface(
-                                onClick = { paymentMethod = method },
-                                color = if (selected) IndustrialOrange.copy(alpha = 0.22f) else Color(0xFF141A23),
-                                shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(
-                                    if (selected) 1.5.dp else 1.dp,
-                                    if (selected) IndustrialOrange else Color(0xFF334154)
-                                )
+                            Box(
+                                modifier = Modifier
+                                    .opticalLiquidGlassChip(
+                                        isSelected = selected,
+                                        accentColor = fuelTheme.primary,
+                                        cornerRadius = 10.dp
+                                    )
+                                    .clickable { paymentMethod = method }
+                                    .padding(horizontal = 10.dp, vertical = 7.dp)
                             ) {
                                 Text(
                                     text = method.label,
-                                    color = if (selected) IndustrialOrange else TextSecondary,
+                                    color = if (selected) Color.White else TextSecondary,
                                     fontSize = 11.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                 )
                             }
                         }
@@ -782,15 +799,16 @@ internal fun TollPassageEditorDialog(
                     Text("Deslocamento correspondente", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Surface(
                         onClick = { selectedTripId = null },
-                        color = if (selectedTripId == null) NeonCyan.copy(alpha = 0.14f) else Color(0xFF141A23),
-                        shape = RoundedCornerShape(6.dp),
-                        border = BorderStroke(1.dp, if (selectedTripId == null) NeonCyan else Color(0xFF334154)),
+                        color = if (selectedTripId == null) fuelTheme.primary.copy(alpha = 0.22f) else blendDarkCrystalTint(fuelTheme.primary, 0.18f, alpha = 0.65f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, if (selectedTripId == null) fuelTheme.primary else Color(0x55FFFFFF)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = if (selectedTripId == null) "✓ Sem vínculo" else "Sem vínculo",
-                            color = if (selectedTripId == null) NeonCyan else TextSecondary,
+                            color = if (selectedTripId == null) TextPrimary else TextSecondary,
                             fontSize = 11.sp,
+                            fontWeight = if (selectedTripId == null) FontWeight.Bold else FontWeight.Normal,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                         )
                     }
@@ -798,15 +816,16 @@ internal fun TollPassageEditorDialog(
                         val selected = selectedTripId == trip.id
                         Surface(
                             onClick = { selectedTripId = trip.id },
-                            color = if (selected) StatusGreen.copy(alpha = 0.14f) else Color(0xFF141A23),
-                            shape = RoundedCornerShape(6.dp),
-                            border = BorderStroke(1.dp, if (selected) StatusGreen else Color(0xFF334154)),
+                            color = if (selected) StatusGreen.copy(alpha = 0.22f) else blendDarkCrystalTint(fuelTheme.primary, 0.18f, alpha = 0.65f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, if (selected) StatusGreen else Color(0x55FFFFFF)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = (if (selected) "✓ " else "") + "${trip.origin} → ${trip.destination}",
-                                color = if (selected) StatusGreen else TextSecondary,
+                                color = if (selected) TextPrimary else TextSecondary,
                                 fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                             )
                         }
@@ -825,7 +844,7 @@ internal fun TollPassageEditorDialog(
                     Checkbox(
                         checked = isReimbursable,
                         onCheckedChange = { isReimbursable = it },
-                        colors = CheckboxDefaults.colors(checkedColor = NeonCyan)
+                        colors = CheckboxDefaults.colors(checkedColor = fuelTheme.primary)
                     )
                     Text("Reembolsável pela empresa", color = TextPrimary, fontSize = 12.sp)
                 }
@@ -834,7 +853,7 @@ internal fun TollPassageEditorDialog(
                         Checkbox(
                             checked = isReimbursed,
                             onCheckedChange = { isReimbursed = it },
-                            colors = CheckboxDefaults.colors(checkedColor = IndustrialOrange)
+                            colors = CheckboxDefaults.colors(checkedColor = StatusGreen)
                         )
                         Text("Reembolso já recebido", color = TextPrimary, fontSize = 12.sp)
                     }
@@ -842,7 +861,10 @@ internal fun TollPassageEditorDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            AutovexGlassActionButton(
+                text = "SALVAR",
+                accentColor = fuelTheme.primary,
+                isPrimary = true,
                 onClick = {
                     val extrasHandler = onConfirmWithManualExtras
                     if (isManualOrigin && extrasHandler != null) {
@@ -874,15 +896,15 @@ internal fun TollPassageEditorDialog(
                         )
                     }
                 },
-                modifier = Modifier.testTag("btn_save_toll_editor")
-            ) {
-                Text("SALVAR", color = IndustrialOrange, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-            }
+                testTag = "btn_save_toll_editor"
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("CANCELAR", color = TextMuted)
-            }
+            AutovexGlassActionButton(
+                text = "CANCELAR",
+                onClick = onDismiss,
+                accentColor = TextMuted
+            )
         }
     )
 }

@@ -71,7 +71,12 @@ import com.example.ui.animations.rememberLifecycleActive
 import com.example.ui.components.AutovexIndustrialButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.IndustrialButtonType
+import com.example.ui.components.blendDarkCrystalTint
+import com.example.ui.components.opticalLiquidGlassSurface
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
@@ -95,6 +100,7 @@ fun ActiveTripTelemetryCard(
     isAnimationEnabled: Boolean = true
 ) {
     val motionEnabled = LocalMotionEnabled.current
+    val fuelTheme = LocalFuelVisualTheme.current
     val isLifecycleStarted = rememberLifecycleActive()
     val shouldAnimate = isAnimationEnabled && motionEnabled && isLifecycleStarted
 
@@ -154,14 +160,14 @@ fun ActiveTripTelemetryCard(
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF0B0E14),
+        color = blendDarkCrystalTint(fuelTheme.primary, mix = 0.28f, alpha = 0.70f),
         border = BorderStroke(
-            width = 1.4.dp,
-            brush = Brush.horizontalGradient(
+            width = 1.55.dp,
+            brush = Brush.linearGradient(
                 listOf(
-                    Color(0xFF00E5FF).copy(alpha = 0.85f),
-                    Color(0xFF0088FF).copy(alpha = 0.55f),
-                    Color(0xFFFF7A00).copy(alpha = 0.70f)
+                    Color.White.copy(alpha = 0.94f),
+                    fuelTheme.primary.copy(alpha = 0.92f),
+                    fuelTheme.secondary.copy(alpha = 0.84f)
                 )
             )
         ),
@@ -170,9 +176,30 @@ fun ActiveTripTelemetryCard(
             .testTag("card_active_trip_telemetry")
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            // Textura discreta de fibra de carbono + vinheta escura
+            // Superfície polida de vidro cristalino com reflexo especular superior e diagonal
             Canvas(modifier = Modifier.matchParentSize()) {
-                drawCarbonFiberTexture()
+                drawCarbonFiberTexture(accentColor = fuelTheme.primary)
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.36f), fuelTheme.highlight.copy(alpha = 0.14f), Color.Transparent),
+                        startY = 0f,
+                        endY = size.height * 0.42f
+                    ),
+                    size = Size(size.width, size.height * 0.42f)
+                )
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colorStops = arrayOf(
+                            0.00f to Color.Transparent,
+                            0.28f to Color.Transparent,
+                            0.40f to Color.White.copy(alpha = 0.22f),
+                            0.50f to Color.Transparent,
+                            1.00f to Color.Transparent
+                        ),
+                        start = Offset.Zero,
+                        end = Offset(size.width * 0.90f, size.height)
+                    )
+                )
             }
 
             Column(
@@ -195,7 +222,7 @@ fun ActiveTripTelemetryCard(
                             modifier = Modifier
                                 .size(9.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF00E5FF))
+                                .background(fuelTheme.primary)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -205,7 +232,7 @@ fun ActiveTripTelemetryCard(
                                 fontWeight = FontWeight.Black,
                                 fontSize = 11.sp,
                                 letterSpacing = 0.8.sp,
-                                color = Color(0xFF00E5FF)
+                                color = TextPrimary
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -215,8 +242,8 @@ fun ActiveTripTelemetryCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF4CAF50).copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, Color(0xFF4CAF50).copy(alpha = 0.85f)),
+                        color = Color(0xFF4CAF50).copy(alpha = 0.24f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.65f)),
                         modifier = Modifier.testTag("badge_telemetry_ao_vivo")
                     ) {
                         Row(
@@ -243,18 +270,18 @@ fun ActiveTripTelemetryCard(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Black,
                                     fontSize = 9.sp,
-                                    color = Color(0xFF4CAF50)
+                                    color = TextPrimary
                                 )
                             )
                         }
                     }
                 }
 
-                // Painel de Mapa Estilizado Escuro com Origem -> Destino e Trajetória A <-> B
+                // Painel de Mapa Estilizado em Cavidade de Vidro Esculpido
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF070A0F),
-                    border = BorderStroke(1.dp, Color(0xFF1A293D)),
+                    color = blendDarkCrystalTint(fuelTheme.primary, mix = 0.14f, alpha = 0.84f),
+                    border = BorderStroke(1.1.dp, fuelTheme.primary.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -273,14 +300,14 @@ fun ActiveTripTelemetryCard(
                                 Icon(
                                     imageVector = Icons.Filled.LocationOn,
                                     contentDescription = "Ponto A Origem",
-                                    tint = Color(0xFF4CAF50),
+                                    tint = fuelTheme.highlight,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "A: ${activeTrip.origin}",
                                     style = MaterialTheme.typography.bodySmall.copy(
-                                        color = Color(0xFFAEC0D4),
+                                        color = TextSecondary,
                                         fontSize = 11.sp
                                     ),
                                     maxLines = 1,
@@ -290,7 +317,7 @@ fun ActiveTripTelemetryCard(
                             Text(
                                 text = " ➔ ",
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    color = Color(0xFFFF7A00),
+                                    color = fuelTheme.primary,
                                     fontWeight = FontWeight.Bold
                                 )
                             )
@@ -302,14 +329,14 @@ fun ActiveTripTelemetryCard(
                                 Icon(
                                     imageVector = Icons.Filled.LocationOn,
                                     contentDescription = "Ponto B Destino",
-                                    tint = Color(0xFFFF7A00),
+                                    tint = fuelTheme.primary,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "B: ${activeTrip.destination}",
                                     style = MaterialTheme.typography.bodySmall.copy(
-                                        color = Color(0xFFF4F7FB),
+                                        color = TextPrimary,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp
                                     ),
@@ -326,7 +353,7 @@ fun ActiveTripTelemetryCard(
                                 .height(86.dp)
                                 .testTag("canvas_telemetry_route")
                         ) {
-                            drawStylizedMapGrid()
+                            drawStylizedMapGrid(accentColor = fuelTheme.primary)
 
                             val padX = 20.dp.toPx()
                             val startX = padX
@@ -345,15 +372,15 @@ fun ActiveTripTelemetryCard(
                                 if (i == 0) cachedTrackPath.moveTo(x, y) else cachedTrackPath.lineTo(x, y)
                             }
 
-                            // Via base + trilho interno ciano sutil
+                            // Via base + trilho interno dinâmico na paleta do combustível ativo
                             drawPath(
                                 path = cachedTrackPath,
-                                color = Color(0xFF1A283A),
+                                color = blendDarkCrystalTint(fuelTheme.primary, mix = 0.24f, alpha = 0.85f),
                                 style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
                             )
                             drawPath(
                                 path = cachedTrackPath,
-                                color = Color(0xFF0091EA).copy(alpha = 0.25f),
+                                color = fuelTheme.primary.copy(alpha = 0.34f),
                                 style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
                             )
 
@@ -397,37 +424,48 @@ fun ActiveTripTelemetryCard(
                                         val alpha = (f2 * f2).coerceIn(0f, 1f)
                                         drawPath(
                                             path = composeSeg,
-                                            color = Color(0xFF00E5FF).copy(alpha = 0.22f * alpha),
+                                            color = fuelTheme.primary.copy(alpha = 0.26f * alpha),
                                             style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
                                         )
                                         drawPath(
                                             path = composeSeg,
-                                            color = Color(0xFF00E5FF).copy(alpha = 0.85f * alpha),
+                                            color = fuelTheme.highlight.copy(alpha = 0.92f * alpha),
                                             style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
                                         )
                                     }
                                 }
 
-                                // Marcadores fixos: Ponto A (verde, esquerda) e Ponto B (laranja, direita)
+                                // Marcadores fixos: Ponto A (origem, esquerda) e Ponto B (destino, direita) na paleta dinâmica
                                 drawCircle(
-                                    color = Color(0xFF4CAF50).copy(alpha = 0.24f),
+                                    color = fuelTheme.highlight.copy(alpha = 0.28f),
                                     radius = 10.dp.toPx(),
                                     center = Offset(startX, baselineY)
                                 )
                                 drawCircle(
-                                    color = Color(0xFF4CAF50),
+                                    color = fuelTheme.highlight,
                                     radius = 5.dp.toPx(),
                                     center = Offset(startX, baselineY)
                                 )
                                 drawCircle(
-                                    color = Color(0xFFFF7A00).copy(alpha = 0.24f),
+                                    color = Color.White,
+                                    radius = 2.dp.toPx(),
+                                    center = Offset(startX, baselineY)
+                                )
+                                drawCircle(
+                                    color = fuelTheme.primary.copy(alpha = 0.30f),
                                     radius = 10.dp.toPx(),
                                     center = Offset(endX, baselineY)
                                 )
                                 drawCircle(
-                                    color = Color(0xFFFF7A00),
+                                    color = fuelTheme.primary,
                                     radius = 5.dp.toPx(),
                                     center = Offset(endX, baselineY)
+                                )
+                                drawCircle(
+                                    color = fuelTheme.secondary,
+                                    radius = 5.dp.toPx(),
+                                    center = Offset(endX, baselineY),
+                                    style = Stroke(width = 1.4.dp.toPx())
                                 )
 
                                 // Posição e tangente instantânea do automóvel estilizado
@@ -439,6 +477,9 @@ fun ActiveTripTelemetryCard(
                                 drawStylizedSportsCar(
                                     center = Offset(cachedPos[0], cachedPos[1]),
                                     angleDegrees = angleDeg,
+                                    primaryColor = fuelTheme.primary,
+                                    secondaryColor = fuelTheme.secondary,
+                                    highlightColor = fuelTheme.highlight,
                                     beamPath = cachedCarBeamPath,
                                     bodyPath = cachedCarBodyPath,
                                     cabinPath = cachedCarCabinPath
@@ -484,6 +525,7 @@ fun ActiveTripTelemetryCard(
                     icon = Icons.Filled.CheckCircle,
                     onClick = onFinishClick,
                     type = IndustrialButtonType.ORANGE_PRIMARY,
+                    accentColor = fuelTheme.primary,
                     modifier = Modifier.fillMaxWidth(),
                     testTag = "btn_finish_active_trip_telemetry"
                 )
@@ -503,13 +545,14 @@ fun TripOperationalStatusBanner(
     onOpenTripsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     when (snapshot.status) {
         TripOperationalStatus.EDITING -> {
             val trip = snapshot.subjectTrip
             OperationalStateCardFrame(
                 title = "EDITANDO DESLOCAMENTO",
                 subtitle = trip?.let { "${it.origin} ➔ ${it.destination}" } ?: "Alterando registro de viagem",
-                accent = Color(0xFF00E5FF),
+                accent = fuelTheme.primary,
                 icon = Icons.Filled.Edit,
                 actionLabel = "ABRIR VIAGENS",
                 onAction = onOpenTripsClick,
@@ -558,12 +601,10 @@ private fun OperationalStateCardFrame(
     testTag: String,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp),
-        color = Color(0xFF10151E),
-        border = BorderStroke(1.2.dp, accent.copy(alpha = 0.7f)),
+    Box(
         modifier = modifier
             .fillMaxWidth()
+            .opticalLiquidGlassSurface(cornerRadius = 16.dp, accentColor = accent)
             .testTag(testTag)
     ) {
         Row(
@@ -582,14 +623,14 @@ private fun OperationalStateCardFrame(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(accent.copy(alpha = 0.14f))
-                        .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(8.dp)),
+                        .background(accent.copy(alpha = 0.22f))
+                        .border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = title,
-                        tint = accent,
+                        tint = TextPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -600,13 +641,13 @@ private fun OperationalStateCardFrame(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
                             fontSize = 11.sp,
-                            color = accent
+                            color = TextPrimary
                         )
                     )
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall.copy(
-                            color = Color(0xFFAEBECE),
+                            color = TextSecondary,
                             fontSize = 11.sp
                         ),
                         maxLines = 2,
@@ -626,19 +667,21 @@ private fun OperationalStateCardFrame(
     }
 }
 
-private fun DrawScope.drawCarbonFiberTexture() {
+private fun DrawScope.drawCarbonFiberTexture(accentColor: Color) {
     val step = 10.dp.toPx()
+    val cellA = blendDarkCrystalTint(accentColor, mix = 0.14f, alpha = 0.35f)
+    val cellB = blendDarkCrystalTint(accentColor, mix = 0.08f, alpha = 0.35f)
     var x = 0f
     while (x < size.width) {
         var y = 0f
         while (y < size.height) {
             drawRect(
-                color = Color(0xFF151C26).copy(alpha = 0.35f),
+                color = cellA,
                 topLeft = Offset(x, y),
                 size = Size(step * 0.45f, step * 0.45f)
             )
             drawRect(
-                color = Color(0xFF101620).copy(alpha = 0.35f),
+                color = cellB,
                 topLeft = Offset(x + step * 0.5f, y + step * 0.5f),
                 size = Size(step * 0.45f, step * 0.45f)
             )
@@ -648,9 +691,9 @@ private fun DrawScope.drawCarbonFiberTexture() {
     }
 }
 
-private fun DrawScope.drawStylizedMapGrid() {
+private fun DrawScope.drawStylizedMapGrid(accentColor: Color) {
     val gridStep = 18.dp.toPx()
-    val lineColor = Color(0xFF121C2A)
+    val lineColor = blendDarkCrystalTint(accentColor, mix = 0.22f, alpha = 0.55f)
     var x = gridStep
     while (x < size.width) {
         drawLine(lineColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
@@ -669,6 +712,9 @@ private fun DrawScope.drawStylizedMapGrid() {
 private fun DrawScope.drawStylizedSportsCar(
     center: Offset,
     angleDegrees: Float,
+    primaryColor: Color,
+    secondaryColor: Color,
+    highlightColor: Color,
     beamPath: Path,
     bodyPath: Path,
     cabinPath: Path
@@ -684,7 +730,7 @@ private fun DrawScope.drawStylizedSportsCar(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFF00E5FF).copy(alpha = 0.38f),
+                        primaryColor.copy(alpha = 0.42f),
                         Color.Transparent
                     ),
                     radius = carLen * 0.9f
@@ -704,7 +750,7 @@ private fun DrawScope.drawStylizedSportsCar(
                 path = beamPath,
                 brush = Brush.horizontalGradient(
                     colors = listOf(
-                        Color(0xFF00E5FF).copy(alpha = 0.45f),
+                        highlightColor.copy(alpha = 0.48f),
                         Color.Transparent
                     ),
                     startX = halfL - 2f,
@@ -723,12 +769,12 @@ private fun DrawScope.drawStylizedSportsCar(
             bodyPath.lineTo(-halfL * 0.15f, halfW)
             bodyPath.cubicTo(halfL * 0.35f, halfW, halfL, halfW * 0.85f, halfL, 0f)
             bodyPath.close()
-            drawPath(bodyPath, color = Color(0xFF1D2736))
-            drawPath(bodyPath, color = Color(0xFF00E5FF), style = Stroke(width = 1.3.dp.toPx()))
+            drawPath(bodyPath, color = blendDarkCrystalTint(primaryColor, mix = 0.22f, alpha = 0.96f))
+            drawPath(bodyPath, color = primaryColor, style = Stroke(width = 1.3.dp.toPx()))
 
-            // Faixa esportiva AUTOVEX laranja
+            // Faixa esportiva AUTOVEX na paleta ativa do combustível
             drawLine(
-                color = Color(0xFFFF7A00),
+                color = highlightColor,
                 start = Offset(-halfL * 0.72f, 0f),
                 end = Offset(halfL * 0.78f, 0f),
                 strokeWidth = 1.8.dp.toPx(),
@@ -741,12 +787,12 @@ private fun DrawScope.drawStylizedSportsCar(
             cabinPath.cubicTo(halfL * 0.25f, -halfW * 0.62f, -halfL * 0.42f, -halfW * 0.62f, -halfL * 0.48f, 0f)
             cabinPath.cubicTo(-halfL * 0.42f, halfW * 0.62f, halfL * 0.25f, halfW * 0.62f, halfL * 0.35f, 0f)
             cabinPath.close()
-            drawPath(cabinPath, color = Color(0xFF09111B))
-            drawPath(cabinPath, color = Color(0xFF7CE8FF).copy(alpha = 0.7f), style = Stroke(width = 0.8.dp.toPx()))
+            drawPath(cabinPath, color = blendDarkCrystalTint(secondaryColor, mix = 0.10f, alpha = 0.98f))
+            drawPath(cabinPath, color = highlightColor.copy(alpha = 0.78f), style = Stroke(width = 0.8.dp.toPx()))
 
-            // Faróis dianteiros e lanternas traseiras
-            drawCircle(Color(0xFFE0F7FA), radius = 1.6.dp.toPx(), center = Offset(halfL * 0.84f, -halfW * 0.48f))
-            drawCircle(Color(0xFFE0F7FA), radius = 1.6.dp.toPx(), center = Offset(halfL * 0.84f, halfW * 0.48f))
+            // Faróis dianteiros e lanternas traseiras (vermelho semântico de freio/lanterna)
+            drawCircle(highlightColor, radius = 1.6.dp.toPx(), center = Offset(halfL * 0.84f, -halfW * 0.48f))
+            drawCircle(highlightColor, radius = 1.6.dp.toPx(), center = Offset(halfL * 0.84f, halfW * 0.48f))
             drawCircle(Color(0xFFFF3D00), radius = 1.4.dp.toPx(), center = Offset(-halfL * 0.88f, -halfW * 0.52f))
             drawCircle(Color(0xFFFF3D00), radius = 1.4.dp.toPx(), center = Offset(-halfL * 0.88f, halfW * 0.52f))
         }
@@ -765,9 +811,11 @@ private fun TelemetryMetricBox(
         value.length >= 9 -> 10.5.sp
         else -> 11.5.sp
     }
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexInsetField(
         cutCornerSize = 6.dp,
         cornerRadius = 0.dp,
+        accentColor = fuelTheme.primary,
         contentPadding = PaddingValues(horizontal = 5.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -780,7 +828,7 @@ private fun TelemetryMetricBox(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 7.5.sp,
-                    color = Color(0xFF8FA2B8),
+                    color = TextSecondary,
                     fontWeight = FontWeight.SemiBold
                 ),
                 maxLines = 1,
@@ -793,7 +841,7 @@ private fun TelemetryMetricBox(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
                     fontSize = valueFontSize,
-                    color = Color(0xFFF3F6FA)
+                    color = TextPrimary
                 ),
                 maxLines = 1,
                 softWrap = false,

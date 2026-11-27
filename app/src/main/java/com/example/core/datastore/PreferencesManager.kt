@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -13,9 +14,12 @@ import com.example.core.constants.AppConstants
 import com.example.domain.model.ComponentThresholdConfig
 import com.example.domain.model.MonitoredTelemetryComponent
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import kotlin.math.abs
 
 private val Context.dataStore by preferencesDataStore(name = AppConstants.DATASTORE_NAME)
@@ -36,10 +40,13 @@ data class ManualOdometerChangeRecord(
     val source: String
 )
 
-class PreferencesManager(private val context: Context) {
+open class PreferencesManager(private val context: Context) {
 
     companion object {
         val KEY_LAST_BACKUP_TIMESTAMP = longPreferencesKey("key_last_backup_timestamp")
+        val KEY_LAST_PORTABLE_EXPORT_TS = longPreferencesKey("key_last_portable_export_ts")
+        val KEY_LAST_AUTO_BACKUP_TS = longPreferencesKey("key_last_auto_backup_ts")
+        val KEY_LAST_BACKUP_CHANGE_SEQ = longPreferencesKey("key_last_backup_change_seq")
         val KEY_AUTO_BACKUP_ENABLED = booleanPreferencesKey("key_auto_backup_enabled")
         val KEY_THEME_MODE = stringPreferencesKey("key_theme_mode")
         val KEY_SYSTEM_METRICS_ENABLED = booleanPreferencesKey("key_system_metrics_enabled")
@@ -58,6 +65,7 @@ class PreferencesManager(private val context: Context) {
         val KEY_ODOMETER_CHANGE_HISTORY_JSON = stringPreferencesKey("key_odometer_change_history_json")
         val KEY_HOME_ADDRESS = stringPreferencesKey("key_home_address")
         val KEY_CLOSED_DAYS = stringSetPreferencesKey("key_closed_days")
+        val KEY_MANUAL_TOLL_ASSIGNMENTS = stringSetPreferencesKey("key_manual_toll_assignments")
     }
 
     val vehicleAccentColor: Flow<String> = context.dataStore.data.map { preferences ->
@@ -70,6 +78,18 @@ class PreferencesManager(private val context: Context) {
 
     val lastBackupTimestamp: Flow<Long> = context.dataStore.data.map { preferences ->
         preferences[KEY_LAST_BACKUP_TIMESTAMP] ?: 0L
+    }
+
+    val lastPortableExportTimestamp: Flow<Long> = context.dataStore.data.map { preferences ->
+        preferences[KEY_LAST_PORTABLE_EXPORT_TS] ?: 0L
+    }
+
+    val lastAutoBackupTimestamp: Flow<Long> = context.dataStore.data.map { preferences ->
+        preferences[KEY_LAST_AUTO_BACKUP_TS] ?: 0L
+    }
+
+    val lastBackupChangeSeq: Flow<Long?> = context.dataStore.data.map { preferences ->
+        preferences[KEY_LAST_BACKUP_CHANGE_SEQ]
     }
 
     val isAutoBackupEnabled: Flow<Boolean> = context.dataStore.data.map { preferences ->
@@ -118,6 +138,68 @@ class PreferencesManager(private val context: Context) {
         preferences[KEY_CLOSED_DAYS] ?: emptySet()
     }
 
+    val manuallyAssignedTollIds: Flow<Set<Long>> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { preferences ->
+            (preferences[KEY_MANUAL_TOLL_ASSIGNMENTS] ?: emptySet())
+                .mapNotNull { it.toLongOrNull() }
+                .filter { it > 0L }
+                .toSet()
+        }
+
+    open suspend fun getManuallyAssignedTollIdsSync(): Set<Long> {
+        return try {
+            manuallyAssignedTollIds.first()
+        } catch (_: Exception) {
+            emptySet()
+        }
+    }
+
+    open suspend fun setTollManuallyAssigned(tollId: Long, isManual: Boolean): Boolean {
+        if (tollId <= 0L) return false
+        return try {
+            val idStr = tollId.toString()
+            context.dataStore.edit { preferences ->
+                val current = preferences[KEY_MANUAL_TOLL_ASSIGNMENTS] ?: emptySet()
+                if (isManual) {
+                    if (idStr !in current) {
+                        preferences[KEY_MANUAL_TOLL_ASSIGNMENTS] = current + idStr
+                    }
+                } else {
+                    if (idStr in current) {
+                        preferences[KEY_MANUAL_TOLL_ASSIGNMENTS] = current - idStr
+                    }
+                }
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    open suspend fun removeManuallyAssignedTolls(tollIds: Collection<Long>): Boolean {
+        if (tollIds.isEmpty()) return true
+        return try {
+            val idsToRemove = tollIds.filter { it > 0L }.map { it.toString() }.toSet()
+            if (idsToRemove.isEmpty()) return true
+            context.dataStore.edit { preferences ->
+                val current = preferences[KEY_MANUAL_TOLL_ASSIGNMENTS] ?: emptySet()
+                if (current.any { it in idsToRemove }) {
+                    preferences[KEY_MANUAL_TOLL_ASSIGNMENTS] = current - idsToRemove
+                }
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     suspend fun setHomeAddress(address: String) {
         context.dataStore.edit { preferences ->
             preferences[KEY_HOME_ADDRESS] = address.trim()
@@ -147,9 +229,54 @@ class PreferencesManager(private val context: Context) {
         }
     }
 
+    open suspend fun restoreManualTollAssignments(tollIds: Set<Long>) {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_MANUAL_TOLL_ASSIGNMENTS] = tollIds
+                .filter { it > 0L }
+                .map { it.toString() }
+                .toSet()
+        }
+    }
+
     suspend fun setLastBackupTimestamp(timestamp: Long) {
         context.dataStore.edit { preferences ->
             preferences[KEY_LAST_BACKUP_TIMESTAMP] = timestamp
+        }
+    }
+
+    /**
+     * Atualiza exclusivamente o marco de exportação portátil externa (PORTABLE_SAF)
+     * e a sequência de alterações do adx_tx_log capturada no momento da exportação.
+     * Também sincroniza a chave legada para compatibilidade com leitores antigos.
+     */
+    open suspend fun recordPortableExportSuccess(timestamp: Long, changeSeq: Long) {
+        if (timestamp <= 0L || changeSeq < 0L) return
+        context.dataStore.edit { preferences ->
+            preferences[KEY_LAST_PORTABLE_EXPORT_TS] = timestamp
+            preferences[KEY_LAST_BACKUP_CHANGE_SEQ] = changeSeq
+            preferences[KEY_LAST_BACKUP_TIMESTAMP] = timestamp
+        }
+    }
+
+    /**
+     * Atualiza exclusivamente o marco de backup automático/local interno.
+     * Nunca altera KEY_LAST_PORTABLE_EXPORT_TS nem KEY_LAST_BACKUP_CHANGE_SEQ.
+     */
+    open suspend fun recordAutoBackupSuccess(timestamp: Long) {
+        if (timestamp <= 0L) return
+        context.dataStore.edit { preferences ->
+            preferences[KEY_LAST_AUTO_BACKUP_TS] = timestamp
+            preferences[KEY_LAST_BACKUP_TIMESTAMP] = timestamp
+        }
+    }
+
+    internal suspend fun clearBackupFreshnessMetadataForTesting() {
+        context.dataStore.edit { preferences ->
+            preferences.remove(KEY_LAST_PORTABLE_EXPORT_TS)
+            preferences.remove(KEY_LAST_AUTO_BACKUP_TS)
+            preferences.remove(KEY_LAST_BACKUP_CHANGE_SEQ)
+            preferences.remove(KEY_LAST_BACKUP_TIMESTAMP)
+            preferences.remove(KEY_ODOMETER_CHANGE_HISTORY_JSON)
         }
     }
 

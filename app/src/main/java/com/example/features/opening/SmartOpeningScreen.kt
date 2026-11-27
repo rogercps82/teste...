@@ -23,11 +23,13 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,10 +53,13 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +67,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -72,11 +78,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -88,6 +98,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.core.diagnostics.CrashDiagnosticAvailableBanner
+import com.example.core.diagnostics.CrashDiagnosticDialog
+import com.example.core.diagnostics.CrashDiagnosticDiscreetFooterAction
+import com.example.core.diagnostics.CrashDiagnosticManager
 import com.example.core.util.Formatters
 import com.example.database.entity.TripEntryEntity
 import com.example.domain.model.EfficiencyClassification
@@ -103,68 +117,20 @@ import com.example.ui.animations.autovexPressScale
 import com.example.ui.animations.rememberAnimatedCounterText
 import com.example.ui.animations.rememberLifecycleActive
 import com.example.ui.components.Autovex3DTile
+import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexInsetField
-import com.example.ui.theme.AutovexFuelPalette
-import com.example.ui.theme.BrushedMetalBorder
-import com.example.ui.theme.GraphiteDark
-import com.example.ui.theme.GraphiteSurface
-import com.example.ui.theme.IndustrialOrange
+import com.example.ui.components.DynamicFuelArtwork
+import com.example.ui.components.opticalLiquidGlassSurface
+import com.example.ui.theme.AnimatedFuelVisualTheme
+import com.example.ui.theme.FuelVisualTheme
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.ObsidianBlack
-import com.example.ui.theme.StatusAmber
-import com.example.ui.theme.StatusRed
 import com.example.ui.theme.SteelHighlight
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.TitaniumCard
-import com.example.ui.theme.TitaniumCardElevated
-
-private data class FuelVisualPalette(
-    @DrawableRes val imageRes: Int,
-    @StringRes val imageCdRes: Int,
-    val accentColor: Color,
-    val badgeLabel: String
-)
-
-private fun resolveFuelVisualPalette(
-    theme: OpeningFuelVisualTheme,
-    isActive: Boolean
-): FuelVisualPalette {
-    return when (theme) {
-        OpeningFuelVisualTheme.ETANOL -> FuelVisualPalette(
-            imageRes = R.drawable.img_splash_etanol,
-            imageCdRes = R.string.smart_opening_hero_cd_etanol,
-            accentColor = AutovexFuelPalette.Etanol.accent,
-            badgeLabel = "ETANOL • BIOCOMBUSTÍVEL"
-        )
-        OpeningFuelVisualTheme.GASOLINA -> FuelVisualPalette(
-            imageRes = R.drawable.img_splash_gasolina,
-            imageCdRes = R.string.smart_opening_hero_cd_gasolina,
-            accentColor = AutovexFuelPalette.Gasolina.accent,
-            badgeLabel = "GASOLINA • ALTA ENERGIA"
-        )
-        OpeningFuelVisualTheme.DIESEL -> FuelVisualPalette(
-            imageRes = R.drawable.img_splash_diesel,
-            imageCdRes = R.string.smart_opening_hero_cd_diesel,
-            accentColor = AutovexFuelPalette.Diesel.accent,
-            badgeLabel = "DIESEL • TORQUE & FORÇA"
-        )
-        OpeningFuelVisualTheme.GNV -> FuelVisualPalette(
-            imageRes = R.drawable.img_splash_gnv,
-            imageCdRes = R.string.smart_opening_hero_cd_gnv,
-            accentColor = AutovexFuelPalette.Gnv.accent,
-            badgeLabel = "GNV • GÁS NATURAL"
-        )
-        OpeningFuelVisualTheme.NEUTRAL -> FuelVisualPalette(
-            imageRes = R.drawable.img_splash_autovex_neutral,
-            imageCdRes = R.string.smart_opening_hero_cd_neutral,
-            accentColor = if (isActive) IndustrialOrange else SteelHighlight,
-            badgeLabel = if (isActive) "CICLO MONITORADO" else "STANDBY TELEMÉTRICO"
-        )
-    }
-}
+import com.example.ui.theme.rememberAnimatedFuelTheme
 
 @Composable
 fun SmartOpeningScreen(
@@ -174,197 +140,201 @@ fun SmartOpeningScreen(
     onRequestFinishTrip: (TripEntryEntity) -> Unit = {},
     onConfirmFinishTrip: (tripId: Long, endOdometer: Double, closeDay: Boolean) -> Unit = { _, _, _ -> },
     onDismissFinishTrip: () -> Unit = {},
-    onOpenTripsFromOpening: () -> Unit = onEnterCockpit
+    onOpenTripsFromOpening: () -> Unit = onEnterCockpit,
+    onRetryEstimate: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     val telemetry = uiState.telemetry
     val operational = uiState.tripOperational
-    val palette = remember(telemetry.visualTheme, telemetry.isMeasurementActive) {
-        resolveFuelVisualPalette(telemetry.visualTheme, telemetry.isMeasurementActive)
+    var showCrashDiagnosticDialog by remember { mutableStateOf(false) }
+    var crashReportRefreshKey by remember { mutableStateOf(0) }
+    val crashReportMetadata = remember(crashReportRefreshKey) {
+        CrashDiagnosticManager.getLatestReportMetadata(context)
     }
-
-    var contentVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        contentVisible = true
-    }
-
-    Scaffold(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("smart_opening_screen"),
-        containerColor = ObsidianBlack,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                ObsidianBlack.copy(alpha = 0.0f),
-                                ObsidianBlack.copy(alpha = 0.96f),
-                                ObsidianBlack
-                            )
-                        )
-                    )
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                val ctaInteraction = remember { MutableInteractionSource() }
-                Button(
-                    onClick = onEnterCockpit,
-                    interactionSource = ctaInteraction,
-                    shape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (telemetry.isMeasurementActive) palette.accentColor else IndustrialOrange,
-                        contentColor = ObsidianBlack
-                    ),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                    modifier = Modifier
-                        .widthIn(max = 560.dp)
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .autovexPressScale(ctaInteraction)
-                        .testTag("btn_enter_cockpit")
-                ) {
-                    Text(
-                        text = stringResource(R.string.smart_opening_cta_enter_cockpit),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.2.sp,
-                            fontSize = 14.sp
-                        )
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
+    val targetFuelTheme = telemetry.activeFuelType
+        ?.takeIf { it.isNotBlank() }
+        ?.let {
+            FuelVisualTheme.fromFuelName(
+                fuelName = it,
+                isActive = telemetry.isMeasurementActive
+            )
         }
-    ) { innerPadding ->
+        ?: FuelVisualTheme.fromOpeningTheme(
+            theme = telemetry.visualTheme,
+            isActive = telemetry.isMeasurementActive
+        )
+    val animatedFuelTheme = rememberAnimatedFuelTheme(targetTheme = targetFuelTheme)
+
+    CompositionLocalProvider(LocalFuelVisualTheme provides animatedFuelTheme) {
+    AutovexHudBackground(modifier = modifier.fillMaxSize()) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            ObsidianBlack,
-                            GraphiteDark,
-                            Color(0xFF0B0E13)
-                        )
-                    )
-                )
-                .padding(innerPadding)
-                .statusBarsPadding(),
-            contentAlignment = Alignment.TopCenter
+            modifier = Modifier.fillMaxSize()
         ) {
-            Column(
+            Scaffold(
                 modifier = Modifier
-                    .widthIn(max = 600.dp)
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // 1. Cabeçalho com logotipo AUTOVEX 2.0 + status badge
-                OpeningHeaderRow(
-                    telemetry = telemetry,
-                    accentColor = palette.accentColor
-                )
-
-                // 1b. Telemetria de Deslocamento (4 estados mutuamente exclusivos; animação só em IN_PROGRESS)
-                when (operational.status) {
-                    TripOperationalStatus.IN_PROGRESS -> {
-                        val activeTrip = operational.subjectTrip
-                        if (activeTrip != null) {
-                            ActiveTripTelemetryCard(
-                                activeTrip = activeTrip,
-                                currentOdometer = uiState.currentVehicleOdometer,
-                                onFinishClick = { onRequestFinishTrip(activeTrip) },
-                                isAnimationEnabled = true
-                            )
-                        }
-                    }
-                    TripOperationalStatus.EDITING,
-                    TripOperationalStatus.PENDING_FINALIZATION,
-                    TripOperationalStatus.DAY_CLOSED -> {
-                        TripOperationalStatusBanner(
-                            snapshot = operational,
-                            onResumeFinalizeClick = onRequestFinishTrip,
-                            onOpenTripsClick = onOpenTripsFromOpening
-                        )
-                    }
-                    TripOperationalStatus.IDLE -> Unit
-                }
-
-                // 2. Hero visual temático do combustível (100% offline via drawable local)
-                AnimatedVisibility(
-                    visible = contentVisible,
-                    enter = fadeIn(tween(240, easing = FastOutSlowInEasing)) +
-                        slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it / 12 }
-                ) {
-                    FuelHeroCard(
-                        palette = palette,
-                        telemetry = telemetry
-                    )
-                }
-
-                // 3. Grade de telemetria real do ciclo atual
-                if (uiState.isLoading) {
+                    .testTag("smart_opening_screen"),
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                bottomBar = {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 24.dp),
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        Color(0xCC0A0C0F),
+                                        Color(0xF50A0C0F)
+                                    )
+                                )
+                            )
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(
-                            color = IndustrialOrange,
-                            strokeWidth = 2.5.dp,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                } else {
-                    AnimatedVisibility(
-                        visible = contentVisible,
-                        enter = fadeIn(tween(260, delayMillis = 50, easing = FastOutSlowInEasing))
-                    ) {
-                        CycleTelemetryGrid(
-                            telemetry = telemetry,
-                            accentColor = palette.accentColor
-                        )
-                    }
-
-                    // 4. Card destaque: ESTIMATIVA DE QUILOMETRAGEM FINAL
-                    AnimatedVisibility(
-                        visible = contentVisible,
-                        enter = fadeIn(tween(280, delayMillis = 90, easing = FastOutSlowInEasing)) +
-                            slideInVertically(tween(280, delayMillis = 90)) { it / 10 }
-                    ) {
-                        FinalOdometerEstimateCard(
-                            telemetry = telemetry,
-                            accentColor = palette.accentColor
-                        )
-                    }
-
-                    // 5. Seção compacta: AVALIAÇÃO DE CONSUMO (sem custos ou mistura de combustíveis)
-                    AnimatedVisibility(
-                        visible = contentVisible,
-                        enter = fadeIn(tween(300, delayMillis = 120, easing = FastOutSlowInEasing)) +
-                            slideInVertically(tween(300, delayMillis = 120)) { it / 12 }
-                    ) {
-                        ConsumptionEvaluationSection(
-                            evaluation = telemetry.consumptionEvaluation
+                        AutovexGlassActionButton(
+                            text = stringResource(R.string.smart_opening_cta_enter_cockpit),
+                            icon = Icons.AutoMirrored.Filled.ArrowForward,
+                            accentColor = animatedFuelTheme.primary,
+                            isPrimary = true,
+                            minHeight = 52.dp,
+                            cornerRadius = 18.dp,
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                            onClick = onEnterCockpit,
+                            modifier = Modifier
+                                .widthIn(max = 560.dp)
+                                .fillMaxWidth(),
+                            testTag = "btn_enter_cockpit"
                         )
                     }
                 }
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .statusBarsPadding(),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 600.dp)
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // 1. Cabeçalho com logotipo AUTOVEX 2.0 + status badge cromático
+                        OpeningHeaderRow(
+                            telemetry = telemetry,
+                            fuelTheme = animatedFuelTheme
+                        )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                        // 1a. Faixa discreta e temporária exibida apenas quando há relatório de crash salvo
+                        if (crashReportMetadata != null) {
+                            CrashDiagnosticAvailableBanner(
+                                metadata = crashReportMetadata,
+                                accentColor = animatedFuelTheme.primary,
+                                onOpenDiagnostic = { showCrashDiagnosticDialog = true }
+                            )
+                        }
+
+                        // 1b. Telemetria de Deslocamento (4 estados mutuamente exclusivos; animação só em IN_PROGRESS)
+                        when (operational.status) {
+                            TripOperationalStatus.IN_PROGRESS -> {
+                                val activeTrip = operational.subjectTrip
+                                if (activeTrip != null) {
+                                    ActiveTripTelemetryCard(
+                                        activeTrip = activeTrip,
+                                        currentOdometer = uiState.currentVehicleOdometer,
+                                        onFinishClick = { onRequestFinishTrip(activeTrip) },
+                                        isAnimationEnabled = true
+                                    )
+                                }
+                            }
+                            TripOperationalStatus.EDITING,
+                            TripOperationalStatus.PENDING_FINALIZATION,
+                            TripOperationalStatus.DAY_CLOSED -> {
+                                TripOperationalStatusBanner(
+                                    snapshot = operational,
+                                    onResumeFinalizeClick = onRequestFinishTrip,
+                                    onOpenTripsClick = onOpenTripsFromOpening
+                                )
+                            }
+                            TripOperationalStatus.IDLE -> Unit
+                        }
+
+                        // 2. Arte dinâmica independente por combustível + borda cristalina animada (única animação mantida)
+                        DynamicFuelArtwork(
+                            fuelTheme = animatedFuelTheme,
+                            isMeasurementActive = telemetry.isMeasurementActive,
+                            activeFuelTitle = telemetry.activeFuelType ?: "Nenhum ciclo ativo"
+                        )
+
+                        // 3. Grade de telemetria real do ciclo atual (cards estáticos e padronizados)
+                        if (uiState.isLoading) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    color = animatedFuelTheme.primary,
+                                    strokeWidth = 2.5.dp,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+
+                            // Card de estimativa mantém estado D (carregamento discreto) sem afirmar que o ciclo precisa finalizar
+                            FinalOdometerEstimateCard(
+                                telemetry = telemetry.copy(
+                                    estimateState = OpeningEstimateState.Loading()
+                                ),
+                                fuelTheme = animatedFuelTheme,
+                                onRetryEstimate = onRetryEstimate
+                            )
+                        } else {
+                            CycleTelemetryGrid(
+                                telemetry = telemetry,
+                                fuelTheme = animatedFuelTheme
+                            )
+
+                            // 4. Card destaque: ESTIMATIVA DE QUILOMETRAGEM FINAL
+                            FinalOdometerEstimateCard(
+                                telemetry = telemetry,
+                                fuelTheme = animatedFuelTheme,
+                                onRetryEstimate = onRetryEstimate
+                            )
+
+                            // 5. Seção compacta: AVALIAÇÃO DE CONSUMO (sem custos ou mistura de combustíveis)
+                            ConsumptionEvaluationSection(
+                                evaluation = telemetry.consumptionEvaluation,
+                                fuelTheme = animatedFuelTheme
+                            )
+                        }
+
+                        // Acesso temporário discreto para exportação de diagnóstico interno de crash
+                        CrashDiagnosticDiscreetFooterAction(
+                            hasReport = crashReportMetadata != null,
+                            onClick = { showCrashDiagnosticDialog = true }
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                }
             }
         }
+    }
+    }
+
+    if (showCrashDiagnosticDialog) {
+        CrashDiagnosticDialog(
+            onDismiss = { showCrashDiagnosticDialog = false },
+            onReportsChanged = { crashReportRefreshKey += 1 },
+            accentColor = animatedFuelTheme.primary
+        )
     }
 
     uiState.pendingFinishTripDialogTarget?.let { trip ->
@@ -383,7 +353,7 @@ fun SmartOpeningScreen(
 @Composable
 private fun OpeningHeaderRow(
     telemetry: SmartOpeningTelemetry,
-    accentColor: Color
+    fuelTheme: AnimatedFuelVisualTheme
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -404,7 +374,16 @@ private fun OpeningHeaderRow(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .border(1.dp, accentColor.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                    .border(
+                        1.2.dp,
+                        Brush.linearGradient(
+                            listOf(
+                                fuelTheme.borderStart.copy(alpha = 0.85f),
+                                fuelTheme.primary.copy(alpha = 0.78f)
+                            )
+                        ),
+                        RoundedCornerShape(8.dp)
+                    )
             )
             Spacer(modifier = Modifier.width(10.dp))
             Column {
@@ -435,7 +414,7 @@ private fun OpeningHeaderRow(
         StatusTelemetryBadge(
             isActive = telemetry.isMeasurementActive,
             statusLabel = telemetry.statusLabel,
-            accentColor = accentColor
+            fuelTheme = fuelTheme
         )
     }
 }
@@ -444,7 +423,7 @@ private fun OpeningHeaderRow(
 private fun StatusTelemetryBadge(
     isActive: Boolean,
     statusLabel: String,
-    accentColor: Color
+    fuelTheme: AnimatedFuelVisualTheme
 ) {
     val motionActive = LocalMotionEnabled.current && rememberLifecycleActive()
     val staticAlphaState = remember(isActive) {
@@ -465,12 +444,21 @@ private fun StatusTelemetryBadge(
         staticAlphaState
     }
 
-    val badgeColor = if (isActive) accentColor else SteelHighlight
+    val badgeColor = if (isActive) fuelTheme.primary else SteelHighlight
 
     Surface(
-        shape = CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp),
-        color = badgeColor.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.7f)),
+        shape = RoundedCornerShape(14.dp),
+        color = if (isActive) fuelTheme.badgeSurface else Color(0x400F1C34),
+        border = BorderStroke(
+            1.1.dp,
+            Brush.horizontalGradient(
+                listOf(
+                    fuelTheme.borderStart.copy(alpha = 0.78f),
+                    badgeColor.copy(alpha = 0.85f),
+                    fuelTheme.secondary.copy(alpha = 0.50f)
+                )
+            )
+        ),
         modifier = Modifier
             .semantics(mergeDescendants = true) {}
             .testTag("smart_opening_status_badge")
@@ -485,7 +473,7 @@ private fun StatusTelemetryBadge(
                     .size(7.dp)
                     .graphicsLayer { alpha = ledAlphaState.value }
                     .clip(CircleShape)
-                    .background(badgeColor)
+                    .background(if (isActive) fuelTheme.highlight else badgeColor)
             )
             Text(
                 text = statusLabel,
@@ -493,7 +481,7 @@ private fun StatusTelemetryBadge(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
                     fontSize = 9.5.sp,
-                    color = badgeColor
+                    color = TextPrimary
                 ),
                 maxLines = 1
             )
@@ -502,236 +490,9 @@ private fun StatusTelemetryBadge(
 }
 
 @Composable
-private fun FuelHeroCard(
-    palette: FuelVisualPalette,
-    telemetry: SmartOpeningTelemetry
-) {
-    val motionActive = LocalMotionEnabled.current && rememberLifecycleActive()
-    val staticPulseState = remember { mutableFloatStateOf(0f) }
-    val pulseProgressState: State<Float> = if (motionActive) {
-        val infiniteTransition = rememberInfiniteTransition(label = "energy_pulse_transition")
-        infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 5500, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "energy_pulse_progress"
-        )
-    } else {
-        staticPulseState
-    }
-
-    val perimeterPath = remember { android.graphics.Path() }
-    val segmentPath = remember { android.graphics.Path() }
-    val pathMeasure = remember { android.graphics.PathMeasure() }
-    val glowPaint = remember {
-        android.graphics.Paint().apply {
-            style = android.graphics.Paint.Style.STROKE
-            strokeWidth = 4.5f
-            isAntiAlias = true
-            strokeCap = android.graphics.Paint.Cap.ROUND
-        }
-    }
-    val headPosArr = remember { FloatArray(2) }
-    val headTanArr = remember { FloatArray(2) }
-
-    Surface(
-        shape = CutCornerShape(topStart = 16.dp, bottomEnd = 16.dp),
-        color = GraphiteSurface,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-        ) {
-            Image(
-                painter = painterResource(id = palette.imageRes),
-                contentDescription = stringResource(id = palette.imageCdRes),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("smart_opening_hero_image")
-            )
-
-            // Gradiente de contraste inferior para legibilidade HUD
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.0f to Color.Transparent,
-                                0.45f to ObsidianBlack.copy(alpha = 0.35f),
-                                1.0f to ObsidianBlack.copy(alpha = 0.95f)
-                            )
-                        )
-                    )
-            )
-
-            // Perimeter Energy Pulse Canvas Overlay (reusable Path/Paint, lifecycle + reduced-motion aware)
-            if (motionActive) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val width = size.width
-                    val height = size.height
-                    val corner = 16.dp.toPx()
-
-                    perimeterPath.reset()
-                    perimeterPath.moveTo(width - corner, height)
-                    perimeterPath.lineTo(width, height - corner)
-                    perimeterPath.lineTo(width, 0f)
-                    perimeterPath.lineTo(corner, 0f)
-                    perimeterPath.lineTo(0f, corner)
-                    perimeterPath.lineTo(0f, height)
-                    perimeterPath.lineTo(width - corner, height)
-                    perimeterPath.close()
-
-                    pathMeasure.setPath(perimeterPath, false)
-                    val totalLength = pathMeasure.length
-                    if (totalLength > 0f) {
-                        val p = pulseProgressState.value
-                        val headPos = p * totalLength
-                        val tailLength = size.width * 0.85f
-                        val steps = 32
-
-                        val boundsAlpha = when {
-                            p < 0.05f -> p / 0.05f
-                            p > 0.95f -> (1.0f - p) / 0.05f
-                            else -> 1f
-                        }.coerceIn(0f, 1f)
-
-                        if (boundsAlpha > 0.01f) {
-                            val tailStart = headPos - tailLength
-                            val colorArgb = palette.accentColor.toArgb()
-                            val rCol = android.graphics.Color.red(colorArgb)
-                            val gCol = android.graphics.Color.green(colorArgb)
-                            val bCol = android.graphics.Color.blue(colorArgb)
-
-                            fun drawTailRange(rangeStart: Float, rangeEnd: Float) {
-                                if (rangeEnd <= rangeStart) return
-                                val segLen = rangeEnd - rangeStart
-                                for (i in 0 until steps) {
-                                    val f1 = i / steps.toFloat()
-                                    val f2 = (i + 1) / steps.toFloat()
-                                    val d1 = rangeStart + f1 * segLen
-                                    val d2 = rangeStart + f2 * segLen
-
-                                    if (d1 < d2) {
-                                        segmentPath.reset()
-                                        pathMeasure.getSegment(d1, d2, segmentPath, true)
-
-                                        val distFromTail = (d2 - tailStart + totalLength) % totalLength
-                                        val progressInTail = (distFromTail / tailLength).coerceIn(0f, 1f)
-                                        val alpha = (progressInTail * progressInTail * boundsAlpha).coerceIn(0f, 1f)
-
-                                        if (alpha > 0.01f) {
-                                            glowPaint.color = android.graphics.Color.argb(
-                                                (alpha * 255).toInt(),
-                                                rCol,
-                                                gCol,
-                                                bCol
-                                            )
-                                            glowPaint.setShadowLayer(12f * alpha, 0f, 0f, colorArgb)
-                                            drawContext.canvas.nativeCanvas.drawPath(segmentPath, glowPaint)
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (tailStart < 0f) {
-                                drawTailRange(totalLength + tailStart, totalLength)
-                                drawTailRange(0f, headPos)
-                            } else {
-                                drawTailRange(tailStart, headPos)
-                            }
-
-                            pathMeasure.getPosTan(headPos.coerceAtMost(totalLength - 1f), headPosArr, headTanArr)
-                            if (headPosArr[0] != 0f || headPosArr[1] != 0f) {
-                                val headAlpha = boundsAlpha
-                                drawCircle(
-                                    color = Color.White.copy(alpha = headAlpha),
-                                    radius = 5.5f,
-                                    center = androidx.compose.ui.geometry.Offset(headPosArr[0], headPosArr[1])
-                                )
-                                drawCircle(
-                                    color = palette.accentColor,
-                                    radius = 11f,
-                                    center = androidx.compose.ui.geometry.Offset(headPosArr[0], headPosArr[1]),
-                                    alpha = 0.9f * headAlpha
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Etiqueta temática superior esquerda
-            Surface(
-                shape = RoundedCornerShape(6.dp),
-                color = ObsidianBlack.copy(alpha = 0.78f),
-                border = BorderStroke(1.dp, palette.accentColor.copy(alpha = 0.65f)),
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(10.dp)
-            ) {
-                Text(
-                    text = palette.badgeLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 9.5.sp,
-                        letterSpacing = 0.8.sp,
-                        color = palette.accentColor
-                    ),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-            }
-
-            // Resumo imediato na base do banner
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (telemetry.isMeasurementActive) {
-                            "CICLO DE CONSUMO ATIVO"
-                        } else {
-                            "CICLO AGUARDANDO REFERÊNCIA"
-                        },
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 10.sp,
-                            letterSpacing = 0.9.sp,
-                            color = palette.accentColor
-                        )
-                    )
-                    Text(
-                        text = telemetry.activeFuelType ?: "Nenhum ciclo ativo",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Black,
-                            color = TextPrimary,
-                            fontSize = 20.sp
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun CycleTelemetryGrid(
     telemetry: SmartOpeningTelemetry,
-    accentColor: Color
+    fuelTheme: AnimatedFuelVisualTheme
 ) {
     val fuelText = telemetry.activeFuelType ?: "Nenhum ciclo ativo"
     val startDateText = telemetry.cycleStartDateMs?.let { Formatters.formatShortDate(it) } ?: "--/--/----"
@@ -746,29 +507,41 @@ private fun CycleTelemetryGrid(
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             TelemetryMetricTile(
                 label = "Combustível utilizado",
                 value = fuelText,
+                subtext = if (telemetry.isMeasurementActive) "Ciclo em andamento" else "Aguardando referência",
                 icon = Icons.Filled.LocalGasStation,
-                accentColor = accentColor,
+                fuelTheme = fuelTheme,
                 valueTestTag = "smart_opening_fuel_value",
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .testTag("smart_opening_card_fuel")
             )
             TelemetryMetricTile(
                 label = "Data de início do ciclo",
                 value = startDateText,
+                subtext = if (telemetry.isMeasurementActive) "Referência do ciclo" else "Sem ciclo aberto",
                 icon = Icons.Filled.CalendarToday,
-                accentColor = accentColor,
+                fuelTheme = fuelTheme,
                 valueTestTag = "smart_opening_start_date_value",
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .testTag("smart_opening_card_start_date")
             )
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             TelemetryMetricTile(
@@ -780,20 +553,26 @@ private fun CycleTelemetryGrid(
                     "Sem ciclo aberto"
                 },
                 icon = Icons.Filled.WaterDrop,
-                accentColor = accentColor,
+                fuelTheme = fuelTheme,
                 valueTestTag = "smart_opening_liters_value",
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .testTag("smart_opening_card_liters")
             )
             TelemetryMetricTile(
                 label = "Odômetro atual",
                 value = odometerText,
                 subtext = telemetry.cycleStartOdometerKm?.let {
                     "Início ciclo: ${Formatters.formatNumber(it, 0)} km"
-                },
+                } ?: "Leitura atual do painel",
                 icon = Icons.Filled.Speed,
-                accentColor = accentColor,
+                fuelTheme = fuelTheme,
                 valueTestTag = "smart_opening_odometer_value",
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .testTag("smart_opening_card_odometer")
             )
         }
     }
@@ -804,17 +583,17 @@ private fun TelemetryMetricTile(
     label: String,
     value: String,
     icon: ImageVector,
-    accentColor: Color,
+    fuelTheme: AnimatedFuelVisualTheme,
     valueTestTag: String,
     modifier: Modifier = Modifier,
     subtext: String? = null
 ) {
     Autovex3DTile(
-        modifier = modifier,
+        modifier = modifier.heightIn(min = 98.dp),
         cutCornerSize = 9.dp,
         extrudeX = 4.dp,
         extrudeY = 5.dp,
-        accentColor = accentColor,
+        accentColor = fuelTheme.primary,
         hasWarmBottomGlow = true,
         contentPadding = 12.dp
     ) {
@@ -824,8 +603,8 @@ private fun TelemetryMetricTile(
             else -> 15.sp
         }
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -833,10 +612,13 @@ private fun TelemetryMetricTile(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = label,
+                    text = label.uppercase(java.util.Locale("pt", "BR")),
                     style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = FontFamily.SansSerif,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 10.sp,
-                        color = TextSecondary
+                        letterSpacing = 0.45.sp,
+                        color = TextPrimary
                     ),
                     maxLines = 1,
                     softWrap = false,
@@ -847,14 +629,17 @@ private fun TelemetryMetricTile(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(15.dp)
+                    tint = fuelTheme.highlight,
+                    modifier = Modifier.size(16.dp)
                 )
             }
+            Spacer(modifier = Modifier.height(6.dp))
             AutovexInsetField(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
                 cutCornerSize = 5.dp,
-                accentColor = accentColor,
+                accentColor = fuelTheme.primary,
                 hasAccentSeam = true,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
             ) {
@@ -893,13 +678,11 @@ private fun TelemetryMetricTile(
 @Composable
 private fun FinalOdometerEstimateCard(
     telemetry: SmartOpeningTelemetry,
-    accentColor: Color
+    fuelTheme: AnimatedFuelVisualTheme,
+    onRetryEstimate: () -> Unit = {}
 ) {
     val estimateState = telemetry.estimateState
-    val cardAccent = when (estimateState) {
-        is OpeningEstimateState.Available -> accentColor
-        is OpeningEstimateState.Unavailable -> StatusAmber
-    }
+    val cardAccent = fuelTheme.primary
 
     Autovex3DTile(
         modifier = Modifier
@@ -928,7 +711,7 @@ private fun FinalOdometerEstimateCard(
                         fontWeight = FontWeight.Black,
                         fontSize = 11.sp,
                         letterSpacing = 0.7.sp,
-                        color = cardAccent
+                        color = TextPrimary
                     ),
                     maxLines = 1,
                     softWrap = false,
@@ -936,24 +719,67 @@ private fun FinalOdometerEstimateCard(
                     modifier = Modifier.weight(1f)
                 )
                 if (estimateState is OpeningEstimateState.Available) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(5.dp),
-                        color = cardAccent.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, cardAccent.copy(alpha = 0.55f))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "${estimateState.pureCyclesCount} CICLOS",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 9.5.sp,
-                                color = cardAccent
-                            ),
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(7.dp),
+                            color = cardAccent.copy(alpha = 0.22f),
+                            border = BorderStroke(
+                                1.dp,
+                                cardAccent.copy(alpha = 0.75f)
+                            )
+                        ) {
+                            Text(
+                                text = "PROJEÇÃO",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 9.sp,
+                                    color = fuelTheme.highlight
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier
+                                    .padding(horizontal = 6.dp, vertical = 3.dp)
+                                    .testTag("smart_opening_estimate_projection_badge")
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(7.dp),
+                            color = fuelTheme.badgeSurface,
+                            border = BorderStroke(
+                                1.dp,
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        fuelTheme.borderStart.copy(alpha = 0.80f),
+                                        cardAccent.copy(alpha = 0.85f)
+                                    )
+                                )
+                            )
+                        ) {
+                            val cyclesLabel = if (estimateState.pureCyclesCount == 1) {
+                                "1 CICLO"
+                            } else {
+                                "${estimateState.pureCyclesCount} CICLOS"
+                            }
+                            Text(
+                                text = cyclesLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 9.5.sp,
+                                    color = fuelTheme.highlight
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier
+                                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                                    .testTag("smart_opening_estimate_cycles_badge")
+                            )
+                        }
                     }
                 }
             }
@@ -975,6 +801,7 @@ private fun FinalOdometerEstimateCard(
                         nullFallback = "--",
                         durationMs = 850
                     ) { Formatters.formatNumber(it, 2) }
+                    val accumulatedLitersFormatted = Formatters.formatLiters(estimateState.accumulatedLiters)
 
                     AutovexInsetField(
                         modifier = Modifier.fillMaxWidth(),
@@ -990,7 +817,7 @@ private fun FinalOdometerEstimateCard(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Black,
                                     fontSize = 25.sp,
-                                    color = TextPrimary
+                                    color = fuelTheme.highlight
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
@@ -998,11 +825,11 @@ private fun FinalOdometerEstimateCard(
                                 modifier = Modifier.testTag("smart_opening_estimate_value")
                             )
                             Text(
-                                text = "Distância estimada: $animatedRemainingDist",
+                                text = "Distância projetada: $animatedRemainingDist",
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = cardAccent,
+                                    color = TextPrimary,
                                     fontSize = 11.5.sp
                                 )
                             )
@@ -1011,7 +838,16 @@ private fun FinalOdometerEstimateCard(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     color = TextSecondary,
                                     fontSize = 10.5.sp
-                                )
+                                ),
+                                modifier = Modifier.testTag("smart_opening_estimate_avg")
+                            )
+                            Text(
+                                text = "Litros acumulados no ciclo atual: $accumulatedLitersFormatted",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = TextSecondary,
+                                    fontSize = 10.5.sp
+                                ),
+                                modifier = Modifier.testTag("smart_opening_estimate_liters")
                             )
                         }
                     }
@@ -1030,7 +866,7 @@ private fun FinalOdometerEstimateCard(
                                 text = estimateState.message,
                                 style = MaterialTheme.typography.titleSmall.copy(
                                     fontWeight = FontWeight.Bold,
-                                    color = TextPrimary,
+                                    color = fuelTheme.highlight,
                                     fontSize = 14.sp
                                 ),
                                 modifier = Modifier.testTag("smart_opening_estimate_value")
@@ -1041,6 +877,105 @@ private fun FinalOdometerEstimateCard(
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = TextSecondary,
                                         fontSize = 11.5.sp
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+
+                is OpeningEstimateState.Loading -> {
+                    AutovexInsetField(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("smart_opening_estimate_loading"),
+                        cutCornerSize = 6.dp,
+                        accentColor = cardAccent,
+                        hasAccentSeam = true,
+                        contentPadding = PaddingValues(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                color = fuelTheme.highlight,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = estimateState.message,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = TextSecondary,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 12.sp
+                                ),
+                                modifier = Modifier.testTag("smart_opening_estimate_value")
+                            )
+                        }
+                    }
+                }
+
+                is OpeningEstimateState.Error -> {
+                    AutovexInsetField(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("smart_opening_estimate_error"),
+                        cutCornerSize = 6.dp,
+                        accentColor = MaterialTheme.colorScheme.error,
+                        hasAccentSeam = true,
+                        contentPadding = PaddingValues(10.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Warning,
+                                    contentDescription = "Erro na leitura dos dados",
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = estimateState.message,
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.error,
+                                        fontSize = 13.5.sp
+                                    ),
+                                    modifier = Modifier.testTag("smart_opening_estimate_value")
+                                )
+                            }
+                            if (!estimateState.detail.isNullOrBlank()) {
+                                Text(
+                                    text = estimateState.detail,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = TextSecondary,
+                                        fontSize = 11.5.sp
+                                    )
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = onRetryEstimate,
+                                border = BorderStroke(1.dp, cardAccent.copy(alpha = 0.7f)),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_retry_opening_estimate")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Refresh,
+                                    contentDescription = "Tentar novamente",
+                                    tint = fuelTheme.highlight,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Tentar novamente",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        color = TextPrimary,
+                                        fontWeight = FontWeight.Bold
                                     )
                                 )
                             }
@@ -1059,7 +994,7 @@ private fun FinalOdometerEstimateCard(
                 Icon(
                     imageVector = Icons.Filled.Info,
                     contentDescription = null,
-                    tint = TextMuted,
+                    tint = fuelTheme.highlight.copy(alpha = 0.85f),
                     modifier = Modifier
                         .padding(top = 2.dp)
                         .size(13.dp)
@@ -1080,35 +1015,33 @@ private fun FinalOdometerEstimateCard(
 
 @Composable
 private fun ConsumptionEvaluationSection(
-    evaluation: SmartOpeningConsumptionEvaluation
+    evaluation: SmartOpeningConsumptionEvaluation,
+    fuelTheme: AnimatedFuelVisualTheme
 ) {
-    val (accentColor, statusIcon) = when (evaluation) {
+    val statusIcon = when (evaluation) {
         is SmartOpeningConsumptionEvaluation.Available -> when (evaluation.classification) {
-            EfficiencyClassification.IMPROVING -> AutovexFuelPalette.Etanol.accent to Icons.AutoMirrored.Filled.TrendingUp
-            EfficiencyClassification.STABLE -> NeonCyan to Icons.AutoMirrored.Filled.TrendingFlat
-            EfficiencyClassification.WORSENING -> StatusRed to Icons.AutoMirrored.Filled.TrendingDown
-            EfficiencyClassification.INSUFFICIENT_DATA -> SteelHighlight to Icons.Filled.Info
+            EfficiencyClassification.IMPROVING -> Icons.AutoMirrored.Filled.TrendingUp
+            EfficiencyClassification.STABLE -> Icons.AutoMirrored.Filled.TrendingFlat
+            EfficiencyClassification.WORSENING -> Icons.AutoMirrored.Filled.TrendingDown
+            EfficiencyClassification.INSUFFICIENT_DATA -> Icons.Filled.Info
         }
-        is SmartOpeningConsumptionEvaluation.Unavailable -> SteelHighlight to Icons.Filled.Info
+        is SmartOpeningConsumptionEvaluation.Unavailable -> Icons.Filled.Info
     }
+    val cardAccent = fuelTheme.primary
 
-    Surface(
-        shape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp),
-        color = TitaniumCard,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f)),
+    Autovex3DTile(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("smart_opening_consumption_eval_card")
+            .testTag("smart_opening_consumption_eval_card"),
+        cutCornerSize = 12.dp,
+        extrudeX = 5.dp,
+        extrudeY = 6.dp,
+        accentColor = cardAccent,
+        hasWarmBottomGlow = true,
+        contentPadding = 14.dp
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(TitaniumCardElevated, GraphiteDark)
-                    )
-                )
-                .padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -1124,7 +1057,7 @@ private fun ConsumptionEvaluationSection(
                     Icon(
                         imageVector = statusIcon,
                         contentDescription = "Avaliação de consumo",
-                        tint = accentColor,
+                        tint = fuelTheme.highlight,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
@@ -1134,16 +1067,24 @@ private fun ConsumptionEvaluationSection(
                             fontWeight = FontWeight.Black,
                             fontSize = 11.5.sp,
                             letterSpacing = 0.9.sp,
-                            color = accentColor
+                            color = TextPrimary
                         )
                     )
                 }
 
                 if (evaluation is SmartOpeningConsumptionEvaluation.Available) {
                     Surface(
-                        shape = RoundedCornerShape(5.dp),
-                        color = accentColor.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.6f))
+                        shape = RoundedCornerShape(7.dp),
+                        color = fuelTheme.badgeSurface,
+                        border = BorderStroke(
+                            1.dp,
+                            Brush.horizontalGradient(
+                                listOf(
+                                    fuelTheme.borderStart.copy(alpha = 0.82f),
+                                    cardAccent.copy(alpha = 0.85f)
+                                )
+                            )
+                        )
                     ) {
                         Text(
                             text = evaluation.classification.label.uppercase(),
@@ -1151,7 +1092,7 @@ private fun ConsumptionEvaluationSection(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.5.sp,
-                                color = accentColor
+                                color = fuelTheme.highlight
                             ),
                             modifier = Modifier
                                 .padding(horizontal = 7.dp, vertical = 3.dp)
@@ -1166,7 +1107,7 @@ private fun ConsumptionEvaluationSection(
                     AutovexInsetField(
                         modifier = Modifier.fillMaxWidth(),
                         cutCornerSize = 6.dp,
-                        accentColor = accentColor,
+                        accentColor = cardAccent,
                         hasAccentSeam = true,
                         contentPadding = PaddingValues(10.dp)
                     ) {
@@ -1190,7 +1131,7 @@ private fun ConsumptionEvaluationSection(
                                     style = MaterialTheme.typography.titleLarge.copy(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Black,
-                                        color = TextPrimary,
+                                        color = fuelTheme.highlight,
                                         fontSize = 19.sp
                                     ),
                                     maxLines = 1,
@@ -1217,7 +1158,7 @@ private fun ConsumptionEvaluationSection(
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
-                                        color = accentColor,
+                                        color = TextPrimary,
                                         fontSize = 11.5.sp
                                     ),
                                     maxLines = 1,
@@ -1230,7 +1171,7 @@ private fun ConsumptionEvaluationSection(
                     AutovexInsetField(
                         modifier = Modifier.fillMaxWidth(),
                         cutCornerSize = 6.dp,
-                        accentColor = accentColor,
+                        accentColor = cardAccent,
                         hasAccentSeam = false,
                         contentPadding = PaddingValues(10.dp)
                     ) {
@@ -1240,7 +1181,7 @@ private fun ConsumptionEvaluationSection(
                                     text = "Tendência: ${evaluation.trendSummary}",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = FontFamily.Monospace,
-                                        color = accentColor,
+                                        color = fuelTheme.highlight,
                                         fontSize = 10.5.sp
                                     ),
                                     modifier = Modifier.testTag("smart_opening_consumption_eval_trend")
@@ -1264,8 +1205,8 @@ private fun ConsumptionEvaluationSection(
                     AutovexInsetField(
                         modifier = Modifier.fillMaxWidth(),
                         cutCornerSize = 6.dp,
-                        accentColor = accentColor,
-                        hasAccentSeam = false,
+                        accentColor = cardAccent,
+                        hasAccentSeam = true,
                         contentPadding = PaddingValues(10.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1274,7 +1215,7 @@ private fun ConsumptionEvaluationSection(
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = TextPrimary,
+                                    color = fuelTheme.highlight,
                                     fontSize = 11.5.sp
                                 ),
                                 modifier = Modifier.testTag("smart_opening_consumption_eval_unavailable")

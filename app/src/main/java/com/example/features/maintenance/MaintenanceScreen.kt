@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -70,12 +71,20 @@ import com.example.database.entity.MaintenanceEntryEntity
 import com.example.domain.model.MaintenanceCriterion
 import com.example.domain.model.MaintenanceDueStatus
 import com.example.domain.model.MaintenancePlanStatusSnapshot
+import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexGlassIconButton
+import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexIndustrialButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexInsetSearchField
 import com.example.ui.components.AutovexLoadingState
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
+import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
 
 @Composable
 fun MaintenanceScreen(
@@ -88,6 +97,7 @@ fun MaintenanceScreen(
 
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val fuelTheme = LocalFuelVisualTheme.current
 
     var hasNotifPermission by remember {
         mutableStateOf(
@@ -119,11 +129,10 @@ fun MaintenanceScreen(
         }
     }
 
-    Surface(
+    AutovexHudBackground(
         modifier = modifier
             .fillMaxSize()
-            .testTag("maintenance_screen"),
-        color = Color(0xFF07090C)
+            .testTag("maintenance_screen")
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -212,6 +221,17 @@ fun MaintenanceScreen(
                                             testTag = "btn_copy_maintenance_config"
                                         )
                                     }
+                                    AutovexGlassActionButton(
+                                        text = "MARCAR TODOS COMO REALIZADA (${uiState.planSnapshots.size})",
+                                        icon = Icons.Filled.DoneAll,
+                                        onClick = { viewModel.openBulkConfirmCompletion() },
+                                        accentColor = fuelTheme.primary,
+                                        isPrimary = true,
+                                        enabled = uiState.planSnapshots.isNotEmpty(),
+                                        minHeight = 46.dp,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        testTag = "btn_bulk_confirm_maintenance"
+                                    )
                                     AutovexIndustrialButton(
                                         text = "+ REGISTRAR MANUTENÇÃO ADICIONAL",
                                         icon = Icons.Filled.Build,
@@ -321,6 +341,25 @@ fun MaintenanceScreen(
         )
     }
 
+    if (uiState.showBulkConfirmDialog) {
+        BulkConfirmCompletionDialog(
+            uiState = uiState,
+            onDismiss = viewModel::dismissBulkConfirmCompletion,
+            onTogglePlan = viewModel::toggleBulkPlanSelection,
+            onSelectAll = viewModel::selectAllBulkPlans,
+            onSelectDue = viewModel::selectDueBulkPlans,
+            onSelectConfigured = viewModel::selectConfiguredBulkPlans,
+            onClearSelection = viewModel::clearBulkPlanSelection,
+            onDateChanged = viewModel::onBulkConfirmDateChanged,
+            onKmChanged = viewModel::onBulkConfirmKmChanged,
+            onPaidValueChanged = viewModel::onBulkConfirmPaidValueChanged,
+            onWorkshopChanged = viewModel::onBulkConfirmWorkshopChanged,
+            onNotesChanged = viewModel::onBulkConfirmNotesChanged,
+            onIsCorrectiveChanged = viewModel::onBulkConfirmIsCorrectiveChanged,
+            onConfirm = viewModel::confirmBulkCompletion
+        )
+    }
+
     if (uiState.showAdditionalMaintenanceDialog) {
         AddAdditionalMaintenanceDialog(
             uiState = uiState,
@@ -394,6 +433,7 @@ private fun MaintenanceHeader(
     vehicleLabel: String,
     onNavigateBack: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         cutCornerSize = 0.dp,
         hasOrangeBottomGlow = true,
@@ -404,14 +444,16 @@ private fun MaintenanceHeader(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onNavigateBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Voltar",
-                    tint = Color(0xFFFF9900)
-                )
-            }
-            Spacer(modifier = Modifier.width(6.dp))
+            AutovexGlassIconButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Voltar",
+                onClick = onNavigateBack,
+                tint = TextPrimary,
+                accentColor = fuelTheme.primary,
+                size = 42.dp,
+                testTag = "btn_back_maintenance"
+            )
+            Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "MANUTENÇÃO PREVENTIVA",
@@ -419,21 +461,21 @@ private fun MaintenanceHeader(
                         fontSize = 15.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
-                        color = Color(0xFFF0F5FA)
+                        color = TextPrimary
                     )
                 )
                 Text(
                     text = vehicleLabel,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = 11.sp,
-                        color = Color(0xFFFF9900)
+                        color = TextSecondary
                     )
                 )
             }
             Icon(
                 imageVector = Icons.Filled.Build,
                 contentDescription = "Manutenção",
-                tint = Color(0xFFFF9900),
+                tint = TextPrimary,
                 modifier = Modifier.size(24.dp)
             )
         }
@@ -442,6 +484,7 @@ private fun MaintenanceHeader(
 
 @Composable
 private fun MaintenanceSummaryRow(uiState: MaintenanceUiState) {
+    val fuelTheme = LocalFuelVisualTheme.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -461,7 +504,7 @@ private fun MaintenanceSummaryRow(uiState: MaintenanceUiState) {
         StatusPillBox(
             label = "Configuradas",
             count = uiState.summary.configuredCount,
-            color = Color(0xFF00E5FF),
+            color = fuelTheme.primary,
             modifier = Modifier.weight(1f)
         )
     }
@@ -489,7 +532,7 @@ private fun StatusPillBox(
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    color = color
+                    color = TextPrimary
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -499,7 +542,7 @@ private fun StatusPillBox(
                 text = label.uppercase(),
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 9.5.sp,
-                    color = Color(0xFF9EADBD)
+                    color = TextSecondary
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -530,7 +573,7 @@ private fun NotificationPermissionCard(onEnableClick: () -> Unit) {
                     Icon(
                         imageVector = Icons.Filled.NotificationsActive,
                         contentDescription = null,
-                        tint = Color(0xFFFFB800),
+                        tint = TextPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -539,7 +582,7 @@ private fun NotificationPermissionCard(onEnableClick: () -> Unit) {
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFFFB800)
+                            color = TextPrimary
                         ),
                         maxLines = 1,
                         softWrap = false,
@@ -549,9 +592,9 @@ private fun NotificationPermissionCard(onEnableClick: () -> Unit) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Color(0xFFFFB800).copy(alpha = 0.16f))
-                        .border(1.dp, Color(0xFFFFB800).copy(alpha = 0.7f), RoundedCornerShape(5.dp))
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0x28FFFFFF))
+                        .border(1.dp, Color.White.copy(alpha = 0.60f), RoundedCornerShape(6.dp))
                         .padding(horizontal = 7.dp, vertical = 3.dp)
                 ) {
                     Text(
@@ -560,7 +603,7 @@ private fun NotificationPermissionCard(onEnableClick: () -> Unit) {
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             fontSize = 9.sp,
-                            color = Color(0xFFFFB800)
+                            color = TextPrimary
                         ),
                         maxLines = 1,
                         softWrap = false
@@ -568,10 +611,11 @@ private fun NotificationPermissionCard(onEnableClick: () -> Unit) {
                 }
             }
 
+            val fuelTheme = LocalFuelVisualTheme.current
             AutovexInsetField(
                 cutCornerSize = 6.dp,
                 cornerRadius = 6.dp,
-                accentColor = Color(0xFFFFB800),
+                accentColor = fuelTheme.primary,
                 hasAccentSeam = true,
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -579,7 +623,7 @@ private fun NotificationPermissionCard(onEnableClick: () -> Unit) {
                 Text(
                     text = "Ative as notificações locais para receber alertas offline de manutenção próxima ou vencida.",
                     style = MaterialTheme.typography.bodySmall.copy(
-                        color = Color(0xFFD6E2EE),
+                        color = TextSecondary,
                         fontSize = 11.5.sp,
                         lineHeight = 16.sp
                     )
@@ -631,13 +675,13 @@ private fun MaintenancePlanCard(
                         text = plan.name,
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFF2F6FA)
+                            color = TextPrimary
                         )
                     )
                     Text(
                         text = "Critério: ${snapshot.criterion.label}",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = Color(0xFF9EADBD),
+                            color = TextSecondary,
                             fontSize = 11.sp
                         )
                     )
@@ -647,9 +691,9 @@ private fun MaintenancePlanCard(
 
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(statusColor.copy(alpha = 0.16f))
-                        .border(1.dp, statusColor, RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(statusColor.copy(alpha = 0.24f))
+                        .border(1.dp, statusColor.copy(alpha = 0.85f), RoundedCornerShape(7.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
@@ -657,7 +701,7 @@ private fun MaintenancePlanCard(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = statusColor
+                            color = TextPrimary
                         ),
                         maxLines = 1,
                         softWrap = false
@@ -666,10 +710,11 @@ private fun MaintenancePlanCard(
             }
 
             if (snapshot.status != MaintenanceDueStatus.NOT_CONFIGURED || plan.lastMaintenanceDate != null) {
+                val fuelTheme = LocalFuelVisualTheme.current
                 AutovexInsetField(
                     cutCornerSize = 6.dp,
                     cornerRadius = 6.dp,
-                    accentColor = Color(0xFF00E5FF),
+                    accentColor = fuelTheme.primary,
                     hasAccentSeam = false,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -697,7 +742,7 @@ private fun MaintenancePlanCard(
                                                 fontFamily = FontFamily.Monospace,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 9.sp,
-                                                color = Color(0xFF8CA0B5)
+                                                color = TextMuted
                                             ),
                                             maxLines = 1,
                                             softWrap = false
@@ -707,7 +752,7 @@ private fun MaintenancePlanCard(
                                             style = MaterialTheme.typography.bodySmall.copy(
                                                 fontFamily = FontFamily.Monospace,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFFF2F6FA),
+                                                color = TextPrimary,
                                                 fontSize = 11.5.sp
                                             ),
                                             maxLines = 1,
@@ -718,7 +763,7 @@ private fun MaintenancePlanCard(
                                             text = lastDateStr,
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontFamily = FontFamily.Monospace,
-                                                color = Color(0xFF9EADBD),
+                                                color = TextSecondary,
                                                 fontSize = 10.5.sp
                                             ),
                                             maxLines = 1,
@@ -732,7 +777,7 @@ private fun MaintenancePlanCard(
                                         modifier = Modifier
                                             .width(1.dp)
                                             .height(38.dp)
-                                            .background(Color(0xFF243140))
+                                            .background(Color.White.copy(alpha = 0.20f))
                                     )
                                 }
 
@@ -749,7 +794,7 @@ private fun MaintenancePlanCard(
                                                 fontFamily = FontFamily.Monospace,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 9.sp,
-                                                color = Color(0xFF8CA0B5)
+                                                color = TextMuted
                                             ),
                                             maxLines = 1,
                                             softWrap = false
@@ -759,7 +804,7 @@ private fun MaintenancePlanCard(
                                             style = MaterialTheme.typography.bodySmall.copy(
                                                 fontFamily = FontFamily.Monospace,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF00E5FF),
+                                                color = TextPrimary,
                                                 fontSize = 11.5.sp
                                             ),
                                             maxLines = 1,
@@ -770,7 +815,7 @@ private fun MaintenancePlanCard(
                                             text = nextDateStr,
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontFamily = FontFamily.Monospace,
-                                                color = Color(0xFF7BE8FF),
+                                                color = TextSecondary,
                                                 fontSize = 10.5.sp
                                             ),
                                             maxLines = 1,
@@ -786,7 +831,7 @@ private fun MaintenancePlanCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(1.dp)
-                                    .background(Color(0xFF1E2836))
+                                    .background(Color.White.copy(alpha = 0.16f))
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -799,7 +844,7 @@ private fun MaintenancePlanCard(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 9.sp,
-                                        color = Color(0xFF8CA0B5)
+                                        color = TextMuted
                                     ),
                                     maxLines = 1,
                                     softWrap = false
@@ -809,7 +854,7 @@ private fun MaintenancePlanCard(
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFFFB800),
+                                        color = TextPrimary,
                                         fontSize = 11.5.sp
                                     ),
                                     maxLines = 1,
@@ -824,7 +869,7 @@ private fun MaintenancePlanCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(1.dp)
-                                    .background(Color(0xFF1E2836))
+                                    .background(Color.White.copy(alpha = 0.16f))
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
@@ -833,13 +878,13 @@ private fun MaintenancePlanCard(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 9.sp,
-                                        color = Color(0xFF8CA0B5)
+                                        color = TextMuted
                                     )
                                 )
                                 Text(
                                     text = plan.notes,
                                     style = MaterialTheme.typography.bodySmall.copy(
-                                        color = Color(0xFFB5C4D4),
+                                        color = TextSecondary,
                                         fontSize = 11.sp
                                     )
                                 )
@@ -873,13 +918,14 @@ private fun MaintenancePlanCard(
                     testTag = "btn_confirm_${plan.itemKey}"
                 )
                 if (plan.isCustom) {
-                    IconButton(onClick = onDeleteCustom) {
-                        Icon(
-                            imageVector = Icons.Filled.Delete,
-                            contentDescription = "Excluir serviço",
-                            tint = Color(0xFFFF4444)
-                        )
-                    }
+                    AutovexGlassIconButton(
+                        icon = Icons.Filled.Delete,
+                        contentDescription = "Excluir serviço",
+                        onClick = onDeleteCustom,
+                        tint = TextPrimary,
+                        accentColor = Color(0xFFFF4444),
+                        size = 40.dp
+                    )
                 }
             }
         }
@@ -906,6 +952,7 @@ private fun HistorySearchAndFilterPanel(
                 clearButtonTestTag = "btn_maintenance_clear_search"
             )
 
+            val fuelTheme = LocalFuelVisualTheme.current
             val filterItems = listOf("TODOS" to "Todos") +
                 uiState.planSnapshots.map { it.plan.itemKey to it.plan.name }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -913,16 +960,19 @@ private fun HistorySearchAndFilterPanel(
                     val selected = uiState.historyItemFilter.equals(key, ignoreCase = true)
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (selected) Color(0xFFFF6600) else Color(0xFF1E2632))
+                            .opticalLiquidGlassChip(
+                                isSelected = selected,
+                                accentColor = fuelTheme.primary,
+                                cornerRadius = 12.dp
+                            )
                             .clickable { onItemFilterChanged(key) }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (selected) Color.White else Color(0xFF8CA0B5)
+                                color = if (selected) TextPrimary else TextSecondary
                             )
                         )
                     }
@@ -939,11 +989,13 @@ private fun MaintenanceHistoryItemCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val accentColor = if (entry.isCorrective) Color(0xFFFF5252) else Color(0xFF00E5FF)
+    val fuelTheme = LocalFuelVisualTheme.current
+    val accentColor = if (entry.isCorrective) Color(0xFFFF5252) else fuelTheme.primary
 
     AutovexMetallicPanel(
         cutCornerSize = 10.dp,
         hasOrangeBottomGlow = entry.isCorrective,
+        accentColor = if (entry.isCorrective) Color(0xFFFF5252) else fuelTheme.primary,
         testTag = "maintenance_history_item_${entry.id}"
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -957,7 +1009,7 @@ private fun MaintenanceHistoryItemCard(
                     text = entry.title,
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFF2F6FA)
+                        color = TextPrimary
                     ),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -968,8 +1020,8 @@ private fun MaintenanceHistoryItemCard(
 
                 AutovexInsetField(
                     cutCornerSize = 4.dp,
-                    cornerRadius = 6.dp,
-                    accentColor = if (entry.cost > 0.0) Color(0xFF00E5FF) else Color(0xFF64778C),
+                    cornerRadius = 8.dp,
+                    accentColor = fuelTheme.primary,
                     hasAccentSeam = entry.cost > 0.0,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
                 ) {
@@ -979,7 +1031,7 @@ private fun MaintenanceHistoryItemCard(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
                             fontSize = 12.5.sp,
-                            color = if (entry.cost > 0.0) Color(0xFF00E5FF) else Color(0xFF9EADBD)
+                            color = if (entry.cost > 0.0) Color.White else Color(0xADFFFFFF)
                         ),
                         maxLines = 1,
                         softWrap = false
@@ -987,39 +1039,23 @@ private fun MaintenanceHistoryItemCard(
                 }
             }
 
-            // 2. Selos de classificação em FlowRow sem colidir com data, km ou valor
+            // 2. Selos de classificação em FlowRow (Exceção obrigatória: CORRETIVA com fundo vermelho claro + texto vermelho escuro)
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (entry.isCorrective) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xFFFF5252).copy(alpha = 0.16f))
-                            .border(1.dp, Color(0xFFFF5252), RoundedCornerShape(5.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                            .testTag("badge_corrective_${entry.id}")
-                    ) {
-                        Text(
-                            text = "CORRETIVA",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 9.5.sp,
-                                color = Color(0xFFFF6B6B)
-                            ),
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
+                    com.example.ui.components.AutovexCorrectiveBadge(
+                        label = "CORRETIVA",
+                        testTag = "badge_corrective_${entry.id}"
+                    )
                 } else {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xFF28E07A).copy(alpha = 0.14f))
-                            .border(1.dp, Color(0xFF28E07A).copy(alpha = 0.65f), RoundedCornerShape(5.dp))
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(fuelTheme.primary.copy(alpha = 0.22f))
+                            .border(1.dp, fuelTheme.highlight.copy(alpha = 0.62f), RoundedCornerShape(7.dp))
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
@@ -1028,7 +1064,7 @@ private fun MaintenanceHistoryItemCard(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.5.sp,
-                                color = Color(0xFF28E07A)
+                                color = Color.White
                             ),
                             maxLines = 1,
                             softWrap = false
@@ -1039,9 +1075,9 @@ private fun MaintenanceHistoryItemCard(
                 if (entry.planId == null) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xFF00E5FF).copy(alpha = 0.12f))
-                            .border(1.dp, Color(0xFF00E5FF).copy(alpha = 0.5f), RoundedCornerShape(5.dp))
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(fuelTheme.secondary.copy(alpha = 0.26f))
+                            .border(1.dp, fuelTheme.highlight.copy(alpha = 0.62f), RoundedCornerShape(7.dp))
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                             .testTag("badge_additional_${entry.id}")
                     ) {
@@ -1051,7 +1087,7 @@ private fun MaintenanceHistoryItemCard(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.5.sp,
-                                color = Color(0xFF00E5FF)
+                                color = Color.White
                             ),
                             maxLines = 1,
                             softWrap = false
@@ -1085,7 +1121,7 @@ private fun MaintenanceHistoryItemCard(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 9.sp,
-                                    color = Color(0xFF8CA0B5)
+                                    color = TextMuted
                                 ),
                                 maxLines = 1,
                                 softWrap = false
@@ -1096,7 +1132,7 @@ private fun MaintenanceHistoryItemCard(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
-                                    color = Color(0xFFF2F6FA)
+                                    color = TextPrimary
                                 ),
                                 maxLines = 1,
                                 softWrap = false
@@ -1107,7 +1143,7 @@ private fun MaintenanceHistoryItemCard(
                             modifier = Modifier
                                 .width(1.dp)
                                 .height(26.dp)
-                                .background(Color(0xFF243140))
+                                .background(Color.White.copy(alpha = 0.20f))
                         )
 
                         Column(
@@ -1120,7 +1156,7 @@ private fun MaintenanceHistoryItemCard(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 9.sp,
-                                    color = Color(0xFF8CA0B5)
+                                    color = TextMuted
                                 ),
                                 maxLines = 1,
                                 softWrap = false
@@ -1131,7 +1167,7 @@ private fun MaintenanceHistoryItemCard(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
-                                    color = Color(0xFFFF9900)
+                                    color = TextPrimary
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
@@ -1145,7 +1181,7 @@ private fun MaintenanceHistoryItemCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(1.dp)
-                                .background(Color(0xFF1E2836))
+                                .background(Color.White.copy(alpha = 0.16f))
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
@@ -1154,13 +1190,13 @@ private fun MaintenanceHistoryItemCard(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 9.sp,
-                                    color = Color(0xFF8CA0B5)
+                                    color = TextMuted
                                 )
                             )
                             Text(
                                 text = entry.workshop,
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    color = Color(0xFFD6E2EE),
+                                    color = TextSecondary,
                                     fontSize = 11.5.sp
                                 ),
                                 maxLines = 2,
@@ -1174,7 +1210,7 @@ private fun MaintenanceHistoryItemCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(1.dp)
-                                .background(Color(0xFF1E2836))
+                                .background(Color.White.copy(alpha = 0.16f))
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
@@ -1183,13 +1219,13 @@ private fun MaintenanceHistoryItemCard(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 9.sp,
-                                    color = Color(0xFF8CA0B5)
+                                    color = TextMuted
                                 )
                             )
                             Text(
                                 text = entry.notes,
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    color = Color(0xFFB5C4D4),
+                                    color = TextSecondary,
                                     fontSize = 11.5.sp
                                 )
                             )
@@ -1246,17 +1282,17 @@ private fun EmptyMaintenanceHistoryCard() {
             Icon(
                 imageVector = Icons.Filled.Build,
                 contentDescription = null,
-                tint = Color(0xFF4A586A),
+                tint = TextMuted,
                 modifier = Modifier.size(40.dp)
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "Nenhuma manutenção registrada",
-                style = MaterialTheme.typography.titleSmall.copy(color = Color(0xFFC4D2E1))
+                style = MaterialTheme.typography.titleSmall.copy(color = TextPrimary)
             )
             Text(
                 text = "Confirme uma manutenção no plano preventivo para gravar no histórico.",
-                style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF8CA0B5), fontSize = 11.5.sp)
+                style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 11.5.sp)
             )
         }
     }

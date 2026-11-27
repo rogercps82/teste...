@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,15 +58,27 @@ import com.example.domain.model.ChartPeriodFilter
 import com.example.domain.model.ChartsAdvancedAnalytics
 import com.example.domain.model.ChartsSectionTab
 import com.example.domain.model.ChartsUiSectionTagHelper
+import com.example.domain.model.FuelPeriodFilter
+import com.example.domain.model.FuelRefuelStatsEngine
+import com.example.features.fuel.FuelStatsByTypeSection
+import com.example.features.fuel.RefuelTemporalFrequencySection
 import com.example.ui.animations.autovexPressScale
 import com.example.ui.animations.rememberAnimatedCounterText
 import com.example.ui.components.AutovexDatePickerDialog
+import com.example.ui.components.AutovexGlassIconButton
 import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexLoadingState
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.AutovexRaisedButton
+import com.example.ui.components.DynamicFuelThemeStrip
+import com.example.ui.theme.AnimatedFuelVisualTheme
 import com.example.ui.theme.AutovexFuelPalette
+import com.example.ui.theme.FuelVisualTheme
+import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.rememberAnimatedFuelTheme
 
 @Composable
 fun ChartsScreen(
@@ -83,13 +96,27 @@ fun ChartsScreen(
     onSelectPeriodSectionFuel: (String) -> Unit = {},
     onSelectPeriodCompareTargets: (ChartPeriodFilter, ChartPeriodFilter) -> Unit = { _, _ -> },
     onNavigateToGeneralReport: () -> Unit = {},
+    onOpenFilteredFuelHistory: (
+        fuelFilter: String,
+        periodFilter: FuelPeriodFilter,
+        customStartMs: Long?,
+        customEndMs: Long?,
+        periodLabel: String?
+    ) -> Unit = { _, _, _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onNavigateBack)
 
     var showStartDatePicker by remember { mutableStateOf(false) }
     var showEndDatePicker by remember { mutableStateOf(false) }
+    val globalFuelTheme = LocalFuelVisualTheme.current
+    val chartsFuelTheme = if (!ChartsAdvancedAnalytics.isAllFilter(uiState.selectedFuelFilter)) {
+        rememberAnimatedFuelTheme(FuelVisualTheme.fromFuelName(uiState.selectedFuelFilter))
+    } else {
+        globalFuelTheme
+    }
 
+    CompositionLocalProvider(LocalFuelVisualTheme provides chartsFuelTheme) {
     AutovexHudBackground(
         modifier = modifier
             .fillMaxSize()
@@ -97,7 +124,13 @@ fun ChartsScreen(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             ChartsHeaderPanel(
-                vehicleLabel = uiState.vehicle?.let { "${it.brand} ${it.model}" } ?: "Veículo AUTOVEX",
+                title = if (!ChartsAdvancedAnalytics.isAllFilter(uiState.selectedFuelFilter)) {
+                    "GRÁFICOS • ${uiState.selectedFuelFilter.uppercase()}"
+                } else {
+                    "GRÁFICOS & RENTABILIDADE"
+                },
+                subtitle = "${uiState.vehicle?.let { "${it.brand} ${it.model}" } ?: "Veículo AUTOVEX"} • ${uiState.selectedSection.label} • ${uiState.selectedFilter.label}",
+                fuelTheme = chartsFuelTheme,
                 onNavigateBack = onNavigateBack
             )
 
@@ -111,11 +144,11 @@ fun ChartsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFF0C1016))
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     ChartsSectionSelectorRow(
                         selectedSection = uiState.selectedSection,
+                        accentColor = chartsFuelTheme.primary,
                         onSelectSection = onSelectSection
                     )
                 }
@@ -127,8 +160,8 @@ fun ChartsScreen(
                         .testTag("charts_scroll_container"),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+
                     item {
-                        Spacer(modifier = Modifier.height(2.dp))
                         ChartsCombinedFilterBar(
                             uiState = uiState,
                             onSelectFilter = onSelectPeriodFilter,
@@ -143,7 +176,7 @@ fun ChartsScreen(
                     item {
                         AutovexRaisedButton(
                             onClick = onNavigateToGeneralReport,
-                            accentColor = Color(0xFFFF7A00),
+                            accentColor = chartsFuelTheme.primary,
                             cutCornerSize = 7.dp,
                             extrudeX = 3.5.dp,
                             extrudeY = 4.5.dp,
@@ -163,7 +196,7 @@ fun ChartsScreen(
                                     Icon(
                                         imageVector = Icons.Filled.Assessment,
                                         contentDescription = "Relatório Geral de Desempenho",
-                                        tint = Color(0xFFFF7A00),
+                                        tint = TextPrimary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -173,7 +206,7 @@ fun ChartsScreen(
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontFamily = FontFamily.Monospace,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFFF3F6FA)
+                                                color = TextPrimary
                                             ),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -182,7 +215,7 @@ fun ChartsScreen(
                                             text = "Consumo, custo real/km, manutenção, eficiência e comparação entre períodos",
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontSize = 9.5.sp,
-                                                color = Color(0xFF9EADBD)
+                                                color = TextSecondary
                                             ),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -195,7 +228,7 @@ fun ChartsScreen(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFFF7A00),
+                                        color = TextPrimary,
                                         fontSize = 10.sp
                                     ),
                                     maxLines = 1,
@@ -208,7 +241,35 @@ fun ChartsScreen(
                     when (uiState.selectedSection) {
                         ChartsSectionTab.VISAO_GERAL -> {
                             item {
-                                PeriodSummaryStrip(uiState = uiState)
+                                PeriodSummaryStrip(
+                                    uiState = uiState,
+                                    fuelTheme = chartsFuelTheme
+                                )
+                            }
+                            item(key = "charts_fuel_stats_by_type") {
+                                FuelStatsByTypeSection(
+                                    report = uiState.refuelStats,
+                                    activeFuelFilter = FuelRefuelStatsEngine.FILTER_ALL,
+                                    onSelectFuelCategory = { fuelFilter ->
+                                        val mappedPeriod = FuelRefuelStatsEngine.mapChartPeriodToFuelPeriod(uiState.selectedFilter)
+                                        val needsExactCustomBounds = uiState.selectedFilter == ChartPeriodFilter.LAST_7_DAYS ||
+                                            uiState.selectedFilter == ChartPeriodFilter.CUSTOM
+                                        onOpenFilteredFuelHistory(
+                                            fuelFilter,
+                                            mappedPeriod,
+                                            if (needsExactCustomBounds) uiState.report.dateRange.startMs else null,
+                                            if (needsExactCustomBounds) uiState.report.dateRange.endMs else null,
+                                            if (needsExactCustomBounds) uiState.selectedFilter.label else null
+                                        )
+                                    },
+                                    sectionTestTag = "charts_fuel_stats_by_type_section"
+                                )
+                            }
+                            item(key = "charts_refuel_temporal_frequency") {
+                                RefuelTemporalFrequencySection(
+                                    report = uiState.refuelFrequency,
+                                    sectionTestTag = "charts_refuel_temporal_frequency_section"
+                                )
                             }
                             if (uiState.report.excludedMixedFuelCyclesCount > 0 || uiState.report.excludedMixedStationCyclesCount > 0) {
                                 item {
@@ -223,7 +284,7 @@ fun ChartsScreen(
                                     title = "EVOLUÇÃO DO CONSUMO MÉDIO (KM/L)",
                                     subtitle = "Exclusivo de ciclos completos homogêneos no recorte",
                                     icon = Icons.Filled.Speed,
-                                    accentColor = Color(0xFF00E5FF),
+                                    accentColor = chartsFuelTheme.primary,
                                     points = uiState.report.consumptionKmLPoints,
                                     valueFormatter = { "${Formatters.formatNumber(it, 1)} km/L" },
                                     legendText = "Consumo real (km/L) por ciclo concluído",
@@ -236,7 +297,7 @@ fun ChartsScreen(
                                     title = "EVOLUÇÃO DOS GASTOS COM COMBUSTÍVEL",
                                     subtitle = "Valores pagos por abastecimento no recorte selecionado",
                                     icon = Icons.Filled.LocalGasStation,
-                                    accentColor = Color(0xFFFF7A00),
+                                    accentColor = chartsFuelTheme.primary,
                                     points = uiState.report.fuelSpendPoints,
                                     valueFormatter = { Formatters.formatCurrency(it) },
                                     legendText = "Total por abastecimento (R$)",
@@ -249,7 +310,7 @@ fun ChartsScreen(
                                     title = "EVOLUÇÃO DO PREÇO POR LITRO",
                                     subtitle = "Variação real do valor pago por litro",
                                     icon = Icons.AutoMirrored.Filled.ShowChart,
-                                    accentColor = Color(0xFFFFB800),
+                                    accentColor = chartsFuelTheme.primary,
                                     points = uiState.report.pricePerLiterPoints,
                                     valueFormatter = { "R$ ${Formatters.formatNumber(it, 2)}/L" },
                                     legendText = "Preço unitário por litro (R$/L)",
@@ -262,7 +323,7 @@ fun ChartsScreen(
                                     title = "EVOLUÇÃO DO CUSTO POR QUILÔMETRO",
                                     subtitle = "Custo real de combustível por km em ciclos completos",
                                     icon = Icons.Filled.Speed,
-                                    accentColor = Color(0xFFFF6600),
+                                    accentColor = chartsFuelTheme.primary,
                                     points = uiState.report.costPerKmPoints,
                                     valueFormatter = { "R$ ${Formatters.formatNumber(it, 2)}/km" },
                                     legendText = "Custo por km rodado (R$/km)",
@@ -281,7 +342,7 @@ fun ChartsScreen(
                                     title = "GASTOS COM MANUTENÇÃO",
                                     subtitle = "Despesas reais registradas com serviços e revisões",
                                     icon = Icons.Filled.Build,
-                                    accentColor = Color(0xFF00E5FF),
+                                    accentColor = chartsFuelTheme.primary,
                                     points = uiState.report.maintenanceSpendPoints,
                                     valueFormatter = { Formatters.formatCurrency(it) },
                                     legendText = "Valor pago por manutenção (R$)",
@@ -354,59 +415,48 @@ fun ChartsScreen(
             }
         )
     }
+    }
 }
 
 @Composable
 private fun ChartsHeaderPanel(
-    vehicleLabel: String,
+    title: String,
+    subtitle: String,
+    fuelTheme: AnimatedFuelVisualTheme,
     onNavigateBack: () -> Unit
 ) {
-    AutovexMetallicPanel(
-        cutCornerSize = 0.dp,
-        hasOrangeBottomGlow = true,
-        hasRivets = false,
-        testTag = "charts_header_panel"
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("charts_header_panel")
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = onNavigateBack,
-                modifier = Modifier.testTag("btn_back_charts")
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+        DynamicFuelThemeStrip(
+            fuelTheme = fuelTheme,
+            title = title,
+            subtitle = subtitle,
+            height = 104.dp,
+            testTag = "charts_screen_dynamic_artwork",
+            fadeTopEdge = false,
+            leadingContent = {
+                AutovexGlassIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Voltar",
-                    tint = Color(0xFFFF9900)
+                    onClick = onNavigateBack,
+                    tint = TextPrimary,
+                    accentColor = fuelTheme.primary,
+                    size = 42.dp,
+                    testTag = "btn_back_charts"
+                )
+            },
+            trailingContent = {
+                Icon(
+                    imageVector = Icons.Filled.InsertChart,
+                    contentDescription = "Gráficos",
+                    tint = fuelTheme.highlight,
+                    modifier = Modifier.size(26.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(6.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "GRÁFICOS & RENTABILIDADE",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 15.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
-                        color = Color(0xFFF0F5FA)
-                    )
-                )
-                Text(
-                    text = "$vehicleLabel • Análise Offline Completa",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
-                        color = Color(0xFF00E5FF)
-                    )
-                )
-            }
-            Icon(
-                imageVector = Icons.Filled.InsertChart,
-                contentDescription = "Gráficos",
-                tint = Color(0xFFFF9900),
-                modifier = Modifier.size(26.dp)
-            )
-        }
+        )
     }
 }
 
@@ -420,6 +470,7 @@ private fun ChartsCombinedFilterBar(
     onPickStartDate: () -> Unit,
     onPickEndDate: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val options = uiState.advanced.filterOptions
     val fuelChoices = listOf(ChartsAdvancedAnalytics.FILTER_ALL) + options.availableFuels
     val stationChoices = listOf(ChartsAdvancedAnalytics.FILTER_ALL) + options.availableStations
@@ -443,7 +494,7 @@ private fun ChartsCombinedFilterBar(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFFF9900)
+                        color = TextPrimary
                     )
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -452,7 +503,7 @@ private fun ChartsCombinedFilterBar(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontSize = 10.sp,
-                            color = Color(0xFF9EADBD)
+                            color = TextSecondary
                         )
                     )
                     if (hasActiveSubFilters) {
@@ -460,9 +511,9 @@ private fun ChartsCombinedFilterBar(
                             modifier = Modifier
                                 .testTag("btn_clear_combined_filters")
                                 .defaultMinSize(minHeight = 32.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xFF2B1C14))
-                                .border(1.dp, Color(0xFFFF7A00), RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(fuelTheme.primary.copy(alpha = 0.22f))
+                                .border(1.dp, fuelTheme.highlight.copy(alpha = 0.72f), RoundedCornerShape(10.dp))
                                 .clickable(onClick = onClearCombinedFilters)
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -470,13 +521,13 @@ private fun ChartsCombinedFilterBar(
                             Icon(
                                 imageVector = Icons.Filled.Clear,
                                 contentDescription = "Limpar filtros",
-                                tint = Color(0xFFFF9900),
+                                tint = TextPrimary,
                                 modifier = Modifier.size(12.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "Limpar",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = Color(0xFFFF9900))
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextPrimary)
                             )
                         }
                     }
@@ -492,7 +543,7 @@ private fun ChartsCombinedFilterBar(
                     FilterChipButton(
                         label = filter.label,
                         isSelected = uiState.selectedFilter == filter,
-                        accentColor = Color(0xFFFF6600),
+                        accentColor = fuelTheme.primary,
                         testTag = "chart_filter_${filter.name.lowercase()}",
                         onClick = { onSelectFilter(filter) }
                     )
@@ -529,7 +580,7 @@ private fun ChartsCombinedFilterBar(
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = FontFamily.Monospace,
                     fontSize = 9.5.sp,
-                    color = Color(0xFF9EADBD)
+                    color = TextSecondary
                 )
             )
             LazyRow(
@@ -543,7 +594,7 @@ private fun ChartsCombinedFilterBar(
                     } else {
                         ChartsAdvancedAnalytics.fuelKey(fuel) == ChartsAdvancedAnalytics.fuelKey(uiState.selectedFuelFilter)
                     }
-                    val chipAccent = if (isAll) Color(0xFF00E5FF) else AutovexFuelPalette.forFuelName(fuel).accent
+                    val chipAccent = if (isAll) fuelTheme.primary else AutovexFuelPalette.forFuelName(fuel).accent
                     FilterChipButton(
                         label = if (isAll) "Todos" else fuel,
                         isSelected = isSelected,
@@ -560,7 +611,7 @@ private fun ChartsCombinedFilterBar(
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = FontFamily.Monospace,
                     fontSize = 9.5.sp,
-                    color = Color(0xFF9EADBD)
+                    color = TextSecondary
                 )
             )
             LazyRow(
@@ -577,7 +628,7 @@ private fun ChartsCombinedFilterBar(
                     FilterChipButton(
                         label = if (isAll) "Todos os postos" else station,
                         isSelected = isSelected,
-                        accentColor = Color(0xFFFFB800),
+                        accentColor = fuelTheme.primary,
                         testTag = "chart_station_filter_${ChartsUiSectionTagHelper.slug(station)}",
                         onClick = { onSelectStationFilter(station) }
                     )
@@ -590,6 +641,7 @@ private fun ChartsCombinedFilterBar(
 @Composable
 private fun ChartsSectionSelectorRow(
     selectedSection: ChartsSectionTab,
+    accentColor: Color,
     onSelectSection: (ChartsSectionTab) -> Unit
 ) {
     LazyRow(
@@ -602,7 +654,7 @@ private fun ChartsSectionSelectorRow(
             FilterChipButton(
                 label = section.label,
                 isSelected = selectedSection == section,
-                accentColor = Color(0xFF00E5FF),
+                accentColor = accentColor,
                 testTag = section.testTag,
                 onClick = { onSelectSection(section) }
             )
@@ -617,45 +669,51 @@ private fun DateRangeButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .defaultMinSize(minHeight = 48.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF121821))
-            .border(1.dp, Color(0xFF3B4B5E), RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+    val fuelTheme = LocalFuelVisualTheme.current
+    AutovexRaisedButton(
+        onClick = onClick,
+        modifier = modifier.defaultMinSize(minHeight = 48.dp),
+        accentColor = fuelTheme.primary,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Column {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.sp,
-                    color = Color(0xFF8CA0B5)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.sp,
+                        color = TextSecondary
+                    )
                 )
-            )
-            Text(
-                text = dateText,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFF2F6FA)
+                Text(
+                    text = dateText,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
                 )
+            }
+            Icon(
+                imageVector = Icons.Filled.CalendarToday,
+                contentDescription = label,
+                tint = TextPrimary,
+                modifier = Modifier.size(16.dp)
             )
         }
-        Icon(
-            imageVector = Icons.Filled.CalendarToday,
-            contentDescription = label,
-            tint = Color(0xFFFF9900),
-            modifier = Modifier.size(16.dp)
-        )
     }
 }
 
 @Composable
-private fun PeriodSummaryStrip(uiState: ChartsUiState) {
+private fun PeriodSummaryStrip(
+    uiState: ChartsUiState,
+    fuelTheme: AnimatedFuelVisualTheme
+) {
     val report = uiState.report
     val realKmLText = rememberAnimatedCounterText(
         targetValue = report.periodRealKmL,
@@ -692,19 +750,19 @@ private fun PeriodSummaryStrip(uiState: ChartsUiState) {
             SummaryBadgeCard(
                 label = "CONSUMO REAL",
                 value = realKmLText,
-                accent = Color(0xFF00E5FF),
+                accent = fuelTheme.primary,
                 modifier = Modifier.weight(1f)
             )
             SummaryBadgeCard(
                 label = "COMBUSTÍVEL",
                 value = fuelSpentText,
-                accent = Color(0xFFFF7A00),
+                accent = fuelTheme.primary,
                 modifier = Modifier.weight(1f)
             )
             SummaryBadgeCard(
                 label = "MANUTENÇÃO",
                 value = maintSpentText,
-                accent = Color(0xFFFFB800),
+                accent = fuelTheme.primary,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -715,19 +773,19 @@ private fun PeriodSummaryStrip(uiState: ChartsUiState) {
             SummaryBadgeCard(
                 label = "PREÇO MÉDIO/L",
                 value = avgPriceText,
-                accent = Color(0xFFFFB800),
+                accent = fuelTheme.primary,
                 modifier = Modifier.weight(1f)
             )
             SummaryBadgeCard(
                 label = "CUSTO / KM",
                 value = avgCostKmText,
-                accent = Color(0xFFFF6600),
+                accent = fuelTheme.primary,
                 modifier = Modifier.weight(1f)
             )
             SummaryBadgeCard(
                 label = "VOLUME / CICLOS",
                 value = "${totalLitersText}L • ${report.periodCompletedCyclesCount}c",
-                accent = Color(0xFF00E5FF),
+                accent = fuelTheme.primary,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -753,7 +811,7 @@ private fun MixedCyclesFilterBanner(
         }.joinToString(" e ")
         Text(
             text = "Transparência: $parts excluído(s) do cálculo de km/L e R$/km deste filtro para não atribuir resultados mistos.",
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = Color(0xFFFFB800))
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, color = TextSecondary)
         )
     }
 }

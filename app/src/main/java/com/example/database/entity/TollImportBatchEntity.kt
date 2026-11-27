@@ -1,10 +1,13 @@
 package com.example.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.example.core.constants.AppConstants
+import com.example.database.SyncUuidGenerator
+import com.example.database.SyncUuidStrategy
 
 /**
  * Lote semanal de importação de extrato Veloe em PDF.
@@ -24,7 +27,8 @@ import com.example.core.constants.AppConstants
         Index(value = ["vehicleId"]),
         Index(value = ["batchCode"], unique = true),
         Index(value = ["sourceFileSha256"]),
-        Index(value = ["importedAt"])
+        Index(value = ["importedAt"]),
+        Index(value = ["syncUuid"], unique = true)
     ]
 )
 data class TollImportBatchEntity(
@@ -44,5 +48,10 @@ data class TollImportBatchEntity(
     val reportedTotalLabel: String? = null,
     val unparsedLinesCount: Int = 0,
     val duplicateWarningsCount: Int = 0,
-    val importIssueNotes: String = ""
+    val importIssueNotes: String = "",
+    @ColumnInfo(defaultValue = "''") val syncUuid: String = SyncUuidGenerator.newUuid(),
+    @ColumnInfo(defaultValue = "'HISTORICAL_UNVERIFIED_ORIGIN'")
+    val syncUuidStrategy: String = SyncUuidStrategy.PERSISTED_UUID_V4,
+    @ColumnInfo(defaultValue = "0") val updatedAt: Long = System.currentTimeMillis(),
+    val deletedAt: Long? = null
 )

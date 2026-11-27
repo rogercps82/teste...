@@ -19,7 +19,7 @@ interface FinancialDao {
     @Query("SELECT COUNT(*) FROM financial_entries WHERE vehicleId = 1")
     fun getCount(): Flow<Int>
 
-    @Query("SELECT SUM(amount) FROM financial_entries WHERE vehicleId = 1")
+    @Query("SELECT SUM(amount) FROM financial_entries WHERE vehicleId = 1 AND isPaid = 1 AND UPPER(category) NOT IN ('TOLL', 'PEDAGIO') AND deletedAt IS NULL")
     fun getTotalExpenses(): Flow<Double?>
 
     @Query("SELECT * FROM financial_entries WHERE vehicleId = 1 AND linkedMaintenanceId IS NULL ORDER BY timestamp DESC")

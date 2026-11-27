@@ -71,10 +71,8 @@ import com.example.ui.charts.CinematicDonutSegment
 import com.example.ui.charts.CinematicStackedColumn
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
-import com.example.ui.theme.AutovexMotionTokens
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.LocalMotionEnabled
-import com.example.ui.theme.NeonCyan
+import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -107,7 +105,7 @@ internal fun RealCostPeriodFilterBar(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = IndustrialOrange
+                        color = TextPrimary
                     ),
                     maxLines = 1,
                     softWrap = false,
@@ -117,7 +115,7 @@ internal fun RealCostPeriodFilterBar(
                     text = periodLabel,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = 10.sp,
-                        color = NeonCyan
+                        color = TextSecondary
                     ),
                     maxLines = 1,
                     softWrap = false,
@@ -126,31 +124,24 @@ internal fun RealCostPeriodFilterBar(
                 )
             }
 
-            val motionEnabled = LocalMotionEnabled.current
+            val fuelTheme = LocalFuelVisualTheme.current
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(RealCostPeriodFilter.entries) { period ->
                     val selected = selectedPeriod == period
                     val interactionSource = remember(period) { MutableInteractionSource() }
-                    val chipBg by animateColorAsState(
-                        targetValue = if (selected) IndustrialOrange.copy(alpha = 0.25f) else Color(0xFF151B24),
-                        animationSpec = if (motionEnabled) tween(AutovexMotionTokens.CHIP_STATE_MS) else snap(),
-                        label = "real_cost_chip_bg"
-                    )
                     Box(
                         modifier = Modifier
                             .testTag("real_cost_period_${period.name.lowercase()}")
                             .autovexPressScale(interactionSource)
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            .clip(CutCornerShape(6.dp))
-                            .background(chipBg)
-                            .border(
-                                width = if (selected) 1.5.dp else 1.dp,
-                                color = if (selected) IndustrialOrange else Color(0xFF334154),
-                                shape = CutCornerShape(6.dp)
+                            .opticalLiquidGlassChip(
+                                isSelected = selected,
+                                accentColor = fuelTheme.primary,
+                                cornerRadius = 14.dp
                             )
                             .clickable(
                                 interactionSource = interactionSource,
-                                indication = ripple(color = IndustrialOrange.copy(alpha = 0.45f))
+                                indication = ripple(color = fuelTheme.primary.copy(alpha = 0.45f))
                             ) { onSelectPeriod(period) }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
@@ -201,29 +192,37 @@ private fun CustomDateButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    val fuelTheme = LocalFuelVisualTheme.current
+    AutovexInsetField(
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF10151D))
-            .border(1.dp, Color(0xFF334154), RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .clickable(onClick = onClick),
+        cutCornerSize = 0.dp,
+        cornerRadius = 8.dp,
+        accentColor = fuelTheme.primary,
+        hasAccentSeam = false,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Column {
-            Text(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted))
-            Text(
-                dateStr,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted))
+                Text(
+                    dateStr,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
                 )
-            )
+            }
+            Icon(Icons.Filled.CalendarToday, contentDescription = label, tint = TextPrimary, modifier = Modifier.size(16.dp))
         }
-        Icon(Icons.Filled.CalendarToday, contentDescription = label, tint = IndustrialOrange, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -231,6 +230,7 @@ private fun CustomDateButton(
 internal fun ThreePartCostSeparationPanel(
     analysis: RealCostAnalysisReport
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val periodCostPerKmText = rememberAnimatedCounterText(
         targetValue = analysis.periodCostPerKm,
         nullFallback = "Dados insuficientes"
@@ -269,7 +269,7 @@ internal fun ThreePartCostSeparationPanel(
                 AutovexInsetField(
                     modifier = Modifier.weight(1.15f),
                     cutCornerSize = 6.dp,
-                    accentColor = NeonCyan,
+                    accentColor = fuelTheme.primary,
                     hasAccentSeam = true,
                     contentPadding = PaddingValues(horizontal = 9.dp, vertical = 8.dp)
                 ) {
@@ -278,7 +278,7 @@ internal fun ThreePartCostSeparationPanel(
                             text = "CUSTO REAL / KM (${analysis.periodFilter.label.uppercase()})",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = FontFamily.Monospace,
-                                color = NeonCyan,
+                                color = TextSecondary,
                                 fontSize = 9.sp
                             ),
                             maxLines = 1,
@@ -292,14 +292,14 @@ internal fun ThreePartCostSeparationPanel(
                                     fontSize = periodKmFontSize,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Black,
-                                    color = NeonCyan
+                                    color = TextPrimary
                                 )
                             } else {
                                 MaterialTheme.typography.titleMedium.copy(
                                     fontSize = periodKmFontSize,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFFFB800)
+                                    color = TextPrimary
                                 )
                             },
                             maxLines = 1,
@@ -329,7 +329,7 @@ internal fun ThreePartCostSeparationPanel(
                 AutovexInsetField(
                     modifier = Modifier.weight(0.85f),
                     cutCornerSize = 6.dp,
-                    accentColor = IndustrialOrange,
+                    accentColor = fuelTheme.highlight,
                     hasAccentSeam = true,
                     contentPadding = PaddingValues(horizontal = 9.dp, vertical = 8.dp),
                     contentAlignment = Alignment.TopEnd
@@ -379,14 +379,14 @@ internal fun ThreePartCostSeparationPanel(
                         Icon(
                             imageVector = Icons.Filled.Warning,
                             contentDescription = "Aviso",
-                            tint = Color(0xFFFFB800),
+                            tint = TextPrimary,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = analysis.periodInsufficientReason,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 10.5.sp,
-                                color = Color(0xFFFFE0A3)
+                                color = TextSecondary
                             )
                         )
                     }
@@ -397,7 +397,7 @@ internal fun ThreePartCostSeparationPanel(
             AutovexInsetField(
                 modifier = Modifier.fillMaxWidth(),
                 cutCornerSize = 6.dp,
-                accentColor = IndustrialOrange,
+                accentColor = fuelTheme.primary,
                 hasAccentSeam = true,
                 contentPadding = PaddingValues(10.dp)
             ) {
@@ -407,7 +407,7 @@ internal fun ThreePartCostSeparationPanel(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = IndustrialOrange,
+                            color = TextPrimary,
                             fontSize = 9.5.sp
                         ),
                         maxLines = 1,
@@ -433,7 +433,7 @@ internal fun ThreePartCostSeparationPanel(
                         } else {
                             "Sem intervalo de odômetro compatível neste recorte"
                         },
-                        accent = NeonCyan,
+                        accent = fuelTheme.primary,
                         valueTestTag = "txt_period_associated_cost"
                     )
 
@@ -494,7 +494,7 @@ private fun SeparationRow(
                 fontSize = if (value.length >= 12) 11.sp else 12.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Black,
-                color = accent
+                color = TextPrimary
             ),
             maxLines = 1,
             softWrap = false,
@@ -508,6 +508,11 @@ private fun SeparationRow(
 internal fun CategoryShareAndDonutPanel(
     analysis: RealCostAnalysisReport
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
+    val fuelCatColor = fuelTheme.primary
+    val maintCatColor = Color(0xFFDCE8F8)
+    val otherCatColor = Color(0xFFB388FF)
+
     AutovexMetallicPanel(
         cutCornerSize = 10.dp,
         hasOrangeBottomGlow = false,
@@ -518,7 +523,7 @@ internal fun CategoryShareAndDonutPanel(
                 Icon(
                     imageVector = Icons.Filled.PieChart,
                     contentDescription = "Distribuição de custos",
-                    tint = IndustrialOrange,
+                    tint = TextPrimary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -547,21 +552,21 @@ internal fun CategoryShareAndDonutPanel(
                     label = "COMBUSTÍVEL",
                     amount = analysis.periodFuelPaid,
                     sharePct = analysis.fuelSharePercent,
-                    accent = Color(0xFFFF7A00),
+                    accent = fuelCatColor,
                     modifier = Modifier.weight(1f)
                 )
                 PillarTile(
                     label = "MANUTENÇÃO",
                     amount = analysis.periodMaintenancePaid,
                     sharePct = analysis.maintenanceSharePercent,
-                    accent = NeonCyan,
+                    accent = maintCatColor,
                     modifier = Modifier.weight(1f)
                 )
                 PillarTile(
                     label = "OUTRAS DESP.",
                     amount = analysis.periodOtherManualPaid,
                     sharePct = analysis.otherSharePercent,
-                    accent = Color(0xFFFFB800),
+                    accent = otherCatColor,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -571,32 +576,29 @@ internal fun CategoryShareAndDonutPanel(
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
                     cutCornerSize = 5.dp,
-                    accentColor = NeonCyan,
+                    accentColor = fuelTheme.primary,
                     hasAccentSeam = true,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = "Preventiva: ${Formatters.formatCurrency(analysis.periodPreventiveMaintenancePaid)}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = StatusGreen),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextPrimary),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            text = "Corretiva: ${Formatters.formatCurrency(analysis.periodCorrectiveMaintenancePaid)}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = Color(0xFFFF6E6E)),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                        com.example.ui.components.AutovexCorrectiveBadge(
+                            label = "Corretiva: ${Formatters.formatCurrency(analysis.periodCorrectiveMaintenancePaid)}"
                         )
                         if (analysis.periodOtherServicesMaintenancePaid > 0.0) {
                             Text(
                                 text = "Outros serv.: ${Formatters.formatCurrency(analysis.periodOtherServicesMaintenancePaid)}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = NeonCyan),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary),
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -611,7 +613,7 @@ internal fun CategoryShareAndDonutPanel(
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
                     cutCornerSize = 6.dp,
-                    accentColor = IndustrialOrange,
+                    accentColor = fuelTheme.primary,
                     hasAccentSeam = true,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     testTag = "badge_top_cost_category"
@@ -627,7 +629,7 @@ internal fun CategoryShareAndDonutPanel(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 9.sp,
-                                    color = IndustrialOrange
+                                    color = TextSecondary
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
@@ -649,7 +651,7 @@ internal fun CategoryShareAndDonutPanel(
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Black,
-                                    color = IndustrialOrange
+                                    color = TextPrimary
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
@@ -690,12 +692,15 @@ internal fun CategoryShareAndDonutPanel(
                 val donutSegments = remember(
                     analysis.periodFuelPaid,
                     analysis.periodMaintenancePaid,
-                    analysis.periodOtherManualPaid
+                    analysis.periodOtherManualPaid,
+                    fuelCatColor,
+                    maintCatColor,
+                    otherCatColor
                 ) {
                     listOf(
-                        CinematicDonutSegment("fuel", "Comb.", analysis.periodFuelPaid, Color(0xFFFF7A00)),
-                        CinematicDonutSegment("maint", "Manut.", analysis.periodMaintenancePaid, Color(0xFF00E5FF)),
-                        CinematicDonutSegment("other", "Outras", analysis.periodOtherManualPaid, Color(0xFFFFB800))
+                        CinematicDonutSegment("fuel", "Comb.", analysis.periodFuelPaid, fuelCatColor),
+                        CinematicDonutSegment("maint", "Manut.", analysis.periodMaintenancePaid, maintCatColor),
+                        CinematicDonutSegment("other", "Outras", analysis.periodOtherManualPaid, otherCatColor)
                     )
                 }
                 var selectedDonutKey by remember { mutableStateOf<String?>(null) }
@@ -766,6 +771,18 @@ internal fun CategoryShareAndDonutPanel(
                         }
                     }
                 }
+
+                if (selectedSegmentIndex in donutSegments.indices) {
+                    val seg = donutSegments[selectedSegmentIndex]
+                    val share = exactShares.getOrNull(selectedSegmentIndex) ?: 0.0
+                    com.example.ui.charts.CrystalGlassInspectorPanel(
+                        title = "Categoria: ${seg.label}",
+                        primaryValue = Formatters.formatCurrency(seg.value),
+                        accentColor = seg.color,
+                        subtitle = "${Formatters.formatNumber(share, 1)}% do custo real pago no recorte",
+                        testTag = "cost_distribution_donut_inspector"
+                    )
+                }
             }
         }
     }
@@ -812,7 +829,7 @@ private fun PillarTile(
                     fontSize = amountFontSize,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    color = accent
+                    color = TextPrimary
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -836,10 +853,11 @@ private fun GranularSliceBar(
     totalCount: Int,
     revealKey: Any?
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val barColor = when (slice.group) {
-        CostCategoryGroup.FUEL -> Color(0xFFFF7A00)
-        CostCategoryGroup.MAINTENANCE -> NeonCyan
-        CostCategoryGroup.OTHER -> Color(0xFFFFB800)
+        CostCategoryGroup.FUEL -> fuelTheme.primary
+        CostCategoryGroup.MAINTENANCE -> Color(0xFFDCE8F8)
+        CostCategoryGroup.OTHER -> Color(0xFFB388FF)
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
@@ -859,7 +877,7 @@ private fun GranularSliceBar(
                     fontSize = 9.5.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
-                    color = barColor
+                    color = TextPrimary
                 )
             )
         }
@@ -878,12 +896,13 @@ private fun GranularSliceBar(
 internal fun PeriodComparisonPanel(
     comparison: RealCostPeriodComparison
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val deltaUp = comparison.deltaAmount > 0.0
     val deltaColor = when {
         !comparison.previousHasData -> TextMuted
-        deltaUp -> Color(0xFFFF7A00)
+        deltaUp -> Color(0xFFFF6E6E)
         comparison.deltaAmount < 0.0 -> StatusGreen
-        else -> NeonCyan
+        else -> fuelTheme.primary
     }
 
     AutovexMetallicPanel(
@@ -896,7 +915,7 @@ internal fun PeriodComparisonPanel(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.CompareArrows,
                     contentDescription = "Comparativo de períodos",
-                    tint = NeonCyan,
+                    tint = TextPrimary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -905,7 +924,7 @@ internal fun PeriodComparisonPanel(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
-                        color = NeonCyan
+                        color = TextPrimary
                     )
                 )
             }
@@ -926,7 +945,7 @@ internal fun PeriodComparisonPanel(
                 AutovexInsetField(
                     modifier = Modifier.weight(1f),
                     cutCornerSize = 5.dp,
-                    accentColor = NeonCyan,
+                    accentColor = fuelTheme.primary,
                     hasAccentSeam = true,
                     contentPadding = PaddingValues(horizontal = 7.dp, vertical = 6.dp)
                 ) {
@@ -953,7 +972,7 @@ internal fun PeriodComparisonPanel(
                         comparison.currentCostPerKm?.let {
                             Text(
                                 text = "R$ ${Formatters.formatNumber(it, 2)}/km",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = NeonCyan),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary),
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -976,7 +995,7 @@ internal fun PeriodComparisonPanel(
                                 Icon(
                                     imageVector = if (deltaUp) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown,
                                     contentDescription = null,
-                                    tint = deltaColor,
+                                    tint = TextPrimary,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(3.dp))
@@ -986,7 +1005,7 @@ internal fun PeriodComparisonPanel(
                                         fontSize = 11.5.sp,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Black,
-                                        color = deltaColor
+                                        color = TextPrimary
                                     ),
                                     maxLines = 1,
                                     softWrap = false,
@@ -995,7 +1014,7 @@ internal fun PeriodComparisonPanel(
                             }
                             Text(
                                 text = (if (comparison.deltaAmount >= 0) "+" else "") + Formatters.formatCurrency(comparison.deltaAmount),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = deltaColor),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextSecondary),
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -1015,7 +1034,7 @@ internal fun PeriodComparisonPanel(
                 AutovexInsetField(
                     modifier = Modifier.weight(1f),
                     cutCornerSize = 5.dp,
-                    accentColor = Color(0xFF7D91AA),
+                    accentColor = fuelTheme.secondary,
                     hasAccentSeam = true,
                     contentPadding = PaddingValues(horizontal = 7.dp, vertical = 6.dp),
                     contentAlignment = Alignment.TopEnd
@@ -1067,9 +1086,10 @@ internal fun PeriodComparisonPanel(
 internal fun MonthlyCostEvolutionPanel(
     points: List<MonthlyCostEvolutionPoint>
 ) {
-    val fuelColor = Color(0xFFFF7A00)
-    val maintColor = Color(0xFF00E5FF)
-    val otherColor = Color(0xFFFFB800)
+    val fuelTheme = LocalFuelVisualTheme.current
+    val fuelColor = fuelTheme.primary
+    val maintColor = Color(0xFFDCE8F8)
+    val otherColor = Color(0xFFB388FF)
     val cumulativeColor = StatusGreen
 
     AutovexMetallicPanel(
@@ -1082,7 +1102,7 @@ internal fun MonthlyCostEvolutionPanel(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ShowChart,
                     contentDescription = "Evolução mensal do custo",
-                    tint = IndustrialOrange,
+                    tint = TextPrimary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1092,7 +1112,7 @@ internal fun MonthlyCostEvolutionPanel(
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
-                            color = IndustrialOrange
+                            color = TextPrimary
                         )
                     )
                     Text(
@@ -1118,7 +1138,7 @@ internal fun MonthlyCostEvolutionPanel(
                     LegendDot(cumulativeColor, "Acumulado")
                 }
 
-                val stackedColumns = remember(points) {
+                val stackedColumns = remember(points, fuelColor) {
                     points.map { pt ->
                         CinematicStackedColumn(
                             label = pt.label,
@@ -1135,6 +1155,9 @@ internal fun MonthlyCostEvolutionPanel(
                 AutovexCinematicStackedAndLineChart(
                     columns = stackedColumns,
                     lineColor = cumulativeColor,
+                    segmentLabels = listOf("Comb.", "Manut.", "Outras"),
+                    lineLabel = "Acumulado",
+                    valueFormatter = { Formatters.formatCurrency(it) },
                     height = 148.dp,
                     canvasTestTag = "canvas_monthly_cost_evolution"
                 )
@@ -1144,7 +1167,7 @@ internal fun MonthlyCostEvolutionPanel(
                     AutovexInsetField(
                         modifier = Modifier.fillMaxWidth(),
                         cutCornerSize = 5.dp,
-                        accentColor = NeonCyan,
+                        accentColor = fuelTheme.primary,
                         hasAccentSeam = true,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
                     ) {
@@ -1179,7 +1202,7 @@ internal fun MonthlyCostEvolutionPanel(
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Black,
-                                        color = NeonCyan
+                                        color = TextPrimary
                                     ),
                                     maxLines = 1,
                                     softWrap = false,
@@ -1188,7 +1211,7 @@ internal fun MonthlyCostEvolutionPanel(
                                 row.monthCostPerKm?.let { mKm ->
                                     Text(
                                         text = "R$ ${Formatters.formatNumber(mKm, 2)}/km",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = StatusGreen),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextSecondary),
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis
@@ -1237,7 +1260,7 @@ internal fun UnassociatedAndMethodologyPanel(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
-                            color = Color(0xFFFFB800)
+                            color = TextPrimary
                         )
                     )
                     analysis.unassociatedItems.take(8).forEach { item ->
@@ -1277,7 +1300,7 @@ internal fun UnassociatedAndMethodologyPanel(
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (item.isPaid) Color(0xFFFFB800) else Color(0xFFFF6E6E)
+                                        color = TextPrimary
                                     ),
                                     maxLines = 1,
                                     softWrap = false,
@@ -1300,7 +1323,7 @@ internal fun UnassociatedAndMethodologyPanel(
                     Icon(
                         imageVector = Icons.Filled.Info,
                         contentDescription = "Metodologia",
-                        tint = NeonCyan,
+                        tint = TextPrimary,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -1309,14 +1332,15 @@ internal fun UnassociatedAndMethodologyPanel(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = NeonCyan
+                            color = TextPrimary
                         )
                     )
                 }
+                val fuelTheme = LocalFuelVisualTheme.current
                 AutovexInsetField(
                     modifier = Modifier.fillMaxWidth(),
                     cutCornerSize = 5.dp,
-                    accentColor = NeonCyan,
+                    accentColor = fuelTheme.primary,
                     hasAccentSeam = true,
                     contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp)
                 ) {

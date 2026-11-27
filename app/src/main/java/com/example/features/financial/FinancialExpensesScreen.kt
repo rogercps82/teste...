@@ -73,6 +73,9 @@ import com.example.domain.model.FinancialExpenseCategory
 import com.example.domain.model.RealCostPeriodFilter
 import com.example.domain.model.ReimbursableTollsSummary
 import com.example.ui.components.AutovexDatePickerDialog
+import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexGlassIconButton
+import com.example.ui.components.AutovexGlassTextField
 import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexIndustrialButton
 import com.example.ui.components.AutovexInsetField
@@ -80,13 +83,14 @@ import com.example.ui.components.AutovexLoadingState
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.AutovexRaisedButton
 import com.example.ui.components.IndustrialButtonType
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.NeonCyan
+import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.components.opticalLiquidGlassSurface
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.TitaniumCard
+import com.example.ui.components.blendDarkCrystalTint
 
 @Composable
 fun FinancialExpensesScreen(
@@ -115,6 +119,7 @@ fun FinancialExpensesScreen(
 ) {
     BackHandler(onBack = onNavigateBack)
 
+    val fuelTheme = LocalFuelVisualTheme.current
     var selectedTabIndex by remember { mutableStateOf(0) }
     var showCustomStartPicker by remember { mutableStateOf(false) }
     var showCustomEndPicker by remember { mutableStateOf(false) }
@@ -152,17 +157,16 @@ fun FinancialExpensesScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(
+                        AutovexGlassIconButton(
+                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Voltar",
                             onClick = onNavigateBack,
-                            modifier = Modifier.testTag("btn_back_financial")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Voltar",
-                                tint = Color(0xFFFF9900)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
+                            tint = TextPrimary,
+                            accentColor = fuelTheme.primary,
+                            size = 42.dp,
+                            testTag = "btn_back_financial"
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "FINANCEIRO & CUSTO REAL",
@@ -180,7 +184,7 @@ fun FinancialExpensesScreen(
                                 text = "Custo total por km, categorias e despesas do veículo",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 10.5.sp,
-                                    color = NeonCyan
+                                    color = TextSecondary
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
@@ -190,7 +194,7 @@ fun FinancialExpensesScreen(
                         Icon(
                             imageVector = Icons.Filled.MonetizationOn,
                             contentDescription = "Financeiro",
-                            tint = Color(0xFFFF9900),
+                            tint = TextPrimary,
                             modifier = Modifier.size(26.dp)
                         )
                     }
@@ -206,7 +210,7 @@ fun FinancialExpensesScreen(
                     FinancialTabButton(
                         label = "CUSTO REAL",
                         selected = selectedTabIndex == 0,
-                        accent = NeonCyan,
+                        accent = fuelTheme.primary,
                         testTag = "tab_financial_real_cost",
                         onClick = { selectedTabIndex = 0 },
                         modifier = Modifier.weight(1f)
@@ -214,7 +218,7 @@ fun FinancialExpensesScreen(
                     FinancialTabButton(
                         label = "AVULSAS",
                         selected = selectedTabIndex == 1,
-                        accent = IndustrialOrange,
+                        accent = fuelTheme.primary,
                         testTag = "tab_financial_manual_expenses",
                         onClick = { selectedTabIndex = 1 },
                         modifier = Modifier.weight(1f)
@@ -222,7 +226,7 @@ fun FinancialExpensesScreen(
                     FinancialTabButton(
                         label = "PEDÁGIOS",
                         selected = selectedTabIndex == 2,
-                        accent = StatusGreen,
+                        accent = fuelTheme.primary,
                         testTag = "tab_financial_tolls",
                         onClick = { selectedTabIndex = 2 },
                         modifier = Modifier.weight(1f)
@@ -314,7 +318,7 @@ fun FinancialExpensesScreen(
                                             FinancialFilterChip(
                                                 label = mode.label,
                                                 selected = selected,
-                                                accent = IndustrialOrange,
+                                                accent = fuelTheme.primary,
                                                 testTag = "fin_mode_${mode.name.lowercase()}",
                                                 onClick = { onSetFilterMode(mode) }
                                             )
@@ -325,7 +329,7 @@ fun FinancialExpensesScreen(
                                             FinancialFilterChip(
                                                 label = "Todas",
                                                 selected = uiState.categoryFilter == "TODAS",
-                                                accent = NeonCyan,
+                                                accent = fuelTheme.primary,
                                                 testTag = "fin_cat_all",
                                                 onClick = { onSetCategoryFilter("TODAS") }
                                             )
@@ -334,7 +338,7 @@ fun FinancialExpensesScreen(
                                             FinancialFilterChip(
                                                 label = cat.label,
                                                 selected = uiState.categoryFilter == cat.id,
-                                                accent = NeonCyan,
+                                                accent = fuelTheme.primary,
                                                 testTag = "fin_cat_${cat.id.lowercase()}",
                                                 onClick = { onSetCategoryFilter(cat.id) }
                                             )
@@ -345,12 +349,10 @@ fun FinancialExpensesScreen(
 
                             if (uiState.manualExpenses.isEmpty()) {
                                 item {
-                                    Surface(
-                                        color = TitaniumCard,
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF283444)),
+                                    Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .opticalLiquidGlassSurface(cornerRadius = 16.dp)
                                             .testTag("financial_empty_state")
                                     ) {
                                         Column(
@@ -411,12 +413,10 @@ fun FinancialExpensesScreen(
 
                             if (uiState.reimbursableTolls.recentEntries.isEmpty()) {
                                 item {
-                                    Surface(
-                                        color = TitaniumCard,
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF283444)),
+                                    Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .opticalLiquidGlassSurface(cornerRadius = 16.dp)
                                             .testTag("financial_tolls_empty_state")
                                     ) {
                                         Column(
@@ -484,14 +484,15 @@ fun FinancialExpensesScreen(
     entryToDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { entryToDelete = null },
-            containerColor = TitaniumCard,
+            containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
+            shape = RoundedCornerShape(20.dp),
             title = {
                 Text(
                     text = "EXCLUIR DESPESA",
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = IndustrialOrange
+                        color = TextPrimary
                     )
                 )
             },
@@ -502,20 +503,23 @@ fun FinancialExpensesScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                AutovexGlassActionButton(
+                    text = "EXCLUIR",
                     onClick = {
                         onDeleteManualExpense(target.id)
                         entryToDelete = null
                     },
-                    modifier = Modifier.testTag("btn_confirm_delete_expense")
-                ) {
-                    Text("EXCLUIR", color = Color(0xFFFF5252), fontWeight = FontWeight.Bold)
-                }
+                    accentColor = Color(0xFFFF5252),
+                    isPrimary = true,
+                    testTag = "btn_confirm_delete_expense"
+                )
             },
             dismissButton = {
-                TextButton(onClick = { entryToDelete = null }) {
-                    Text("CANCELAR", color = TextMuted)
-                }
+                AutovexGlassActionButton(
+                    text = "CANCELAR",
+                    onClick = { entryToDelete = null },
+                    accentColor = TextMuted
+                )
             }
         )
     }
@@ -569,7 +573,7 @@ private fun FinancialTabButton(
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.sp,
                 fontWeight = if (selected) FontWeight.Black else FontWeight.Medium,
-                color = if (selected) accent else TextSecondary
+                color = if (selected) TextPrimary else TextSecondary
             ),
             maxLines = 1,
             softWrap = false,
@@ -590,9 +594,7 @@ private fun FinancialFilterChip(
         modifier = Modifier
             .testTag(testTag)
             .defaultMinSize(minWidth = 48.dp, minHeight = 44.dp)
-            .clip(CutCornerShape(6.dp))
-            .background(if (selected) accent.copy(alpha = 0.25f) else Color(0xFF151B24))
-            .border(1.dp, if (selected) accent else Color(0xFF334154), CutCornerShape(6.dp))
+            .opticalLiquidGlassChip(isSelected = selected, accentColor = accent, cornerRadius = 14.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
@@ -602,7 +604,7 @@ private fun FinancialFilterChip(
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                color = if (selected) accent else TextSecondary
+                color = if (selected) TextPrimary else TextSecondary
             )
         )
     }
@@ -615,6 +617,7 @@ private fun ManualExpenseCard(
     onDelete: () -> Unit,
     onTogglePaid: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val category = FinancialExpenseCategory.fromId(expense.category)
     val statusColor = if (expense.isPaid) StatusGreen else Color(0xFFFFB800)
 
@@ -634,9 +637,9 @@ private fun ManualExpenseCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
-                        color = NeonCyan.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(4.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, NeonCyan.copy(alpha = 0.4f))
+                        color = fuelTheme.primary.copy(alpha = 0.22f),
+                        shape = RoundedCornerShape(6.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, fuelTheme.primary.copy(alpha = 0.55f))
                     ) {
                         Text(
                             text = category.label.uppercase(),
@@ -644,16 +647,16 @@ private fun ManualExpenseCard(
                                 fontSize = 9.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = NeonCyan
+                                color = TextPrimary
                             ),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                     Surface(
                         onClick = onTogglePaid,
-                        color = statusColor.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(4.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, statusColor.copy(alpha = 0.4f))
+                        color = statusColor.copy(alpha = 0.22f),
+                        shape = RoundedCornerShape(6.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, statusColor.copy(alpha = 0.65f))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -662,7 +665,7 @@ private fun ManualExpenseCard(
                             Icon(
                                 imageVector = if (expense.isPaid) Icons.Filled.CheckCircle else Icons.Filled.Schedule,
                                 contentDescription = null,
-                                tint = statusColor,
+                                tint = TextPrimary,
                                 modifier = Modifier.size(11.dp)
                             )
                             Spacer(modifier = Modifier.width(3.dp))
@@ -672,7 +675,7 @@ private fun ManualExpenseCard(
                                     fontSize = 9.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = statusColor
+                                    color = TextPrimary
                                 )
                             )
                         }
@@ -683,7 +686,7 @@ private fun ManualExpenseCard(
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
-                        color = IndustrialOrange
+                        color = TextPrimary
                     )
                 )
             }
@@ -722,19 +725,23 @@ private fun ManualExpenseCard(
                         }
                     }
                 }
-                Row {
-                    IconButton(
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AutovexGlassIconButton(
+                        icon = Icons.Filled.Edit,
+                        contentDescription = "Editar",
                         onClick = onEdit,
-                        modifier = Modifier.testTag("btn_edit_expense_${expense.id}")
-                    ) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Editar", tint = NeonCyan)
-                    }
-                    IconButton(
+                        tint = TextPrimary,
+                        size = 40.dp,
+                        testTag = "btn_edit_expense_${expense.id}"
+                    )
+                    AutovexGlassIconButton(
+                        icon = Icons.Filled.Delete,
+                        contentDescription = "Excluir",
                         onClick = onDelete,
-                        modifier = Modifier.testTag("btn_delete_expense_${expense.id}")
-                    ) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Excluir", tint = Color(0xFFFF5252))
-                    }
+                        tint = TextPrimary,
+                        size = 40.dp,
+                        testTag = "btn_delete_expense_${expense.id}"
+                    )
                 }
             }
         }
@@ -777,25 +784,19 @@ private fun FinancialExpenseEditorDialog(
     var showDatePicker by remember { mutableStateOf(false) }
     var showDueDatePicker by remember { mutableStateOf(false) }
 
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = IndustrialOrange,
-        unfocusedBorderColor = Color(0xFF3A4858),
-        focusedTextColor = TextPrimary,
-        unfocusedTextColor = TextPrimary,
-        focusedLabelColor = IndustrialOrange,
-        unfocusedLabelColor = TextMuted
-    )
+    val fuelTheme = LocalFuelVisualTheme.current
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = TitaniumCard,
+        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
+        shape = RoundedCornerShape(20.dp),
         title = {
             Text(
                 text = if (initialEntry == null) "NOVA DESPESA DO VEÍCULO" else "EDITAR DESPESA",
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
-                    color = IndustrialOrange
+                    color = TextPrimary
                 )
             )
         },
@@ -818,52 +819,60 @@ private fun FinancialExpenseEditorDialog(
                         FinancialFilterChip(
                             label = cat.label,
                             selected = selectedCategory == cat,
-                            accent = IndustrialOrange,
+                            accent = fuelTheme.primary,
                             testTag = "editor_cat_${cat.id.lowercase()}",
                             onClick = { selectedCategory = cat }
                         )
                     }
                 }
 
-                OutlinedTextField(
+                AutovexGlassTextField(
                     value = description,
                     onValueChange = { description = it },
                     label = { Text("Descrição *") },
                     singleLine = true,
-                    colors = fieldColors,
+                    accentColor = fuelTheme.primary,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("input_expense_description")
                 )
 
-                OutlinedTextField(
+                AutovexGlassTextField(
                     value = amountRaw,
                     onValueChange = { amountRaw = it },
                     label = { Text("Valor (R$) *") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    colors = fieldColors,
+                    accentColor = fuelTheme.primary,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("input_expense_amount")
                 )
 
-                Row(
+                AutovexInsetField(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF10151D))
-                        .border(1.dp, Color(0xFF334154), RoundedCornerShape(8.dp))
-                        .clickable { showDatePicker = true }
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .clickable { showDatePicker = true },
+                    cutCornerSize = 0.dp,
+                    cornerRadius = 8.dp,
+                    accentColor = fuelTheme.primary,
+                    hasAccentSeam = false,
+                    contentPadding = PaddingValues(12.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Column {
-                        Text("Data do lançamento", style = MaterialTheme.typography.labelSmall.copy(color = TextMuted))
-                        Text(Formatters.formatShortDate(timestampMs), style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("Data do lançamento", style = MaterialTheme.typography.labelSmall.copy(color = TextMuted))
+                            Text(Formatters.formatShortDate(timestampMs), style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary))
+                        }
+                        Icon(Icons.Filled.CalendarToday, contentDescription = "Selecionar data do lançamento", tint = TextPrimary)
                     }
-                    Icon(Icons.Filled.CalendarToday, contentDescription = null, tint = IndustrialOrange)
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -877,31 +886,39 @@ private fun FinancialExpenseEditorDialog(
                 }
 
                 if (!isPaid) {
-                    Row(
+                    AutovexInsetField(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF10151D))
-                            .border(1.dp, Color(0xFFFFB800), RoundedCornerShape(8.dp))
-                            .clickable { showDueDatePicker = true }
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .clickable { showDueDatePicker = true },
+                        cutCornerSize = 0.dp,
+                        cornerRadius = 8.dp,
+                        accentColor = Color(0xFFFFB800),
+                        hasAccentSeam = true,
+                        contentPadding = PaddingValues(12.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column {
-                            Text("Vencimento previsto", style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFFFFB800)))
-                            Text(Formatters.formatShortDate(dueDateMs), style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("Vencimento previsto", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
+                                Text(Formatters.formatShortDate(dueDateMs), style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary))
+                            }
+                            Icon(Icons.Filled.CalendarToday, contentDescription = "Selecionar vencimento previsto", tint = TextPrimary)
                         }
-                        Icon(Icons.Filled.CalendarToday, contentDescription = null, tint = Color(0xFFFFB800))
                     }
                 }
 
-                OutlinedTextField(
+                AutovexGlassTextField(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text("Observações (opcional)") },
                     maxLines = 2,
-                    colors = fieldColors,
+                    accentColor = fuelTheme.primary,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("input_expense_notes")
@@ -909,8 +926,11 @@ private fun FinancialExpenseEditorDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            AutovexGlassActionButton(
+                text = "SALVAR",
                 enabled = !isSubmitting,
+                isPrimary = true,
+                accentColor = fuelTheme.primary,
                 onClick = {
                     onConfirm(
                         selectedCategory,
@@ -922,15 +942,15 @@ private fun FinancialExpenseEditorDialog(
                         notes
                     )
                 },
-                modifier = Modifier.testTag("btn_save_expense")
-            ) {
-                Text("SALVAR", color = IndustrialOrange, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-            }
+                testTag = "btn_save_expense"
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("CANCELAR", color = TextMuted)
-            }
+            AutovexGlassActionButton(
+                text = "CANCELAR",
+                onClick = onDismiss,
+                accentColor = TextMuted
+            )
         }
     )
 
@@ -962,6 +982,7 @@ private fun ReimbursableTollsOverviewPanel(
     summary: ReimbursableTollsSummary,
     onOpenTollModule: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         cutCornerSize = 10.dp,
         hasOrangeBottomGlow = false,
@@ -980,7 +1001,7 @@ private fun ReimbursableTollsOverviewPanel(
                     Icon(
                         imageVector = Icons.Filled.ReceiptLong,
                         contentDescription = null,
-                        tint = StatusGreen,
+                        tint = TextPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
@@ -994,9 +1015,9 @@ private fun ReimbursableTollsOverviewPanel(
                     )
                 }
                 Surface(
-                    color = StatusGreen.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(4.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, StatusGreen.copy(alpha = 0.45f))
+                    color = StatusGreen.copy(alpha = 0.22f),
+                    shape = RoundedCornerShape(6.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, StatusGreen.copy(alpha = 0.65f))
                 ) {
                     Text(
                         text = "FORA DO R$/KM",
@@ -1004,7 +1025,7 @@ private fun ReimbursableTollsOverviewPanel(
                             fontSize = 9.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = StatusGreen
+                            color = TextPrimary
                         ),
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                     )
@@ -1014,7 +1035,7 @@ private fun ReimbursableTollsOverviewPanel(
             AutovexInsetField(
                 modifier = Modifier.fillMaxWidth(),
                 cutCornerSize = 6.dp,
-                accentColor = NeonCyan,
+                accentColor = fuelTheme.primary,
                 hasAccentSeam = true,
                 contentPadding = PaddingValues(10.dp)
             ) {
@@ -1040,7 +1061,7 @@ private fun ReimbursableTollsOverviewPanel(
                 FinancialTollKpiBox(
                     label = "REEMBOLSÁVEL",
                     value = Formatters.formatCurrency(summary.reimbursableAmount),
-                    accent = NeonCyan,
+                    accent = fuelTheme.primary,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -1120,7 +1141,7 @@ private fun FinancialTollKpiBox(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
                     fontSize = valueFontSize,
-                    color = accent
+                    color = TextPrimary
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -1135,9 +1156,10 @@ private fun FinancialTollEntryRow(
     entry: TollEntryEntity,
     onToggleReimbursed: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val isManual = entry.entryOrigin == "MANUAL"
     val originBadgeLabel = if (isManual) "MANUAL" else entry.batchCode.ifBlank { "VELOE" }
-    val originBadgeColor = if (isManual) IndustrialOrange else NeonCyan
+    val originBadgeColor = if (isManual) fuelTheme.highlight else fuelTheme.primary
     val reimburseColor = when {
         !entry.isReimbursable -> TextMuted
         entry.isReimbursed -> StatusGreen
@@ -1165,9 +1187,9 @@ private fun FinancialTollEntryRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
-                        color = originBadgeColor.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(4.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, originBadgeColor.copy(alpha = 0.35f))
+                        color = originBadgeColor.copy(alpha = 0.22f),
+                        shape = RoundedCornerShape(6.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, originBadgeColor.copy(alpha = 0.60f))
                     ) {
                         Text(
                             text = originBadgeLabel,
@@ -1175,7 +1197,7 @@ private fun FinancialTollEntryRow(
                                 fontSize = 9.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = originBadgeColor
+                                color = TextPrimary
                             ),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
@@ -1183,9 +1205,9 @@ private fun FinancialTollEntryRow(
                     Surface(
                         onClick = onToggleReimbursed,
                         enabled = entry.isReimbursable,
-                        color = reimburseColor.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(4.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, reimburseColor.copy(alpha = 0.45f)),
+                        color = reimburseColor.copy(alpha = 0.22f),
+                        shape = RoundedCornerShape(6.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, reimburseColor.copy(alpha = 0.60f)),
                         modifier = Modifier.testTag("btn_toggle_toll_reimbursed_${entry.id}")
                     ) {
                         Row(
@@ -1195,7 +1217,7 @@ private fun FinancialTollEntryRow(
                             Icon(
                                 imageVector = if (entry.isReimbursed) Icons.Filled.CheckCircle else Icons.Filled.Schedule,
                                 contentDescription = null,
-                                tint = reimburseColor,
+                                tint = TextPrimary,
                                 modifier = Modifier.size(11.dp)
                             )
                             Spacer(modifier = Modifier.width(3.dp))
@@ -1205,7 +1227,7 @@ private fun FinancialTollEntryRow(
                                     fontSize = 9.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = reimburseColor
+                                    color = TextPrimary
                                 )
                             )
                         }
@@ -1216,7 +1238,7 @@ private fun FinancialTollEntryRow(
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
-                        color = IndustrialOrange
+                        color = TextPrimary
                     )
                 )
             }

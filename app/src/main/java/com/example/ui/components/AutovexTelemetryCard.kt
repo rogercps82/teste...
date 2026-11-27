@@ -32,10 +32,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.animations.rememberAutovexAnimatedDouble
-import com.example.ui.charts.AutovexCinematicLineChart
-import com.example.ui.charts.AutovexCinematicVerticalBarChart
-import com.example.ui.charts.CinematicPoint
+import com.example.ui.charts.CrystalBarChart
+import com.example.ui.charts.CrystalTrendGraph
 import com.example.ui.theme.AutovexColors
+import com.example.ui.theme.LocalFuelVisualTheme
 
 enum class TelemetryChartType {
     ORANGE_SPARKLINE,
@@ -46,8 +46,8 @@ enum class TelemetryChartType {
 
 /**
  * Card de Telemetria com instrumentação automotiva fiel aos dados reais:
- * - Painel chanfrado usinado com textura de metal escovado.
- * - Mini-gráficos cinematográficos gerados exclusivamente a partir de séries reais do Room.
+ * - Painel de vidro cristalino 3D com iluminação dinâmica por combustível/categoria.
+ * - Mini-gráficos volumétricos 3D em tubos de cristal com líquido luminoso e cápsulas verticais.
  * - Contador numérico fluido opcional respeitando formatação brasileira (pt-BR).
  */
 @Composable
@@ -58,6 +58,7 @@ fun AutovexTelemetryCard(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     iconColor: Color = Color(0xFFFFB800),
+    accentColor: Color? = null,
     badgeWidget: (@Composable () -> Unit)? = null,
     chartType: TelemetryChartType = TelemetryChartType.ORANGE_SPARKLINE,
     chartValues: List<Double> = emptyList(),
@@ -72,11 +73,14 @@ fun AutovexTelemetryCard(
     } else {
         value
     }
+    val activeThemePrimary = LocalFuelVisualTheme.current.primary
+    val resolvedAccent = accentColor ?: activeThemePrimary
 
     AutovexMetallicPanel(
         modifier = modifier.testTag(testTag),
         cutCornerSize = 10.dp,
-        hasOrangeBottomGlow = true
+        hasOrangeBottomGlow = true,
+        accentColor = resolvedAccent
     ) {
         val titleFontSize = if (title.length >= 20) 10.5.sp else 11.sp
         val valueFontSize = when {
@@ -93,12 +97,13 @@ fun AutovexTelemetryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = title,
+                    text = title.uppercase(java.util.Locale("pt", "BR")),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = titleFontSize,
-                        fontFamily = FontFamily.Default,
-                        fontWeight = FontWeight.Medium,
-                        color = Color(0xFFC6D3E2)
+                        fontFamily = FontFamily.SansSerif,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp,
+                        color = AutovexColors.TextPrimary
                     ),
                     maxLines = 1,
                     softWrap = false,
@@ -117,13 +122,21 @@ fun AutovexTelemetryCard(
                             .clip(CircleShape)
                             .background(
                                 Brush.radialGradient(
-                                    listOf(Color(0xFF332512), Color(0xFF1C150C), Color(0xFF100D08))
+                                    listOf(
+                                        Color.White.copy(alpha = 0.42f),
+                                        resolvedAccent.copy(alpha = 0.44f),
+                                        blendDarkCrystalTint(resolvedAccent, mix = 0.22f, alpha = 0.66f)
+                                    )
                                 )
                             )
                             .border(
-                                1.3.dp,
+                                1.15.dp,
                                 Brush.linearGradient(
-                                    listOf(Color(0xFFFFD54F), Color(0xFFFF9900), Color(0xFF8A5500))
+                                    listOf(
+                                        Color.White.copy(alpha = 0.92f),
+                                        resolvedAccent.copy(alpha = 0.72f),
+                                        Color.White.copy(alpha = 0.28f)
+                                    )
                                 ),
                                 CircleShape
                             ),
@@ -132,7 +145,7 @@ fun AutovexTelemetryCard(
                         Icon(
                             imageVector = icon,
                             contentDescription = title,
-                            tint = iconColor,
+                            tint = Color.White,
                             modifier = Modifier.size(15.dp)
                         )
                     }
@@ -143,10 +156,11 @@ fun AutovexTelemetryCard(
 
             AutovexInsetField(
                 modifier = Modifier.fillMaxWidth(),
-                cutCornerSize = 6.dp,
-                accentColor = iconColor,
+                cutCornerSize = 8.dp,
+                cornerRadius = 11.dp,
+                accentColor = resolvedAccent,
                 hasAccentSeam = true,
-                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp)
+                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -158,7 +172,8 @@ fun AutovexTelemetryCard(
                             fontSize = valueFontSize,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
-                            color = Color(0xFFF2F6FA)
+                            color = AutovexColors.TextPrimary,
+                            shadow = com.example.ui.theme.OpticalTextShadow
                         ),
                         maxLines = 1,
                         softWrap = false,
@@ -173,7 +188,7 @@ fun AutovexTelemetryCard(
                                 fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = AutovexColors.OrangeSoft
+                                color = AutovexColors.TextSecondary
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -187,12 +202,12 @@ fun AutovexTelemetryCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             if (chartType == TelemetryChartType.NONE) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(2.dp))
             } else if (sanitizedValues.size < 2) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(34.dp)
+                        .height(20.dp)
                         .testTag("${testTag}_insufficient_data"),
                     contentAlignment = Alignment.CenterStart
                 ) {
@@ -200,7 +215,7 @@ fun AutovexTelemetryCard(
                         text = "Dados insuficientes para gerar tendência",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 9.5.sp,
-                            color = Color(0xFF7D8FA4)
+                            color = AutovexColors.TextMuted
                         ),
                         maxLines = 1,
                         softWrap = false,
@@ -211,35 +226,36 @@ fun AutovexTelemetryCard(
                 when (chartType) {
                     TelemetryChartType.ORANGE_SPARKLINE -> RealSparklineChart(
                         values = sanitizedValues,
-                        lineColors = listOf(Color(0xFFFF9933), AutovexColors.OrangePrimary, AutovexColors.WarningAmber),
-                        nodeColor = Color(0xFFFF8800),
-                        glowColor = Color(0x40FF6600),
-                        fillColors = listOf(Color(0x50FF6600), Color(0x10FF6600), Color.Transparent),
-                        scaleColor = Color(0x35FF6600),
+                        lineColors = listOf(resolvedAccent, resolvedAccent),
+                        nodeColor = resolvedAccent,
+                        glowColor = resolvedAccent.copy(alpha = 0.28f),
+                        fillColors = listOf(resolvedAccent.copy(alpha = 0.34f), Color.Transparent),
+                        scaleColor = resolvedAccent.copy(alpha = 0.24f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(36.dp)
+                            .height(68.dp)
                             .testTag("${testTag}_real_chart")
                     )
 
                     TelemetryChartType.CYAN_SPARKLINE -> RealSparklineChart(
                         values = sanitizedValues,
-                        lineColors = listOf(AutovexColors.CyanNeon, Color(0xFF66EFFF), Color(0xFF00B4D8)),
-                        nodeColor = AutovexColors.CyanNeon,
-                        glowColor = Color(0x3500E5FF),
-                        fillColors = listOf(Color(0x4500E5FF), Color(0x0800E5FF), Color.Transparent),
-                        scaleColor = Color(0x3500E5FF),
+                        lineColors = listOf(resolvedAccent, resolvedAccent),
+                        nodeColor = resolvedAccent,
+                        glowColor = resolvedAccent.copy(alpha = 0.28f),
+                        fillColors = listOf(resolvedAccent.copy(alpha = 0.34f), Color.Transparent),
+                        scaleColor = resolvedAccent.copy(alpha = 0.24f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(36.dp)
+                            .height(68.dp)
                             .testTag("${testTag}_real_chart")
                     )
 
                     TelemetryChartType.ORANGE_BARS -> RealSteppedBarsChart(
                         values = sanitizedValues,
+                        accentColor = resolvedAccent,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(36.dp)
+                            .height(68.dp)
                             .testTag("${testTag}_real_chart")
                     )
 
@@ -261,16 +277,10 @@ fun RealSparklineChart(
     modifier: Modifier = Modifier
 ) {
     if (values.size < 2) return
-    val points = remember(values) {
-        values.mapIndexed { idx, v -> CinematicPoint(label = "#${idx + 1}", value = v) }
-    }
-    AutovexCinematicLineChart(
-        points = points,
+    CrystalTrendGraph(
+        values = values,
         accentColor = nodeColor,
-        valueFormatter = { it.toString() },
-        height = 36.dp,
-        showAxes = false,
-        interactiveTooltip = false,
+        height = 68.dp,
         modifier = modifier
     )
 }
@@ -278,18 +288,14 @@ fun RealSparklineChart(
 @Composable
 fun RealSteppedBarsChart(
     values: List<Double>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    accentColor: Color = AutovexColors.OrangePrimary
 ) {
     if (values.size < 2) return
-    val points = remember(values) {
-        values.mapIndexed { idx, v -> CinematicPoint(label = "#${idx + 1}", value = v) }
-    }
-    AutovexCinematicVerticalBarChart(
-        points = points,
-        accentColor = AutovexColors.OrangePrimary,
-        valueFormatter = { it.toString() },
-        height = 36.dp,
-        showAxes = false,
+    CrystalBarChart(
+        values = values,
+        accentColor = accentColor,
+        height = 68.dp,
         modifier = modifier
     )
 }

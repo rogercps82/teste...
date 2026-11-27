@@ -13,7 +13,9 @@ data class Vehicle(
     val currentOdometer: Double = 0.0,
     val notes: String = "",
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val syncUuid: String = "",
+    val syncUuidStrategy: String = ""
 ) {
     val totalDrivenKm: Double
         get() = (currentOdometer - initialOdometer).coerceAtLeast(0.0)

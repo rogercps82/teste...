@@ -1,11 +1,17 @@
-
 name: AUTOVEX 2.0 - Android Build
 
 on:
   push:
     paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - '.env.example'
+      - 'debug.keystore.base64'
       - 'autovex-2.0.zip'
       - '.github/workflows/android.yml'
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -34,6 +40,7 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager "platforms;android-36.1" "build-tools;36.0.0"
 
       - name: Setup Gradle 9.3.1
@@ -41,43 +48,62 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Extract project and prepare signing
-        id: extract
+      - name: Prepare project and signing
+        id: prepare
         shell: bash
         run: |
           set -euo pipefail
 
-          ZIP_FILE="autovex-2.0.zip"
-
-          if [ ! -f "$ZIP_FILE" ]; then
-            echo "ERROR: ZIP do AUTOVEX não encontrado."
+          if [ -f "settings.gradle.kts" ]; then
+            PROJECT_DIR="."
+          elif [ -f "autovex-2.0.zip" ]; then
+            mkdir -p extracted
+            unzip -q "autovex-2.0.zip" -d extracted
+            SETTINGS_FILE=$(find extracted -type f -name settings.gradle.kts -print -quit)
+            if [ -z "$SETTINGS_FILE" ]; then
+              echo "ERROR: settings.gradle.kts não encontrado no ZIP."
+              exit 1
+            fi
+            PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+          else
+            echo "ERROR: Projeto Android (settings.gradle.kts ou autovex-2.0.zip) não encontrado."
             exit 1
           fi
 
-          mkdir -p extracted
-          unzip -q "$ZIP_FILE" -d extracted
-
-          SETTINGS_FILE=$(find extracted -type f -name settings.gradle.kts -print -quit)
-
-          if [ -z "$SETTINGS_FILE" ]; then
-            echo "ERROR: settings.gradle.kts não encontrado no ZIP."
-            exit 1
-          fi
-
-          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
           echo "Projeto encontrado em: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          keytool -genkeypair \
-            -v \
-            -keystore "$PROJECT_DIR/debug.keystore" \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+          if [ ! -f "$PROJECT_DIR/debug.keystore" ]; then
+            if [ -f "$PROJECT_DIR/debug.keystore.base64" ]; then
+              base64 -d "$PROJECT_DIR/debug.keystore.base64" > "$PROJECT_DIR/debug.keystore"
+              echo "debug.keystore restaurado a partir de debug.keystore.base64."
+            else
+              keytool -genkeypair \
+                -v \
+                -keystore "$PROJECT_DIR/debug.keystore" \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+
+      - name: Resolve Gradle dependencies and Robolectric SDKs
+        id: resolve_deps
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle -p "$PROJECT_DIR" :app:prepareRobolectricDeps \
+            --max-workers=2 \
+            -Dorg.gradle.internal.http.connectionTimeout=60000 \
+            -Dorg.gradle.internal.http.socketTimeout=60000 \
+            --info \
+            --stacktrace \
+            --no-daemon
 
       - name: Run unit tests (maximum 10 minutes)
         id: unit_tests
@@ -86,11 +112,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gradle -p "$PROJECT_DIR" :app:testDebugUnitTest --stacktrace --no-daemon
+          gradle -p "$PROJECT_DIR" :app:testDebugUnitTest \
+            --max-workers=2 \
+            --stacktrace \
+            --no-daemon
 
       - name: Build debug APK
         id: apk_build
-        if: steps.extract.outcome == 'success'
+        if: steps.prepare.outcome == 'success'
         timeout-minutes: 15
         shell: bash
         run: |
@@ -121,7 +150,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AUTOVEX-2.0-Test-Reports
-          path: extracted/**/app/build/reports/tests/testDebugUnitTest/
+          path: ${{ env.PROJECT_DIR }}/app/build/reports/tests/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -134,4 +163,3 @@ jobs:
           else
             echo "::warning::Unit tests failed or exceeded the 10-minute limit. APK build was allowed to continue; inspect the test report artifact."
           fi
-          

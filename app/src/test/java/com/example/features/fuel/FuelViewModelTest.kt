@@ -294,4 +294,52 @@ class FuelViewModelTest {
 
         job.cancel()
     }
+
+    @Test
+    fun formFuelType_automaticallyPullsLastRecordedFuelEntryAndRespectsManualOverride() = runBlocking {
+        val job = launch(testDispatcher) { viewModel.uiState.collect {} }
+        awaitState { true }
+
+        // Simula abastecimento registrado fora da aba (ex.: botão rápido do Cockpit) com Etanol
+        fuelRepository.addFuelEntry(
+            com.example.database.entity.FuelEntryEntity(
+                vehicleId = 1L,
+                timestamp = 1_750_000_000_000L,
+                odometer = 10_100.0,
+                liters = 35.0,
+                pricePerLiter = 3.99,
+                totalPrice = 139.65,
+                fuelType = FuelTypeCatalog.ETANOL,
+                gasStation = "Posto Flex",
+                isFullTank = true,
+                notes = ""
+            )
+        )
+
+        var state = awaitState { it.lastEntry?.fuelType == FuelTypeCatalog.ETANOL }
+        assertEquals(FuelTypeCatalog.ETANOL, state.formFuelType)
+
+        // Troca manual pelo usuário na aba Abastecer deve ser respeitada
+        viewModel.onFormFuelTypeChanged(FuelTypeCatalog.DIESEL_S10)
+        state = awaitState { it.formFuelType == FuelTypeCatalog.DIESEL_S10 }
+        assertEquals(FuelTypeCatalog.DIESEL_S10, state.formFuelType)
+
+        // Resetar formulário volta a puxar o último abastecimento registrado (Etanol)
+        viewModel.resetForm()
+        state = awaitState { it.formFuelType == FuelTypeCatalog.ETANOL }
+        assertEquals(FuelTypeCatalog.ETANOL, state.formFuelType)
+
+        // Novo abastecimento em GNV passa a ser o novo combustível puxado automaticamente
+        viewModel.onFormFuelTypeChanged(FuelTypeCatalog.GNV)
+        viewModel.onFormOdometerChanged("10400")
+        viewModel.onFormLitersChanged("18.0")
+        viewModel.onFormPricePerLiterChanged("4.79")
+        viewModel.saveFuelEntry()
+
+        state = awaitState { it.allEntries.size == 2 && !it.isSubmitting }
+        assertEquals(FuelTypeCatalog.GNV, state.lastEntry?.fuelType)
+        assertEquals(FuelTypeCatalog.GNV, state.formFuelType)
+
+        job.cancel()
+    }
 }

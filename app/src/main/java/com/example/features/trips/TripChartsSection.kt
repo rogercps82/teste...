@@ -54,7 +54,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.filled.ChevronRight
 import com.example.core.util.Formatters
+import com.example.domain.model.MileageReconciliationResult
+import com.example.domain.model.ReconciledMileageInterval
 import com.example.domain.model.TripAnalyticsEngine
 import com.example.domain.model.TripChartBarItem
 import com.example.domain.model.TripChartsBundle
@@ -69,11 +74,19 @@ import com.example.ui.animations.rememberAnimatedCounterText
 import com.example.ui.charts.AutovexCinematicDonutChart
 import com.example.ui.charts.AutovexCinematicHorizontalBar
 import com.example.ui.charts.CinematicDonutSegment
+import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexInsetSearchField
 import com.example.ui.components.AutovexMetallicPanel
+import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.components.opticalLiquidGlassInset
 import com.example.ui.theme.AutovexMotionTokens
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import com.example.ui.components.blendDarkCrystalTint
 
 @Composable
 fun TripCombinedFilterBar(
@@ -87,6 +100,7 @@ fun TripCombinedFilterBar(
     onClearFilters: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         modifier = modifier
             .fillMaxWidth()
@@ -127,9 +141,18 @@ fun TripCombinedFilterBar(
                 FilterPill(
                     label = period.label,
                     selected = filterState.period == period,
-                    accent = Color(0xFFFF7A00),
+                    accent = fuelTheme.primary,
                     onClick = { onSelectPeriod(period) },
                     testTag = "filter_period_${period.name.lowercase()}"
+                )
+            }
+            if (filterState.period == TripPeriodFilter.CUSTOM) {
+                FilterPill(
+                    label = ReconciledMileageDetailHelper.formatPeriodLabel(filterState),
+                    selected = true,
+                    accent = fuelTheme.primary,
+                    onClick = { onSelectPeriod(TripPeriodFilter.CUSTOM) },
+                    testTag = "filter_period_custom"
                 )
             }
         }
@@ -146,7 +169,7 @@ fun TripCombinedFilterBar(
                 FilterPill(
                     label = purpose.label,
                     selected = filterState.purpose == purpose,
-                    accent = Color(0xFF00E5FF),
+                    accent = fuelTheme.primary,
                     onClick = { onSelectPurpose(purpose) },
                     testTag = "filter_purpose_${purpose.name.lowercase()}"
                 )
@@ -160,7 +183,7 @@ fun TripCombinedFilterBar(
                 FilterPill(
                     label = fin.label,
                     selected = filterState.financialStatus == fin,
-                    accent = Color(0xFF4CAF50),
+                    accent = fuelTheme.primary,
                     onClick = { onSelectFinancialStatus(fin) },
                     testTag = "filter_fin_${fin.name.lowercase()}"
                 )
@@ -169,24 +192,26 @@ fun TripCombinedFilterBar(
                 FilterPill(
                     label = toll.label,
                     selected = filterState.tollFilter == toll,
-                    accent = Color(0xFFFFB300),
+                    accent = fuelTheme.primary,
                     onClick = { onSelectTollFilter(toll) },
                     testTag = "filter_toll_${toll.name.lowercase()}"
                 )
             }
             if (filterState.hasActiveFilters) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFFFF5252).copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, Color(0xFFFF5252)),
+                Box(
                     modifier = Modifier
+                        .opticalLiquidGlassChip(
+                            isSelected = true,
+                            accentColor = fuelTheme.primary,
+                            cornerRadius = 12.dp
+                        )
                         .clickable(onClick = onClearFilters)
                         .testTag("btn_clear_trip_filters")
                 ) {
                     Text(
                         text = "Limpar filtros",
-                        style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFFFF8A80), fontWeight = FontWeight.Bold, fontSize = 10.sp),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 10.sp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                     )
                 }
             }
@@ -203,19 +228,15 @@ private fun FilterPill(
     onClick: () -> Unit,
     testTag: String
 ) {
-    val motionEnabled = LocalMotionEnabled.current
     val interactionSource = remember { MutableInteractionSource() }
-    val bgColor by animateColorAsState(
-        targetValue = if (selected) accent.copy(alpha = 0.22f) else Color(0xFF131922),
-        animationSpec = if (motionEnabled) tween(AutovexMotionTokens.CHIP_STATE_MS) else snap(),
-        label = "trip_pill_bg"
-    )
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = bgColor,
-        border = BorderStroke(1.dp, if (selected) accent else Color(0xFF283444)),
+    Box(
         modifier = Modifier
             .autovexPressScale(interactionSource)
+            .opticalLiquidGlassChip(
+                isSelected = selected,
+                accentColor = accent,
+                cornerRadius = 12.dp
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(color = accent.copy(alpha = 0.45f)),
@@ -227,10 +248,10 @@ private fun FilterPill(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) accent else Color(0xFFA9B9CA),
+                color = if (selected) TextPrimary else TextSecondary,
                 fontSize = 10.sp
             ),
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
         )
     }
 }
@@ -245,6 +266,8 @@ fun TripChartsSection(
     val bundle = uiState.chartsBundle ?: return
     val enrichedById = remember(uiState.enrichedTrips) { uiState.enrichedTrips.associateBy { it.trip.id } }
     var selectedGroupIndex by remember { mutableStateOf(0) }
+    var activeReconciledSheet by remember { mutableStateOf<ReconciledMileageSheetTarget?>(null) }
+    var parentReconciledSheet by remember { mutableStateOf<ReconciledMileageSheetTarget?>(null) }
 
     val groupTabs = listOf(
         "1. KM & Trechos",
@@ -263,6 +286,7 @@ fun TripChartsSection(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         val motionEnabled = LocalMotionEnabled.current
+        val fuelTheme = LocalFuelVisualTheme.current
         // Navegação rápida dos 6 grupos analíticos
         Row(
             modifier = Modifier
@@ -273,15 +297,17 @@ fun TripChartsSection(
             groupTabs.forEachIndexed { idx, title ->
                 val active = selectedGroupIndex == idx
                 val tabInteraction = remember { MutableInteractionSource() }
-                Surface(
-                    shape = CutCornerShape(topStart = 7.dp, bottomEnd = 7.dp),
-                    color = if (active) Color(0xFF00E5FF) else Color(0xFF141B24),
-                    border = BorderStroke(1.dp, if (active) Color(0xFF00E5FF) else Color(0xFF2A3848)),
+                Box(
                     modifier = Modifier
                         .autovexPressScale(tabInteraction)
+                        .opticalLiquidGlassChip(
+                            isSelected = active,
+                            accentColor = fuelTheme.primary,
+                            cornerRadius = 14.dp
+                        )
                         .clickable(
                             interactionSource = tabInteraction,
-                            indication = ripple(color = Color(0xFF00E5FF).copy(alpha = 0.4f))
+                            indication = ripple(color = fuelTheme.primary.copy(alpha = 0.4f))
                         ) { selectedGroupIndex = idx }
                         .testTag("chip_chart_group_$idx")
                 ) {
@@ -290,7 +316,7 @@ fun TripChartsSection(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = if (active) Color.Black else Color(0xFFB7C5D6),
+                            color = if (active) TextPrimary else TextSecondary,
                             fontSize = 10.sp
                         ),
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
@@ -312,13 +338,62 @@ fun TripChartsSection(
             label = "trip_chart_group_transition"
         ) { groupIndex ->
             when (groupIndex) {
-                0 -> Group1KmAndTripsCard(bundle, uiState.selectedChartDetailBar, onSelectChartBar)
+                0 -> Group1KmAndTripsCard(
+                    bundle = bundle,
+                    reconciliation = uiState.filteredMileageReconciliation,
+                    filterState = uiState.filterState,
+                    selected = uiState.selectedChartDetailBar,
+                    onSelect = onSelectChartBar,
+                    onOpenPersonalDetail = {
+                        parentReconciledSheet = null
+                        activeReconciledSheet = ReconciledMileageSheetTarget.Personal
+                    },
+                    onOpenWorkDetail = {
+                        parentReconciledSheet = null
+                        activeReconciledSheet = ReconciledMileageSheetTarget.Work
+                    },
+                    onOpenIntervalDetail = { intervalIndex ->
+                        parentReconciledSheet = null
+                        activeReconciledSheet = ReconciledMileageSheetTarget.Interval(intervalIndex)
+                    }
+                )
                 1 -> Group2CitiesCard(bundle, uiState.selectedChartDetailBar, onSelectChartBar)
                 2 -> Group3RoutesCard(bundle, uiState.selectedChartDetailBar, onSelectChartBar)
                 3 -> Group4OperationalCard(bundle, uiState.selectedChartDetailBar, onSelectChartBar)
                 4 -> Group5FinancialCard(bundle, uiState.selectedChartDetailBar, onSelectChartBar)
                 5 -> Group6ComparisonsCard(bundle)
             }
+        }
+
+        activeReconciledSheet?.let { sheetTarget ->
+            ReconciledMileageDetailSheetHost(
+                target = sheetTarget,
+                reconciliation = uiState.filteredMileageReconciliation,
+                filterState = uiState.filterState,
+                enrichedById = enrichedById,
+                canNavigateBackToParent = parentReconciledSheet != null,
+                onNavigateBackToParent = {
+                    activeReconciledSheet = parentReconciledSheet
+                    parentReconciledSheet = null
+                },
+                onSelectInterval = { intervalIndex ->
+                    if (sheetTarget is ReconciledMileageSheetTarget.Personal ||
+                        sheetTarget is ReconciledMileageSheetTarget.Work
+                    ) {
+                        parentReconciledSheet = sheetTarget
+                    }
+                    activeReconciledSheet = ReconciledMileageSheetTarget.Interval(intervalIndex)
+                },
+                onOpenTripDetail = { item ->
+                    activeReconciledSheet = null
+                    parentReconciledSheet = null
+                    onOpenTripDetail(item)
+                },
+                onDismiss = {
+                    activeReconciledSheet = null
+                    parentReconciledSheet = null
+                }
+            )
         }
 
         // Painel interativo de detalhamento do item clicado no gráfico -> abre deslocamentos correspondentes
@@ -333,18 +408,22 @@ fun TripChartsSection(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "SELEÇÃO: ${bar.label.uppercase()}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = Color(0xFF00E5FF))
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = TextPrimary)
                         )
-                        TextButton(onClick = { onSelectChartBar(null) }) {
-                            Text("FECHAR", fontSize = 10.sp, color = Color(0xFF9EAEC2))
-                        }
+                        AutovexGlassActionButton(
+                            text = "FECHAR",
+                            onClick = { onSelectChartBar(null) },
+                            accentColor = fuelTheme.primary,
+                            minHeight = 34.dp,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        )
                     }
                     if (bar.subtitle.isNotBlank()) {
-                        Text(bar.subtitle, style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFDCE6F2)))
+                        Text(bar.subtitle, style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary))
                     }
                     Text(
                         text = "${contributing.size} deslocamento(s) vinculado(s) — toque para ver detalhes:",
-                        style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF8FA2B8))
+                        style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary)
                     )
                     contributing.take(8).forEach { item ->
                         AutovexInsetField(
@@ -361,7 +440,7 @@ fun TripChartsSection(
                             ) {
                                 Text(
                                     text = "${Formatters.formatShortDate(item.trip.startTimestamp)} • ${item.originCity} ➔ ${item.destinationCity}",
-                                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFF1F5FA), fontSize = 11.sp),
+                                    style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontSize = 11.sp),
                                     modifier = Modifier.weight(1f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -369,7 +448,7 @@ fun TripChartsSection(
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = "${Formatters.formatNumber(item.distanceKm, 1)} km",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, color = Color(0xFFFF9900)),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, color = TextPrimary, fontWeight = FontWeight.Bold),
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -385,24 +464,69 @@ fun TripChartsSection(
 @Composable
 private fun Group1KmAndTripsCard(
     bundle: TripChartsBundle,
+    reconciliation: MileageReconciliationResult?,
+    filterState: TripFilterState,
     selected: TripChartBarItem?,
-    onSelect: (TripChartBarItem) -> Unit
+    onSelect: (TripChartBarItem) -> Unit,
+    onOpenPersonalDetail: () -> Unit,
+    onOpenWorkDetail: () -> Unit,
+    onOpenIntervalDetail: (Int) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
+    val workColor = fuelTheme.primary
+    val personalColor = Color(0xFFDCE8F8)
+
+    val hasReconciled = reconciliation != null && reconciliation.hasReliableBaseline
+    val usingReconciled = hasReconciled &&
+        bundle.hasReconciledBaseline &&
+        bundle.reconciledTotalKm != null &&
+        bundle.reconciledWorkKm != null &&
+        bundle.reconciledPersonalKm != null
+
+    val displayTotalKm = if (usingReconciled) reconciliation!!.totalKm else bundle.totalKm
+    val displayWorkKm = if (usingReconciled) reconciliation!!.workKm else bundle.workKm
+    val displayPersonalKm = if (usingReconciled) reconciliation!!.personalKm else bundle.personalKm
+
     AutovexMetallicPanel(modifier = Modifier.fillMaxWidth(), testTag = "chart_group_km_trips") {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Filled.BarChart, contentDescription = null, tint = Color(0xFFFF7A00), modifier = Modifier.size(16.dp))
-                Text("1. QUILOMETRAGEM E DESLOCAMENTOS", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = Color(0xFFFF9900)))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Filled.BarChart, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(16.dp))
+                    Text(
+                        text = "1. QUILOMETRAGEM E DESLOCAMENTOS",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Black,
+                            color = TextPrimary
+                        )
+                    )
+                }
+                Text(
+                    text = ReconciledMileageDetailHelper.formatPeriodLabel(filterState),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = TextMuted,
+                        fontSize = 9.5.sp
+                    ),
+                    modifier = Modifier.testTag("chart_group1_period_label")
+                )
             }
 
-            // Donut Cinematográfico + Split Profissional vs Pessoal
-            val totalKmText = rememberAnimatedCounterText(bundle.totalKm) { Formatters.formatNumber(it, 1) }
-            val workKmText = rememberAnimatedCounterText(bundle.workKm) { Formatters.formatNumber(it, 1) }
-            val personalKmText = rememberAnimatedCounterText(bundle.personalKm) { Formatters.formatNumber(it, 1) }
-            val donutSegments = remember(bundle.workKm, bundle.personalKm) {
+            // Donut Cinematográfico + Split Trabalho vs Pessoal Automático (Interativo)
+            val totalKmText = rememberAnimatedCounterText(displayTotalKm) { Formatters.formatNumber(it, 1) }
+            val workKmText = rememberAnimatedCounterText(displayWorkKm) { Formatters.formatNumber(it, 1) }
+            val personalKmText = rememberAnimatedCounterText(displayPersonalKm) { Formatters.formatNumber(it, 1) }
+            val donutSegments = remember(displayWorkKm, displayPersonalKm, workColor, usingReconciled) {
                 listOf(
-                    CinematicDonutSegment("work", "Profissional", bundle.workKm.coerceAtLeast(0.0), Color(0xFFFF7A00)),
-                    CinematicDonutSegment("personal", "Pessoal", bundle.personalKm.coerceAtLeast(0.0), Color(0xFF00E5FF))
+                    CinematicDonutSegment("work", "Trabalho", displayWorkKm.coerceAtLeast(0.0), workColor),
+                    CinematicDonutSegment("personal", if (usingReconciled) "Pessoal Automático" else "Pessoal", displayPersonalKm.coerceAtLeast(0.0), personalColor)
                 )
             }
             var selectedSplitKey by remember { mutableStateOf<String?>(null) }
@@ -414,12 +538,18 @@ private fun Group1KmAndTripsCard(
             ) {
                 AutovexCinematicDonutChart(
                     segments = donutSegments,
-                    size = 76.dp,
+                    size = 80.dp,
                     strokeWidth = 11.dp,
                     selectedKey = selectedSplitKey,
                     onSegmentTap = { seg ->
-                        selectedSplitKey = if (selectedSplitKey == seg.key) null else seg.key
+                        selectedSplitKey = seg.key
+                        if (seg.key == "work") {
+                            onOpenWorkDetail()
+                        } else if (seg.key == "personal") {
+                            onOpenPersonalDetail()
+                        }
                     },
+                    modifier = Modifier.testTag("chart_group1_reconciled_donut"),
                     centerContent = {
                         Text(
                             text = "${bundle.totalTrips}x",
@@ -427,16 +557,190 @@ private fun Group1KmAndTripsCard(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Black,
                                 fontSize = 10.sp,
-                                color = Color(0xFFF1F5FA)
+                                color = TextPrimary
                             )
                         )
                     }
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("$totalKmText km totais (${bundle.totalTrips} viag.)", style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = Color(0xFFF1F5FA)))
-                    Text("• Profissional: $workKmText km", style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFFFF7A00), fontWeight = if (selectedSplitKey == "work") FontWeight.Black else FontWeight.Normal))
-                    Text("• Pessoal: $personalKmText km", style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF00E5FF), fontWeight = if (selectedSplitKey == "personal") FontWeight.Black else FontWeight.Normal))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = if (usingReconciled) {
+                            "$totalKmText km reconc. (${bundle.totalTrips} viag. reg.)"
+                        } else {
+                            "$totalKmText km reg. (${bundle.totalTrips} viag.)"
+                        },
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Black,
+                            color = TextPrimary
+                        ),
+                        modifier = Modifier.testTag("chart_group1_total_km")
+                    )
+
+                    val workInteraction = remember { MutableInteractionSource() }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (selectedSplitKey == "work") {
+                            workColor.copy(alpha = 0.22f)
+                        } else {
+                            blendDarkCrystalTint(workColor, mix = 0.16f, alpha = 0.56f)
+                        },
+                        border = BorderStroke(
+                            0.8.dp,
+                            if (selectedSplitKey == "work") workColor else workColor.copy(alpha = 0.35f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .autovexPressScale(workInteraction)
+                            .clickable(
+                                interactionSource = workInteraction,
+                                indication = ripple(color = workColor.copy(alpha = 0.35f))
+                            ) {
+                                selectedSplitKey = "work"
+                                onOpenWorkDetail()
+                            }
+                            .testTag("chart_group1_work_segment_btn")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(modifier = Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(workColor))
+                                Text(
+                                    text = if (usingReconciled) {
+                                        "Trabalho: $workKmText km (${reconciliation!!.validWorkTripsCount} desl.)"
+                                    } else {
+                                        "Profissional (reg.): $workKmText km"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = if (selectedSplitKey == "work") TextPrimary else TextSecondary,
+                                        fontWeight = if (selectedSplitKey == "work") FontWeight.Black else FontWeight.SemiBold
+                                    ),
+                                    modifier = Modifier.testTag("chart_group1_work_km")
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Filled.ChevronRight,
+                                contentDescription = "Abrir detalhamento de Trabalho",
+                                tint = workColor,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+
+                    val personalInteraction = remember { MutableInteractionSource() }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (selectedSplitKey == "personal") {
+                            personalColor.copy(alpha = 0.20f)
+                        } else {
+                            blendDarkCrystalTint(fuelTheme.primary, mix = 0.14f, alpha = 0.56f)
+                        },
+                        border = BorderStroke(
+                            0.8.dp,
+                            if (selectedSplitKey == "personal") personalColor else personalColor.copy(alpha = 0.35f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .autovexPressScale(personalInteraction)
+                            .clickable(
+                                interactionSource = personalInteraction,
+                                indication = ripple(color = personalColor.copy(alpha = 0.35f))
+                            ) {
+                                selectedSplitKey = "personal"
+                                onOpenPersonalDetail()
+                            }
+                            .testTag("chart_group1_personal_segment_btn")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(modifier = Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(personalColor))
+                                Text(
+                                    text = if (usingReconciled) {
+                                        "Pessoal automático: $personalKmText km"
+                                    } else {
+                                        "Pessoal (reg.): $personalKmText km"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = if (selectedSplitKey == "personal") TextPrimary else TextSecondary,
+                                        fontWeight = if (selectedSplitKey == "personal") FontWeight.Black else FontWeight.SemiBold
+                                    ),
+                                    modifier = Modifier.testTag("chart_group1_personal_km")
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Filled.ChevronRight,
+                                contentDescription = "Abrir detalhamento Pessoal",
+                                tint = personalColor,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+
+                    if (usingReconciled && reconciliation!!.explicitPersonalTripsCount > 0) {
+                        Text(
+                            text = "Inclui ${reconciliation.explicitPersonalTripsCount} viag. pessoal(is) reg. (${Formatters.formatNumber(reconciliation.explicitPersonalTripsKm, 1)} km), sem soma dupla.",
+                            style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, fontSize = 9.5.sp),
+                            modifier = Modifier.testTag("chart_group1_explicit_personal_note")
+                        )
+                    }
                 }
+            }
+
+            if (!usingReconciled) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xFFFFB300).copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, Color(0xFFFFB300).copy(alpha = 0.6f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clickable { onOpenPersonalDetail() }
+                        .testTag("chart_group1_no_baseline")
+                ) {
+                    Text(
+                        text = "Sem baseline confiável de odômetro no período — exibindo apenas deslocamentos explicitamente registrados. Toque para detalhes.",
+                        style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFFFFB300), fontSize = 10.sp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+            } else {
+                Text(
+                    text = "Toque em Trabalho, Pessoal ou em um intervalo reconciliado para consultar a composição.",
+                    style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, fontSize = 9.5.sp)
+                )
+            }
+
+            if (usingReconciled && reconciliation != null && reconciliation.intervals.isNotEmpty()) {
+                ReconciledIntervalsCompactSelector(
+                    intervals = reconciliation.intervals,
+                    workColor = workColor,
+                    personalColor = personalColor,
+                    onSelectInterval = onOpenIntervalDetail
+                )
             }
 
             if (bundle.kmByDayOrMonthBars.isEmpty()) {
@@ -445,10 +749,157 @@ private fun Group1KmAndTripsCard(
                 InteractiveHorizontalBarList(
                     items = bundle.kmByDayOrMonthBars,
                     selectedKey = selected?.key,
-                    barColor = Color(0xFFFF7A00),
+                    barColor = fuelTheme.primary,
                     valueFormatter = { "${Formatters.formatNumber(it.value, 1)} km" },
                     onBarClick = onSelect
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReconciledIntervalsCompactSelector(
+    intervals: List<ReconciledMileageInterval>,
+    workColor: Color,
+    personalColor: Color,
+    onSelectInterval: (Int) -> Unit
+) {
+    val fuelTheme = LocalFuelVisualTheme.current
+    var showAll by remember(intervals.size) { mutableStateOf(false) }
+    val visibleIntervals = if (showAll || intervals.size <= 3) intervals else intervals.takeLast(3)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("reconciled_intervals_selector"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "INTERVALOS RECONCILIADOS (${intervals.size})",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Black,
+                    color = TextSecondary,
+                    fontSize = 9.5.sp
+                )
+            )
+            if (intervals.size > 3) {
+                AutovexGlassActionButton(
+                    text = if (showAll) "RECOLHER" else "VER TODOS (${intervals.size})",
+                    onClick = { showAll = !showAll },
+                    accentColor = fuelTheme.primary,
+                    minHeight = 36.dp,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    testTag = "btn_toggle_all_reconciled_intervals"
+                )
+            }
+        }
+
+        visibleIntervals.forEach { interval ->
+            val interaction = remember(interval.index) { MutableInteractionSource() }
+            val workFraction = if (interval.totalKm > 0.0) {
+                (interval.workKm / interval.totalKm).toFloat().coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            val personalFraction = (1f - workFraction).coerceIn(0f, 1f)
+
+            Surface(
+                shape = RoundedCornerShape(9.dp),
+                color = blendDarkCrystalTint(fuelTheme.primary, mix = 0.16f, alpha = 0.62f),
+                border = BorderStroke(
+                    0.8.dp,
+                    if (interval.isOpenCurrentInterval) {
+                        Color(0xFFFFB300).copy(alpha = 0.55f)
+                    } else {
+                        fuelTheme.highlight.copy(alpha = 0.35f)
+                    }
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .autovexPressScale(interaction)
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = ripple(color = fuelTheme.primary.copy(alpha = 0.35f))
+                    ) { onSelectInterval(interval.index) }
+                    .testTag("reconciled_interval_item_${interval.index}")
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = buildString {
+                                append("#${interval.index} • ")
+                                append(ReconciledMileageDetailHelper.formatOdometerOrUnavailable(interval.startOdometer))
+                                append(" → ")
+                                append(ReconciledMileageDetailHelper.formatOdometerOrUnavailable(interval.endOdometer))
+                                if (interval.isOpenCurrentInterval) append(" • Em andamento")
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary,
+                                fontSize = 10.sp
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.Filled.ChevronRight,
+                            contentDescription = "Inspecionar intervalo ${interval.index}",
+                            tint = TextSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Color.Black.copy(alpha = 0.35f))
+                    ) {
+                        if (workFraction > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(workFraction)
+                                    .height(6.dp)
+                                    .background(workColor)
+                            )
+                        }
+                        if (personalFraction > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(personalFraction)
+                                    .height(6.dp)
+                                    .background(personalColor)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Total ${Formatters.formatNumber(interval.totalKm, 1)} km • Trab. ${Formatters.formatNumber(interval.workKm, 1)} km • Pess. ${Formatters.formatNumber(interval.personalKm, 1)} km",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = TextSecondary,
+                            fontSize = 9.5.sp
+                        )
+                    )
+                }
             }
         }
     }
@@ -460,11 +911,12 @@ private fun Group2CitiesCard(
     selected: TripChartBarItem?,
     onSelect: (TripChartBarItem) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(modifier = Modifier.fillMaxWidth(), testTag = "chart_group_cities") {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Filled.LocationCity, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(16.dp))
-                Text("2. CIDADES ATENDIDAS (NORMALIZADAS)", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = Color(0xFF00E5FF)))
+                Icon(Icons.Filled.LocationCity, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(16.dp))
+                Text("2. CIDADES ATENDIDAS (NORMALIZADAS)", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = TextPrimary))
             }
             if (bundle.citiesBars.isEmpty()) {
                 EmptyChartNotice("Sem destinos concluídos para ranquear cidades atendidas.")
@@ -472,7 +924,7 @@ private fun Group2CitiesCard(
                 InteractiveHorizontalBarList(
                     items = bundle.citiesBars.take(10),
                     selectedKey = selected?.key,
-                    barColor = Color(0xFF00E5FF),
+                    barColor = fuelTheme.highlight,
                     valueFormatter = { "${it.count}x • ${Formatters.formatNumber(it.value, 0)} km" },
                     onBarClick = onSelect
                 )
@@ -487,16 +939,17 @@ private fun Group3RoutesCard(
     selected: TripChartBarItem?,
     onSelect: (TripChartBarItem) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(modifier = Modifier.fillMaxWidth(), testTag = "chart_group_routes") {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Filled.Route, contentDescription = null, tint = Color(0xFFFF9900), modifier = Modifier.size(16.dp))
-                Text("3. ROTAS E TRAJETOS", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = Color(0xFFFF9900)))
+                Icon(Icons.Filled.Route, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(16.dp))
+                Text("3. ROTAS E TRAJETOS", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = TextPrimary))
             }
             val estNote = bundle.estimatedFuelCostPerKm?.let {
                 "Combustível por rota é estimativa baseada no histórico (${Formatters.formatCurrency(it)}/km, pedágios excluídos)."
             } ?: "Estimativa de combustível indisponível (necessário ao menos 2 abastecimentos)."
-            Text(estNote, style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF8FA2B8), fontSize = 9.5.sp))
+            Text(estNote, style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.5.sp))
 
             if (bundle.routesBars.isEmpty()) {
                 EmptyChartNotice("Sem trajetos concluídos nos filtros selecionados.")
@@ -504,7 +957,7 @@ private fun Group3RoutesCard(
                 InteractiveHorizontalBarList(
                     items = bundle.routesBars.take(10),
                     selectedKey = selected?.key,
-                    barColor = Color(0xFFFF9900),
+                    barColor = fuelTheme.primary,
                     valueFormatter = { "${Formatters.formatNumber(it.value, 1)} km" },
                     onBarClick = onSelect
                 )
@@ -519,16 +972,17 @@ private fun Group4OperationalCard(
     selected: TripChartBarItem?,
     onSelect: (TripChartBarItem) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(modifier = Modifier.fillMaxWidth(), testTag = "chart_group_operational") {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Filled.Schedule, contentDescription = null, tint = Color(0xFF4CAF50), modifier = Modifier.size(16.dp))
-                Text("4. DESEMPENHO OPERACIONAL", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = Color(0xFF4CAF50)))
+                Icon(Icons.Filled.Schedule, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(16.dp))
+                Text("4. DESEMPENHO OPERACIONAL", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = TextPrimary))
             }
             AutovexInsetField(
                 cutCornerSize = 0.dp,
                 cornerRadius = 8.dp,
-                accentColor = Color(0xFF4CAF50),
+                accentColor = fuelTheme.primary,
                 hasAccentSeam = false,
                 contentPadding = PaddingValues(10.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -536,7 +990,7 @@ private fun Group4OperationalCard(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = "Calculado apenas sobre durações reais registradas (sem tempo parado simulado).",
-                        style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF8FA2B8), fontSize = 9.5.sp)
+                        style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.5.sp)
                     )
                     TripDetailLine("Duração Média:", bundle.avgDurationMinutes?.let { TripAnalyticsEngine.formatDuration(it.toLong()) } ?: "—")
                     TripDetailLine("Menor / Maior Duração:", if (bundle.shortestDurationMinutes != null && bundle.longestDurationMinutes != null) "${TripAnalyticsEngine.formatDuration(bundle.shortestDurationMinutes)} / ${TripAnalyticsEngine.formatDuration(bundle.longestDurationMinutes)}" else "—")
@@ -547,7 +1001,7 @@ private fun Group4OperationalCard(
             InteractiveHorizontalBarList(
                 items = bundle.timeWindowBars,
                 selectedKey = selected?.key,
-                barColor = Color(0xFF4CAF50),
+                barColor = fuelTheme.primary,
                 valueFormatter = { "${it.count} viag." },
                 onBarClick = onSelect
             )
@@ -561,6 +1015,7 @@ private fun Group5FinancialCard(
     selected: TripChartBarItem?,
     onSelect: (TripChartBarItem) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(modifier = Modifier.fillMaxWidth(), testTag = "chart_group_financial") {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val expectedKmText = rememberAnimatedCounterText(bundle.expectedKmTotal) { Formatters.formatCurrency(it) }
@@ -570,12 +1025,12 @@ private fun Group5FinancialCard(
 
             Text(
                 text = "5. ANÁLISE FINANCEIRA DE VIAGENS",
-                style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = Color(0xFF00E5FF))
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = TextPrimary)
             )
             AutovexInsetField(
                 cutCornerSize = 0.dp,
                 cornerRadius = 8.dp,
-                accentColor = Color(0xFF00E5FF),
+                accentColor = fuelTheme.primary,
                 hasAccentSeam = false,
                 contentPadding = PaddingValues(10.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -595,7 +1050,7 @@ private fun Group5FinancialCard(
             InteractiveHorizontalBarList(
                 items = bundle.financialStatusBars,
                 selectedKey = selected?.key,
-                barColor = Color(0xFF00E5FF),
+                barColor = fuelTheme.primary,
                 valueFormatter = { Formatters.formatCurrency(it.value) },
                 onBarClick = onSelect
             )
@@ -608,8 +1063,8 @@ private fun Group6ComparisonsCard(bundle: TripChartsBundle) {
     AutovexMetallicPanel(modifier = Modifier.fillMaxWidth(), testTag = "chart_group_comparisons") {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Filled.TrendingUp, contentDescription = null, tint = Color(0xFFFF7A00), modifier = Modifier.size(16.dp))
-                Text("6. COMPARATIVOS E EVOLUÇÃO", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = Color(0xFFFF9900)))
+                Icon(Icons.Filled.TrendingUp, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(16.dp))
+                Text("6. COMPARATIVOS E EVOLUÇÃO", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = TextPrimary))
             }
             bundle.comparisons.forEach { comp ->
                 AutovexInsetField(
@@ -620,9 +1075,9 @@ private fun Group6ComparisonsCard(bundle: TripChartsBundle) {
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(comp.title, style = MaterialTheme.typography.labelMedium.copy(color = Color(0xFFF1F5FA), fontWeight = FontWeight.Bold))
+                            Text(comp.title, style = MaterialTheme.typography.labelMedium.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
                             if (comp.isCurrentPartial) {
-                                Text("Parcial em curso", style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFFFFB300), fontSize = 9.sp))
+                                Text("Parcial em curso", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold))
                             }
                         }
                         TripDetailLine(
@@ -639,7 +1094,7 @@ private fun Group6ComparisonsCard(bundle: TripChartsBundle) {
                             "${Formatters.formatCurrency(comp.currentExpected)} vs ${Formatters.formatCurrency(comp.previousExpected)}"
                         )
                         comp.emptyComparisonNote?.let { note ->
-                            Text(note, style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF8FA2B8), fontSize = 9.5.sp))
+                            Text(note, style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.5.sp))
                         }
                     }
                 }
@@ -656,6 +1111,7 @@ private fun InteractiveHorizontalBarList(
     valueFormatter: (TripChartBarItem) -> String,
     onBarClick: (TripChartBarItem) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val maxVal = items.maxOfOrNull { it.value }?.coerceAtLeast(1.0) ?: 1.0
     val revealKey = remember(items) { items.map { "${it.key}:${it.value}" } }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -664,9 +1120,9 @@ private fun InteractiveHorizontalBarList(
             val fraction = (item.value / maxVal).toFloat().coerceIn(0f, 1f)
             val interactionSource = remember(item.key) { MutableInteractionSource() }
             Surface(
-                shape = RoundedCornerShape(7.dp),
-                color = if (isSelected) barColor.copy(alpha = 0.14f) else Color(0xFF0E131B),
-                border = BorderStroke(1.dp, if (isSelected) barColor else Color(0xFF202C3D)),
+                shape = RoundedCornerShape(10.dp),
+                color = if (isSelected) barColor.copy(alpha = 0.22f) else blendDarkCrystalTint(fuelTheme.primary, 0.20f, alpha = 0.65f),
+                border = BorderStroke(1.dp, if (isSelected) barColor else fuelTheme.highlight.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .autovexPressScale(interactionSource)
@@ -679,7 +1135,7 @@ private fun InteractiveHorizontalBarList(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(
                             text = item.label,
-                            style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFF1F5FA), fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp),
+                            style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
@@ -687,7 +1143,7 @@ private fun InteractiveHorizontalBarList(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = valueFormatter(item),
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, color = barColor, fontWeight = FontWeight.Bold)
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, color = TextPrimary, fontWeight = FontWeight.Bold)
                         )
                     }
                     AutovexCinematicHorizontalBar(
@@ -700,7 +1156,7 @@ private fun InteractiveHorizontalBarList(
                         height = 8.dp
                     )
                     if (item.subtitle.isNotBlank()) {
-                        Text(item.subtitle, style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF8FA2B8), fontSize = 9.5.sp))
+                        Text(item.subtitle, style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.5.sp))
                     }
                 }
             }
@@ -713,11 +1169,10 @@ private fun EmptyChartNotice(message: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF0F141C))
+            .opticalLiquidGlassInset(cornerRadius = 12.dp)
             .padding(14.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(message, style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF8FA2B8)))
+        Text(message, style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary))
     }
 }

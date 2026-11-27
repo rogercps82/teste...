@@ -59,25 +59,28 @@ import com.example.domain.model.DiagnosticSeverity
 import com.example.domain.model.DiagnosticTrendType
 import com.example.features.charts.FilterChipButton
 import com.example.features.charts.SummaryBadgeCard
+import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexIndustrialButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.AutovexFuelPalette
+import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.components.blendDarkCrystalTint
 
 internal fun resolveDiagnosticVisualColor(
     severity: DiagnosticSeverity,
-    isPositive: Boolean
+    isPositive: Boolean,
+    dynamicPrimary: Color = Color(0xFF1AA7FF)
 ): Color = when {
     severity == DiagnosticSeverity.ALERT -> Color(0xFFFF5252)
     severity == DiagnosticSeverity.ATTENTION -> Color(0xFFFFB800)
     severity == DiagnosticSeverity.NORMAL && isPositive -> StatusGreen
-    severity == DiagnosticSeverity.NORMAL -> NeonCyan
+    severity == DiagnosticSeverity.NORMAL -> dynamicPrimary
     else -> Color(0xFF94A3B8)
 }
 
@@ -101,10 +104,11 @@ internal fun LazyListScope.diagnosticTabItems(
 ) {
     val diag = uiState.diagnostic
     val fuelChoices = listOf(ChartsAdvancedAnalytics.FILTER_ALL) + diag.availableFuels
-    val sevColor = resolveDiagnosticVisualColor(diag.severity, diag.isPositiveTrend)
     val sevBadgeLabel = resolveDiagnosticVisualLabel(diag.severity, diag.isPositiveTrend)
 
     item(key = "diag_header_card") {
+        val fuelTheme = LocalFuelVisualTheme.current
+        val sevColor = resolveDiagnosticVisualColor(diag.severity, diag.isPositiveTrend, fuelTheme.primary)
         AutovexMetallicPanel(
             cutCornerSize = 10.dp,
             hasOrangeBottomGlow = diag.severity == DiagnosticSeverity.ALERT || diag.severity == DiagnosticSeverity.ATTENTION,
@@ -130,7 +134,7 @@ internal fun LazyListScope.diagnosticTabItems(
                         FilterChipButton(
                             label = if (isAll) "Todos" else fuel,
                             isSelected = isSelected,
-                            accentColor = NeonCyan,
+                            accentColor = if (isAll) fuelTheme.primary else AutovexFuelPalette.forFuelName(fuel).accent,
                             testTag = "diag_fuel_chip_${ChartsUiSectionTagHelper.slug(fuel)}",
                             onClick = { onSelectDiagnosticFuel(fuel) }
                         )
@@ -150,14 +154,14 @@ internal fun LazyListScope.diagnosticTabItems(
                         FilterChipButton(
                             label = period.label,
                             isSelected = uiState.diagnosticPeriodFilter == period,
-                            accentColor = IndustrialOrange,
+                            accentColor = fuelTheme.primary,
                             testTag = "diag_period_chip_${period.name.lowercase()}",
                             onClick = { onSelectDiagnosticPeriod(period) }
                         )
                     }
                 }
 
-                HorizontalDivider(color = Color(0xFF202A38))
+                HorizontalDivider(color = Color(0x45FFFFFF))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -170,7 +174,7 @@ internal fun LazyListScope.diagnosticTabItems(
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Black,
-                                color = sevColor
+                                color = TextPrimary
                             )
                         )
                         Text(
@@ -186,16 +190,16 @@ internal fun LazyListScope.diagnosticTabItems(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Surface(
-                            color = sevColor.copy(alpha = 0.16f),
-                            shape = RoundedCornerShape(4.dp),
-                            border = BorderStroke(1.dp, sevColor)
+                            color = sevColor.copy(alpha = 0.22f),
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(1.dp, sevColor.copy(alpha = 0.65f))
                         ) {
                             Text(
                                 text = sevBadgeLabel.uppercase(),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
-                                    color = sevColor,
+                                    color = TextPrimary,
                                     fontSize = 9.sp
                                 ),
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -214,7 +218,7 @@ internal fun LazyListScope.diagnosticTabItems(
 
                 Text(
                     text = diag.summaryDescription,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, color = Color(0xFFDCE5F0))
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, color = TextSecondary)
                 )
 
                 // Badge de tendência cronológica identificada
@@ -228,13 +232,13 @@ internal fun LazyListScope.diagnosticTabItems(
                         SummaryBadgeCard(
                             label = "MÉDIA HIST.",
                             value = "${Formatters.formatNumber(diag.historicalAvgKmPerLiter, 2)} km/L",
-                            accent = NeonCyan,
+                            accent = fuelTheme.primary,
                             modifier = Modifier.weight(1f)
                         )
                         SummaryBadgeCard(
                             label = "RECENTE",
                             value = diag.recentAvgKmPerLiter?.let { "${Formatters.formatNumber(it, 2)} km/L" } ?: "--",
-                            accent = IndustrialOrange,
+                            accent = fuelTheme.highlight,
                             modifier = Modifier.weight(1f)
                         )
                         SummaryBadgeCard(
@@ -248,13 +252,13 @@ internal fun LazyListScope.diagnosticTabItems(
                         SummaryBadgeCard(
                             label = "CUSTO HIST.",
                             value = diag.historicalAvgCostPerKm?.let { "R$ ${Formatters.formatNumber(it, 2)}/km" } ?: "--",
-                            accent = NeonCyan,
+                            accent = fuelTheme.primary,
                             modifier = Modifier.weight(1f)
                         )
                         SummaryBadgeCard(
                             label = "CUSTO REC.",
                             value = diag.recentAvgCostPerKm?.let { "R$ ${Formatters.formatNumber(it, 2)}/km" } ?: "--",
-                            accent = IndustrialOrange,
+                            accent = fuelTheme.highlight,
                             modifier = Modifier.weight(1f)
                         )
                         SummaryBadgeCard(
@@ -270,7 +274,7 @@ internal fun LazyListScope.diagnosticTabItems(
                     AutovexInsetField(
                         modifier = Modifier.fillMaxWidth(),
                         cutCornerSize = 6.dp,
-                        accentColor = NeonCyan,
+                        accentColor = fuelTheme.primary,
                         hasAccentSeam = false,
                         contentPadding = PaddingValues(8.dp)
                     ) {
@@ -278,13 +282,13 @@ internal fun LazyListScope.diagnosticTabItems(
                             Icon(
                                 imageVector = Icons.Filled.Info,
                                 contentDescription = null,
-                                tint = NeonCyan,
+                                tint = TextPrimary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = compText,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, color = Color(0xFFD5E2F0))
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, color = TextSecondary)
                             )
                         }
                     }
@@ -300,6 +304,16 @@ internal fun LazyListScope.diagnosticTabItems(
         }
     }
 
+    // Impacto financeiro estimado do consumo em R$ (ciclos fechados puros por combustível)
+    if (uiState.diagnosticFinancialImpacts.isNotEmpty()) {
+        item(key = "diag_financial_impact_section") {
+            ConsumptionFinancialImpactPanel(
+                impacts = uiState.diagnosticFinancialImpacts,
+                testTag = "diag_financial_impact_panel"
+            )
+        }
+    }
+
     // Quando "Todos" possui 2+ combustíveis, exibe painéis isolados por combustível
     if (ChartsAdvancedAnalytics.isAllFilter(diag.selectedFuelFilter) && diag.perFuelReports.size > 1) {
         item(key = "diag_per_fuel_header") {
@@ -308,7 +322,7 @@ internal fun LazyListScope.diagnosticTabItems(
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    color = NeonCyan
+                    color = TextPrimary
                 ),
                 modifier = Modifier.padding(top = 4.dp)
             )
@@ -328,7 +342,7 @@ internal fun LazyListScope.diagnosticTabItems(
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    color = IndustrialOrange
+                    color = TextPrimary
                 ),
                 modifier = Modifier.padding(top = 4.dp)
             )
@@ -360,12 +374,13 @@ private fun DiagnosticTrendBanner(
     trendType: DiagnosticTrendType,
     trendSummary: String
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val (trendColor, icon) = when (trendType) {
         DiagnosticTrendType.PROGRESSIVE_IMPROVEMENT -> StatusGreen to Icons.AutoMirrored.Filled.TrendingUp
         DiagnosticTrendType.PROGRESSIVE_DROP -> Color(0xFFFF5252) to Icons.AutoMirrored.Filled.TrendingDown
         DiagnosticTrendType.PROGRESSIVE_COST_INCREASE -> Color(0xFFFFB800) to Icons.AutoMirrored.Filled.TrendingUp
         DiagnosticTrendType.ISOLATED_OSCILLATION -> Color(0xFFFFB800) to Icons.Filled.Timeline
-        DiagnosticTrendType.STABLE -> NeonCyan to Icons.Filled.CheckCircle
+        DiagnosticTrendType.STABLE -> fuelTheme.primary to Icons.Filled.CheckCircle
         DiagnosticTrendType.INSUFFICIENT_DATA -> Color(0xFF94A3B8) to Icons.Filled.Info
     }
 
@@ -380,7 +395,7 @@ private fun DiagnosticTrendBanner(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = trendColor,
+                tint = TextPrimary,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -390,7 +405,7 @@ private fun DiagnosticTrendBanner(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = trendColor,
+                        color = TextPrimary,
                         fontSize = 10.sp
                     )
                 )
@@ -398,7 +413,7 @@ private fun DiagnosticTrendBanner(
                     Text(
                         text = trendSummary,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = Color(0xFFD5E1EE),
+                            color = TextSecondary,
                             fontSize = 10.5.sp
                         )
                     )
@@ -413,7 +428,8 @@ private fun PerFuelDiagnosticCard(
     report: ConsumptionDiagnosticReport,
     onInspect: () -> Unit
 ) {
-    val sevColor = resolveDiagnosticVisualColor(report.severity, report.isPositiveTrend)
+    val fuelTheme = LocalFuelVisualTheme.current
+    val sevColor = resolveDiagnosticVisualColor(report.severity, report.isPositiveTrend, fuelTheme.primary)
     val badgeLabel = resolveDiagnosticVisualLabel(report.severity, report.isPositiveTrend)
     val slug = ChartsUiSectionTagHelper.slug(report.selectedFuelFilter)
 
@@ -442,16 +458,16 @@ private fun PerFuelDiagnosticCard(
                     )
                 )
                 Surface(
-                    color = sevColor.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(4.dp),
-                    border = BorderStroke(1.dp, sevColor)
+                    color = sevColor.copy(alpha = 0.22f),
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(1.dp, sevColor.copy(alpha = 0.65f))
                 ) {
                     Text(
                         text = "$badgeLabel • ${report.analyzedCyclesCount}c",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
-                            color = sevColor
+                            color = TextPrimary
                         ),
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
@@ -468,13 +484,13 @@ private fun PerFuelDiagnosticCard(
                     SummaryBadgeCard(
                         label = "HISTÓRICO",
                         value = report.historicalAvgKmPerLiter?.let { "${Formatters.formatNumber(it, 2)} km/L" } ?: "--",
-                        accent = NeonCyan,
+                        accent = fuelTheme.primary,
                         modifier = Modifier.weight(1f)
                     )
                     SummaryBadgeCard(
                         label = "RECENTE",
                         value = report.recentAvgKmPerLiter?.let { "${Formatters.formatNumber(it, 2)} km/L" } ?: "--",
-                        accent = IndustrialOrange,
+                        accent = fuelTheme.highlight,
                         modifier = Modifier.weight(1f)
                     )
                     SummaryBadgeCard(
@@ -486,7 +502,7 @@ private fun PerFuelDiagnosticCard(
                 }
                 Text(
                     text = "${report.trendType.label}: ${report.trendSummary}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, color = Color(0xFFD6E2EF))
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, color = TextSecondary)
                 )
             }
         }
@@ -498,7 +514,8 @@ private fun DiagnosticFindingCard(
     finding: DiagnosticFinding,
     onClick: () -> Unit
 ) {
-    val fColor = resolveDiagnosticVisualColor(finding.severity, finding.isPositive)
+    val fuelTheme = LocalFuelVisualTheme.current
+    val fColor = resolveDiagnosticVisualColor(finding.severity, finding.isPositive, fuelTheme.primary)
     val badgeLabel = resolveDiagnosticVisualLabel(finding.severity, finding.isPositive)
     val slugFuel = ChartsUiSectionTagHelper.slug(finding.fuelName.ifBlank { "geral" })
 
@@ -520,32 +537,32 @@ private fun DiagnosticFindingCard(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Surface(
-                        color = fColor.copy(alpha = 0.16f),
-                        shape = RoundedCornerShape(4.dp),
-                        border = BorderStroke(1.dp, fColor)
+                        color = fColor.copy(alpha = 0.22f),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, fColor.copy(alpha = 0.65f))
                     ) {
                         Text(
                             text = badgeLabel.uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = fColor
+                                color = TextPrimary
                             ),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                     if (finding.fuelName.isNotBlank()) {
                         Surface(
-                            color = Color(0xFF151C26),
-                            shape = RoundedCornerShape(4.dp),
-                            border = BorderStroke(1.dp, Color(0xFF2D394A))
+                            color = blendDarkCrystalTint(fuelTheme.primary, 0.24f, alpha = 0.80f),
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(1.dp, fuelTheme.primary.copy(alpha = 0.55f))
                         ) {
                             Text(
                                 text = finding.fuelName.uppercase(),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = NeonCyan
+                                    color = TextPrimary
                                 ),
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
@@ -558,7 +575,7 @@ private fun DiagnosticFindingCard(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
-                            color = fColor
+                            color = TextPrimary
                         )
                     )
                 }
@@ -573,7 +590,7 @@ private fun DiagnosticFindingCard(
                         else -> Icons.Filled.Warning
                     },
                     contentDescription = null,
-                    tint = fColor,
+                    tint = TextPrimary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -581,7 +598,7 @@ private fun DiagnosticFindingCard(
                     text = finding.title,
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.Bold,
-                        color = fColor
+                        color = TextPrimary
                     )
                 )
             }
@@ -602,7 +619,7 @@ private fun DiagnosticFindingCard(
                     SummaryBadgeCard(
                         label = "REFERÊNCIA",
                         value = finding.historicalReferenceText,
-                        accent = NeonCyan,
+                        accent = fuelTheme.primary,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -611,13 +628,13 @@ private fun DiagnosticFindingCard(
             AutovexInsetField(
                 modifier = Modifier.fillMaxWidth(),
                 cutCornerSize = 6.dp,
-                accentColor = NeonCyan,
+                accentColor = fuelTheme.primary,
                 hasAccentSeam = false,
                 contentPadding = PaddingValues(8.dp)
             ) {
                 Text(
                     text = "Orientação: ${finding.recommendation}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, color = NeonCyan)
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, color = TextSecondary)
                 )
             }
 
@@ -637,7 +654,7 @@ private fun DiagnosticFindingCard(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
                         fontSize = 9.5.sp,
-                        color = IndustrialOrange
+                        color = TextPrimary
                     )
                 )
             }
@@ -666,7 +683,7 @@ private fun DiagnosticHistoryAndAlertsPanel(
                     Icon(
                         imageVector = Icons.Filled.History,
                         contentDescription = null,
-                        tint = NeonCyan,
+                        tint = TextPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -693,7 +710,7 @@ private fun DiagnosticHistoryAndAlertsPanel(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFFFB800),
+                            color = TextPrimary,
                             fontSize = 10.sp
                         )
                     )
@@ -707,7 +724,7 @@ private fun DiagnosticHistoryAndAlertsPanel(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = StatusGreen,
+                            color = TextPrimary,
                             fontSize = 10.sp
                         )
                     )
@@ -752,7 +769,7 @@ private fun HistoryAlertRow(
                     text = alert.title,
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontWeight = FontWeight.Bold,
-                        color = accent
+                        color = TextPrimary
                     ),
                     modifier = Modifier.weight(1f)
                 )
@@ -767,7 +784,7 @@ private fun HistoryAlertRow(
             }
             Text(
                 text = alert.description,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = Color(0xFFD6E1EE))
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = TextSecondary)
             )
         }
     }
@@ -778,11 +795,12 @@ internal fun DiagnosticFindingDetailDialog(
     finding: DiagnosticFinding,
     onDismiss: () -> Unit
 ) {
-    val accent = resolveDiagnosticVisualColor(finding.severity, finding.isPositive)
+    val fuelTheme = LocalFuelVisualTheme.current
+    val accent = resolveDiagnosticVisualColor(finding.severity, finding.isPositive, fuelTheme.primary)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF10161F),
+        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
         titleContentColor = TextPrimary,
         textContentColor = TextSecondary,
         title = {
@@ -792,7 +810,7 @@ internal fun DiagnosticFindingDetailDialog(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = accent
+                        color = TextSecondary
                     )
                 )
                 Text(
@@ -834,7 +852,7 @@ internal fun DiagnosticFindingDetailDialog(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = NeonCyan
+                                color = TextPrimary
                             )
                         )
                     }
@@ -845,12 +863,13 @@ internal fun DiagnosticFindingDetailDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            AutovexGlassActionButton(
+                text = "FECHAR",
                 onClick = onDismiss,
-                modifier = Modifier.testTag("btn_close_diag_detail")
-            ) {
-                Text("FECHAR", color = IndustrialOrange, fontWeight = FontWeight.Bold)
-            }
+                accentColor = fuelTheme.primary,
+                isPrimary = true,
+                testTag = "btn_close_diag_detail"
+            )
         }
     )
 }
@@ -878,7 +897,8 @@ private fun DetailItemRow(label: String, value: String) {
 
 @Composable
 private fun CycleSnapshotRow(snap: DiagnosticCycleSnapshot) {
-    val windowColor = if (snap.isRecentWindow) IndustrialOrange else NeonCyan
+    val fuelTheme = LocalFuelVisualTheme.current
+    val windowColor = if (snap.isRecentWindow) fuelTheme.highlight else fuelTheme.primary
     val windowLabel = if (snap.isRecentWindow) "RECENTE" else "BASE"
 
     AutovexInsetField(
@@ -899,7 +919,7 @@ private fun CycleSnapshotRow(snap: DiagnosticCycleSnapshot) {
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = windowColor,
+                        color = TextPrimary,
                         fontSize = 9.5.sp
                     )
                 )
@@ -923,7 +943,7 @@ private fun CycleSnapshotRow(snap: DiagnosticCycleSnapshot) {
                     text = "R$ ${Formatters.formatNumber(snap.costPerKm, 2)}/km",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = 10.sp,
-                        color = NeonCyan
+                        color = TextSecondary
                     ),
                     maxLines = 1,
                     softWrap = false

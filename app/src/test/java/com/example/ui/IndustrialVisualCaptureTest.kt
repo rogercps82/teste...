@@ -1,0 +1,640 @@
+package com.example.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.database.entity.MaintenancePlanEntity
+import com.example.database.entity.TripEntryEntity
+import com.example.domain.model.AutomaticMeasurementStatus
+import com.example.domain.model.MaintenanceCockpitSummary
+import com.example.domain.model.MaintenanceCriterion
+import com.example.domain.model.MaintenanceDueStatus
+import com.example.domain.model.MaintenancePlanStatusSnapshot
+import com.example.domain.model.MileageReconciliationEngine
+import com.example.domain.model.OpeningCycleStatus
+import com.example.domain.model.OpeningEstimateState
+import com.example.domain.model.OpeningFuelVisualTheme
+import com.example.domain.model.SmartOpeningTelemetry
+import com.example.domain.model.TripAnalyticsEngine
+import com.example.domain.model.Vehicle
+import com.example.features.dashboard.DashboardScreen
+import com.example.features.dashboard.DashboardUiState
+import com.example.features.opening.SmartOpeningScreen
+import com.example.features.opening.SmartOpeningUiState
+import com.example.features.trips.TripManagementScreen
+import com.example.features.trips.TripModuleTab
+import com.example.features.trips.TripUiState
+import com.example.ui.components.AutovexButton
+import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexGlassIconButton
+import com.example.ui.components.AutovexHudBackground
+import com.example.ui.components.AutovexIndustrialButton
+import com.example.ui.components.AutovexMetallicCard
+import com.example.ui.components.AutovexMetallicNavigation
+import com.example.ui.components.AutovexRaisedButton
+import com.example.ui.components.IndustrialButtonType
+import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.AutovexTheme
+import com.example.ui.theme.FuelVisualTheme
+import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.toStaticAnimated
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.io.FileOutputStream
+import java.util.Calendar
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h760dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class IndustrialVisualCaptureTest {
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val artifactDir = File("/app/applet/.aistudio/artifacts/brain/6ed8319a-f6e8-4a03-9587-e8a5bf61d8e2")
+
+    private fun captureRootToPng(fileName: String) {
+        composeRule.waitForIdle()
+        val decorView: View = composeRule.activity.window.decorView
+        val width = decorView.width.coerceAtLeast(720)
+        val height = decorView.height.coerceAtLeast(1520)
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        composeRule.runOnUiThread {
+            decorView.draw(canvas)
+        }
+        artifactDir.mkdirs()
+        val outputFile = File(artifactDir, fileName)
+        FileOutputStream(outputFile).use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+        assertTrue(
+            "PNG capture must exist and be non-empty: ${outputFile.absolutePath}",
+            outputFile.exists() && outputFile.length() > 10_000L
+        )
+    }
+
+    @Test
+    fun capture01_cockpitDashboardIndustrial3D() {
+        val calStart = Calendar.getInstance().apply { set(2026, Calendar.NOVEMBER, 16, 8, 30, 0) }
+        val calDue = Calendar.getInstance().apply { set(2027, Calendar.MAY, 9, 10, 0, 0) }
+
+        val vehicle = Vehicle(
+            id = 1L,
+            brand = "Renault",
+            model = "Sandero",
+            year = 2011,
+            plate = "EYD-0J67",
+            fuelType = "Flex",
+            tankCapacityLiters = 45.0,
+            initialOdometer = 220_000.0,
+            currentOdometer = 232_408.0
+        )
+
+        val oilPlan = MaintenancePlanEntity(
+            id = 1L,
+            itemKey = "ENGINE_OIL",
+            name = "Troca de óleo do motor",
+            criterion = MaintenanceCriterion.BOTH.id,
+            intervalKm = 10_000.0,
+            intervalDays = 180,
+            nextDueKm = 241_019.0,
+            nextDueDate = calDue.timeInMillis
+        )
+
+        val maintenanceSummary = MaintenanceCockpitSummary(
+            nextMaintenance = MaintenancePlanStatusSnapshot(
+                plan = oilPlan,
+                criterion = MaintenanceCriterion.BOTH,
+                status = MaintenanceDueStatus.UP_TO_DATE,
+                kmRemaining = 8_611.0,
+                daysRemaining = 164,
+                triggeredReasons = emptyList()
+            ),
+            configuredCount = 5
+        )
+
+        val uiState = DashboardUiState(
+            isLoading = false,
+            vehicle = vehicle,
+            automaticMeasurement = AutomaticMeasurementStatus(
+                isActive = true,
+                statusBadgeText = AutomaticMeasurementStatus.STATUS_ACTIVE,
+                referenceStartDateMs = calStart.timeInMillis,
+                referenceStartOdometer = 231_984.0,
+                currentCalculableDistanceKm = 424.0,
+                partialFillsCount = 1,
+                accumulatedPartialLiters = 28.5,
+                accumulatedPartialCost = 175.0,
+                activeFuelType = "Gasolina Comum",
+                guidanceMessage = AutomaticMeasurementStatus.ACTIVE_GUIDANCE_MESSAGE
+            ),
+            maintenanceSummary = maintenanceSummary,
+            activeAlertsCount = 1
+        )
+
+        val fuelTheme = FuelVisualTheme.Gasolina.toStaticAnimated()
+
+        composeRule.setContent {
+            AutovexTheme {
+                CompositionLocalProvider(
+                    LocalMotionEnabled provides false,
+                    LocalFuelVisualTheme provides fuelTheme
+                ) {
+                    Scaffold(
+                        modifier = Modifier.fillMaxSize(),
+                        containerColor = Color(0xFF06080B),
+                        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                        bottomBar = {
+                            AutovexMetallicNavigation(
+                                selectedRoute = "dashboard",
+                                onItemSelected = {}
+                            )
+                        }
+                    ) { innerPadding ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                        ) {
+                            DashboardScreen(
+                                uiState = uiState,
+                                onUpdateOdometer = {},
+                                onQuickFuel = { _, _, _, _, _ -> },
+                                onConfirmMaintenance = { _, _, _, _, _ -> },
+                                onNavigateToVehicle = {},
+                                onNavigateToMaintenance = {},
+                                onNavigateToBackup = {},
+                                onDismissMessage = {}
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        captureRootToPng("capture_cockpit_industrial.png")
+
+        // Rola o Cockpit para validar visualmente os botões mecânicos 3D (+ ABASTECER, ODÔMETRO,
+        // MANUTENÇÃO, CONFIRMAR), painel de Manutenção Preventiva e Central Analítica
+        composeRule.onNodeWithTag("dashboard_scroll_container").performScrollToIndex(1)
+        captureRootToPng("capture_cockpit_buttons_industrial.png")
+    }
+
+    @Test
+    fun capture02_tripCockpitKmPessoaisIndustrial3D() {
+        val now = Calendar.getInstance().apply { set(2026, Calendar.NOVEMBER, 20, 14, 0, 0) }.timeInMillis
+        val vehicle = Vehicle(
+            id = 1L,
+            brand = "Renault",
+            model = "Sandero",
+            year = 2011,
+            plate = "EYD-0J67",
+            fuelType = "Flex",
+            tankCapacityLiters = 45.0,
+            initialOdometer = 232_000.0,
+            currentOdometer = 232_098.0,
+            createdAt = now - 8_000_000L
+        )
+        val workTrip = TripEntryEntity(
+            id = 1L,
+            startTimestamp = now - 5_000_000L,
+            endTimestamp = now - 4_000_000L,
+            origin = "Base Central",
+            destination = "Cliente Industrial",
+            startOdometer = 232_000.0,
+            endOdometer = 232_060.0,
+            purpose = "TRABALHO",
+            ratePerKm = 0.99
+        )
+        val personalTrips = listOf(
+            TripEntryEntity(id = 2L, startTimestamp = now - 3_600_000L, endTimestamp = now - 3_400_000L, origin = "Casa", destination = "Mercado", startOdometer = 232_060.0, endOdometer = 232_066.0, purpose = "PESSOAL", ratePerKm = 0.0),
+            TripEntryEntity(id = 3L, startTimestamp = now - 3_000_000L, endTimestamp = now - 2_800_000L, origin = "Mercado", destination = "Escola", startOdometer = 232_066.0, endOdometer = 232_074.0, purpose = "PESSOAL", ratePerKm = 0.0),
+            TripEntryEntity(id = 4L, startTimestamp = now - 2_400_000L, endTimestamp = now - 2_200_000L, origin = "Escola", destination = "Farmácia", startOdometer = 232_074.0, endOdometer = 232_081.0, purpose = "PESSOAL", ratePerKm = 0.0),
+            TripEntryEntity(id = 5L, startTimestamp = now - 1_800_000L, endTimestamp = now - 1_600_000L, origin = "Farmácia", destination = "Academia", startOdometer = 232_081.0, endOdometer = 232_090.0, purpose = "PESSOAL", ratePerKm = 0.0),
+            TripEntryEntity(id = 6L, startTimestamp = now - 1_200_000L, endTimestamp = now - 1_000_000L, origin = "Academia", destination = "Casa", startOdometer = 232_090.0, endOdometer = 232_098.0, purpose = "PESSOAL", ratePerKm = 0.0)
+        )
+        val allTrips = listOf(workTrip) + personalTrips
+        val reconciliation = MileageReconciliationEngine.reconcile(
+            vehicle = vehicle,
+            tripEntries = allTrips,
+            fuelEntries = emptyList(),
+            maintenanceEntries = emptyList()
+        )
+        val enriched = TripAnalyticsEngine.enrichTrips(allTrips, emptyList(), emptyList())
+        val generalReport = TripAnalyticsEngine.buildGeneralReport(enriched)
+
+        val tripUiState = TripUiState(
+            selectedTab = TripModuleTab.PAINEL,
+            vehicleDisplayLabel = "Renault Sandero • EYD-0J67",
+            trips = allTrips,
+            enrichedTrips = enriched,
+            filteredTrips = enriched,
+            currentVehicleOdometer = 232_098.0,
+            suggestedStartOdometer = 232_098.0,
+            generalReport = generalReport,
+            mileageReconciliation = reconciliation,
+            filteredMileageReconciliation = reconciliation,
+            isLoading = false
+        )
+
+        val fuelTheme = FuelVisualTheme.Gasolina.toStaticAnimated()
+
+        composeRule.setContent {
+            AutovexTheme {
+                CompositionLocalProvider(
+                    LocalMotionEnabled provides false,
+                    LocalFuelVisualTheme provides fuelTheme
+                ) {
+                    TripManagementScreen(
+                        uiState = tripUiState,
+                        onStartTrip = { _, _, _, _, _, _, _ -> },
+                        onFinishTripWithDayCheck = { _, _, _ -> },
+                        onSetHomeAddress = {},
+                        onMarkDayClosed = {},
+                        onUnmarkDayClosed = {},
+                        onSetShowDayClosedSummary = {},
+                        onDeleteTrip = {},
+                        onNavigateBack = {}
+                    )
+                }
+            }
+        }
+
+        captureRootToPng("capture_trips_km_pessoais.png")
+    }
+
+    @Test
+    fun capture03_smartOpeningFuelArtworkIndustrial3D() {
+        val calStart = Calendar.getInstance().apply { set(2026, Calendar.NOVEMBER, 16, 8, 30, 0) }
+        val openingState = SmartOpeningUiState(
+            isLoading = false,
+            telemetry = SmartOpeningTelemetry(
+                vehicleDisplayName = "Renault Sandero (2011)",
+                cycleStatus = OpeningCycleStatus.ACTIVE,
+                isMeasurementActive = true,
+                statusLabel = SmartOpeningTelemetry.STATUS_MEASURING,
+                activeFuelType = "Gasolina Comum",
+                visualTheme = OpeningFuelVisualTheme.GASOLINA,
+                cycleStartDateMs = calStart.timeInMillis,
+                cycleStartOdometerKm = 231_984.0,
+                accumulatedLiters = 41.2,
+                partialFillsCount = 1,
+                currentOdometerKm = 232_408.0,
+                estimateState = OpeningEstimateState.Available(
+                    historicalAvgKmPerLiter = 13.0,
+                    pureCyclesCount = 6,
+                    accumulatedLiters = 41.2,
+                    currentOdometerKm = 232_408.0,
+                    estimatedRemainingDistanceKm = 112.0,
+                    estimatedFinalOdometerKm = 232_520.0
+                )
+            ),
+            currentVehicleOdometer = 232_408.0
+        )
+
+        composeRule.setContent {
+            AutovexTheme {
+                CompositionLocalProvider(
+                    LocalMotionEnabled provides false
+                ) {
+                    SmartOpeningScreen(
+                        uiState = openingState,
+                        onEnterCockpit = {}
+                    )
+                }
+            }
+        }
+
+        captureRootToPng("capture_opening_industrial.png")
+    }
+
+    @Test
+    fun capture04_buttonsAllStatesShowcase() {
+        val fuelTheme = FuelVisualTheme.Gasolina.toStaticAnimated()
+
+        composeRule.setContent {
+            AutovexTheme {
+                CompositionLocalProvider(
+                    LocalMotionEnabled provides false,
+                    LocalFuelVisualTheme provides fuelTheme
+                ) {
+                    AutovexHudBackground(modifier = Modifier.fillMaxSize()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 12.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            AutovexMetallicCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                glowAccent = fuelTheme.primary
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Text(
+                                        text = "1. NORMAL (ALTO-RELEVO 5 CAMADAS)",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = TextSecondary,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.8.sp
+                                        )
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        AutovexIndustrialButton(
+                                            text = "+ ABASTECER",
+                                            icon = Icons.Filled.LocalGasStation,
+                                            type = IndustrialButtonType.ORANGE_PRIMARY,
+                                            accentColor = fuelTheme.primary,
+                                            onClick = {},
+                                            height = 46.dp,
+                                            modifier = Modifier.weight(1.1f),
+                                            testTag = "btn_showcase_normal_primary"
+                                        )
+                                        AutovexIndustrialButton(
+                                            text = "ODÔMETRO",
+                                            type = IndustrialButtonType.STEEL_SECONDARY,
+                                            accentColor = fuelTheme.primary,
+                                            onClick = {},
+                                            height = 46.dp,
+                                            modifier = Modifier.weight(0.9f),
+                                            testTag = "btn_showcase_normal_secondary"
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        AutovexGlassIconButton(
+                                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                                            contentDescription = "Voltar",
+                                            accentColor = fuelTheme.primary,
+                                            onClick = {},
+                                            testTag = "btn_showcase_icon_back"
+                                        )
+                                        AutovexGlassIconButton(
+                                            icon = Icons.Filled.Home,
+                                            contentDescription = "Início",
+                                            accentColor = fuelTheme.primary,
+                                            onClick = {},
+                                            testTag = "btn_showcase_icon_home"
+                                        )
+                                        AutovexGlassActionButton(
+                                            text = "BACKUP SAF",
+                                            icon = Icons.Filled.Storage,
+                                            accentColor = fuelTheme.primary,
+                                            onClick = {},
+                                            modifier = Modifier.weight(1f),
+                                            testTag = "btn_showcase_action_normal"
+                                        )
+                                    }
+                                }
+                            }
+
+                            AutovexMetallicCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                glowAccent = fuelTheme.primary
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Text(
+                                        text = "2. PRESSIONADO (AFUNDAMENTO VERTICAL REAL)",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = TextSecondary,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.8.sp
+                                        )
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        AutovexIndustrialButton(
+                                            text = "CONFIRMAR",
+                                            icon = Icons.Filled.CheckCircle,
+                                            type = IndustrialButtonType.ORANGE_PRIMARY,
+                                            accentColor = fuelTheme.primary,
+                                            onClick = {},
+                                            height = 46.dp,
+                                            modifier = Modifier.weight(1f),
+                                            testTag = "btn_showcase_pressed_primary"
+                                        )
+                                        AutovexIndustrialButton(
+                                            text = "MANUTENÇÃO",
+                                            icon = Icons.Filled.Build,
+                                            type = IndustrialButtonType.STEEL_SECONDARY,
+                                            accentColor = fuelTheme.primary,
+                                            onClick = {},
+                                            height = 46.dp,
+                                            modifier = Modifier.weight(1f),
+                                            testTag = "btn_showcase_pressed_secondary"
+                                        )
+                                    }
+                                }
+                            }
+
+                            AutovexMetallicCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                glowAccent = fuelTheme.primary
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Text(
+                                        text = "3. ATIVO (LED INTEGRADO) & ATALHO",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = TextSecondary,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.8.sp
+                                        )
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(46.dp)
+                                                .opticalLiquidGlassChip(
+                                                    isSelected = true,
+                                                    accentColor = fuelTheme.primary
+                                                )
+                                                .testTag("chip_showcase_active"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "PAINEL",
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    color = TextPrimary,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 11.5.sp
+                                                )
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(46.dp)
+                                                .opticalLiquidGlassChip(
+                                                    isSelected = false,
+                                                    accentColor = fuelTheme.primary
+                                                )
+                                                .testTag("chip_showcase_inactive"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "DESLOCAMENTOS",
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    color = TextSecondary,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 11.sp
+                                                )
+                                            )
+                                        }
+                                    }
+                                    AutovexRaisedButton(
+                                        onClick = {},
+                                        isSelected = true,
+                                        accentColor = fuelTheme.primary,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        testTag = "tile_showcase_active"
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Filled.TrendingUp,
+                                                contentDescription = null,
+                                                tint = fuelTheme.highlight,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = "DESEMPENHO • ATALHO ATIVO",
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    color = TextPrimary,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            AutovexMetallicCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                glowAccent = fuelTheme.primary
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Text(
+                                        text = "4. DESABILITADO (LED DESLIGADO & LEGÍVEL)",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = TextSecondary,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.8.sp
+                                        )
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        AutovexIndustrialButton(
+                                            text = "SALVAR",
+                                            icon = Icons.Filled.CheckCircle,
+                                            type = IndustrialButtonType.ORANGE_PRIMARY,
+                                            accentColor = fuelTheme.primary,
+                                            enabled = false,
+                                            onClick = {},
+                                            height = 44.dp,
+                                            modifier = Modifier.weight(1f),
+                                            testTag = "btn_showcase_disabled_primary"
+                                        )
+                                        AutovexIndustrialButton(
+                                            text = "EXPORTAR",
+                                            icon = Icons.Filled.Storage,
+                                            type = IndustrialButtonType.STEEL_SECONDARY,
+                                            accentColor = fuelTheme.primary,
+                                            enabled = false,
+                                            onClick = {},
+                                            height = 44.dp,
+                                            modifier = Modifier.weight(1f),
+                                            testTag = "btn_showcase_disabled_secondary"
+                                        )
+                                    }
+                                    AutovexButton(
+                                        text = "Ação Secundária Completa",
+                                        icon = Icons.Filled.Build,
+                                        isPrimary = false,
+                                        enabled = false,
+                                        accentColor = fuelTheme.primary,
+                                        onClick = {},
+                                        testTag = "btn_showcase_disabled_full"
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Mantém os dois botões da seção PRESSIONADO acionados simultaneamente via multitouch no root
+        val primaryCenter = composeRule.onNodeWithTag("btn_showcase_pressed_primary")
+            .fetchSemanticsNode().boundsInRoot.center
+        val secondaryCenter = composeRule.onNodeWithTag("btn_showcase_pressed_secondary")
+            .fetchSemanticsNode().boundsInRoot.center
+        composeRule.onRoot().performTouchInput {
+            down(pointerId = 0, position = primaryCenter)
+            down(pointerId = 1, position = secondaryCenter)
+        }
+        captureRootToPng("capture_buttons_states_industrial.png")
+    }
+}

@@ -58,12 +58,23 @@ import androidx.compose.ui.unit.sp
 import com.example.core.util.Formatters
 import com.example.database.entity.RevenueEntryEntity
 import com.example.ui.components.Autovex3DTile
+import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexGlassIconButton
+import com.example.ui.components.AutovexGlassTextField
 import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexIndustrialButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexLoadingState
 import com.example.ui.components.AutovexMetallicPanel
+import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.StatusAmber
+import com.example.ui.theme.StatusGreen
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import com.example.ui.components.blendDarkCrystalTint
 import com.example.ui.components.IndustrialButtonType
+import com.example.ui.components.opticalLiquidGlassSurface
 import java.util.Locale
 
 @Composable
@@ -103,16 +114,13 @@ fun RevenueScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
+                            AutovexGlassIconButton(
+                                icon = Icons.Filled.ArrowBack,
+                                contentDescription = "Voltar",
                                 onClick = onNavigateBack,
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp))
-                                    .background(Color(0xFF1D2430))
-                                    .border(1.dp, Color(0xFF384656), CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp))
-                            ) {
-                                Icon(Icons.Filled.ArrowBack, contentDescription = "Voltar", tint = Color(0xFFFF8800))
-                            }
+                                tint = TextPrimary,
+                                size = 48.dp
+                            )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
@@ -121,14 +129,14 @@ fun RevenueScreen(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Black,
                                         letterSpacing = 1.2.sp,
-                                        color = Color(0xFFF1F5FA)
+                                        color = TextPrimary
                                     )
                                 )
                                 Text(
                                     text = "Reembolsos, Ganhos & Entradas Financeiras",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontSize = 10.sp,
-                                        color = Color(0xFF9EAEC2)
+                                        color = TextSecondary
                                     )
                                 )
                             }
@@ -169,7 +177,7 @@ fun RevenueScreen(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.5.sp,
-                            color = Color(0xFFFF9900),
+                            color = TextPrimary,
                             letterSpacing = 0.8.sp
                         ),
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -178,13 +186,11 @@ fun RevenueScreen(
 
                 if (uiState.revenues.isEmpty()) {
                     item {
-                        Surface(
-                            shape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp),
-                            color = Color(0xFF141922),
-                            border = BorderStroke(1.dp, Color(0xFF283444)),
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 14.dp)
+                                .opticalLiquidGlassSurface(cornerRadius = 16.dp)
                         ) {
                             Column(
                                 modifier = Modifier.padding(24.dp),
@@ -194,19 +200,19 @@ fun RevenueScreen(
                                 Icon(
                                     imageVector = Icons.Filled.MonetizationOn,
                                     contentDescription = null,
-                                    tint = Color(0xFF6B7A8D),
+                                    tint = TextSecondary,
                                     modifier = Modifier.size(36.dp)
                                 )
                                 Text(
                                     text = "Nenhuma receita encontrada",
                                     style = MaterialTheme.typography.bodyMedium.copy(
-                                        color = Color(0xFF9EAEC2),
+                                        color = TextPrimary,
                                         fontWeight = FontWeight.Bold
                                     )
                                 )
                                 Text(
                                     text = "Reembolsos de viagens e pedágios aparecem automaticamente aqui.",
-                                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF6B7A8D)),
+                                    style = MaterialTheme.typography.bodySmall.copy(color = TextMuted),
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                 )
                             }
@@ -265,6 +271,7 @@ private fun RevenueSummaryCard(
     uiState: RevenueUiState,
     modifier: Modifier = Modifier
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AutovexMetallicPanel(
         modifier = modifier.fillMaxWidth(),
         testTag = "panel_revenue_summary"
@@ -276,7 +283,7 @@ private fun RevenueSummaryCard(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.5.sp,
-                    color = Color(0xFFFF9900)
+                    color = TextPrimary
                 )
             )
 
@@ -288,14 +295,19 @@ private fun RevenueSummaryCard(
                     label = "Recebido Efetivo",
                     value = Formatters.formatCurrency(uiState.totalReceived),
                     subtext = "${uiState.receivedCount} quitadas",
-                    accent = Color(0xFF00E5FF),
+                    accent = fuelTheme.primary,
                     modifier = Modifier.weight(1f)
                 )
+                val receivableSubtext = if (uiState.requestedCount > 0) {
+                    "${uiState.pendingCount} pend. • ${uiState.requestedCount} solic."
+                } else {
+                    "${uiState.pendingCount} pendentes"
+                }
                 RevenueMetricBox(
                     label = "A Receber (Pendente)",
                     value = Formatters.formatCurrency(uiState.totalReceivable),
-                    subtext = "${uiState.pendingCount} pendentes",
-                    accent = Color(0xFFFF7A00),
+                    subtext = receivableSubtext,
+                    accent = StatusAmber,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -308,12 +320,14 @@ private fun RevenueSummaryCard(
                     label = "Reembolso KM",
                     value = Formatters.formatCurrency(uiState.kmReimbursementTotal),
                     subtext = "Automático",
+                    accent = fuelTheme.highlight,
                     modifier = Modifier.weight(1f)
                 )
                 RevenueMetricBox(
                     label = "Reembolso Pedágios",
                     value = Formatters.formatCurrency(uiState.tollReimbursementTotal),
                     subtext = "Extratos Veloe",
+                    accent = fuelTheme.secondary,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -326,13 +340,14 @@ private fun RevenueSummaryCard(
                     label = "Outras Receitas",
                     value = Formatters.formatCurrency(uiState.manualRevenueTotal),
                     subtext = "Manuais",
+                    accent = fuelTheme.primary,
                     modifier = Modifier.weight(1f)
                 )
                 RevenueMetricBox(
                     label = "Recuperação",
                     value = String.format(Locale.US, "%.1f%%", uiState.recoveryPercentage),
                     subtext = "Taxa de recebimento",
-                    accent = Color(0xFF4CAF50),
+                    accent = StatusGreen,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -346,7 +361,7 @@ private fun RevenueMetricBox(
     value: String,
     subtext: String,
     modifier: Modifier = Modifier,
-    accent: Color = Color(0xFFF1F5FA)
+    accent: Color = LocalFuelVisualTheme.current.primary
 ) {
     AutovexInsetField(
         modifier = modifier,
@@ -363,7 +378,7 @@ private fun RevenueMetricBox(
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = Color(0xFF9EB0C4)),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -374,7 +389,7 @@ private fun RevenueMetricBox(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
                     fontSize = valueFontSize,
-                    color = accent
+                    color = TextPrimary
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -382,7 +397,7 @@ private fun RevenueMetricBox(
             )
             Text(
                 text = subtext,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = Color(0xFF6B7A8D)),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextMuted),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -404,7 +419,7 @@ private fun RevenueFilterRow(
     ) {
         Text(
             text = "Filtrar por Categoria / Status",
-            style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF9EB0C4))
+            style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary)
         )
     }
 }
@@ -417,14 +432,19 @@ private fun RevenueItemCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val isReceived = revenue.status == "RECEBIDA"
     val isPartial = revenue.status == "PARCIALMENTE_RECEBIDA"
+    val isRequested = revenue.status == "SOLICITADO"
+    val isCancelled = revenue.status == "CANCELADA"
     val accent = when {
-        isReceived -> Color(0xFF4CAF50)
-        isPartial -> Color(0xFF00E5FF)
-        else -> Color(0xFFFF7A00)
+        isReceived -> StatusGreen
+        isPartial -> fuelTheme.primary
+        isRequested -> fuelTheme.highlight
+        isCancelled -> TextMuted
+        else -> StatusAmber
     }
-    val remaining = (revenue.totalAmount - revenue.receivedAmount).coerceAtLeast(0.0)
+    val remaining = if (isCancelled) 0.0 else (revenue.totalAmount - revenue.receivedAmount).coerceAtLeast(0.0)
 
     Autovex3DTile(
         modifier = modifier
@@ -449,13 +469,13 @@ private fun RevenueItemCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = accent.copy(alpha = 0.15f),
-                    border = BorderStroke(1.dp, accent.copy(alpha = 0.5f))
+                    color = accent.copy(alpha = 0.22f),
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.65f))
                 ) {
                     Icon(
                         imageVector = Icons.Filled.MonetizationOn,
                         contentDescription = null,
-                        tint = accent,
+                        tint = TextPrimary,
                         modifier = Modifier
                             .padding(8.dp)
                             .size(18.dp)
@@ -467,7 +487,7 @@ private fun RevenueItemCard(
                         text = revenue.description,
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFF1F5FA),
+                            color = TextPrimary,
                             fontSize = 13.5.sp
                         ),
                         maxLines = 1,
@@ -484,7 +504,7 @@ private fun RevenueItemCard(
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = "Total: ${Formatters.formatCurrency(revenue.totalAmount)} • Recebido: ${Formatters.formatCurrency(revenue.receivedAmount)}",
-                                style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF9EB0C4), fontSize = 10.5.sp),
+                                style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 10.5.sp),
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -494,7 +514,7 @@ private fun RevenueItemCard(
                                     if (remaining > 0.0) " (Restam ${Formatters.formatCurrency(remaining)})" else "",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
-                                    color = accent,
+                                    color = TextSecondary,
                                     fontSize = 9.5.sp
                                 ),
                                 maxLines = 1,
@@ -506,31 +526,26 @@ private fun RevenueItemCard(
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!isReceived) {
-                    IconButton(
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (!isReceived && !isCancelled) {
+                    AutovexGlassIconButton(
+                        icon = Icons.Filled.Payment,
+                        contentDescription = "Registrar Pagamento",
                         onClick = onPayClick,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Payment,
-                            contentDescription = "Registrar Pagamento",
-                            tint = Color(0xFF00E5FF),
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Delete,
-                        contentDescription = "Excluir",
-                        tint = Color(0xFF8A99AC),
-                        modifier = Modifier.size(16.dp)
+                        tint = TextPrimary,
+                        size = 38.dp
                     )
                 }
+                AutovexGlassIconButton(
+                    icon = Icons.Filled.Delete,
+                    contentDescription = "Excluir",
+                    onClick = onDelete,
+                    tint = TextPrimary,
+                    size = 38.dp
+                )
             }
         }
     }
@@ -541,6 +556,7 @@ private fun ManualRevenueDialog(
     onDismiss: () -> Unit,
     onConfirm: (category: String, description: String, amount: Double, referenceDate: Long, payer: String, notes: String) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     var description by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
     var payer by remember { mutableStateOf("") }
@@ -549,96 +565,78 @@ private fun ManualRevenueDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF141922),
+        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
         title = {
             Text(
                 text = "NOVA RECEITA / GANHO MANUAL",
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFFF9900)
+                    color = TextPrimary
                 )
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (errorMessage != null) {
-                    Text(text = errorMessage!!, color = Color(0xFFFF4444), fontSize = 11.5.sp)
+                    Text(text = errorMessage!!, color = TextPrimary, fontSize = 11.5.sp)
                 }
 
-                OutlinedTextField(
+                AutovexGlassTextField(
                     value = description,
                     onValueChange = { description = it },
                     label = { Text("Descrição *") },
                     singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFFFF7A00),
-                        unfocusedBorderColor = Color(0xFF384656),
-                        focusedLabelColor = Color(0xFFFF7A00),
-                        unfocusedLabelColor = Color(0xFF9EAEC2),
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
-                    ),
+                    accentColor = fuelTheme.primary,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                OutlinedTextField(
+                AutovexGlassTextField(
                     value = amountText,
                     onValueChange = { amountText = it },
                     label = { Text("Valor Total (R$) *") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFFFF7A00),
-                        unfocusedBorderColor = Color(0xFF384656),
-                        focusedLabelColor = Color(0xFFFF7A00),
-                        unfocusedLabelColor = Color(0xFF9EAEC2),
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
-                    ),
+                    accentColor = fuelTheme.primary,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                OutlinedTextField(
+                AutovexGlassTextField(
                     value = payer,
                     onValueChange = { payer = it },
                     label = { Text("Pagador / Empresa") },
                     singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFFFF7A00),
-                        unfocusedBorderColor = Color(0xFF384656),
-                        focusedLabelColor = Color(0xFFFF7A00),
-                        unfocusedLabelColor = Color(0xFF9EAEC2),
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
-                    ),
+                    accentColor = fuelTheme.primary,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
-            TextButton(
+            AutovexGlassActionButton(
+                text = "SALVAR",
+                accentColor = fuelTheme.primary,
+                isPrimary = true,
                 onClick = {
                     val desc = description.trim()
                     val amount = amountText.replace(",", ".").toDoubleOrNull()
                     if (desc.isBlank()) {
                         errorMessage = "Informe a descrição."
-                        return@TextButton
+                        return@AutovexGlassActionButton
                     }
                     if (amount == null || amount <= 0.0) {
                         errorMessage = "Informe um valor válido."
-                        return@TextButton
+                        return@AutovexGlassActionButton
                     }
                     onConfirm("MANUAL_REVENUE", desc, amount, System.currentTimeMillis(), payer, notes)
                 }
-            ) {
-                Text("SALVAR", color = Color(0xFFFF8800), fontWeight = FontWeight.Bold)
-            }
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("CANCELAR", color = Color(0xFF9EADBD))
-            }
+            AutovexGlassActionButton(
+                text = "CANCELAR",
+                onClick = onDismiss,
+                accentColor = Color(0xFF9EADBD)
+            )
         }
     )
 }
@@ -649,6 +647,7 @@ private fun RecordPaymentDialog(
     onDismiss: () -> Unit,
     onConfirm: (amount: Double, paymentDate: Long, notes: String) -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     val remaining = (revenue.totalAmount - revenue.receivedAmount).coerceAtLeast(0.0)
     var amountText by remember { mutableStateOf(String.format(Locale.US, "%.2f", remaining)) }
     var notes by remember { mutableStateOf("") }
@@ -656,63 +655,59 @@ private fun RecordPaymentDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF141922),
+        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
         title = {
             Text(
                 text = "REGISTRAR RECEBIMENTO",
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFFF9900)
+                    color = TextPrimary
                 )
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (errorMessage != null) {
-                    Text(text = errorMessage!!, color = Color(0xFFFF4444), fontSize = 11.5.sp)
+                    Text(text = errorMessage!!, color = TextPrimary, fontSize = 11.5.sp)
                 }
                 Text(
                     text = "${revenue.description}\nTotal: ${Formatters.formatCurrency(revenue.totalAmount)} • Pendente: ${Formatters.formatCurrency(remaining)}",
-                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF9EB0C4))
+                    style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
                 )
 
-                OutlinedTextField(
+                AutovexGlassTextField(
                     value = amountText,
                     onValueChange = { amountText = it },
                     label = { Text("Valor Recebido (R$) *") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFFFF7A00),
-                        unfocusedBorderColor = Color(0xFF384656),
-                        focusedLabelColor = Color(0xFFFF7A00),
-                        unfocusedLabelColor = Color(0xFF9EAEC2),
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
-                    ),
+                    accentColor = fuelTheme.primary,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
-            TextButton(
+            AutovexGlassActionButton(
+                text = "REGISTRAR",
+                accentColor = fuelTheme.primary,
+                isPrimary = true,
                 onClick = {
                     val amount = amountText.replace(",", ".").toDoubleOrNull()
                     if (amount == null || amount <= 0.0) {
                         errorMessage = "Informe um valor válido."
-                        return@TextButton
+                        return@AutovexGlassActionButton
                     }
                     onConfirm(amount, System.currentTimeMillis(), notes)
                 }
-            ) {
-                Text("REGISTRAR", color = Color(0xFFFF8800), fontWeight = FontWeight.Bold)
-            }
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("CANCELAR", color = Color(0xFF9EADBD))
-            }
+            AutovexGlassActionButton(
+                text = "CANCELAR",
+                onClick = onDismiss,
+                accentColor = TextMuted
+            )
         }
     )
 }
@@ -722,16 +717,17 @@ private fun RevenueDetailDialog(
     revenue: RevenueEntryEntity,
     onDismiss: () -> Unit
 ) {
+    val fuelTheme = LocalFuelVisualTheme.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF141922),
+        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
         title = {
             Text(
                 text = "DETALHES DA RECEITA",
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFFF9900)
+                    color = TextPrimary
                 )
             )
         },
@@ -748,9 +744,12 @@ private fun RevenueDetailDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("FECHAR", color = Color(0xFFFF8800), fontWeight = FontWeight.Bold)
-            }
+            AutovexGlassActionButton(
+                text = "FECHAR",
+                onClick = onDismiss,
+                accentColor = fuelTheme.primary,
+                isPrimary = true
+            )
         }
     )
 }
@@ -761,7 +760,7 @@ private fun DetailRow(label: String, value: String) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(text = label, style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF9EB0C4)))
-        Text(text = value, style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFF1F5FA), fontWeight = FontWeight.Bold))
+        Text(text = label, style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary))
+        Text(text = value, style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
     }
 }

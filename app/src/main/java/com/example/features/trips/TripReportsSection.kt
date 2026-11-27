@@ -8,10 +8,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,7 +27,9 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -36,9 +40,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,13 +55,24 @@ import com.example.core.pdf.TripPdfModality
 import com.example.core.util.Formatters
 import com.example.domain.model.DetailedTripReportRow
 import com.example.domain.model.GeneralTripReport
+import com.example.domain.model.MileageAnomalySeverity
+import com.example.domain.model.MileageAnomalyType
+import com.example.domain.model.MileageReconciliationResult
+import com.example.domain.model.TripPeriodFilter
 import com.example.domain.model.ProfessionalFinanceReport
 import com.example.domain.model.TripAnalyticsEngine
 import com.example.domain.model.TripEnrichedItem
+import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexIndustrialButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
+import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import com.example.ui.components.blendDarkCrystalTint
 
 @Composable
 fun TripReportsSection(
@@ -68,6 +85,7 @@ fun TripReportsSection(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val fuelTheme = LocalFuelVisualTheme.current
 
     val savePdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf")
@@ -94,11 +112,13 @@ fun TripReportsSection(
         ) {
             TripReportCategory.entries.forEach { category ->
                 val selected = uiState.selectedReportCategory == category
-                Surface(
-                    shape = CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp),
-                    color = if (selected) Color(0xFFFF7A00) else Color(0xFF151B24),
-                    border = BorderStroke(1.dp, if (selected) Color(0xFFFF9900) else Color(0xFF2B3848)),
+                Box(
                     modifier = Modifier
+                        .opticalLiquidGlassChip(
+                            isSelected = selected,
+                            accentColor = fuelTheme.primary,
+                            cornerRadius = 14.dp
+                        )
                         .clickable { onSelectReportCategory(category) }
                         .testTag("btn_report_cat_${category.name.lowercase()}")
                 ) {
@@ -108,7 +128,7 @@ fun TripReportsSection(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.sp,
-                            color = if (selected) Color.Black else Color(0xFFC2CFDE)
+                            color = if (selected) TextPrimary else TextSecondary
                         ),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                     )
@@ -120,8 +140,16 @@ fun TripReportsSection(
         when (uiState.selectedReportCategory) {
             TripReportCategory.GERAL -> {
                 uiState.generalReport?.let { report ->
-                    GeneralReportPanel(report = report)
+                    GeneralReportPanel(
+                        report = report,
+                        reconciliation = uiState.filteredMileageReconciliation
+                    )
                 }
+                ReconciledMileagePanel(
+                    reconciliation = uiState.filteredMileageReconciliation,
+                    panelTag = "panel_reconciled_mileage_relatorios",
+                    periodLabel = uiState.filterState.period.label.takeIf { uiState.filterState.period != TripPeriodFilter.ALL }
+                )
             }
             TripReportCategory.HISTORICO_DETALHADO -> {
                 DetailedHistoryReportPanel(
@@ -154,7 +182,7 @@ fun TripReportsSection(
                     Icon(
                         imageVector = Icons.Filled.PictureAsPdf,
                         contentDescription = null,
-                        tint = Color(0xFFFF7A00),
+                        tint = TextPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Column {
@@ -164,13 +192,13 @@ fun TripReportsSection(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Black,
                                 fontSize = 11.5.sp,
-                                color = Color(0xFFFF9900)
+                                color = TextPrimary
                             )
                         )
                         Text(
                             text = "Gere documentos formatados com os filtros atuais (${uiState.filteredTrips.size} registro(s)).",
                             style = MaterialTheme.typography.bodySmall.copy(
-                                color = Color(0xFF9EB0C4),
+                                color = TextSecondary,
                                 fontSize = 10.5.sp
                             )
                         )
@@ -184,28 +212,31 @@ fun TripReportsSection(
                         modifier = Modifier.padding(vertical = 8.dp)
                     ) {
                         CircularProgressIndicator(
-                            color = Color(0xFFFF7A00),
+                            color = fuelTheme.primary,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(20.dp)
                         )
-                        Text("Gerando documento PDF...", color = Color(0xFFF1F5FA), fontSize = 12.sp)
+                        Text("Gerando documento PDF...", color = TextPrimary, fontSize = 12.sp)
                     }
                 }
 
                 TripPdfModality.entries.forEach { modality ->
-                    Surface(
-                        shape = CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp),
-                        color = Color(0xFF10151E),
-                        border = BorderStroke(1.dp, Color(0xFF283648)),
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .opticalLiquidGlassChip(
+                                isSelected = false,
+                                accentColor = fuelTheme.primary,
+                                cornerRadius = 14.dp
+                            )
                             .clickable(enabled = !uiState.isGeneratingPdf) { onGeneratePdf(modality) }
-                            .testTag("btn_export_pdf_${modality.id.lowercase()}")
+                            .padding(12.dp)
+                            .testTag("btn_export_pdf_${modality.id.lowercase()}"),
+                        contentAlignment = Alignment.Center
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -214,14 +245,14 @@ fun TripReportsSection(
                                     text = modality.title,
                                     style = MaterialTheme.typography.titleSmall.copy(
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFF1F5FA),
+                                        color = TextPrimary,
                                         fontSize = 13.sp
                                     )
                                 )
                                 Text(
                                     text = modality.description,
                                     style = MaterialTheme.typography.bodySmall.copy(
-                                        color = Color(0xFF8FA2B8),
+                                        color = TextSecondary,
                                         fontSize = 10.5.sp
                                     )
                                 )
@@ -230,7 +261,7 @@ fun TripReportsSection(
                             Icon(
                                 imageVector = Icons.Filled.Description,
                                 contentDescription = "Gerar ${modality.title}",
-                                tint = Color(0xFF00E5FF),
+                                tint = TextPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -244,14 +275,14 @@ fun TripReportsSection(
     uiState.generatedPdf?.let { pdf ->
         AlertDialog(
             onDismissRequest = onDismissGeneratedPdf,
-            containerColor = Color(0xFF141922),
+            containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
             title = {
                 Text(
                     text = "PDF PRONTO: ${pdf.modality.title.uppercase()}",
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF00E5FF)
+                        color = TextPrimary
                     )
                 )
             },
@@ -259,12 +290,12 @@ fun TripReportsSection(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "Arquivo: ${pdf.file.name}\nPáginas: ${pdf.pageCount} • Registros incluídos: ${pdf.recordCount}",
-                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFDCE6F2))
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
                     )
                     if (pdf.recordCount == 0) {
                         Text(
                             text = "Obs.: nenhum registro correspondia aos filtros; o PDF foi gerado com resumo informativo de período vazio.",
-                            style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFFFFB300))
+                            style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary)
                         )
                     }
                     AutovexIndustrialButton(
@@ -312,16 +343,22 @@ fun TripReportsSection(
                 }
             },
             confirmButton = {
-                TextButton(onClick = onDismissGeneratedPdf) {
-                    Text("FECHAR", color = Color(0xFF9EADBD))
-                }
+                AutovexGlassActionButton(
+                    text = "FECHAR",
+                    onClick = onDismissGeneratedPdf,
+                    accentColor = Color(0xFF9EADBD)
+                )
             }
         )
     }
 }
 
 @Composable
-private fun GeneralReportPanel(report: GeneralTripReport) {
+private fun GeneralReportPanel(
+    report: GeneralTripReport,
+    reconciliation: MileageReconciliationResult? = null
+) {
+    val hasBaseline = reconciliation?.hasReliableBaseline == true
     AutovexMetallicPanel(
         modifier = Modifier.fillMaxWidth(),
         testTag = "panel_report_general"
@@ -332,15 +369,65 @@ private fun GeneralReportPanel(report: GeneralTripReport) {
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    color = Color(0xFFFF9900)
+                    color = TextPrimary
                 )
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ReportStatTile("Deslocamentos", "${report.totalTrips}", "${report.completedTrips} concl. • ${report.activeTrips} ativo(s)", Modifier.weight(1f))
-                ReportStatTile("Quilometragem", "${Formatters.formatNumber(report.totalKm, 1)} km", "Média ${Formatters.formatNumber(report.avgDistanceKm, 1)} km/viagem", Modifier.weight(1f))
+                ReportStatTile(
+                    label = "Deslocamentos Reg.",
+                    value = "${report.totalTrips}",
+                    subtext = "${report.workTrips} trab. • ${report.personalTrips} pess. reg.",
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("report_general_trips")
+                )
+                if (hasBaseline && reconciliation != null) {
+                    val startOdo = reconciliation.baselineStartOdometer ?: 0.0
+                    val endOdo = reconciliation.baselineEndOdometer ?: 0.0
+                    ReportStatTile(
+                        label = "KM Total Reconc.",
+                        value = "${Formatters.formatNumber(reconciliation.totalKm, 1)} km",
+                        subtext = "Odôm. ${Formatters.formatNumber(startOdo, 0)}–${Formatters.formatNumber(endOdo, 0)} km",
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("report_general_km")
+                    )
+                } else {
+                    ReportStatTile(
+                        label = "KM Total (Sem base)",
+                        value = "Sem baseline",
+                        subtext = "${Formatters.formatNumber(report.totalKm, 1)} km em viag. reg.",
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("report_general_km")
+                    )
+                }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ReportStatTile("Trabalho / Pessoal", "${report.workTrips} / ${report.personalTrips}", "${Formatters.formatNumber(report.workKm, 0)} / ${Formatters.formatNumber(report.personalKm, 0)} km", Modifier.weight(1f))
+                if (hasBaseline && reconciliation != null) {
+                    val splitSubtext = if (reconciliation.explicitPersonalTripsCount > 0) {
+                        "${reconciliation.validWorkTripsCount} trab. • ${reconciliation.explicitPersonalTripsCount} pess. reg. (s/ soma)"
+                    } else {
+                        "${reconciliation.validWorkTripsCount} trab. • pessoal padrão"
+                    }
+                    ReportStatTile(
+                        label = "Trabalho / Pessoal Auto",
+                        value = "${Formatters.formatNumber(reconciliation.workKm, 1)} / ${Formatters.formatNumber(reconciliation.personalKm, 1)} km",
+                        subtext = splitSubtext,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("report_general_split")
+                    )
+                } else {
+                    ReportStatTile(
+                        label = "Trabalho / Pessoal (Reg.)",
+                        value = "${report.workTrips} / ${report.personalTrips}",
+                        subtext = "${Formatters.formatNumber(report.workKm, 1)} / ${Formatters.formatNumber(report.personalKm, 1)} km",
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("report_general_split")
+                    )
+                }
                 ReportStatTile(
                     label = "Tempo & Veloc.",
                     value = TripAnalyticsEngine.formatDuration(report.totalDurationMinutes),
@@ -348,15 +435,25 @@ private fun GeneralReportPanel(report: GeneralTripReport) {
                     modifier = Modifier.weight(1f)
                 )
             }
+            if (!hasBaseline) {
+                Text(
+                    text = "Sem baseline confiável de odômetro no período — exibindo apenas deslocamentos explicitamente registrados.",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = Color(0xFFFFB300),
+                        fontSize = 10.sp
+                    ),
+                    modifier = Modifier.testTag("report_general_no_baseline")
+                )
+            }
             if (report.topCities.isNotEmpty()) {
-                Text("Cidades Mais Atendidas", style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF00E5FF), fontWeight = FontWeight.Bold))
+                Text("Cidades Mais Atendidas", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
                 report.topCities.forEach { city ->
                     TripDetailLine("${city.label} (${city.count}x)", "${Formatters.formatNumber(city.value, 1)} km")
                 }
             }
             if (report.topRoutes.isNotEmpty()) {
                 Spacer(Modifier.height(2.dp))
-                Text("Trajetos Frequentes", style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFFFF9900), fontWeight = FontWeight.Bold))
+                Text("Trajetos Frequentes", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
                 report.topRoutes.forEach { route ->
                     TripDetailLine(route.label, "${Formatters.formatNumber(route.value, 1)} km • ${route.count}x")
                 }
@@ -381,13 +478,13 @@ private fun DetailedHistoryReportPanel(
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    color = Color(0xFF00E5FF)
+                    color = TextPrimary
                 )
             )
             if (rows.isEmpty()) {
                 Text(
                     text = "Nenhum deslocamento encontrado para os filtros selecionados.",
-                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF8FA2B8))
+                    style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
                 )
             } else {
                 rows.forEachIndexed { idx, row ->
@@ -406,7 +503,7 @@ private fun DetailedHistoryReportPanel(
                                     text = "${row.dateStartText} • ${row.timeStartText}–${row.timeEndText} (${row.durationText})",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = FontFamily.Monospace,
-                                        color = Color(0xFF00E5FF),
+                                        color = TextSecondary,
                                         fontSize = 10.sp
                                     ),
                                     maxLines = 1,
@@ -419,7 +516,7 @@ private fun DetailedHistoryReportPanel(
                                     text = row.purposeLabel.uppercase(),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Bold,
-                                        color = if (row.purposeLabel == "Trabalho") Color(0xFFFF7A00) else Color(0xFF4CAF50),
+                                        color = TextPrimary,
                                         fontSize = 9.5.sp
                                     ),
                                     maxLines = 1,
@@ -428,13 +525,13 @@ private fun DetailedHistoryReportPanel(
                             }
                             Text(
                                 text = "${row.origin} ➔ ${row.destination}",
-                                style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFF1F5FA), fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "Distância: ${Formatters.formatNumber(row.distanceKm, 1)} km • Pedágios: ${row.tollsCount} (${Formatters.formatCurrency(row.tollsAmount)}) • Prev.: ${Formatters.formatCurrency(row.expectedReimbursement)}",
-                                style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF9EB0C4), fontSize = 10.sp)
+                                style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp)
                             )
                         }
                     }
@@ -459,7 +556,7 @@ private fun ProfessionalFinanceReportPanel(
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    color = Color(0xFFFF9900)
+                    color = TextPrimary
                 )
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -467,12 +564,12 @@ private fun ProfessionalFinanceReportPanel(
                 ReportStatTile("Previsto Pedágios", Formatters.formatCurrency(report.expectedTollsTotal), "Passagens vinculadas", Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ReportStatTile("Consolidado", Formatters.formatCurrency(report.totalExpected), "Recuperado ${Formatters.formatNumber(report.recoveryPercent, 1)}%", Modifier.weight(1f), accent = Color(0xFF00E5FF))
+                ReportStatTile("Consolidado", Formatters.formatCurrency(report.totalExpected), "Recuperado ${Formatters.formatNumber(report.recoveryPercent, 1)}%", Modifier.weight(1f), accent = LocalFuelVisualTheme.current.primary)
                 ReportStatTile("Recebido / Pend.", Formatters.formatCurrency(report.totalReceived), "Saldo pend.: ${Formatters.formatCurrency(report.totalPending)}", Modifier.weight(1f), accent = Color(0xFF4CAF50))
             }
 
             if (report.rateBreakdown.isNotEmpty()) {
-                Text("Tarifas Históricas Aplicadas", style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF9EB0C4), fontWeight = FontWeight.Bold))
+                Text("Tarifas Históricas Aplicadas", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontWeight = FontWeight.Bold))
                 report.rateBreakdown.forEach { tier ->
                     TripDetailLine(
                         "${Formatters.formatCurrency(tier.ratePerKm)}/km (${tier.tripsCount} viag.)",
@@ -498,26 +595,26 @@ private fun ProfessionalFinanceReportPanel(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "${item.originCity} ➔ ${item.destinationCity}",
-                                style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFF1F5FA), fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "${Formatters.formatShortDate(item.trip.startTimestamp)} • ${Formatters.formatNumber(item.distanceKm, 1)} km @ ${Formatters.formatCurrency(item.trip.ratePerKm)}",
-                                style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF8FA2B8), fontSize = 10.sp)
+                                style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp)
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
                                 text = Formatters.formatCurrency(item.totalExpectedReimbursement),
-                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = Color(0xFF00E5FF)),
+                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = TextPrimary),
                                 maxLines = 1,
                                 softWrap = false
                             )
                             Text(
                                 text = "Pend: ${Formatters.formatCurrency(item.pendingAmount)}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = if (item.pendingAmount <= 0.01) Color(0xFF4CAF50) else Color(0xFFFFB300)),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary),
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -535,10 +632,11 @@ private fun ReportStatTile(
     value: String,
     subtext: String,
     modifier: Modifier = Modifier,
-    accent: Color = Color(0xFFF1F5FA)
+    accent: Color = TextPrimary
 ) {
     val valueFontSize = when {
-        value.length >= 14 -> 11.sp
+        value.length >= 17 -> 9.5.sp
+        value.length >= 14 -> 10.5.sp
         value.length >= 11 -> 12.sp
         else -> 13.5.sp
     }
@@ -546,14 +644,14 @@ private fun ReportStatTile(
         cutCornerSize = 8.dp,
         cornerRadius = 0.dp,
         accentColor = accent,
-        hasAccentSeam = accent != Color(0xFFF1F5FA),
+        hasAccentSeam = accent != TextPrimary,
         contentPadding = PaddingValues(10.dp),
-        modifier = modifier
+        modifier = modifier.semantics(mergeDescendants = true) {}
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF8FA2B8), fontSize = 9.5.sp),
+                style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.5.sp),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -563,7 +661,7 @@ private fun ReportStatTile(
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Black,
-                    color = accent,
+                    color = TextPrimary,
                     fontSize = valueFontSize
                 ),
                 maxLines = 1,
@@ -572,7 +670,7 @@ private fun ReportStatTile(
             )
             Text(
                 text = subtext,
-                style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF6B7A8D), fontSize = 9.sp),
+                style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, fontSize = 9.sp),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -580,3 +678,228 @@ private fun ReportStatTile(
         }
     }
 }
+
+@Composable
+internal fun ReconciledMileagePanel(
+    reconciliation: MileageReconciliationResult?,
+    panelTag: String,
+    modifier: Modifier = Modifier,
+    periodLabel: String? = null
+) {
+    val fuelTheme = LocalFuelVisualTheme.current
+    val visibleAnomalies = reconciliation?.anomalies
+        ?.filter { it.type != MileageAnomalyType.NO_RELIABLE_BASELINE }
+        .orEmpty()
+
+    AutovexMetallicPanel(
+        modifier = modifier.fillMaxWidth(),
+        testTag = panelTag
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Route,
+                    contentDescription = null,
+                    tint = fuelTheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "RECONCILIAÇÃO AUTOMÁTICA DE KM",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 11.5.sp,
+                            color = TextPrimary
+                        )
+                    )
+                    Text(
+                        text = buildString {
+                            append("Pessoal por padrão • Trabalho por deslocamento validado")
+                            if (!periodLabel.isNullOrBlank()) {
+                                append(" • Filtro: ")
+                                append(periodLabel)
+                            }
+                        },
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = TextSecondary,
+                            fontSize = 10.sp
+                        )
+                    )
+                }
+            }
+
+            if (reconciliation == null || !reconciliation.hasReliableBaseline) {
+                val warnColor = Color(0xFFFFB300)
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = warnColor.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, warnColor.copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("${panelTag}_no_baseline")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Warning,
+                            contentDescription = "Baseline insuficiente",
+                            tint = warnColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Baseline de odômetro insuficiente",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    color = TextPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                            Text(
+                                text = "São necessários ao menos dois marcos válidos e crescentes de odômetro (inicial, abastecimento ou leitura atual) para calcular trabalho e uso pessoal definitivos.",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = TextSecondary,
+                                    fontSize = 10.5.sp
+                                )
+                            )
+                        }
+                    }
+                }
+            } else {
+                val startOdo = reconciliation.baselineStartOdometer ?: 0.0
+                val endOdo = reconciliation.baselineEndOdometer ?: 0.0
+                ReportStatTile(
+                    label = "KM Total Reconciliado",
+                    value = "${Formatters.formatNumber(reconciliation.totalKm, 1)} km",
+                    subtext = "Odômetro ${Formatters.formatNumber(startOdo, 0)}–${Formatters.formatNumber(endOdo, 0)} km",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("${panelTag}_total_km")
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ReportStatTile(
+                        label = "KM de Trabalho",
+                        value = "${Formatters.formatNumber(reconciliation.workKm, 1)} km",
+                        subtext = "${reconciliation.validWorkTripsCount} desloc. válido(s) (${Formatters.formatNumber(reconciliation.workPercentage, 0)}%)",
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("${panelTag}_work_km"),
+                        accent = fuelTheme.primary
+                    )
+                    ReportStatTile(
+                        label = "KM Pessoal (Auto)",
+                        value = "${Formatters.formatNumber(reconciliation.personalKm, 1)} km",
+                        subtext = "Padrão + residual (${Formatters.formatNumber(reconciliation.personalPercentage, 0)}%)",
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("${panelTag}_personal_km"),
+                        accent = Color(0xFF81D4FA)
+                    )
+                }
+
+                if (reconciliation.explicitPersonalTripsCount > 0 || reconciliation.inProgressTripsCount > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color.White.copy(alpha = 0.04f),
+                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.16f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("${panelTag}_complementary_info")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            if (reconciliation.explicitPersonalTripsCount > 0) {
+                                Text(
+                                    text = "Info complementar: ${reconciliation.explicitPersonalTripsCount} desloc. pessoal(is) explícito(s) (${Formatters.formatNumber(reconciliation.explicitPersonalTripsKm, 1)} km) — já contemplado no KM Pessoal, sem soma duplicada.",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = TextSecondary,
+                                        fontSize = 10.sp
+                                    )
+                                )
+                            }
+                            if (reconciliation.inProgressTripsCount > 0) {
+                                Text(
+                                    text = "${reconciliation.inProgressTripsCount} deslocamento(s) em andamento não entra(m) no cálculo até a finalização.",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = TextMuted,
+                                        fontSize = 10.sp
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (visibleAnomalies.isNotEmpty()) {
+                Text(
+                    text = "ALERTAS DE RECONCILIAÇÃO (${visibleAnomalies.size})",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFFFB300),
+                        fontSize = 10.sp
+                    ),
+                    modifier = Modifier.testTag("${panelTag}_anomalies_header")
+                )
+                visibleAnomalies.forEachIndexed { idx, anomaly ->
+                    val accentColor = when (anomaly.severity) {
+                        MileageAnomalySeverity.ERROR -> Color(0xFFFF5252)
+                        MileageAnomalySeverity.WARNING -> Color(0xFFFFB300)
+                        MileageAnomalySeverity.INFO -> Color(0xFF64B5F6)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = accentColor.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, accentColor.copy(alpha = 0.6f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("${panelTag}_anomaly_$idx")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Warning,
+                                contentDescription = anomaly.title,
+                                tint = accentColor,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = anomaly.title,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = TextPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 10.5.sp
+                                    )
+                                )
+                                Text(
+                                    text = anomaly.description,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = TextSecondary,
+                                        fontSize = 10.sp
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

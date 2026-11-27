@@ -5,11 +5,14 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.backup.BackupFreshnessDataLoader
 import com.example.backup.BackupManager
 import com.example.backup.BackupPreviewSummary
 import com.example.backup.BackupWorker
 import com.example.core.datastore.PreferencesManager
 import com.example.database.AutovexDatabase
+import com.example.database.dao.AdxDao
+import com.example.domain.model.BackupFreshnessReport
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +28,9 @@ sealed interface RestoreSource {
 
 data class BackupUiState(
     val lastBackupTimestamp: Long = 0L,
+    val lastPortableExportTimestamp: Long = 0L,
+    val lastAutoBackupTimestamp: Long = 0L,
+    val backupFreshness: BackupFreshnessReport = BackupFreshnessReport(),
     val isAutoBackupEnabled: Boolean = true,
     val localBackupsList: List<File> = emptyList(),
     val isOperating: Boolean = false,
@@ -41,7 +47,8 @@ data class BackupUiState(
 class BackupViewModel(
     private val context: Context,
     private val backupManager: BackupManager,
-    private val preferencesManager: PreferencesManager
+    private val preferencesManager: PreferencesManager,
+    private val adxDao: AdxDao? = null
 ) : ViewModel() {
 
     private val _isOperating = MutableStateFlow(false)
@@ -51,9 +58,15 @@ class BackupViewModel(
     )
     private val _messages = MutableStateFlow<Pair<String?, String?>>(null to null)
 
+    private val freshnessFlow = BackupFreshnessDataLoader.observe(
+        preferencesManager = preferencesManager,
+        adxDao = adxDao
+    )
+
     val uiState: StateFlow<BackupUiState> = combine(
         preferencesManager.lastBackupTimestamp,
         preferencesManager.isAutoBackupEnabled,
+        freshnessFlow,
         _isOperating,
         _localFiles,
         _restoreDialogState,
@@ -61,15 +74,19 @@ class BackupViewModel(
     ) { array ->
         val lastTs = array[0] as Long
         val autoEnabled = array[1] as Boolean
-        val operating = array[2] as Boolean
+        val freshness = array[2] as BackupFreshnessReport
+        val operating = array[3] as Boolean
         @Suppress("UNCHECKED_CAST")
-        val files = array[3] as List<File>
+        val files = array[4] as List<File>
         @Suppress("UNCHECKED_CAST")
-        val restoreState = array[4] as Triple<RestoreSource?, BackupPreviewSummary?, Boolean>
+        val restoreState = array[5] as Triple<RestoreSource?, BackupPreviewSummary?, Boolean>
         @Suppress("UNCHECKED_CAST")
-        val msgs = array[5] as Pair<String?, String?>
+        val msgs = array[6] as Pair<String?, String?>
         BackupUiState(
             lastBackupTimestamp = lastTs,
+            lastPortableExportTimestamp = freshness.lastPortableExportTimestampMs ?: 0L,
+            lastAutoBackupTimestamp = freshness.lastAutoBackupTimestampMs ?: 0L,
+            backupFreshness = freshness,
             isAutoBackupEnabled = autoEnabled,
             localBackupsList = files,
             isOperating = operating,
@@ -239,7 +256,12 @@ class BackupViewModel(
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             val manager = BackupManager(context, database, preferencesManager)
-            return BackupViewModel(context, manager, preferencesManager) as T
+            return BackupViewModel(
+                context = context,
+                backupManager = manager,
+                preferencesManager = preferencesManager,
+                adxDao = database.adxDao()
+            ) as T
         }
     }
 }

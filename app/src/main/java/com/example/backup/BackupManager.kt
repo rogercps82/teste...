@@ -2,12 +2,22 @@ package com.example.backup
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.room.withTransaction
 import com.example.core.datastore.PreferencesManager
 import com.example.database.AutovexDatabase
+import com.example.database.ExpenseScope
+import com.example.database.PreMigrationBackupResult
+import com.example.database.PreMigrationBackupValidationResult
+import com.example.database.PreMigrationDatabaseBackup
+import com.example.database.SyncUuidGenerator
+import com.example.database.SyncUuidStrategy
+import com.example.database.TollAssociationStatus
+import com.example.database.TollDedupKeyGenerator
 import com.example.database.entity.AlertRecordEntity
 import com.example.database.entity.FinancialEntryEntity
 import com.example.database.entity.FuelEntryEntity
+import com.example.database.entity.KmRateConfigEntity
 import com.example.database.entity.MaintenanceEntryEntity
 import com.example.database.entity.MaintenancePlanEntity
 import com.example.database.entity.MeasurementEntity
@@ -25,8 +35,10 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -45,7 +57,32 @@ data class BackupPreviewSummary(
     val tollReimbursementHistoryCount: Int = 0,
     val tripsCount: Int = 0,
     val revenuesCount: Int = 0,
-    val revenuePaymentsCount: Int = 0
+    val revenuePaymentsCount: Int = 0,
+    val kmRateConfigsCount: Int = 0,
+    val integrityVerified: Boolean = false,
+    val unknownTopLevelFields: List<String> = emptyList()
+)
+
+/**
+ * Relatório detalhado da validação segura pré-restauração para backups binários pré-migração.
+ *
+ * IMPORTANTE: A validação pré-restauração NUNCA substitui, fecha ou modifica o banco ativo.
+ * Ela apenas verifica todas as salvaguardas obrigatórias antes que uma restauração explícita
+ * possa ser autorizada no futuro.
+ */
+data class PreRestoreValidationReport(
+    val isReadyToRestore: Boolean,
+    val backupValidation: PreMigrationBackupValidationResult,
+    val manifestValid: Boolean,
+    val sha256Valid: Boolean,
+    val sqliteIntegrityValid: Boolean,
+    val foreignKeyCheckValid: Boolean,
+    val roomVersionCompatible: Boolean,
+    val userConfirmed: Boolean,
+    val safetyBackupGuaranteed: Boolean,
+    val safetyBackupFile: File? = null,
+    val safetyBackupManifestFile: File? = null,
+    val blockingReasons: List<String> = emptyList()
 )
 
 class BackupManager(
@@ -54,39 +91,292 @@ class BackupManager(
     private val preferencesManager: PreferencesManager
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 9
+        private const val TAG = "AutovexBackupManager"
+        const val CURRENT_SCHEMA_VERSION = 10
+        const val SUPPORTED_ROOM_VERSION = PreMigrationDatabaseBackup.CURRENT_SUPPORTED_ROOM_VERSION
         const val APP_NAME = "AUTOVEX 2.0"
         const val RESTORE_WARNING_MESSAGE =
             "A restauração substituirá os dados atuais do aplicativo pelos dados contidos no backup selecionado. Faça uma cópia dos dados atuais antes de continuar."
+
+        internal val KNOWN_TOP_LEVEL_KEYS = setOf(
+            "app",
+            "schema_version",
+            "room_db_version",
+            "timestamp",
+            "backup_type",
+            "device_offline_mode",
+            "vehicle",
+            "fuel_entries",
+            "measurement_entries",
+            "financial_entries",
+            "maintenance_entries",
+            "maintenance_plans",
+            "trip_entries",
+            "alert_records",
+            "toll_import_batches",
+            "toll_entries",
+            "toll_reimbursement_history",
+            "revenue_entries",
+            "revenue_payments",
+            "km_rate_configs",
+            "preferences",
+            "telemetry_limits",
+            "record_counts",
+            "integrity_sha256"
+        )
+
+        internal fun computePayloadIntegritySha256(json: JSONObject): String {
+            val canonicalPayload = canonicalizeJsonObject(json, excludeKeys = setOf("integrity_sha256"))
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest(canonicalPayload.toByteArray(Charsets.UTF_8))
+            return digest.joinToString("") { "%02x".format(it) }
+        }
+
+        private fun canonicalizeJsonValue(value: Any?): String {
+            return when (value) {
+                null, JSONObject.NULL -> "null"
+                is JSONObject -> canonicalizeJsonObject(value)
+                is JSONArray -> buildString {
+                    append('[')
+                    for (i in 0 until value.length()) {
+                        if (i > 0) append(',')
+                        append(canonicalizeJsonValue(value.opt(i)))
+                    }
+                    append(']')
+                }
+                is String -> JSONObject.quote(value)
+                is Number -> {
+                    val d = value.toDouble()
+                    if (value is Double || value is Float) {
+                        if (d == d.toLong().toDouble()) d.toLong().toString() else d.toString()
+                    } else {
+                        value.toString()
+                    }
+                }
+                is Boolean -> value.toString()
+                else -> JSONObject.quote(value.toString())
+            }
+        }
+
+        private fun canonicalizeJsonObject(
+            obj: JSONObject,
+            excludeKeys: Set<String> = emptySet()
+        ): String {
+            val sortedKeys = mutableListOf<String>()
+            val it = obj.keys()
+            while (it.hasNext()) {
+                val k = it.next()
+                if (k !in excludeKeys) sortedKeys.add(k)
+            }
+            sortedKeys.sort()
+            return buildString {
+                append('{')
+                sortedKeys.forEachIndexed { idx, key ->
+                    if (idx > 0) append(',')
+                    append(JSONObject.quote(key))
+                    append(':')
+                    append(canonicalizeJsonValue(obj.opt(key)))
+                }
+                append('}')
+            }
+        }
     }
 
     private val backupDir: File = File(context.filesDir, "autovex_backups").apply {
         if (!exists()) mkdirs()
     }
 
-    suspend fun createManualBackup(): Result<File> = withContext(Dispatchers.IO) {
+    /**
+     * Gera um backup binário SQLite consistente (compatível com WAL) + manifesto SHA-256
+     * em `filesDir/autovex_premigration_backups/` sem interromper o banco ativo.
+     */
+    suspend fun createPreMigrationBinaryBackup(
+        backupDirOverride: File? = null
+    ): Result<PreMigrationBackupResult> = withContext(Dispatchers.IO) {
+        PreMigrationDatabaseBackup.createConsistentBackup(
+            context = context,
+            database = database,
+            backupDirOverride = backupDirOverride,
+            maxCompatibleRoomVersion = SUPPORTED_ROOM_VERSION
+        )
+    }
+
+    /**
+     * Validação segura pré-restauração de um backup binário pré-migração.
+     *
+     * Etapas obrigatórias verificadas (sem executar restauração nem alterar o banco ativo):
+     * 1. Validar manifesto (.manifest.json);
+     * 2. Validar SHA-256 sobre os bytes reais do arquivo `.db`;
+     * 3. Validar `PRAGMA integrity_check`;
+     * 4. Validar `PRAGMA foreign_key_check`;
+     * 5. Confirmar compatibilidade da versão Room (`<= 10`);
+     * 6. Exigir confirmação explícita do usuário (`userConfirmed == true`);
+     * 7. Garantir backup de segurança íntegro do banco ativo antes de autorizar qualquer substituição futura.
+     */
+    suspend fun validateBinaryBackupForPreRestore(
+        backupFile: File,
+        manifestFile: File = PreMigrationDatabaseBackup.resolveManifestFile(backupFile),
+        userConfirmed: Boolean,
+        ensureSafetyBackupOfActiveDb: Boolean = true,
+        safetyBackupDirOverride: File? = null
+    ): Result<PreRestoreValidationReport> = withContext(Dispatchers.IO) {
         try {
-            val timestamp = System.currentTimeMillis()
-            val json = buildBackupJsonObject(backupType = "MANUAL", timestamp = timestamp)
-                .getOrElse { return@withContext Result.failure(it) }
+            val validation = PreMigrationDatabaseBackup.validateBackup(
+                backupFile = backupFile,
+                manifestFile = manifestFile,
+                maxCompatibleRoomVersion = SUPPORTED_ROOM_VERSION
+            )
 
-            val timeString = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(timestamp))
-            val tempFile = File(backupDir, "autovex_backup_${timeString}.tmp")
-            val targetFile = File(backupDir, "autovex_backup_${timeString}.json")
+            val manifest = validation.manifest
+            val manifestValid = manifest != null &&
+                manifest.databaseFileName == backupFile.name &&
+                validation.actualSizeBytes == manifest.databaseSizeBytes
 
-            // Escrita atômica: grava em arquivo temporário e renomeia para evitar JSON incompleto se houver falha
-            tempFile.writeText(json.toString(2))
-            if (tempFile.renameTo(targetFile)) {
-                preferencesManager.setLastBackupTimestamp(timestamp)
-                Result.success(targetFile)
-            } else {
-                tempFile.copyTo(targetFile, overwrite = true)
-                tempFile.delete()
-                preferencesManager.setLastBackupTimestamp(timestamp)
-                Result.success(targetFile)
+            val sha256Valid = manifest != null &&
+                validation.computedSha256 != null &&
+                validation.computedSha256.equals(manifest.integritySha256, ignoreCase = true)
+
+            val sqliteIntegrityValid = validation.actualIntegrityCheck.equals("ok", ignoreCase = true) &&
+                (manifest?.sqliteIntegrityCheckResult?.equals("ok", ignoreCase = true) == true)
+
+            val foreignKeyCheckValid = validation.actualForeignKeyViolations == 0 &&
+                (manifest?.foreignKeyCheckResult?.equals("ok", ignoreCase = true) == true)
+
+            val roomVersionCompatible = manifest != null &&
+                validation.actualRoomVersion != null &&
+                validation.actualRoomVersion == manifest.roomVersion &&
+                validation.actualRoomVersion in 1..SUPPORTED_ROOM_VERSION
+
+            val blockingReasons = validation.failureReasons.toMutableList()
+
+            if (!userConfirmed) {
+                blockingReasons.add(
+                    "Confirmação explícita do usuário obrigatória antes de autorizar a restauração."
+                )
             }
+
+            var safetyBackupGuaranteed = false
+            var safetyBackupFile: File? = null
+            var safetyBackupManifestFile: File? = null
+
+            if (!ensureSafetyBackupOfActiveDb) {
+                blockingReasons.add(
+                    "Backup de segurança do banco ativo é obrigatório antes de autorizar restauração."
+                )
+            } else if (validation.isValid && userConfirmed) {
+                // Gera e valida um backup binário de segurança do banco ativo SEM alterar o banco ativo
+                val safetyResult = PreMigrationDatabaseBackup.createConsistentBackup(
+                    context = context,
+                    database = database,
+                    backupDirOverride = safetyBackupDirOverride,
+                    maxCompatibleRoomVersion = SUPPORTED_ROOM_VERSION
+                )
+                safetyResult.fold(
+                    onSuccess = { created ->
+                        safetyBackupGuaranteed = created.validation.isValid
+                        safetyBackupFile = created.backupFile
+                        safetyBackupManifestFile = created.manifestFile
+                        if (!safetyBackupGuaranteed) {
+                            blockingReasons.add("Falha na validação do backup de segurança do banco ativo.")
+                        }
+                    },
+                    onFailure = { err ->
+                        blockingReasons.add(
+                            "Não foi possível gerar backup de segurança do banco ativo: ${err.message}"
+                        )
+                    }
+                )
+            } else {
+                // Candidato já bloqueado por validação ou ausência de confirmação do usuário:
+                // não cria backup de segurança desnecessário e informa pendência.
+                blockingReasons.add(
+                    "Backup de segurança do banco ativo será gerado somente após aprovação das verificações e confirmação explícita do usuário."
+                )
+            }
+
+            val isReady = validation.isValid &&
+                manifestValid &&
+                sha256Valid &&
+                sqliteIntegrityValid &&
+                foreignKeyCheckValid &&
+                roomVersionCompatible &&
+                userConfirmed &&
+                safetyBackupGuaranteed &&
+                blockingReasons.isEmpty()
+
+            Result.success(
+                PreRestoreValidationReport(
+                    isReadyToRestore = isReady,
+                    backupValidation = validation,
+                    manifestValid = manifestValid,
+                    sha256Valid = sha256Valid,
+                    sqliteIntegrityValid = sqliteIntegrityValid,
+                    foreignKeyCheckValid = foreignKeyCheckValid,
+                    roomVersionCompatible = roomVersionCompatible,
+                    userConfirmed = userConfirmed,
+                    safetyBackupGuaranteed = safetyBackupGuaranteed,
+                    safetyBackupFile = safetyBackupFile,
+                    safetyBackupManifestFile = safetyBackupManifestFile,
+                    blockingReasons = blockingReasons.distinct()
+                )
+            )
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    suspend fun createManualBackup(): Result<File> = createLocalBackupInternal(backupType = "MANUAL")
+
+    suspend fun createAutoBackup(): Result<File> = createLocalBackupInternal(backupType = "AUTO")
+
+    private suspend fun createLocalBackupInternal(backupType: String): Result<File> = withContext(Dispatchers.IO) {
+        var tempFile: File? = null
+        try {
+            val timestamp = System.currentTimeMillis()
+            val json = buildBackupJsonObject(backupType = backupType, timestamp = timestamp)
+                .getOrElse { return@withContext Result.failure(it) }
+            val serialized = json.toString(2)
+
+            val timeString = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date(timestamp))
+            var finalFile = File(backupDir, "autovex_backup_${timeString}.json")
+            var suffix = 1
+            while (finalFile.exists()) {
+                finalFile = File(backupDir, "autovex_backup_${timeString}_$suffix.json")
+                suffix++
+            }
+
+            // Escrita atômica via .tmp + fsync + validação pós-gravação sem jamais sobrescrever backups antigos
+            val stagingFile = File(backupDir, ".${finalFile.name}.tmp")
+            tempFile = stagingFile
+            FileOutputStream(stagingFile).use { out ->
+                out.write(serialized.toByteArray(Charsets.UTF_8))
+                out.flush()
+                runCatching { out.fd.sync() }
+            }
+
+            val postValidation = parseSummaryFromJsonString(stagingFile.readText(Charsets.UTF_8))
+            if (postValidation.isFailure) {
+                return@withContext Result.failure(
+                    IllegalStateException(
+                        "Falha na validação pós-gravação do backup JSON: ${postValidation.exceptionOrNull()?.message}"
+                    )
+                )
+            }
+
+            if (!stagingFile.renameTo(finalFile)) {
+                stagingFile.copyTo(finalFile, overwrite = false)
+                stagingFile.delete()
+            }
+            tempFile = null
+
+            // Backup automático/local atualiza exclusivamente o timestamp de backup automático/local,
+            // nunca marcando uma exportação portátil externa (PORTABLE_SAF).
+            preferencesManager.recordAutoBackupSuccess(timestamp)
+            Result.success(finalFile)
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            runCatching { tempFile?.takeIf { it.exists() }?.delete() }
         }
     }
 
@@ -105,11 +395,16 @@ class BackupManager(
     suspend fun exportBackupToStream(outputStream: OutputStream): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val timestamp = System.currentTimeMillis()
+            val maxChangeSeqAtSnapshot = database.adxDao().getMaxChangeSeqSync() ?: 0L
             val json = buildBackupJsonObject(backupType = "PORTABLE_SAF", timestamp = timestamp)
                 .getOrElse { return@withContext Result.failure(it) }
             outputStream.write(json.toString(2).toByteArray(Charsets.UTF_8))
             outputStream.flush()
-            preferencesManager.setLastBackupTimestamp(timestamp)
+            // Atualiza exclusivamente o marco de exportação portátil e changeSeq somente após escrita e flush bem-sucedidos
+            preferencesManager.recordPortableExportSuccess(
+                timestamp = timestamp,
+                changeSeq = maxChangeSeqAtSnapshot
+            )
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -121,7 +416,7 @@ class BackupManager(
             if (!file.exists() || file.length() == 0L) {
                 return@withContext Result.failure(IllegalArgumentException("Arquivo de backup inválido ou vazio."))
             }
-            parseSummaryFromJsonString(file.readText())
+            parseSummaryFromJsonString(file.readText(Charsets.UTF_8))
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -157,7 +452,7 @@ class BackupManager(
                 return@withContext Result.failure(IllegalArgumentException("Arquivo de backup inválido ou vazio."))
             }
             restoreFromJsonString(
-                rawJson = backupFile.readText(),
+                rawJson = backupFile.readText(Charsets.UTF_8),
                 createSafetyBackupFirst = createSafetyBackupFirst
             )
         } catch (e: Exception) {
@@ -214,7 +509,7 @@ class BackupManager(
         val tollHistory = database.tollDao().getAllReimbursementHistoryListSync()
         val revenueEntries = database.revenueDao().getAllRevenuesListSync()
         val revenuePayments = database.revenueDao().getAllPaymentsSync()
-
+        val kmRateConfigs = database.kmRateConfigDao().getAllListSync()
         val telemetryLimits = preferencesManager.telemetryLimits.first()
         val autoBackupEnabled = preferencesManager.isAutoBackupEnabled.first()
         val maintenanceAlertsEnabled = preferencesManager.isMaintenanceAlertsEnabled.first()
@@ -222,10 +517,12 @@ class BackupManager(
         val costAlertsEnabled = preferencesManager.isCostAlertsEnabled.first()
         val homeAddress = preferencesManager.homeAddress.first()
         val closedDays = preferencesManager.closedDays.first()
+        val manualTollAssignments = preferencesManager.getManuallyAssignedTollIdsSync()
 
         val json = JSONObject().apply {
             put("app", APP_NAME)
             put("schema_version", CURRENT_SCHEMA_VERSION)
+            put("room_db_version", SUPPORTED_ROOM_VERSION)
             put("timestamp", timestamp)
             put("backup_type", backupType)
             put("device_offline_mode", true)
@@ -245,6 +542,9 @@ class BackupManager(
                 put("notes", vehicle.notes)
                 put("createdAt", vehicle.createdAt)
                 put("updatedAt", vehicle.updatedAt)
+                put("syncUuid", SyncUuidGenerator.ensureUuid(vehicle.syncUuid, "vehicles", vehicle.id))
+                put("syncUuidStrategy", SyncUuidStrategy.normalize(vehicle.syncUuidStrategy))
+                if (vehicle.deletedAt != null) put("deletedAt", vehicle.deletedAt)
             })
 
             // 2. Abastecimentos
@@ -262,11 +562,16 @@ class BackupManager(
                         put("gasStation", f.gasStation)
                         put("isFullTank", f.isFullTank)
                         put("notes", f.notes)
+                        put("syncUuid", SyncUuidGenerator.ensureUuid(f.syncUuid, "fuel_entries", f.id))
+                        put("syncUuidStrategy", SyncUuidStrategy.normalize(f.syncUuidStrategy))
+                        put("expenseScope", ExpenseScope.normalize(f.expenseScope))
+                        put("updatedAt", f.updatedAt)
+                        if (f.deletedAt != null) put("deletedAt", f.deletedAt)
                     })
                 }
             })
 
-            // 3. Medições
+            // 3. Medições (sem sync metadata na v11)
             put("measurement_entries", JSONArray().apply {
                 measurementEntries.forEach { m ->
                     put(JSONObject().apply {
@@ -298,6 +603,11 @@ class BackupManager(
                         if (fin.dueDate != null) put("dueDate", fin.dueDate)
                         put("notes", fin.notes)
                         if (fin.linkedMaintenanceId != null) put("linkedMaintenanceId", fin.linkedMaintenanceId)
+                        put("syncUuid", SyncUuidGenerator.ensureUuid(fin.syncUuid, "financial_entries", fin.id))
+                        put("syncUuidStrategy", SyncUuidStrategy.normalize(fin.syncUuidStrategy))
+                        put("expenseScope", ExpenseScope.normalize(fin.expenseScope))
+                        put("updatedAt", fin.updatedAt)
+                        if (fin.deletedAt != null) put("deletedAt", fin.deletedAt)
                     })
                 }
             })
@@ -321,11 +631,16 @@ class BackupManager(
                         if (maint.planId != null) put("planId", maint.planId)
                         if (maint.planItemKey != null) put("planItemKey", maint.planItemKey)
                         put("isCorrective", maint.isCorrective)
+                        put("syncUuid", SyncUuidGenerator.ensureUuid(maint.syncUuid, "maintenance_entries", maint.id))
+                        put("syncUuidStrategy", SyncUuidStrategy.normalize(maint.syncUuidStrategy))
+                        put("expenseScope", ExpenseScope.normalize(maint.expenseScope))
+                        put("updatedAt", maint.updatedAt)
+                        if (maint.deletedAt != null) put("deletedAt", maint.deletedAt)
                     })
                 }
             })
 
-            // 5b. Planos Preventivos de Manutenção (V3+)
+            // 5b. Planos Preventivos de Manutenção (V3+; sync metadata a partir da v11 / Room v12)
             put("maintenance_plans", JSONArray().apply {
                 maintenancePlans.forEach { plan ->
                     put(JSONObject().apply {
@@ -348,11 +663,14 @@ class BackupManager(
                         if (plan.lastNotifiedAlertKey != null) put("lastNotifiedAlertKey", plan.lastNotifiedAlertKey)
                         put("createdAt", plan.createdAt)
                         put("updatedAt", plan.updatedAt)
+                        put("syncUuid", plan.syncUuid.takeIf { it.isNotBlank() } ?: SyncUuidGenerator.newUuid())
+                        put("syncUuidStrategy", SyncUuidStrategy.normalize(plan.syncUuidStrategy))
+                        if (plan.deletedAt != null) put("deletedAt", plan.deletedAt)
                     })
                 }
             })
 
-            // 6. Trip records (com ratePerKm preservado)
+            // 6. Deslocamentos / Viagens (ratePerKm + metadados v11/v12)
             put("trip_entries", JSONArray().apply {
                 tripEntries.forEach { t ->
                     put(JSONObject().apply {
@@ -369,11 +687,16 @@ class BackupManager(
                         put("tollCost", t.tollCost)
                         put("isResidence", t.isResidence)
                         put("notes", t.notes)
+                        put("syncUuid", SyncUuidGenerator.ensureUuid(t.syncUuid, "trip_entries", t.id))
+                        put("syncUuidStrategy", SyncUuidStrategy.normalize(t.syncUuidStrategy))
+                        put("createdAt", t.createdAt)
+                        put("updatedAt", t.updatedAt)
+                        if (t.deletedAt != null) put("deletedAt", t.deletedAt)
                     })
                 }
             })
 
-            // 7. Alertas Inteligentes (V4+)
+            // 7. Alertas Inteligentes (V4+; sem sync metadata na v11)
             put("alert_records", JSONArray().apply {
                 alertRecords.forEach { a ->
                     put(JSONObject().apply {
@@ -393,7 +716,7 @@ class BackupManager(
                 }
             })
 
-            // 7b. Gestão de Pedágios (V5+)
+            // 7b. Gestão de Pedágios (V5+, V9 e metadados V10/Room v11)
             put("toll_import_batches", JSONArray().apply {
                 tollBatches.forEach { b ->
                     put(JSONObject().apply {
@@ -414,6 +737,10 @@ class BackupManager(
                         put("unparsedLinesCount", b.unparsedLinesCount)
                         put("duplicateWarningsCount", b.duplicateWarningsCount)
                         put("importIssueNotes", b.importIssueNotes)
+                        put("syncUuid", SyncUuidGenerator.ensureUuid(b.syncUuid, "toll_import_batches", b.id))
+                        put("syncUuidStrategy", SyncUuidStrategy.normalize(b.syncUuidStrategy))
+                        put("updatedAt", b.updatedAt)
+                        if (b.deletedAt != null) put("deletedAt", b.deletedAt)
                     })
                 }
             })
@@ -443,6 +770,24 @@ class BackupManager(
                         put("plaza", t.plaza)
                         put("paymentMethod", t.paymentMethod)
                         put("entryOrigin", t.entryOrigin)
+                        put("syncUuid", SyncUuidGenerator.ensureUuid(t.syncUuid, "toll_entries", t.id))
+                        put("syncUuidStrategy", SyncUuidStrategy.normalize(t.syncUuidStrategy))
+                        put(
+                            "dedupKey",
+                            t.dedupKey.ifBlank {
+                                TollDedupKeyGenerator.buildDedupKey(
+                                    vehicleId = t.vehicleId,
+                                    entryOrigin = t.entryOrigin,
+                                    dateText = t.dateText,
+                                    timeText = t.timeText,
+                                    concessionaire = t.concessionaire,
+                                    highway = t.highway,
+                                    amount = t.amount
+                                )
+                            }
+                        )
+                        put("associationStatus", TollAssociationStatus.normalize(t.associationStatus))
+                        if (t.deletedAt != null) put("deletedAt", t.deletedAt)
                     })
                 }
             })
@@ -464,11 +809,15 @@ class BackupManager(
                         put("newReimbursed", h.newReimbursed)
                         put("operationType", h.operationType)
                         put("changedAt", h.changedAt)
+                        put("syncUuid", h.syncUuid.takeIf { it.isNotBlank() } ?: SyncUuidGenerator.newUuid())
+                        put("syncUuidStrategy", SyncUuidStrategy.normalize(h.syncUuidStrategy))
+                        put("updatedAt", h.updatedAt)
+                        if (h.deletedAt != null) put("deletedAt", h.deletedAt)
                     })
                 }
             })
 
-            // 7c. Receitas e Reembolsos (V8+)
+            // 7c. Receitas e Reembolsos (V8+ e metadados V10/V11 / Room v12)
             put("revenue_entries", JSONArray().apply {
                 revenueEntries.forEach { rev ->
                     put(JSONObject().apply {
@@ -485,6 +834,12 @@ class BackupManager(
                         if (rev.tripId != null) put("tripId", rev.tripId)
                         put("createdAt", rev.createdAt)
                         put("updatedAt", rev.updatedAt)
+                        put("syncUuid", SyncUuidGenerator.ensureUuid(rev.syncUuid, "revenue_entries", rev.id))
+                        put("syncUuidStrategy", SyncUuidStrategy.normalize(rev.syncUuidStrategy))
+                        if (rev.requestedAt != null) put("requestedAt", rev.requestedAt)
+                        if (rev.requestedAmount != null) put("requestedAmount", rev.requestedAmount)
+                        if (rev.requestBatchCode != null) put("requestBatchCode", rev.requestBatchCode)
+                        if (rev.deletedAt != null) put("deletedAt", rev.deletedAt)
                     })
                 }
             })
@@ -497,28 +852,80 @@ class BackupManager(
                         put("amount", pay.amount)
                         put("paymentDate", pay.paymentDate)
                         put("notes", pay.notes)
+                        put("syncUuid", SyncUuidGenerator.ensureUuid(pay.syncUuid, "revenue_payments", pay.id))
+                        put("syncUuidStrategy", SyncUuidStrategy.normalize(pay.syncUuidStrategy))
+                        put("createdAt", pay.createdAt)
+                        put("updatedAt", pay.updatedAt)
+                        if (pay.deletedAt != null) put("deletedAt", pay.deletedAt)
                     })
                 }
             })
 
-            // 8. Preferências e Limites Personalizados (V4+ e V8+)
+            // 7d. Histórico versionado de tarifas por km (V10/V11 / Room v12)
+            put("km_rate_configs", JSONArray().apply {
+                kmRateConfigs.forEach { cfg ->
+                    put(JSONObject().apply {
+                        put("id", cfg.id)
+                        put("vehicleId", cfg.vehicleId)
+                        put("syncUuid", SyncUuidGenerator.ensureUuid(cfg.syncUuid, "km_rate_configs", cfg.id))
+                        put("syncUuidStrategy", SyncUuidStrategy.normalize(cfg.syncUuidStrategy))
+                        put("ratePerKm", cfg.ratePerKm)
+                        put("effectiveFrom", cfg.effectiveFrom)
+                        if (cfg.effectiveTo != null) put("effectiveTo", cfg.effectiveTo)
+                        put("notes", cfg.notes)
+                        put("createdAt", cfg.createdAt)
+                        put("updatedAt", cfg.updatedAt)
+                        if (cfg.deletedAt != null) put("deletedAt", cfg.deletedAt)
+                    })
+                }
+            })
+
+            // 8. Preferências e Limites Personalizados (V4+, V8+ e V11)
             put("preferences", JSONObject().apply {
                 put("auto_backup_enabled", autoBackupEnabled)
                 put("maintenance_alerts_enabled", maintenanceAlertsEnabled)
                 put("consumption_alerts_enabled", consumptionAlertsEnabled)
                 put("cost_alerts_enabled", costAlertsEnabled)
                 put("home_address", homeAddress)
-                put("closed_days", JSONArray(closedDays.toList()))
+                put("closed_days", JSONArray(closedDays.sorted()))
+                put("manual_toll_assignments", JSONArray(manualTollAssignments.sorted()))
             })
 
             if (telemetryLimits.isNotEmpty()) {
                 put("telemetry_limits", preferencesManager.exportLimitsToJsonObject(telemetryLimits))
             }
+
+            // 9. Contagem declarada de registros e SHA-256 canônico (V10)
+            put("record_counts", JSONObject().apply {
+                put("vehicles", 1)
+                put("fuel_entries", fuelEntries.size)
+                put("measurement_entries", measurementEntries.size)
+                put("financial_entries", financialEntries.size)
+                put("maintenance_entries", maintenanceEntries.size)
+                put("maintenance_plans", maintenancePlans.size)
+                put("trip_entries", tripEntries.size)
+                put("alert_records", alertRecords.size)
+                put("toll_import_batches", tollBatches.size)
+                put("toll_entries", tollEntries.size)
+                put("toll_reimbursement_history", tollHistory.size)
+                put("revenue_entries", revenueEntries.size)
+                put("revenue_payments", revenuePayments.size)
+                put("km_rate_configs", kmRateConfigs.size)
+            })
         }
+
+        val payloadSha256 = computePayloadIntegritySha256(json)
+        json.put("integrity_sha256", payloadSha256)
         return Result.success(json)
     }
 
-    private fun validateAndParseHeader(rawJson: String): Result<JSONObject> {
+    private data class ValidatedBackupHeader(
+        val json: JSONObject,
+        val integrityVerified: Boolean,
+        val unknownTopLevelFields: List<String>
+    )
+
+    private fun validateAndParseHeader(rawJson: String): Result<ValidatedBackupHeader> {
         if (rawJson.isBlank()) {
             return Result.failure(IllegalArgumentException("Arquivo de backup vazio."))
         }
@@ -548,11 +955,95 @@ class BackupManager(
             return Result.failure(IllegalArgumentException("Arquivo de backup corrompido: capacidade do tanque inválida."))
         }
 
-        return Result.success(json)
+        // Diagnóstico explícito de campos de nível superior desconhecidos (nunca descarta silenciosamente)
+        val unknownTopLevelFields = mutableListOf<String>()
+        val keysIt = json.keys()
+        while (keysIt.hasNext()) {
+            val key = keysIt.next()
+            if (key !in KNOWN_TOP_LEVEL_KEYS) {
+                unknownTopLevelFields.add(key)
+            }
+        }
+        unknownTopLevelFields.sort()
+        if (unknownTopLevelFields.isNotEmpty()) {
+            Log.w(
+                TAG,
+                "Backup schema v$version contém campo(s) de nível superior não reconhecido(s): ${unknownTopLevelFields.joinToString(", ")}"
+            )
+        }
+
+        // Validação de record_counts quando presente (obrigatório na v10+)
+        val recordCountsObj = json.optJSONObject("record_counts")
+        if (version >= 10 && recordCountsObj == null) {
+            return Result.failure(
+                IllegalArgumentException("Backup v$version inválido: bloco 'record_counts' ausente.")
+            )
+        }
+        if (recordCountsObj != null) {
+            val countChecks = mapOf(
+                "vehicles" to 1,
+                "fuel_entries" to (json.optJSONArray("fuel_entries")?.length() ?: 0),
+                "measurement_entries" to (json.optJSONArray("measurement_entries")?.length() ?: 0),
+                "financial_entries" to (json.optJSONArray("financial_entries")?.length() ?: 0),
+                "maintenance_entries" to (json.optJSONArray("maintenance_entries")?.length() ?: 0),
+                "maintenance_plans" to (json.optJSONArray("maintenance_plans")?.length() ?: 0),
+                "trip_entries" to (json.optJSONArray("trip_entries")?.length() ?: 0),
+                "alert_records" to (json.optJSONArray("alert_records")?.length() ?: 0),
+                "toll_import_batches" to (json.optJSONArray("toll_import_batches")?.length() ?: 0),
+                "toll_entries" to (json.optJSONArray("toll_entries")?.length() ?: 0),
+                "toll_reimbursement_history" to (json.optJSONArray("toll_reimbursement_history")?.length() ?: 0),
+                "revenue_entries" to (json.optJSONArray("revenue_entries")?.length() ?: 0),
+                "revenue_payments" to (json.optJSONArray("revenue_payments")?.length() ?: 0),
+                "km_rate_configs" to (json.optJSONArray("km_rate_configs")?.length() ?: 0)
+            )
+            countChecks.forEach { (section, actualCount) ->
+                if (recordCountsObj.has(section) && !recordCountsObj.isNull(section)) {
+                    val expected = recordCountsObj.optInt(section, -1)
+                    if (expected != actualCount) {
+                        return Result.failure(
+                            IllegalArgumentException(
+                                "Backup corrompido: contagem divergente em '$section' (declarado=$expected, encontrado=$actualCount)."
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        // Validação criptográfica SHA-256 (obrigatória na v10+, ou sempre que o campo estiver presente)
+        var integrityVerified = false
+        val hasShaField = json.has("integrity_sha256") && !json.isNull("integrity_sha256")
+        if (version >= 10 || hasShaField) {
+            val declaredSha = json.optString("integrity_sha256", "").trim().lowercase(Locale.US)
+            if (declaredSha.length != 64 || !declaredSha.all { it in '0'..'9' || it in 'a'..'f' }) {
+                return Result.failure(
+                    IllegalArgumentException("Backup v$version inválido: 'integrity_sha256' ausente ou malformado.")
+                )
+            }
+            val computedSha = computePayloadIntegritySha256(json)
+            if (!declaredSha.equals(computedSha, ignoreCase = true)) {
+                return Result.failure(
+                    IllegalArgumentException("Backup corrompido ou adulterado: SHA-256 divergente (esperado=$declaredSha, calculado=$computedSha).")
+                )
+            }
+            integrityVerified = true
+        }
+
+        return Result.success(
+            ValidatedBackupHeader(
+                json = json,
+                integrityVerified = integrityVerified,
+                unknownTopLevelFields = unknownTopLevelFields
+            )
+        )
     }
 
+    internal fun computePayloadIntegritySha256(json: JSONObject): String =
+        Companion.computePayloadIntegritySha256(json)
+
     private fun parseSummaryFromJsonString(rawJson: String): Result<BackupPreviewSummary> {
-        val json = validateAndParseHeader(rawJson).getOrElse { return Result.failure(it) }
+        val validated = validateAndParseHeader(rawJson).getOrElse { return Result.failure(it) }
+        val json = validated.json
         val vehicleObj = json.getJSONObject("vehicle")
         val brand = vehicleObj.optString("brand", "AUTOVEX").trim()
         val model = vehicleObj.optString("model", "Veículo").trim()
@@ -577,7 +1068,10 @@ class BackupManager(
                 tollReimbursementHistoryCount = json.optJSONArray("toll_reimbursement_history")?.length() ?: 0,
                 tripsCount = json.optJSONArray("trip_entries")?.length() ?: 0,
                 revenuesCount = json.optJSONArray("revenue_entries")?.length() ?: 0,
-                revenuePaymentsCount = json.optJSONArray("revenue_payments")?.length() ?: 0
+                revenuePaymentsCount = json.optJSONArray("revenue_payments")?.length() ?: 0,
+                kmRateConfigsCount = json.optJSONArray("km_rate_configs")?.length() ?: 0,
+                integrityVerified = validated.integrityVerified,
+                unknownTopLevelFields = validated.unknownTopLevelFields
             )
         )
     }
@@ -587,11 +1081,23 @@ class BackupManager(
         createSafetyBackupFirst: Boolean = false
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val json = validateAndParseHeader(rawJson).getOrElse { return@withContext Result.failure(it) }
+            val validated = validateAndParseHeader(rawJson).getOrElse { return@withContext Result.failure(it) }
+            val json = validated.json
+            val now = System.currentTimeMillis()
+            val usedRestoredUuids = mutableSetOf<String>()
 
             val vehicleObj = json.getJSONObject("vehicle")
+            val vehicleId = vehicleObj.optLong("id", 1L)
+            val (vehicleSyncUuid, vehicleSyncStrategy) = resolveRestoredSyncMetadata(
+                item = vehicleObj,
+                entityType = "vehicles",
+                localId = vehicleId,
+                index = 0,
+                supportsLegacyDeterministicV5 = true,
+                usedUuids = usedRestoredUuids
+            )
             val vehicleEntity = VehicleEntity(
-                id = vehicleObj.optLong("id", 1L),
+                id = vehicleId,
                 brand = vehicleObj.optString("brand", "AUTOVEX"),
                 model = vehicleObj.optString("model", "Veículo Restaurado"),
                 year = vehicleObj.optInt("year", 2026),
@@ -602,19 +1108,34 @@ class BackupManager(
                 initialOdometer = vehicleObj.optDouble("initialOdometer", 0.0),
                 currentOdometer = vehicleObj.optDouble("currentOdometer", 0.0),
                 notes = vehicleObj.optString("notes", ""),
-                createdAt = vehicleObj.optLong("createdAt", System.currentTimeMillis()),
-                updatedAt = vehicleObj.optLong("updatedAt", System.currentTimeMillis())
+                createdAt = vehicleObj.optLong("createdAt", now),
+                updatedAt = vehicleObj.optLong("updatedAt", now),
+                syncUuid = vehicleSyncUuid,
+                syncUuidStrategy = vehicleSyncStrategy,
+                deletedAt = if (vehicleObj.has("deletedAt") && !vehicleObj.isNull("deletedAt")) {
+                    vehicleObj.optLong("deletedAt")
+                } else null
             )
 
             val fuelList = mutableListOf<FuelEntryEntity>()
             json.optJSONArray("fuel_entries")?.let { arr ->
                 for (i in 0 until arr.length()) {
                     val item = arr.getJSONObject(i)
+                    val id = item.optLong("id", 0L)
+                    val ts = item.optLong("timestamp", now)
+                    val (uuid, strategy) = resolveRestoredSyncMetadata(
+                        item = item,
+                        entityType = "fuel_entries",
+                        localId = id,
+                        index = i,
+                        supportsLegacyDeterministicV5 = true,
+                        usedUuids = usedRestoredUuids
+                    )
                     fuelList.add(
                         FuelEntryEntity(
-                            id = item.optLong("id", 0L),
-                            vehicleId = item.optLong("vehicleId", 1L),
-                            timestamp = item.optLong("timestamp", System.currentTimeMillis()),
+                            id = id,
+                            vehicleId = item.optLong("vehicleId", vehicleEntity.id),
+                            timestamp = ts,
                             odometer = item.optDouble("odometer", 0.0),
                             liters = item.optDouble("liters", 0.0),
                             pricePerLiter = item.optDouble("pricePerLiter", 0.0),
@@ -622,7 +1143,18 @@ class BackupManager(
                             fuelType = item.optString("fuelType", "Etanol"),
                             gasStation = item.optString("gasStation", ""),
                             isFullTank = item.optBoolean("isFullTank", true),
-                            notes = item.optString("notes", "")
+                            notes = item.optString("notes", ""),
+                            syncUuid = uuid,
+                            syncUuidStrategy = strategy,
+                            expenseScope = if (item.has("expenseScope") && !item.isNull("expenseScope")) {
+                                ExpenseScope.normalize(item.optString("expenseScope"))
+                            } else ExpenseScope.PERSONAL,
+                            updatedAt = if (item.has("updatedAt") && !item.isNull("updatedAt")) {
+                                item.optLong("updatedAt", ts)
+                            } else ts,
+                            deletedAt = if (item.has("deletedAt") && !item.isNull("deletedAt")) {
+                                item.optLong("deletedAt")
+                            } else null
                         )
                     )
                 }
@@ -635,8 +1167,8 @@ class BackupManager(
                     measurementList.add(
                         MeasurementEntity(
                             id = item.optLong("id", 0L),
-                            vehicleId = item.optLong("vehicleId", 1L),
-                            timestamp = item.optLong("timestamp", System.currentTimeMillis()),
+                            vehicleId = item.optLong("vehicleId", vehicleEntity.id),
+                            timestamp = item.optLong("timestamp", now),
                             odometer = item.optDouble("odometer", 0.0),
                             measurementType = item.optString("measurementType", "PRESSÃO PNEUS"),
                             componentId = item.optString("componentId", "GENERAL"),
@@ -653,18 +1185,39 @@ class BackupManager(
             json.optJSONArray("financial_entries")?.let { arr ->
                 for (i in 0 until arr.length()) {
                     val item = arr.getJSONObject(i)
+                    val id = item.optLong("id", 0L)
+                    val ts = item.optLong("timestamp", now)
+                    val (uuid, strategy) = resolveRestoredSyncMetadata(
+                        item = item,
+                        entityType = "financial_entries",
+                        localId = id,
+                        index = i,
+                        supportsLegacyDeterministicV5 = true,
+                        usedUuids = usedRestoredUuids
+                    )
                     financialList.add(
                         FinancialEntryEntity(
-                            id = item.optLong("id", 0L),
-                            vehicleId = item.optLong("vehicleId", 1L),
-                            timestamp = item.optLong("timestamp", System.currentTimeMillis()),
+                            id = id,
+                            vehicleId = item.optLong("vehicleId", vehicleEntity.id),
+                            timestamp = ts,
                             category = item.optString("category", "OUTROS"),
                             description = item.optString("description", ""),
                             amount = item.optDouble("amount", 0.0),
                             isPaid = item.optBoolean("isPaid", true),
                             dueDate = if (!item.isNull("dueDate")) item.optLong("dueDate") else null,
                             notes = item.optString("notes", ""),
-                            linkedMaintenanceId = if (!item.isNull("linkedMaintenanceId")) item.optLong("linkedMaintenanceId") else null
+                            linkedMaintenanceId = if (!item.isNull("linkedMaintenanceId")) item.optLong("linkedMaintenanceId") else null,
+                            syncUuid = uuid,
+                            syncUuidStrategy = strategy,
+                            expenseScope = if (item.has("expenseScope") && !item.isNull("expenseScope")) {
+                                ExpenseScope.normalize(item.optString("expenseScope"))
+                            } else ExpenseScope.PERSONAL,
+                            updatedAt = if (item.has("updatedAt") && !item.isNull("updatedAt")) {
+                                item.optLong("updatedAt", ts)
+                            } else ts,
+                            deletedAt = if (item.has("deletedAt") && !item.isNull("deletedAt")) {
+                                item.optLong("deletedAt")
+                            } else null
                         )
                     )
                 }
@@ -674,11 +1227,21 @@ class BackupManager(
             json.optJSONArray("maintenance_entries")?.let { arr ->
                 for (i in 0 until arr.length()) {
                     val item = arr.getJSONObject(i)
+                    val id = item.optLong("id", 0L)
+                    val ts = item.optLong("timestamp", now)
+                    val (uuid, strategy) = resolveRestoredSyncMetadata(
+                        item = item,
+                        entityType = "maintenance_entries",
+                        localId = id,
+                        index = i,
+                        supportsLegacyDeterministicV5 = true,
+                        usedUuids = usedRestoredUuids
+                    )
                     maintenanceList.add(
                         MaintenanceEntryEntity(
-                            id = item.optLong("id", 0L),
-                            vehicleId = item.optLong("vehicleId", 1L),
-                            timestamp = item.optLong("timestamp", System.currentTimeMillis()),
+                            id = id,
+                            vehicleId = item.optLong("vehicleId", vehicleEntity.id),
+                            timestamp = ts,
                             odometer = item.optDouble("odometer", 0.0),
                             title = item.optString("title", "Manutenção"),
                             serviceType = item.optString("serviceType", "PREVENTIVA"),
@@ -692,7 +1255,18 @@ class BackupManager(
                             planItemKey = if (!item.isNull("planItemKey")) {
                                 item.optString("planItemKey").ifBlank { null }
                             } else null,
-                            isCorrective = item.optBoolean("isCorrective", false)
+                            isCorrective = item.optBoolean("isCorrective", false),
+                            syncUuid = uuid,
+                            syncUuidStrategy = strategy,
+                            expenseScope = if (item.has("expenseScope") && !item.isNull("expenseScope")) {
+                                ExpenseScope.normalize(item.optString("expenseScope"))
+                            } else ExpenseScope.PERSONAL,
+                            updatedAt = if (item.has("updatedAt") && !item.isNull("updatedAt")) {
+                                item.optLong("updatedAt", ts)
+                            } else ts,
+                            deletedAt = if (item.has("deletedAt") && !item.isNull("deletedAt")) {
+                                item.optLong("deletedAt")
+                            } else null
                         )
                     )
                 }
@@ -703,10 +1277,19 @@ class BackupManager(
                 val list = mutableListOf<MaintenancePlanEntity>()
                 for (i in 0 until maintenancePlansArr.length()) {
                     val item = maintenancePlansArr.getJSONObject(i)
+                    val id = item.optLong("id", 0L)
+                    val (uuid, strategy) = resolveRestoredSyncMetadata(
+                        item = item,
+                        entityType = "maintenance_plans",
+                        localId = id,
+                        index = i,
+                        supportsLegacyDeterministicV5 = false,
+                        usedUuids = usedRestoredUuids
+                    )
                     list.add(
                         MaintenancePlanEntity(
-                            id = item.optLong("id", 0L),
-                            vehicleId = item.optLong("vehicleId", 1L),
+                            id = id,
+                            vehicleId = item.optLong("vehicleId", vehicleEntity.id),
                             itemKey = item.optString("itemKey", "CUSTOM_${i + 1}"),
                             name = item.optString("name", "Serviço Preventivo"),
                             isCustom = item.optBoolean("isCustom", false),
@@ -724,30 +1307,54 @@ class BackupManager(
                             lastNotifiedAlertKey = if (!item.isNull("lastNotifiedAlertKey")) {
                                 item.optString("lastNotifiedAlertKey").ifBlank { null }
                             } else null,
-                            createdAt = item.optLong("createdAt", System.currentTimeMillis()),
-                            updatedAt = item.optLong("updatedAt", System.currentTimeMillis())
+                            createdAt = item.optLong("createdAt", now),
+                            updatedAt = item.optLong("updatedAt", now),
+                            syncUuid = uuid,
+                            syncUuidStrategy = strategy,
+                            deletedAt = if (item.has("deletedAt") && !item.isNull("deletedAt")) {
+                                item.optLong("deletedAt")
+                            } else null
                         )
                     )
                 }
                 list
             } else {
-                // Retrocompatibilidade V1/V2: garante criação dos 5 itens padrão sem configuração
-                DefaultMaintenanceCatalog.createUnconfiguredDefaultPlans()
+                // Retrocompatibilidade V1/V2: garante criação dos 5 itens padrão com UUID v4 único
+                DefaultMaintenanceCatalog.createUnconfiguredDefaultPlans().map { plan ->
+                    val uniqueUuid = SyncUuidGenerator.generateUniqueUuidV4(usedRestoredUuids)
+                    plan.copy(
+                        vehicleId = vehicleEntity.id,
+                        syncUuid = uniqueUuid,
+                        syncUuidStrategy = SyncUuidStrategy.PERSISTED_UUID_V4,
+                        deletedAt = null
+                    )
+                }
             }
 
             val tripList = mutableListOf<TripEntryEntity>()
             json.optJSONArray("trip_entries")?.let { arr ->
                 for (i in 0 until arr.length()) {
                     val item = arr.getJSONObject(i)
+                    val id = item.optLong("id", 0L)
+                    val startTs = item.optLong("startTimestamp", now)
+                    val endTs = if (!item.isNull("endTimestamp")) item.optLong("endTimestamp") else null
                     val rate = if (item.has("ratePerKm") && !item.isNull("ratePerKm")) {
                         item.optDouble("ratePerKm", 0.99).takeIf { it.isFinite() && it >= 0.0 } ?: 0.99
                     } else 0.99
+                    val (uuid, strategy) = resolveRestoredSyncMetadata(
+                        item = item,
+                        entityType = "trip_entries",
+                        localId = id,
+                        index = i,
+                        supportsLegacyDeterministicV5 = true,
+                        usedUuids = usedRestoredUuids
+                    )
                     tripList.add(
                         TripEntryEntity(
-                            id = item.optLong("id", 0L),
-                            vehicleId = item.optLong("vehicleId", 1L),
-                            startTimestamp = item.optLong("startTimestamp", System.currentTimeMillis()),
-                            endTimestamp = if (!item.isNull("endTimestamp")) item.optLong("endTimestamp") else null,
+                            id = id,
+                            vehicleId = item.optLong("vehicleId", vehicleEntity.id),
+                            startTimestamp = startTs,
+                            endTimestamp = endTs,
                             origin = item.optString("origin", ""),
                             destination = item.optString("destination", ""),
                             startOdometer = item.optDouble("startOdometer", 0.0),
@@ -756,7 +1363,18 @@ class BackupManager(
                             ratePerKm = rate,
                             tollCost = item.optDouble("tollCost", 0.0),
                             isResidence = item.optBoolean("isResidence", false),
-                            notes = item.optString("notes", "")
+                            notes = item.optString("notes", ""),
+                            syncUuid = uuid,
+                            syncUuidStrategy = strategy,
+                            createdAt = if (item.has("createdAt") && !item.isNull("createdAt")) {
+                                item.optLong("createdAt", startTs)
+                            } else startTs,
+                            updatedAt = if (item.has("updatedAt") && !item.isNull("updatedAt")) {
+                                item.optLong("updatedAt", endTs ?: startTs)
+                            } else (endTs ?: startTs),
+                            deletedAt = if (item.has("deletedAt") && !item.isNull("deletedAt")) {
+                                item.optLong("deletedAt")
+                            } else null
                         )
                     )
                 }
@@ -769,7 +1387,7 @@ class BackupManager(
                     alertList.add(
                         AlertRecordEntity(
                             id = item.optLong("id", 0L),
-                            vehicleId = item.optLong("vehicleId", 1L),
+                            vehicleId = item.optLong("vehicleId", vehicleEntity.id),
                             alertKey = item.optString("alertKey", "RESTORED_${i + 1}"),
                             category = item.optString("category", "MAINTENANCE"),
                             severity = item.optString("severity", "ATTENTION"),
@@ -777,7 +1395,7 @@ class BackupManager(
                             description = item.optString("description", ""),
                             recommendation = item.optString("recommendation", ""),
                             isResolved = item.optBoolean("isResolved", false),
-                            createdAt = item.optLong("createdAt", System.currentTimeMillis()),
+                            createdAt = item.optLong("createdAt", now),
                             resolvedAt = if (!item.isNull("resolvedAt")) item.optLong("resolvedAt") else null,
                             lastNotifiedAt = if (!item.isNull("lastNotifiedAt")) item.optLong("lastNotifiedAt") else null
                         )
@@ -789,19 +1407,29 @@ class BackupManager(
             json.optJSONArray("toll_import_batches")?.let { arr ->
                 for (i in 0 until arr.length()) {
                     val item = arr.getJSONObject(i)
+                    val id = item.optLong("id", 0L)
+                    val importedAt = item.optLong("importedAt", now)
+                    val (uuid, strategy) = resolveRestoredSyncMetadata(
+                        item = item,
+                        entityType = "toll_import_batches",
+                        localId = id,
+                        index = i,
+                        supportsLegacyDeterministicV5 = true,
+                        usedUuids = usedRestoredUuids
+                    )
                     tollBatchList.add(
                         TollImportBatchEntity(
-                            id = item.optLong("id", 0L),
-                            vehicleId = item.optLong("vehicleId", 1L),
+                            id = id,
+                            vehicleId = item.optLong("vehicleId", vehicleEntity.id),
                             batchCode = item.optString("batchCode", "RESTORED-LOT-${i + 1}"),
                             sourceFileName = item.optString("sourceFileName", "extrato_veloe.pdf"),
                             sourceFileSha256 = item.optString("sourceFileSha256", ""),
                             storedPdfPath = item.optString("storedPdfPath", ""),
-                            weekStartMs = item.optLong("weekStartMs", System.currentTimeMillis()),
-                            weekEndMs = item.optLong("weekEndMs", System.currentTimeMillis()),
+                            weekStartMs = item.optLong("weekStartMs", now),
+                            weekEndMs = item.optLong("weekEndMs", now),
                             weekLabel = item.optString("weekLabel", "Lote restaurado"),
                             pageCount = item.optInt("pageCount", 1),
-                            importedAt = item.optLong("importedAt", System.currentTimeMillis()),
+                            importedAt = importedAt,
                             notes = item.optString("notes", ""),
                             reportedTotalAmount = if (item.has("reportedTotalAmount") && !item.isNull("reportedTotalAmount")) {
                                 item.optDouble("reportedTotalAmount").takeIf { it.isFinite() }
@@ -811,7 +1439,15 @@ class BackupManager(
                             } else null,
                             unparsedLinesCount = item.optInt("unparsedLinesCount", 0),
                             duplicateWarningsCount = item.optInt("duplicateWarningsCount", 0),
-                            importIssueNotes = item.optString("importIssueNotes", "")
+                            importIssueNotes = item.optString("importIssueNotes", ""),
+                            syncUuid = uuid,
+                            syncUuidStrategy = strategy,
+                            updatedAt = if (item.has("updatedAt") && !item.isNull("updatedAt")) {
+                                item.optLong("updatedAt", importedAt)
+                            } else importedAt,
+                            deletedAt = if (item.has("deletedAt") && !item.isNull("deletedAt")) {
+                                item.optLong("deletedAt")
+                            } else null
                         )
                     )
                 }
@@ -821,39 +1457,87 @@ class BackupManager(
             json.optJSONArray("toll_entries")?.let { arr ->
                 for (i in 0 until arr.length()) {
                     val item = arr.getJSONObject(i)
+                    val id = item.optLong("id", 0L)
+                    val restoredVehicleId = item.optLong("vehicleId", vehicleEntity.id)
                     val restoredOrigin = item.optString("entryOrigin", "VELOE_IMPORT").ifBlank { "VELOE_IMPORT" }
                     val restoredBatchId = if (item.has("batchId") && !item.isNull("batchId")) {
                         item.optLong("batchId").takeIf { it > 0L }
                     } else null
                     val defaultSourceName = if (restoredOrigin == "MANUAL") "" else "extrato_veloe.pdf"
+                    val restoredDateText = item.optString("dateText", "")
+                    val restoredTimeText = item.optString("timeText", "")
+                    val restoredConcessionaire = item.optString("concessionaire", "")
+                    val restoredHighway = item.optString("highway", "")
+                    val restoredAmount = item.optDouble("amount", 0.0)
+                    val restoredTripId = if (item.has("tripId") && !item.isNull("tripId")) item.optLong("tripId") else null
+                    val rawDedupKey = item.optString("dedupKey", "").trim()
+                    val resolvedDedupKey = rawDedupKey.ifBlank {
+                        TollDedupKeyGenerator.buildDedupKey(
+                            vehicleId = restoredVehicleId,
+                            entryOrigin = restoredOrigin,
+                            dateText = restoredDateText,
+                            timeText = restoredTimeText,
+                            concessionaire = restoredConcessionaire,
+                            highway = restoredHighway,
+                            amount = restoredAmount
+                        )
+                    }
+                    val resolvedAssociationStatus = if (item.has("associationStatus") && !item.isNull("associationStatus")) {
+                        val rawStatus = item.optString("associationStatus", "").trim()
+                        if (rawStatus.isNotEmpty()) {
+                            TollAssociationStatus.normalize(rawStatus)
+                        } else if (restoredTripId != null) {
+                            TollAssociationStatus.ASSOCIATED
+                        } else {
+                            TollAssociationStatus.UNASSOCIATED
+                        }
+                    } else if (restoredTripId != null) {
+                        TollAssociationStatus.ASSOCIATED
+                    } else {
+                        TollAssociationStatus.UNASSOCIATED
+                    }
+                    val (uuid, strategy) = resolveRestoredSyncMetadata(
+                        item = item,
+                        entityType = "toll_entries",
+                        localId = id,
+                        index = i,
+                        supportsLegacyDeterministicV5 = true,
+                        usedUuids = usedRestoredUuids
+                    )
+
                     tollEntryList.add(
                         TollEntryEntity(
-                            id = item.optLong("id", 0L),
-                            vehicleId = item.optLong("vehicleId", 1L),
+                            id = id,
+                            vehicleId = restoredVehicleId,
                             batchId = restoredBatchId,
                             batchCode = item.optString("batchCode", ""),
                             sourcePdfName = item.optString("sourcePdfName", defaultSourceName),
-                            passageTimestamp = item.optLong("passageTimestamp", System.currentTimeMillis()),
-                            dateText = item.optString("dateText", ""),
-                            timeText = item.optString("timeText", ""),
-                            concessionaire = item.optString("concessionaire", ""),
-                            highway = item.optString("highway", ""),
+                            passageTimestamp = item.optLong("passageTimestamp", now),
+                            dateText = restoredDateText,
+                            timeText = restoredTimeText,
+                            concessionaire = restoredConcessionaire,
+                            highway = restoredHighway,
                             municipality = item.optString("municipality", ""),
-                            amount = item.optDouble("amount", 0.0),
+                            amount = restoredAmount,
                             isPaid = item.optBoolean("isPaid", true),
                             isReimbursable = item.optBoolean("isReimbursable", true),
                             isReimbursed = item.optBoolean("isReimbursed", false),
                             reimbursedAt = if (item.has("reimbursedAt") && !item.isNull("reimbursedAt")) {
                                 item.optLong("reimbursedAt")
                             } else null,
-                            tripId = if (item.has("tripId") && !item.isNull("tripId")) {
-                                item.optLong("tripId")
-                            } else null,
-                            createdAt = item.optLong("createdAt", System.currentTimeMillis()),
-                            updatedAt = item.optLong("updatedAt", System.currentTimeMillis()),
+                            tripId = restoredTripId,
+                            createdAt = item.optLong("createdAt", now),
+                            updatedAt = item.optLong("updatedAt", now),
                             plaza = item.optString("plaza", ""),
                             paymentMethod = item.optString("paymentMethod", ""),
-                            entryOrigin = restoredOrigin
+                            entryOrigin = restoredOrigin,
+                            syncUuid = uuid,
+                            syncUuidStrategy = strategy,
+                            dedupKey = resolvedDedupKey,
+                            associationStatus = resolvedAssociationStatus,
+                            deletedAt = if (item.has("deletedAt") && !item.isNull("deletedAt")) {
+                                item.optLong("deletedAt")
+                            } else null
                         )
                     )
                 }
@@ -863,13 +1547,23 @@ class BackupManager(
             json.optJSONArray("toll_reimbursement_history")?.let { arr ->
                 for (i in 0 until arr.length()) {
                     val item = arr.getJSONObject(i)
+                    val id = item.optLong("id", 0L)
+                    val changedAt = item.optLong("changedAt", now)
                     val restoredHistoryBatchId = if (item.has("batchId") && !item.isNull("batchId")) {
                         item.optLong("batchId").takeIf { it > 0L }
                     } else null
+                    val (uuid, strategy) = resolveRestoredSyncMetadata(
+                        item = item,
+                        entityType = "toll_reimbursement_history",
+                        localId = id,
+                        index = i,
+                        supportsLegacyDeterministicV5 = false,
+                        usedUuids = usedRestoredUuids
+                    )
                     tollHistoryList.add(
                         TollReimbursementHistoryEntity(
-                            id = item.optLong("id", 0L),
-                            vehicleId = item.optLong("vehicleId", 1L),
+                            id = id,
+                            vehicleId = item.optLong("vehicleId", vehicleEntity.id),
                             batchId = restoredHistoryBatchId,
                             tollEntryId = item.optLong("tollEntryId", 0L),
                             batchCode = item.optString("batchCode", ""),
@@ -881,7 +1575,15 @@ class BackupManager(
                             previousReimbursed = item.optBoolean("previousReimbursed", false),
                             newReimbursed = item.optBoolean("newReimbursed", false),
                             operationType = item.optString("operationType", "INDIVIDUAL"),
-                            changedAt = item.optLong("changedAt", System.currentTimeMillis())
+                            changedAt = changedAt,
+                            syncUuid = uuid,
+                            syncUuidStrategy = strategy,
+                            updatedAt = if (item.has("updatedAt") && !item.isNull("updatedAt")) {
+                                item.optLong("updatedAt", changedAt)
+                            } else changedAt,
+                            deletedAt = if (item.has("deletedAt") && !item.isNull("deletedAt")) {
+                                item.optLong("deletedAt")
+                            } else null
                         )
                     )
                 }
@@ -891,21 +1593,44 @@ class BackupManager(
             json.optJSONArray("revenue_entries")?.let { arr ->
                 for (i in 0 until arr.length()) {
                     val item = arr.getJSONObject(i)
+                    val id = item.optLong("id", 0L)
+                    val (uuid, strategy) = resolveRestoredSyncMetadata(
+                        item = item,
+                        entityType = "revenue_entries",
+                        localId = id,
+                        index = i,
+                        supportsLegacyDeterministicV5 = true,
+                        usedUuids = usedRestoredUuids
+                    )
                     revenueList.add(
                         RevenueEntryEntity(
-                            id = item.optLong("id", 0L),
-                            vehicleId = item.optLong("vehicleId", 1L),
+                            id = id,
+                            vehicleId = item.optLong("vehicleId", vehicleEntity.id),
                             category = item.optString("category", "KM_REIMBURSEMENT"),
                             description = item.optString("description", ""),
                             totalAmount = item.optDouble("totalAmount", 0.0),
                             receivedAmount = item.optDouble("receivedAmount", 0.0),
                             status = item.optString("status", "PENDENTE"),
-                            referenceDate = item.optLong("referenceDate", System.currentTimeMillis()),
+                            referenceDate = item.optLong("referenceDate", now),
                             payer = item.optString("payer", ""),
                             notes = item.optString("notes", ""),
                             tripId = if (item.has("tripId") && !item.isNull("tripId")) item.optLong("tripId") else null,
-                            createdAt = item.optLong("createdAt", System.currentTimeMillis()),
-                            updatedAt = item.optLong("updatedAt", System.currentTimeMillis())
+                            createdAt = item.optLong("createdAt", now),
+                            updatedAt = item.optLong("updatedAt", now),
+                            syncUuid = uuid,
+                            syncUuidStrategy = strategy,
+                            requestedAt = if (item.has("requestedAt") && !item.isNull("requestedAt")) {
+                                item.optLong("requestedAt")
+                            } else null,
+                            requestedAmount = if (item.has("requestedAmount") && !item.isNull("requestedAmount")) {
+                                item.optDouble("requestedAmount").takeIf { it.isFinite() }
+                            } else null,
+                            requestBatchCode = if (item.has("requestBatchCode") && !item.isNull("requestBatchCode")) {
+                                item.optString("requestBatchCode").ifBlank { null }
+                            } else null,
+                            deletedAt = if (item.has("deletedAt") && !item.isNull("deletedAt")) {
+                                item.optLong("deletedAt")
+                            } else null
                         )
                     )
                 }
@@ -915,16 +1640,101 @@ class BackupManager(
             json.optJSONArray("revenue_payments")?.let { arr ->
                 for (i in 0 until arr.length()) {
                     val item = arr.getJSONObject(i)
+                    val id = item.optLong("id", 0L)
+                    val payDate = item.optLong("paymentDate", now)
+                    val (uuid, strategy) = resolveRestoredSyncMetadata(
+                        item = item,
+                        entityType = "revenue_payments",
+                        localId = id,
+                        index = i,
+                        supportsLegacyDeterministicV5 = true,
+                        usedUuids = usedRestoredUuids
+                    )
                     revenuePaymentList.add(
                         RevenuePaymentEntity(
-                            id = item.optLong("id", 0L),
+                            id = id,
                             revenueId = item.optLong("revenueId", 0L),
                             amount = item.optDouble("amount", 0.0),
-                            paymentDate = item.optLong("paymentDate", System.currentTimeMillis()),
-                            notes = item.optString("notes", "")
+                            paymentDate = payDate,
+                            notes = item.optString("notes", ""),
+                            syncUuid = uuid,
+                            syncUuidStrategy = strategy,
+                            createdAt = if (item.has("createdAt") && !item.isNull("createdAt")) {
+                                item.optLong("createdAt", payDate)
+                            } else payDate,
+                            updatedAt = if (item.has("updatedAt") && !item.isNull("updatedAt")) {
+                                item.optLong("updatedAt", payDate)
+                            } else payDate,
+                            deletedAt = if (item.has("deletedAt") && !item.isNull("deletedAt")) {
+                                item.optLong("deletedAt")
+                            } else null
                         )
                     )
                 }
+            }
+
+            val kmRateConfigList = mutableListOf<KmRateConfigEntity>()
+            json.optJSONArray("km_rate_configs")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val item = arr.getJSONObject(i)
+                    val id = item.optLong("id", 0L)
+                    val rate = item.optDouble("ratePerKm", 0.99).takeIf { it.isFinite() && it >= 0.0 } ?: 0.99
+                    val (uuid, strategy) = resolveRestoredSyncMetadata(
+                        item = item,
+                        entityType = "km_rate_configs",
+                        localId = id,
+                        index = i,
+                        supportsLegacyDeterministicV5 = true,
+                        usedUuids = usedRestoredUuids
+                    )
+                    kmRateConfigList.add(
+                        KmRateConfigEntity(
+                            id = id,
+                            vehicleId = item.optLong("vehicleId", vehicleEntity.id),
+                            syncUuid = uuid,
+                            syncUuidStrategy = strategy,
+                            ratePerKm = rate,
+                            effectiveFrom = item.optLong("effectiveFrom", 0L),
+                            effectiveTo = if (item.has("effectiveTo") && !item.isNull("effectiveTo")) {
+                                item.optLong("effectiveTo")
+                            } else null,
+                            notes = item.optString("notes", ""),
+                            createdAt = item.optLong("createdAt", now),
+                            updatedAt = item.optLong("updatedAt", now),
+                            deletedAt = if (item.has("deletedAt") && !item.isNull("deletedAt")) {
+                                item.optLong("deletedAt")
+                            } else null
+                        )
+                    )
+                }
+            }
+            if (kmRateConfigList.isEmpty()) {
+                // Retrocompatibilidade V1–V9: garante seed inicial histórico de R$ 0,99/km sem alterar trip_entries
+                val seedUuid = SyncUuidGenerator.deterministicUuidV5(
+                    entityType = "km_rate_configs",
+                    localId = vehicleEntity.id,
+                    extraOrigin = "initial_default_0.99"
+                )
+                val (resolvedSeedUuid, resolvedSeedStrategy) = if (seedUuid.lowercase(Locale.US) !in usedRestoredUuids) {
+                    usedRestoredUuids.add(seedUuid.lowercase(Locale.US))
+                    seedUuid to SyncUuidStrategy.LEGACY_DETERMINISTIC_V5
+                } else {
+                    SyncUuidGenerator.generateUniqueUuidV4(usedRestoredUuids) to SyncUuidStrategy.MIGRATION_ASSIGNED_V4
+                }
+                kmRateConfigList.add(
+                    KmRateConfigEntity(
+                        vehicleId = vehicleEntity.id,
+                        syncUuid = resolvedSeedUuid,
+                        syncUuidStrategy = resolvedSeedStrategy,
+                        ratePerKm = 0.99,
+                        effectiveFrom = 0L,
+                        effectiveTo = null,
+                        notes = "Tarifa padrão histórica inicial (R$ 0,99/km)",
+                        createdAt = vehicleEntity.createdAt,
+                        updatedAt = vehicleEntity.createdAt,
+                        deletedAt = null
+                    )
+                )
             }
 
             // Só gera backup de segurança após validar 100% o arquivo de entrada
@@ -932,36 +1742,35 @@ class BackupManager(
                 createManualBackup()
             }
 
-            // Transação Atômica no Room Database
+            // Transação Atômica no Room Database (limpeza limpa filho -> pai, inserção pai -> filho)
             database.withTransaction {
+                database.kmRateConfigDao().clearAll()
+                database.revenueDao().clearAllPayments()
+                database.revenueDao().clearAllRevenues()
+                database.tollDao().clearAllReimbursementHistory()
+                database.tollDao().clearAllEntries()
+                database.tollDao().clearAllBatches()
+                database.tripDao().clearAll()
+                database.fuelDao().clearAll()
+                database.measurementDao().clearAll()
+                database.financialDao().clearAll()
+                database.maintenanceDao().clearAll()
+                database.maintenancePlanDao().clearAll()
+                database.alertDao().clearAll()
+
                 database.vehicleDao().insertOrUpdate(vehicleEntity)
 
-                database.fuelDao().clearAll()
+                if (kmRateConfigList.isNotEmpty()) database.kmRateConfigDao().insertAll(kmRateConfigList)
                 if (fuelList.isNotEmpty()) database.fuelDao().insertAll(fuelList)
-
-                database.measurementDao().clearAll()
                 if (measurementList.isNotEmpty()) database.measurementDao().insertAll(measurementList)
-
-                database.financialDao().clearAll()
                 if (financialList.isNotEmpty()) database.financialDao().insertAll(financialList)
-
-                database.maintenanceDao().clearAll()
                 if (maintenanceList.isNotEmpty()) database.maintenanceDao().insertAll(maintenanceList)
-
-                database.maintenancePlanDao().clearAll()
                 if (maintenancePlanList.isNotEmpty()) database.maintenancePlanDao().insertAll(maintenancePlanList)
-
-                database.tripDao().clearAll()
                 if (tripList.isNotEmpty()) database.tripDao().insertAll(tripList)
-
-                database.alertDao().clearAll()
                 if (alertList.isNotEmpty()) database.alertDao().insertAll(alertList)
 
                 val validTripIds = database.tripDao().getAllListSync().map { it.id }.toSet()
 
-                database.tollDao().clearAllReimbursementHistory()
-                database.tollDao().clearAllEntries()
-                database.tollDao().clearAllBatches()
                 if (tollBatchList.isNotEmpty()) {
                     database.tollDao().insertBatches(tollBatchList)
                 }
@@ -971,7 +1780,10 @@ class BackupManager(
                         .filter { it.batchId == null || it.batchId in validBatchIds }
                         .map { entry ->
                             if (entry.tripId != null && entry.tripId !in validTripIds) {
-                                entry.copy(tripId = null)
+                                entry.copy(
+                                    tripId = null,
+                                    associationStatus = TollAssociationStatus.UNASSOCIATED
+                                )
                             } else {
                                 entry
                             }
@@ -991,8 +1803,6 @@ class BackupManager(
                     }
                 }
 
-                database.revenueDao().clearAllPayments()
-                database.revenueDao().clearAllRevenues()
                 if (revenueList.isNotEmpty()) {
                     val safeRevenues = revenueList.map { rev ->
                         if (rev.tripId != null && rev.tripId !in validTripIds) {
@@ -1020,6 +1830,19 @@ class BackupManager(
                     maxTripKm
                 )
                 database.vehicleDao().updateOdometer(targetOdometer)
+
+                // Protocolo ADX 1.0 (Room v12+): limpa fila/tombstones/recibos transitórios,
+                // preserva chaves de pareamento, rotaciona syncEpochUuid e zera cursores
+                // para exigir exportação FULL antes de incrementais.
+                val deviceFallback = SyncUuidGenerator.newUuid()
+                var rotatedEpoch = SyncUuidGenerator.newUuid()
+                while (rotatedEpoch == deviceFallback) {
+                    rotatedEpoch = SyncUuidGenerator.newUuid()
+                }
+                database.adxDao().resetTransientSyncStateForRestore(
+                    deviceInstanceUuidFallback = deviceFallback,
+                    newSyncEpochUuid = rotatedEpoch
+                )
             }
 
             val restoredLimitsObj = json.optJSONObject("telemetry_limits")
@@ -1050,17 +1873,84 @@ class BackupManager(
                     }
                 }
                 preferencesManager.restoreTripPreferences(restoredHome, closedSet)
+
+                val manualTollIds = mutableSetOf<Long>()
+                prefsObj.optJSONArray("manual_toll_assignments")?.let { arr ->
+                    for (i in 0 until arr.length()) {
+                        val parsedId = arr.optLong(i, 0L)
+                        if (parsedId > 0L) {
+                            manualTollIds.add(parsedId)
+                        }
+                    }
+                }
+                preferencesManager.restoreManualTollAssignments(manualTollIds)
+            } else {
+                preferencesManager.restoreManualTollAssignments(emptySet())
             }
 
-            preferencesManager.setLastBackupTimestamp(System.currentTimeMillis())
+            // Importação/restauração NUNCA deve ser registrada falsamente como exportação portátil realizada.
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
+    private fun resolveRestoredSyncMetadata(
+        item: JSONObject,
+        entityType: String,
+        localId: Long,
+        index: Int,
+        supportsLegacyDeterministicV5: Boolean,
+        usedUuids: MutableSet<String>
+    ): Pair<String, String> {
+        val rawUuid = if (item.has("syncUuid") && !item.isNull("syncUuid")) {
+            item.optString("syncUuid", "").trim()
+        } else ""
+        val rawStrategy = if (item.has("syncUuidStrategy") && !item.isNull("syncUuidStrategy")) {
+            item.optString("syncUuidStrategy", "").trim()
+        } else ""
+
+        if (rawUuid.isNotEmpty() && SyncUuidGenerator.isValidUuid(rawUuid)) {
+            val normalizedKey = rawUuid.lowercase(Locale.US)
+            if (normalizedKey !in usedUuids) {
+                usedUuids.add(normalizedKey)
+                val resolvedStrategy = if (rawStrategy.isNotEmpty() && SyncUuidStrategy.isValid(rawStrategy)) {
+                    SyncUuidStrategy.normalize(rawStrategy)
+                } else {
+                    SyncUuidStrategy.HISTORICAL_UNVERIFIED_ORIGIN
+                }
+                return rawUuid to resolvedStrategy
+            }
+        }
+
+        if (supportsLegacyDeterministicV5 && rawUuid.isEmpty()) {
+            val v5Candidate = if (localId > 0L) {
+                SyncUuidGenerator.deterministicUuidV5(entityType = entityType, localId = localId)
+            } else {
+                SyncUuidGenerator.deterministicUuidV5(
+                    entityType = entityType,
+                    localId = index.toLong() + 1L,
+                    extraOrigin = "legacy_zero_id_idx_$index"
+                )
+            }
+            val key = v5Candidate.lowercase(Locale.US)
+            if (key !in usedUuids) {
+                usedUuids.add(key)
+                return v5Candidate to SyncUuidStrategy.LEGACY_DETERMINISTIC_V5
+            }
+        }
+
+        val generatedV4 = SyncUuidGenerator.generateUniqueUuidV4(usedUuids)
+        return generatedV4 to SyncUuidStrategy.MIGRATION_ASSIGNED_V4
+    }
+
     suspend fun getLocalBackups(): List<File> = withContext(Dispatchers.IO) {
-        backupDir.listFiles { file -> file.extension == "json" }
+        backupDir.listFiles { file ->
+            file.isFile &&
+                !file.name.startsWith(".") &&
+                file.extension.equals("json", ignoreCase = true) &&
+                !file.name.endsWith(".tmp", ignoreCase = true)
+        }
             ?.sortedByDescending { it.lastModified() }
             ?: emptyList()
     }

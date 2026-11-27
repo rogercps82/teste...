@@ -47,18 +47,47 @@ class AutovexApplication : Application() {
         com.example.features.trips.TripOperationalCoordinator()
     }
 
+    val adxPairingManager: com.example.adx.AdxPairingManager by lazy {
+        com.example.adx.AdxPairingManager(database = database)
+    }
+
+    val adxPackageExporter: com.example.adx.AdxPackageExporter by lazy {
+        com.example.adx.AdxPackageExporter(
+            context = this,
+            database = database,
+            pairingManager = adxPairingManager
+        )
+    }
+
+    val adxReceiptProcessor: com.example.adx.AdxReceiptProcessor by lazy {
+        com.example.adx.AdxReceiptProcessor(
+            context = this,
+            database = database,
+            pairingManager = adxPairingManager
+        )
+    }
+
+    val historicalAdxImportManager: com.example.adx.HistoricalAdxImportManager by lazy {
+        com.example.adx.HistoricalAdxImportManager(
+            context = this,
+            database = database,
+            preferencesManager = preferencesManager
+        )
+    }
+
     override fun onCreate() {
         super.onCreate()
+        com.example.core.diagnostics.CrashDiagnosticManager.install(this)
 
         database = AutovexDatabase.getInstance(this)
         preferencesManager = PreferencesManager(this)
         vehicleRepository = VehicleRepositoryImpl(database, preferencesManager)
-        fuelRepository = com.example.data.repository.FuelRepositoryImpl(database)
+        fuelRepository = com.example.data.repository.FuelRepositoryImpl(database, preferencesManager)
         measurementRepository = com.example.data.repository.MeasurementRepositoryImpl(database)
         maintenanceRepository = com.example.data.repository.MaintenanceRepositoryImpl(database)
         financialRepository = com.example.data.repository.FinancialRepositoryImpl(database)
-        tollRepository = com.example.data.repository.TollRepositoryImpl(this, database)
-        tripRepository = com.example.data.repository.TripRepositoryImpl(database)
+        tollRepository = com.example.data.repository.TollRepositoryImpl(this, database, preferencesManager)
+        tripRepository = com.example.data.repository.TripRepositoryImpl(database, preferencesManager)
         revenueRepository = com.example.data.repository.RevenueRepositoryImpl(database)
 
         val appScope = CoroutineScope(Dispatchers.IO)

@@ -1,14 +1,18 @@
 package com.example.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.example.core.constants.AppConstants
+import com.example.database.SyncUuidGenerator
+import com.example.database.SyncUuidStrategy
+import com.example.database.TollAssociationStatus
 
 /**
- * Passagem individual de pedágio importada de extrato Veloe (PDF).
- * Registra estritamente: data, horário, concessionária exata do PDF, rodovia, município,
+ * Passagem individual de pedágio importada de extrato Veloe (PDF) ou lançada manualmente.
+ * Registra estritamente: data, horário, concessionária, rodovia, município,
  * valor, identificação do PDF de origem, identificação do lote e status financeiro de reembolso.
  */
 @Entity(
@@ -40,7 +44,10 @@ import com.example.core.constants.AppConstants
         Index(value = ["passageTimestamp"]),
         Index(value = ["concessionaire"]),
         Index(value = ["municipality"]),
-        Index(value = ["entryOrigin"])
+        Index(value = ["entryOrigin"]),
+        Index(value = ["syncUuid"], unique = true),
+        Index(value = ["dedupKey"]), // Intencionalmente NÃO ÚNICO na v11
+        Index(value = ["associationStatus"])
     ]
 )
 data class TollEntryEntity(
@@ -65,5 +72,11 @@ data class TollEntryEntity(
     val updatedAt: Long = System.currentTimeMillis(),
     val plaza: String = "",
     val paymentMethod: String = "",
-    val entryOrigin: String = "VELOE_IMPORT"
+    val entryOrigin: String = "VELOE_IMPORT",
+    @ColumnInfo(defaultValue = "''") val syncUuid: String = SyncUuidGenerator.newUuid(),
+    @ColumnInfo(defaultValue = "'HISTORICAL_UNVERIFIED_ORIGIN'")
+    val syncUuidStrategy: String = SyncUuidStrategy.PERSISTED_UUID_V4,
+    @ColumnInfo(defaultValue = "''") val dedupKey: String = "",
+    @ColumnInfo(defaultValue = "'UNASSOCIATED'") val associationStatus: String = TollAssociationStatus.UNASSOCIATED,
+    val deletedAt: Long? = null
 )
