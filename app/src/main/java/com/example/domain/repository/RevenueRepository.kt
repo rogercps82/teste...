@@ -2,6 +2,7 @@ package com.example.domain.repository
 
 import com.example.database.entity.RevenueEntryEntity
 import com.example.database.entity.RevenuePaymentEntity
+import com.example.domain.model.BatchPaymentResult
 import kotlinx.coroutines.flow.Flow
 
 interface RevenueRepository {
@@ -24,6 +25,12 @@ interface RevenueRepository {
         paymentDate: Long,
         notes: String
     ): Result<Unit>
+
+    suspend fun recordBatchPayments(
+        revenueIds: List<Long>,
+        paymentDate: Long,
+        notes: String = "Recebimento em lote"
+    ): Result<BatchPaymentResult>
 
     suspend fun requestReimbursement(
         revenueId: Long,

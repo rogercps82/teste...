@@ -128,6 +128,9 @@ fun TripManagementScreen(
     onSelectTollFilter: (TripTollFilter) -> Unit = {},
     onClearFilters: () -> Unit = {},
     onRecordReimbursementPayment: (revenueId: Long, amount: Double, notes: String) -> Unit = { _, _, _ -> },
+    onToggleReimbursementSelection: (revenueId: Long) -> Unit = {},
+    onToggleSelectAllReimbursements: () -> Unit = {},
+    onConfirmBatchReimbursementPayment: (notes: String) -> Unit = {},
     onDeleteReimbursementPayment: (paymentId: Long) -> Unit = {},
     onAssignTollToTrip: (tollId: Long, tripId: Long?) -> Unit = { _, _ -> },
     onReassociateTolls: () -> Unit = {},
@@ -447,7 +450,10 @@ fun TripManagementScreen(
                                 onRecordPayment = onRecordReimbursementPayment,
                                 onDeletePayment = onDeleteReimbursementPayment,
                                 onAssignAmbiguousToll = onAssignTollToTrip,
-                                onSyncTollsRetroactively = onReassociateTolls
+                                onSyncTollsRetroactively = onReassociateTolls,
+                                onToggleReimbursementSelection = onToggleReimbursementSelection,
+                                onToggleSelectAllReimbursements = onToggleSelectAllReimbursements,
+                                onConfirmBatchPayment = onConfirmBatchReimbursementPayment
                             )
                         }
                     }

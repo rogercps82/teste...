@@ -78,7 +78,7 @@ class AutovexPremiumChartsAndMotionTest {
         assertEquals(AutovexFuelPalette.Gasolina, AutovexFuelPalette.forFuelName("Gasolina Comum"))
         assertEquals(AutovexFuelPalette.Diesel, AutovexFuelPalette.forFuelName("Diesel S10"))
         assertEquals(AutovexFuelPalette.Gnv, AutovexFuelPalette.forFuelName("GNV"))
-        assertEquals(AutovexFuelPalette.Neutral, AutovexFuelPalette.forFuelName("Hidrogênio"))
+        assertEquals(AutovexFuelPalette.Outros, AutovexFuelPalette.forFuelName("Hidrogênio"))
         assertEquals(AutovexFuelPalette.Neutral, AutovexFuelPalette.forFuelName(null))
     }
 

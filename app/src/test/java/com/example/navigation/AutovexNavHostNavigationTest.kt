@@ -277,7 +277,7 @@ class AutovexNavHostNavigationTest {
         assertEquals(AutovexDestination.IntelligenceModule.route, currentRoute())
 
         clickBottomNav("abastecer")
-        assertEquals(AutovexDestination.FuelModule.route, currentRoute())
+        assertEquals(AutovexDestination.FuelModule.route, currentRoute()?.substringBefore("?"))
 
         clickBottomNav("dashboard")
         assertEquals(

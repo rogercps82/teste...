@@ -867,6 +867,15 @@ fun AutovexNavHost(
                         onRecordReimbursementPayment = { revId, amount, notes ->
                             vm.recordReimbursementPayment(revId, amount, notes)
                         },
+                        onToggleReimbursementSelection = { revId ->
+                            vm.toggleReimbursementSelection(revId)
+                        },
+                        onToggleSelectAllReimbursements = {
+                            vm.toggleSelectAllEligibleReimbursements()
+                        },
+                        onConfirmBatchReimbursementPayment = { notes ->
+                            vm.confirmBatchReimbursementPayment(notes)
+                        },
                         onDeleteReimbursementPayment = { paymentId ->
                             vm.deleteReimbursementPayment(paymentId)
                         },
@@ -898,6 +907,18 @@ fun AutovexNavHost(
                         },
                         onDeleteRevenue = { id ->
                             vm.deleteRevenue(id)
+                        },
+                        onToggleReimbursementSelection = { revId ->
+                            vm.toggleReimbursementSelection(revId)
+                        },
+                        onToggleSelectAllReimbursements = {
+                            vm.toggleSelectAllEligibleReimbursements()
+                        },
+                        onConfirmBatchPayment = { notes ->
+                            vm.confirmBatchReimbursementPayment(notes)
+                        },
+                        onClearMessages = {
+                            vm.clearMessages()
                         },
                         onNavigateBack = { navController.popBackStack() }
                     )

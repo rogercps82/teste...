@@ -205,7 +205,8 @@ class MainActivity : ComponentActivity() {
 
     private val revenueViewModel: RevenueViewModel by viewModels {
         RevenueViewModel.Factory(
-            revenueRepository = autovexApp.revenueRepository
+            revenueRepository = autovexApp.revenueRepository,
+            tripRepository = autovexApp.tripRepository
         )
     }
 

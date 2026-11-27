@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Build
@@ -39,10 +40,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.database.entity.MaintenancePlanEntity
+import com.example.database.entity.RevenueEntryEntity
+import com.example.database.entity.RevenuePaymentEntity
 import com.example.database.entity.TripEntryEntity
 import com.example.domain.model.AutomaticMeasurementStatus
 import com.example.domain.model.MaintenanceCockpitSummary
@@ -60,8 +64,11 @@ import com.example.features.dashboard.DashboardScreen
 import com.example.features.dashboard.DashboardUiState
 import com.example.features.opening.SmartOpeningScreen
 import com.example.features.opening.SmartOpeningUiState
+import com.example.features.revenue.RevenueScreen
+import com.example.features.revenue.RevenueUiState
 import com.example.features.trips.TripManagementScreen
 import com.example.features.trips.TripModuleTab
+import com.example.features.trips.TripReimbursementsSection
 import com.example.features.trips.TripUiState
 import com.example.domain.model.ChartDataPoint
 import com.example.features.charts.BarSeriesChartPanel
@@ -109,7 +116,13 @@ class IndustrialVisualCaptureTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private val artifactDir = File("/app/applet/.aistudio/artifacts/brain/6ed8319a-f6e8-4a03-9587-e8a5bf61d8e2")
+    private val artifactDir: File = File("/app/applet/.aistudio").let { studioRoot ->
+        if (studioRoot.exists()) {
+            File(studioRoot, "artifacts/brain/6ed8319a-f6e8-4a03-9587-e8a5bf61d8e2")
+        } else {
+            File(System.getProperty("java.io.tmpdir"), "autovex_visual_captures")
+        }
+    }
 
     private fun captureRootToPng(fileName: String) {
         composeRule.waitForIdle()
@@ -801,5 +814,171 @@ class IndustrialVisualCaptureTest {
         }
 
         captureRootToPng("capture_charts_sport_refined.png")
+    }
+
+    @Test
+    fun capture06_batchReimbursementsAnd3DIcons() {
+        val now = Calendar.getInstance().apply { set(2026, Calendar.NOVEMBER, 24, 15, 30, 0) }.timeInMillis
+        val fuelTheme = FuelVisualTheme.Gasolina.toStaticAnimated()
+
+        val rev1 = RevenueEntryEntity(
+            id = 1L,
+            category = "KM_REIMBURSEMENT",
+            description = "Reembolso KM: Base Central ➔ Cliente Industrial (60.0 km)",
+            totalAmount = 148.50,
+            receivedAmount = 48.50,
+            referenceDate = now - 86_400_000L,
+            status = "PARCIALMENTE_RECEBIDA",
+            tripId = 1L
+        )
+        val rev2 = RevenueEntryEntity(
+            id = 2L,
+            category = "TOLL_REIMBURSEMENT",
+            description = "Reembolso Pedágios: Rod. Anhanguera / Praça Itupeva (2 passagens)",
+            totalAmount = 32.40,
+            receivedAmount = 0.0,
+            referenceDate = now - 86_400_000L,
+            status = "PENDENTE",
+            tripId = 1L
+        )
+        val rev3 = RevenueEntryEntity(
+            id = 3L,
+            category = "KM_REIMBURSEMENT",
+            description = "Reembolso KM: Campinas ➔ Sorocaba (94.2 km)",
+            totalAmount = 94.20,
+            receivedAmount = 94.20,
+            referenceDate = now - 172_800_000L,
+            status = "RECEBIDA",
+            tripId = 2L
+        )
+        val pay3 = RevenuePaymentEntity(
+            id = 10L,
+            revenueId = 3L,
+            amount = 94.20,
+            paymentDate = now - 86_400_000L,
+            notes = "Depósito empresa"
+        )
+        val allRevs = listOf(rev1, rev2, rev3)
+        // Estado comparativo:
+        // rev1 = pendente (parcial), NÃO selecionado
+        // rev2 = pendente, SELECIONADO
+        // rev3 = pago (RECEBIDA) + histórico com botão excluir compacto
+        val uiState = TripUiState(
+            selectedTab = TripModuleTab.REEMBOLSOS,
+            tripRevenues = allRevs,
+            allPayments = listOf(pay3),
+            reimbursementSummary = TripAnalyticsEngine.buildReimbursementSummary(allRevs),
+            eligibleBatchReimbursementIds = setOf(1L, 2L),
+            selectedReimbursementIds = setOf(2L),
+            selectedReimbursementsTotalAmount = 32.40,
+            isLoading = false
+        )
+
+        composeRule.setContent {
+            AutovexTheme {
+                CompositionLocalProvider(
+                    LocalMotionEnabled provides false,
+                    LocalFuelVisualTheme provides fuelTheme
+                ) {
+                    AutovexHudBackground(modifier = Modifier.fillMaxSize()) {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("capture_trip_reimb_scroll"),
+                            contentPadding = PaddingValues(vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            item {
+                                TripReimbursementsSection(
+                                    uiState = uiState,
+                                    onRecordPayment = { _, _, _ -> },
+                                    onDeletePayment = {},
+                                    onAssignAmbiguousToll = { _, _ -> },
+                                    onSyncTollsRetroactively = {}
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        captureRootToPng("capture_batch_reimbursements_3d_icons.png")
+        composeRule.onNodeWithTag("capture_trip_reimb_scroll").performTouchInput {
+            swipeUp(startY = bottom * 0.85f, endY = top + 40f, durationMillis = 300)
+        }
+        captureRootToPng("capture_batch_reimbursements_paid_history.png")
+    }
+
+    @Test
+    fun capture07_revenueCardsProportionsComparison() {
+        val now = Calendar.getInstance().apply { set(2026, Calendar.NOVEMBER, 24, 15, 30, 0) }.timeInMillis
+        val fuelTheme = FuelVisualTheme.Gasolina.toStaticAnimated()
+
+        val revPendingUnselected = RevenueEntryEntity(
+            id = 101L,
+            category = "KM_REIMBURSEMENT",
+            description = "Reembolso KM: Base Central ➔ Cliente Industrial Norte (60.0 km)",
+            totalAmount = 148.50,
+            receivedAmount = 48.50,
+            referenceDate = now - 86_400_000L,
+            status = "PARCIALMENTE_RECEBIDA",
+            tripId = 1L
+        )
+        val revPendingSelected = RevenueEntryEntity(
+            id = 102L,
+            category = "TOLL_REIMBURSEMENT",
+            description = "Reembolso Pedágios: Rod. Anhanguera / Praça Itupeva (2 passagens)",
+            totalAmount = 32.40,
+            receivedAmount = 0.0,
+            referenceDate = now - 86_400_000L,
+            status = "PENDENTE",
+            tripId = 1L
+        )
+        val revPaid = RevenueEntryEntity(
+            id = 103L,
+            category = "KM_REIMBURSEMENT",
+            description = "Reembolso KM: Campinas ➔ Sorocaba (Visita Técnica)",
+            totalAmount = 94.20,
+            receivedAmount = 94.20,
+            referenceDate = now - 172_800_000L,
+            status = "RECEBIDA",
+            tripId = 2L
+        )
+
+        val state = RevenueUiState(
+            revenues = listOf(revPendingUnselected, revPendingSelected, revPaid),
+            kmReimbursementTotal = 242.70,
+            tollReimbursementTotal = 32.40,
+            totalReceived = 142.70,
+            totalReceivable = 132.40,
+            receivedCount = 1,
+            pendingCount = 2,
+            eligibleBatchReimbursementIds = setOf(101L, 102L),
+            selectedReimbursementIds = setOf(102L),
+            selectedReimbursementsTotalAmount = 32.40,
+            isLoading = false
+        )
+
+        composeRule.setContent {
+            AutovexTheme {
+                CompositionLocalProvider(
+                    LocalMotionEnabled provides false,
+                    LocalFuelVisualTheme provides fuelTheme
+                ) {
+                    RevenueScreen(
+                        uiState = state,
+                        onSaveManualRevenue = { _, _, _, _, _, _, _ -> },
+                        onRecordPayment = { _, _, _, _ -> },
+                        onDeleteRevenue = {},
+                        onNavigateBack = {}
+                    )
+                }
+            }
+        }
+
+        captureRootToPng("capture_revenue_summary_no_icons.png")
+        composeRule.onNodeWithTag("revenue_screen_scroll").performScrollToIndex(2)
+        captureRootToPng("capture_revenue_cards_proportions.png")
     }
 }

@@ -615,7 +615,10 @@ class ChartsDomainUtilsAndViewModelTest {
             FuelEntryEntity(timestamp = now - 1L * dayMs, odometer = 11880.0, liters = 40.0, pricePerLiter = 3.9, totalPrice = 156.0, fuelType = "Etanol", gasStation = "Posto Norte", isFullTank = true)
         )
 
-        var state = awaitState { it.advanced.stationPerformance.stations.size == 2 }
+        var state = awaitState {
+            it.advanced.stationPerformance.stations.size == 2 &&
+                it.advanced.stationPerformance.stations.all { s -> s.validCyclesCount >= 2 }
+        }
         assertEquals("Posto Sul", state.advanced.stationPerformance.bestEfficiencyStation)
         assertEquals("Posto Norte", state.advanced.stationPerformance.lowestAvgPriceStation)
         assertTrue(state.advanced.bestResultsRankings.lowestCostPerKmStation.hasSufficientSample)

@@ -15,7 +15,9 @@ import com.example.database.entity.RevenueEntryEntity
 import com.example.database.entity.RevenuePaymentEntity
 import com.example.database.entity.TollEntryEntity
 import com.example.database.entity.TripEntryEntity
+import com.example.core.util.Formatters
 import com.example.domain.model.AmbiguousTollAlert
+import com.example.domain.model.BatchReimbursementPolicy
 import com.example.domain.model.Vehicle
 import com.example.domain.model.DetailedTripReportRow
 import com.example.domain.model.GeneralTripReport
@@ -52,6 +54,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 enum class TripModuleTab(val label: String, val testTag: String) {
     PAINEL("PAINEL", "tab_trips_painel"),
@@ -97,6 +100,10 @@ data class TripUiState(
     val reimbursementSummary: TripReimbursementSummary? = null,
     val tripRevenues: List<RevenueEntryEntity> = emptyList(),
     val allPayments: List<RevenuePaymentEntity> = emptyList(),
+    val eligibleBatchReimbursementIds: Set<Long> = emptySet(),
+    val selectedReimbursementIds: Set<Long> = emptySet(),
+    val selectedReimbursementsTotalAmount: Double = 0.0,
+    val isProcessingBatchPayment: Boolean = false,
     val chartsBundle: TripChartsBundle? = null,
     val selectedChartDetailBar: TripChartBarItem? = null,
     val generatedPdf: GeneratedTripPdf? = null,
@@ -129,6 +136,8 @@ private data class TripUiControls(
     val selectedChartDetailBar: TripChartBarItem? = null,
     val generatedPdf: GeneratedTripPdf? = null,
     val isGeneratingPdf: Boolean = false,
+    val selectedReimbursementIds: Set<Long> = emptySet(),
+    val isProcessingBatchPayment: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null
 )
@@ -151,6 +160,9 @@ class TripViewModel(
     private val _selectedChartDetailBar = MutableStateFlow<TripChartBarItem?>(null)
     private val _generatedPdf = MutableStateFlow<GeneratedTripPdf?>(null)
     private val _isGeneratingPdf = MutableStateFlow(false)
+    private val _selectedReimbursementIds = MutableStateFlow<Set<Long>>(emptySet())
+    private val _isProcessingBatchPayment = MutableStateFlow(false)
+    private val batchPaymentLock = AtomicBoolean(false)
     private val _errorMessage = MutableStateFlow<String?>(null)
     private val _successMessage = MutableStateFlow<String?>(null)
     private val _defaultRatePerKm = MutableStateFlow(0.99)
@@ -220,20 +232,30 @@ class TripViewModel(
             _selectedChartDetailBar,
             _generatedPdf,
             _isGeneratingPdf,
-            combine(_errorMessage, _successMessage) { e, s -> e to s }
-        ) { pendingId, chartBar, pdf, isGenPdf, msgs ->
-            listOf(pendingId, chartBar, pdf, isGenPdf, msgs)
+            combine(
+                _errorMessage,
+                _successMessage,
+                _selectedReimbursementIds,
+                _isProcessingBatchPayment
+            ) { e, s, selIds, procBatch ->
+                listOf(e, s, selIds, procBatch)
+            }
+        ) { pendingId, chartBar, pdf, isGenPdf, extra ->
+            listOf(pendingId, chartBar, pdf, isGenPdf, extra)
         }
     ) { base, tail ->
         @Suppress("UNCHECKED_CAST")
-        val msgs = tail[4] as Pair<String?, String?>
+        val extra = tail[4] as List<Any?>
+        @Suppress("UNCHECKED_CAST")
         base.copy(
             pendingFinishTripId = tail[0] as Long?,
             selectedChartDetailBar = tail[1] as TripChartBarItem?,
             generatedPdf = tail[2] as GeneratedTripPdf?,
             isGeneratingPdf = tail[3] as Boolean,
-            errorMessage = msgs.first,
-            successMessage = msgs.second
+            errorMessage = extra[0] as String?,
+            successMessage = extra[1] as String?,
+            selectedReimbursementIds = extra[2] as Set<Long>,
+            isProcessingBatchPayment = extra[3] as Boolean
         )
     }
 
@@ -271,6 +293,24 @@ class TripViewModel(
         val tripRevenuesOnly = raw.revenues.filter {
             it.category == "KM_REIMBURSEMENT" || it.category == "TOLL_REIMBURSEMENT"
         }
+        val tripsById = raw.trips.associateBy { it.id }
+        val eligibleBatchIds = tripRevenuesOnly
+            .filter { rev ->
+                BatchReimbursementPolicy.isEligibleForBatchReceipt(
+                    revenue = rev,
+                    linkedTrip = rev.tripId?.let { tripsById[it] },
+                    requireReimbursementCategory = true
+                )
+            }
+            .map { it.id }
+            .toSet()
+        val effectiveSelectedIds = ctrl.selectedReimbursementIds.intersect(eligibleBatchIds)
+        val selectedBatchTotal = BatchReimbursementPolicy.sumSelectedPendingAmount(
+            revenues = tripRevenuesOnly,
+            selectedIds = effectiveSelectedIds,
+            tripsById = tripsById,
+            requireReimbursementCategory = true
+        )
 
         val mileageReconciliation = MileageReconciliationEngine.reconcile(
             vehicle = raw.vehicle,
@@ -324,6 +364,10 @@ class TripViewModel(
             reimbursementSummary = TripAnalyticsEngine.buildReimbursementSummary(raw.revenues),
             tripRevenues = tripRevenuesOnly,
             allPayments = raw.payments,
+            eligibleBatchReimbursementIds = eligibleBatchIds,
+            selectedReimbursementIds = effectiveSelectedIds,
+            selectedReimbursementsTotalAmount = selectedBatchTotal,
+            isProcessingBatchPayment = ctrl.isProcessingBatchPayment,
             chartsBundle = TripAnalyticsEngine.buildChartsBundle(
                 filteredItems = filtered,
                 allEnrichedItems = enriched,
@@ -524,9 +568,74 @@ class TripViewModel(
                 paymentDate = System.currentTimeMillis(),
                 notes = notes
             ).onSuccess {
+                _selectedReimbursementIds.value = _selectedReimbursementIds.value - revenueId
                 _successMessage.value = "Recebimento registrado."
             }.onFailure { err ->
                 _errorMessage.value = err.message ?: "Erro ao registrar recebimento."
+            }
+        }
+    }
+
+    fun toggleReimbursementSelection(revenueId: Long) {
+        if (_isProcessingBatchPayment.value) return
+        val eligible = uiState.value.eligibleBatchReimbursementIds
+        if (revenueId !in eligible) return
+        val current = _selectedReimbursementIds.value.intersect(eligible)
+        _selectedReimbursementIds.value = if (revenueId in current) {
+            current - revenueId
+        } else {
+            current + revenueId
+        }
+    }
+
+    fun toggleSelectAllEligibleReimbursements() {
+        if (_isProcessingBatchPayment.value) return
+        val eligible = uiState.value.eligibleBatchReimbursementIds
+        if (eligible.isEmpty()) {
+            _selectedReimbursementIds.value = emptySet()
+            return
+        }
+        val current = _selectedReimbursementIds.value.intersect(eligible)
+        _selectedReimbursementIds.value = if (current.size == eligible.size) {
+            emptySet()
+        } else {
+            eligible
+        }
+    }
+
+    fun clearReimbursementSelection() {
+        if (_isProcessingBatchPayment.value) return
+        _selectedReimbursementIds.value = emptySet()
+    }
+
+    fun confirmBatchReimbursementPayment(notes: String = "Recebimento em lote") {
+        val revRepo = revenueRepository ?: return
+        if (!batchPaymentLock.compareAndSet(false, true)) return
+
+        val targetIds = uiState.value.selectedReimbursementIds.toList()
+        if (targetIds.isEmpty()) {
+            batchPaymentLock.set(false)
+            return
+        }
+
+        _isProcessingBatchPayment.value = true
+        _errorMessage.value = null
+        viewModelScope.launch {
+            try {
+                revRepo.recordBatchPayments(
+                    revenueIds = targetIds,
+                    paymentDate = System.currentTimeMillis(),
+                    notes = notes
+                ).onSuccess { result ->
+                    _selectedReimbursementIds.value = emptySet()
+                    val countLabel = if (result.processedCount == 1) "1 reembolso" else "${result.processedCount} reembolsos"
+                    _successMessage.value = "Recebimento em lote registrado: $countLabel (${Formatters.formatCurrency(result.totalPaidAmount)})."
+                }.onFailure { err ->
+                    _errorMessage.value = err.message ?: "Erro ao registrar recebimento em lote."
+                }
+            } finally {
+                _isProcessingBatchPayment.value = false
+                batchPaymentLock.set(false)
             }
         }
     }

@@ -3,14 +3,19 @@ package com.example.features.revenue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.core.util.Formatters
 import com.example.database.entity.RevenueEntryEntity
-import com.example.database.entity.RevenuePaymentEntity
+import com.example.domain.model.BatchReimbursementPolicy
 import com.example.domain.repository.RevenueRepository
+import com.example.domain.repository.TripRepository
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class RevenueUiState(
     val revenues: List<RevenueEntryEntity> = emptyList(),
@@ -26,30 +31,74 @@ data class RevenueUiState(
     val recoveryPercentage: Double = 0.0,
     val filterCategory: String = "ALL", // "ALL", "KM_REIMBURSEMENT", "TOLL_REIMBURSEMENT", "MANUAL_REVENUE"
     val filterStatus: String = "ALL", // "ALL", "PENDENTE", "SOLICITADO", "PARCIALMENTE_RECEBIDA", "RECEBIDA", "CANCELADA"
+    val eligibleBatchReimbursementIds: Set<Long> = emptySet(),
+    val selectedReimbursementIds: Set<Long> = emptySet(),
+    val selectedReimbursementsTotalAmount: Double = 0.0,
+    val isProcessingBatchPayment: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null
 )
 
 class RevenueViewModel(
-    private val revenueRepository: RevenueRepository
+    private val revenueRepository: RevenueRepository,
+    private val tripRepository: TripRepository? = null
 ) : ViewModel() {
 
     private val _revenuesFlow = revenueRepository.getAllRevenues()
-    private val _filterState = kotlinx.coroutines.flow.MutableStateFlow(Pair("ALL", "ALL")) // category, status
+    private val _tripsFlow = tripRepository?.getAllTrips() ?: flowOf(emptyList())
+    private val _filterState = MutableStateFlow(Pair("ALL", "ALL")) // category, status
+    private val _selectedReimbursementIds = MutableStateFlow<Set<Long>>(emptySet())
+    private val _isProcessingBatchPayment = MutableStateFlow(false)
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    private val _successMessage = MutableStateFlow<String?>(null)
+    private val batchPaymentLock = AtomicBoolean(false)
 
     val uiState: StateFlow<RevenueUiState> = combine(
         _revenuesFlow,
-        _filterState
-    ) { revenues, filters ->
+        _tripsFlow,
+        _filterState,
+        combine(
+            _selectedReimbursementIds,
+            _isProcessingBatchPayment,
+            _errorMessage,
+            _successMessage
+        ) { sel, proc, err, succ ->
+            listOf(sel, proc, err, succ)
+        }
+    ) { revenues, trips, filters, batchCtrl ->
         val catFilter = filters.first
         val statusFilter = filters.second
+        @Suppress("UNCHECKED_CAST")
+        val rawSelectedIds = batchCtrl[0] as Set<Long>
+        val isProcessingBatch = batchCtrl[1] as Boolean
+        val errMsg = batchCtrl[2] as String?
+        val succMsg = batchCtrl[3] as String?
 
         val filtered = revenues.filter { rev ->
             val matchCat = catFilter == "ALL" || rev.category == catFilter
             val matchStatus = statusFilter == "ALL" || rev.status == statusFilter
             matchCat && matchStatus
         }
+
+        val tripsById = trips.associateBy { it.id }
+        val eligibleBatchIds = filtered
+            .filter { rev ->
+                BatchReimbursementPolicy.isEligibleForBatchReceipt(
+                    revenue = rev,
+                    linkedTrip = rev.tripId?.let { tripsById[it] },
+                    requireReimbursementCategory = true
+                )
+            }
+            .map { it.id }
+            .toSet()
+        val effectiveSelectedIds = rawSelectedIds.intersect(eligibleBatchIds)
+        val selectedBatchTotal = BatchReimbursementPolicy.sumSelectedPendingAmount(
+            revenues = filtered,
+            selectedIds = effectiveSelectedIds,
+            tripsById = tripsById,
+            requireReimbursementCategory = true
+        )
 
         val activeRevenues = revenues.filter { it.status != "CANCELADA" }
         val totalReceived = revenues.sumOf { it.receivedAmount.coerceAtLeast(0.0) }
@@ -86,7 +135,13 @@ class RevenueViewModel(
             recoveryPercentage = recoveryPct,
             filterCategory = catFilter,
             filterStatus = statusFilter,
-            isLoading = false
+            eligibleBatchReimbursementIds = eligibleBatchIds,
+            selectedReimbursementIds = effectiveSelectedIds,
+            selectedReimbursementsTotalAmount = selectedBatchTotal,
+            isProcessingBatchPayment = isProcessingBatch,
+            isLoading = false,
+            errorMessage = errMsg,
+            successMessage = succMsg
         )
     }.stateIn(
         scope = viewModelScope,
@@ -102,6 +157,74 @@ class RevenueViewModel(
     fun setStatusFilter(status: String) {
         val current = _filterState.value
         _filterState.value = current.copy(second = status)
+    }
+
+    fun clearMessages() {
+        _errorMessage.value = null
+        _successMessage.value = null
+    }
+
+    fun toggleReimbursementSelection(revenueId: Long) {
+        if (_isProcessingBatchPayment.value) return
+        val eligible = uiState.value.eligibleBatchReimbursementIds
+        if (revenueId !in eligible) return
+        val current = _selectedReimbursementIds.value.intersect(eligible)
+        _selectedReimbursementIds.value = if (revenueId in current) {
+            current - revenueId
+        } else {
+            current + revenueId
+        }
+    }
+
+    fun toggleSelectAllEligibleReimbursements() {
+        if (_isProcessingBatchPayment.value) return
+        val eligible = uiState.value.eligibleBatchReimbursementIds
+        if (eligible.isEmpty()) {
+            _selectedReimbursementIds.value = emptySet()
+            return
+        }
+        val current = _selectedReimbursementIds.value.intersect(eligible)
+        _selectedReimbursementIds.value = if (current.size == eligible.size) {
+            emptySet()
+        } else {
+            eligible
+        }
+    }
+
+    fun clearReimbursementSelection() {
+        if (_isProcessingBatchPayment.value) return
+        _selectedReimbursementIds.value = emptySet()
+    }
+
+    fun confirmBatchReimbursementPayment(notes: String = "Recebimento em lote") {
+        if (!batchPaymentLock.compareAndSet(false, true)) return
+
+        val targetIds = uiState.value.selectedReimbursementIds.toList()
+        if (targetIds.isEmpty()) {
+            batchPaymentLock.set(false)
+            return
+        }
+
+        _isProcessingBatchPayment.value = true
+        _errorMessage.value = null
+        viewModelScope.launch {
+            try {
+                revenueRepository.recordBatchPayments(
+                    revenueIds = targetIds,
+                    paymentDate = System.currentTimeMillis(),
+                    notes = notes
+                ).onSuccess { result ->
+                    _selectedReimbursementIds.value = emptySet()
+                    val countLabel = if (result.processedCount == 1) "1 reembolso" else "${result.processedCount} reembolsos"
+                    _successMessage.value = "Recebimento em lote registrado: $countLabel (${Formatters.formatCurrency(result.totalPaidAmount)})."
+                }.onFailure { err ->
+                    _errorMessage.value = err.message ?: "Erro ao registrar recebimento em lote."
+                }
+            } finally {
+                _isProcessingBatchPayment.value = false
+                batchPaymentLock.set(false)
+            }
+        }
     }
 
     fun saveManualRevenue(
@@ -129,22 +252,33 @@ class RevenueViewModel(
     fun recordPayment(revenueId: Long, amount: Double, paymentDate: Long, notes: String) {
         viewModelScope.launch {
             revenueRepository.recordPayment(revenueId, amount, paymentDate, notes)
+                .onSuccess {
+                    _selectedReimbursementIds.value = _selectedReimbursementIds.value - revenueId
+                    _successMessage.value = "Recebimento registrado."
+                }
+                .onFailure { err ->
+                    _errorMessage.value = err.message ?: "Erro ao registrar recebimento."
+                }
         }
     }
 
     fun deleteRevenue(id: Long) {
         viewModelScope.launch {
             revenueRepository.deleteRevenue(id)
+                .onSuccess {
+                    _selectedReimbursementIds.value = _selectedReimbursementIds.value - id
+                }
         }
     }
 
     class Factory(
-        private val revenueRepository: RevenueRepository
+        private val revenueRepository: RevenueRepository,
+        private val tripRepository: TripRepository? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(RevenueViewModel::class.java)) {
-                return RevenueViewModel(revenueRepository) as T
+                return RevenueViewModel(revenueRepository, tripRepository) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class")
         }

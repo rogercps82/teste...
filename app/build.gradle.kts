@@ -225,8 +225,13 @@ val prepareRobolectricDeps = tasks.register<GenerateRobolectricDepsTask>("prepar
   outputFile.set(layout.buildDirectory.file("generated/robolectric/robolectric-deps.properties"))
 }
 
+val skipVisualCaptures = providers.gradleProperty("skipVisualCaptures").orNull == "true"
+
 tasks.withType<Test>().configureEach {
   dependsOn(prepareRobolectricDeps)
+  if (skipVisualCaptures) {
+    exclude("**/IndustrialVisualCaptureTest*")
+  }
   jvmArgumentProviders.add(
     RobolectricDepsArgumentProvider(
       objects.fileProperty().apply {
