@@ -169,17 +169,17 @@ fun AutovexGauge(
 
             // Sombra 3D firme sob o aro metálico do mostrador
             drawCircle(
-                color = Color(0x99000000),
+                color = Color(0xA6000000),
                 radius = diameter / 2f + strokeWidth * 0.68f,
-                center = Offset(center.x + 2.dp.toPx(), center.y + 3.5.dp.toPx())
+                center = Offset(center.x + 2.2.dp.toPx(), center.y + 3.8.dp.toPx())
             )
             // Corpo opaco usinado do mostrador em grafite escuro de instrumento
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFF1A2028),
-                        Color(0xFF10141A),
-                        Color(0xFF090B0E)
+                        Color(0xFF161C24),
+                        Color(0xFF0D1117),
+                        Color(0xFF06080B)
                     ),
                     center = Offset(center.x - diameter * 0.14f, center.y - diameter * 0.14f),
                     radius = diameter * 0.78f
@@ -198,14 +198,14 @@ fun AutovexGauge(
                 )
             )
 
-            // Aro externo metálico chanfrado de aço escovado (alto-relevo)
+            // Aro externo metálico chanfrado em aço escovado escuro (alto-relevo)
             drawCircle(
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color(0xFFE2E8F0),
-                        Color(0xFF7B8694),
-                        Color(0xFF282F38),
-                        Color(0xFF0A0C10)
+                        Color(0xFFC8D5E4),
+                        Color(0xFF566374),
+                        Color(0xFF1F2630),
+                        Color(0xFF0A0D12)
                     ),
                     start = Offset(center.x - outerRadius, center.y - outerRadius),
                     end = Offset(center.x + outerRadius, center.y + outerRadius)
@@ -228,7 +228,7 @@ fun AutovexGauge(
                 val ex = center.x + ((tickOuterR - tickLen) * cos(rad)).toFloat()
                 val ey = center.y + ((tickOuterR - tickLen) * sin(rad)).toFloat()
                 drawLine(
-                    color = if (isMajor) LiquidCrystalRim.copy(alpha = 0.58f) else Color(0xFF6B8BB8).copy(alpha = 0.36f),
+                    color = if (isMajor) Color(0xFFDCE7F2).copy(alpha = 0.68f) else Color(0xFF7B8898).copy(alpha = 0.44f),
                     start = Offset(sx, sy),
                     end = Offset(ex, ey),
                     strokeWidth = if (isMajor) 1.15.dp.toPx() else 0.75.dp.toPx(),
@@ -236,9 +236,9 @@ fun AutovexGauge(
                 )
             }
 
-            // Sulco esculpido em baixo-relevo no vidro (240 graus)
+            // Sulco esculpido em baixo-relevo no mostrador (240 graus)
             drawArc(
-                color = AutovexLiquidGlassTokens.InsetInnerShadow,
+                color = Color(0xE0020305),
                 startAngle = 150f,
                 sweepAngle = 240f,
                 useCenter = false,
@@ -247,7 +247,7 @@ fun AutovexGauge(
                 style = Stroke(width = strokeWidth + 3.dp.toPx(), cap = StrokeCap.Round)
             )
             drawArc(
-                color = Autovex3DMath.darken(trackColor, 0.34f).copy(alpha = 0.78f),
+                color = Color(0xFF1A212B),
                 startAngle = 150f,
                 sweepAngle = 240f,
                 useCenter = false,
@@ -260,31 +260,31 @@ fun AutovexGauge(
             if (sweep > 0.5f) {
                 // Camada 1: Profundidade inferior extrudada do arco ativo
                 drawArc(
-                    color = Autovex3DMath.darken(activeColor, 0.58f),
+                    color = Autovex3DMath.darken(activeColor, 0.62f),
                     startAngle = 150f,
                     sweepAngle = sweep,
                     useCenter = false,
-                    topLeft = Offset(arcTopLeft.x + 1f, arcTopLeft.y + 2.2.dp.toPx()),
+                    topLeft = Offset(arcTopLeft.x + 1f, arcTopLeft.y + 2.0.dp.toPx()),
                     size = arcSize,
                     style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                 )
-                // Halo luminoso refratado sob a lente de vidro
+                // Halo luminoso direcionado sob o traço de telemetria
                 drawArc(
-                    color = activeColor.copy(alpha = 0.28f),
+                    color = activeColor.copy(alpha = 0.24f),
                     startAngle = 150f,
                     sweepAngle = sweep,
                     useCenter = false,
                     topLeft = arcTopLeft,
                     size = arcSize,
-                    style = Stroke(width = strokeWidth + 5.dp.toPx(), cap = StrokeCap.Round)
+                    style = Stroke(width = strokeWidth + 4.dp.toPx(), cap = StrokeCap.Round)
                 )
-                // Camada 2: Corpo volumétrico iluminado do arco ativo
+                // Camada 2: Corpo metálico anodizado iluminado do arco ativo
                 drawArc(
                     brush = Brush.sweepGradient(
                         colors = listOf(
-                            Autovex3DMath.darken(activeColor, 0.14f),
+                            Autovex3DMath.darken(activeColor, 0.16f),
                             activeColor,
-                            Autovex3DMath.lighten(activeColor, 0.36f),
+                            Autovex3DMath.lighten(activeColor, 0.34f),
                             activeColor
                         ),
                         center = center
@@ -294,20 +294,20 @@ fun AutovexGauge(
                     useCenter = false,
                     topLeft = arcTopLeft,
                     size = arcSize,
-                    style = Stroke(width = strokeWidth * 0.86f, cap = StrokeCap.Round)
+                    style = Stroke(width = strokeWidth * 0.84f, cap = StrokeCap.Round)
                 )
-                // Camada 3: Filamento especular cristalino sobre o tubo ativo
+                // Camada 3: Filete especular metálico preciso no centro do arco
                 drawArc(
-                    color = LiquidCrystalRim.copy(alpha = 0.72f),
+                    color = Color(0xFFEAF2FA).copy(alpha = 0.58f),
                     startAngle = 150f,
                     sweepAngle = sweep,
                     useCenter = false,
-                    topLeft = Offset(arcTopLeft.x, arcTopLeft.y - 1.dp.toPx()),
+                    topLeft = Offset(arcTopLeft.x, arcTopLeft.y - 0.8.dp.toPx()),
                     size = arcSize,
-                    style = Stroke(width = strokeWidth * 0.24f, cap = StrokeCap.Round)
+                    style = Stroke(width = strokeWidth * 0.22f, cap = StrokeCap.Round)
                 )
 
-                // Esfera luminosa 3D de cristal na ponta ativa
+                // Marcador usinado metálico com núcleo luminoso na ponta ativa
                 val tipRad = ((150f + sweep) * PI / 180.0)
                 val radius = diameter / 2f
                 val tipPos = Offset(
@@ -315,26 +315,31 @@ fun AutovexGauge(
                     y = center.y + (radius * sin(tipRad)).toFloat()
                 )
                 drawCircle(
-                    color = activeColor.copy(alpha = 0.45f),
-                    radius = strokeWidth * 0.78f,
+                    color = activeColor.copy(alpha = 0.38f),
+                    radius = strokeWidth * 0.72f,
                     center = tipPos
                 )
                 drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(Color.White, activeColor, Autovex3DMath.darken(activeColor, 0.45f)),
-                        center = Offset(tipPos.x - 1.5f, tipPos.y - 1.5f),
-                        radius = strokeWidth * 0.48f
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color(0xFFD8E4F0), Color(0xFF424E5E)),
+                        start = Offset(tipPos.x - 4f, tipPos.y - 4f),
+                        end = Offset(tipPos.x + 4f, tipPos.y + 4f)
                     ),
-                    radius = strokeWidth * 0.42f,
+                    radius = strokeWidth * 0.48f,
+                    center = tipPos
+                )
+                drawCircle(
+                    color = Autovex3DMath.lighten(activeColor, 0.55f),
+                    radius = strokeWidth * 0.26f,
                     center = tipPos
                 )
             }
 
-            // Reflexo metálico sutil no aro interno (sem efeito de bolha de vidro)
+            // Reflexo metálico sutil no aro interno
             clipPath(dialClipPath) {
                 drawCircle(
                     brush = Brush.linearGradient(
-                        colors = listOf(Color(0x55DCE4EE), Color.Transparent, Color(0x88000000)),
+                        colors = listOf(Color(0x4AD4E0EE), Color.Transparent, Color(0x88000000)),
                         start = Offset(center.x - outerRadius, center.y - outerRadius),
                         end = Offset(center.x + outerRadius, center.y + outerRadius)
                     ),
@@ -391,29 +396,18 @@ fun AutovexStatBox(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF0C0F14),
-                                Color(0xFF151A22)
-                            )
+                    .size(38.dp)
+                    .drawBehind {
+                        drawMachinedRecessedCavity(
+                            topLeft = Offset.Zero,
+                            cavitySize = size,
+                            cutPx = 6.dp.toPx(),
+                            accentColor = accentColor,
+                            isFocused = true,
+                            accentIntensity = 0.68f
                         )
-                    )
-                    .border(
-                        BorderStroke(
-                            1.15.dp,
-                            Brush.linearGradient(
-                                listOf(
-                                    Color(0xFF040608),
-                                    accentColor.copy(alpha = 0.78f),
-                                    Color(0xFFAAB6C4)
-                                )
-                            )
-                        ),
-                        RoundedCornerShape(10.dp)
-                    ),
+                    }
+                    .clip(CutCornerShape(6.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -628,10 +622,19 @@ fun AutovexTopBar(
                         )
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Surface(
-                        color = Color(0x47FFFFFF),
-                        shape = RoundedCornerShape(6.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.78f))
+                    Box(
+                        modifier = Modifier
+                            .drawBehind {
+                                drawMachinedRecessedCavity(
+                                    topLeft = Offset.Zero,
+                                    cavitySize = size,
+                                    cutPx = 4.dp.toPx(),
+                                    accentColor = Color(0xFFD0DCE8),
+                                    isFocused = false,
+                                    accentIntensity = 0.35f
+                                )
+                            }
+                            .clip(CutCornerShape(4.dp))
                     ) {
                         Text(
                             text = "2.0",
@@ -639,7 +642,7 @@ fun AutovexTopBar(
                                 fontWeight = FontWeight.Black,
                                 color = Color.White
                             ),
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                 }
@@ -656,18 +659,19 @@ fun AutovexTopBar(
 
             val fuelTheme = LocalFuelVisualTheme.current
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    color = Color(0xFF0E1218),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(
-                        1.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                Color(0xFF05070A),
-                                Color(0xFF7D8896)
+                Box(
+                    modifier = Modifier
+                        .drawBehind {
+                            drawMachinedRecessedCavity(
+                                topLeft = Offset.Zero,
+                                cavitySize = size,
+                                cutPx = 5.dp.toPx(),
+                                accentColor = StatusGreen,
+                                isFocused = true,
+                                accentIntensity = 0.55f
                             )
-                        )
-                    )
+                        }
+                        .clip(CutCornerShape(5.dp))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -693,19 +697,19 @@ fun AutovexTopBar(
 
                 if (!vehiclePlate.isNullOrBlank()) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        color = Color(0xFF0E1218),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(
-                            1.dp,
-                            Brush.linearGradient(
-                                listOf(
-                                    Color(0xFF05070A),
-                                    fuelTheme.primary.copy(alpha = 0.72f),
-                                    Color(0xFF8C97A4)
+                    Box(
+                        modifier = Modifier
+                            .drawBehind {
+                                drawMachinedRecessedCavity(
+                                    topLeft = Offset.Zero,
+                                    cavitySize = size,
+                                    cutPx = 5.dp.toPx(),
+                                    accentColor = fuelTheme.primary,
+                                    isFocused = true,
+                                    accentIntensity = 0.68f
                                 )
-                            )
-                        )
+                            }
+                            .clip(CutCornerShape(5.dp))
                     ) {
                         Text(
                             text = vehiclePlate,

@@ -668,26 +668,33 @@ private fun OperationalStateCardFrame(
 }
 
 private fun DrawScope.drawCarbonFiberTexture(accentColor: Color) {
-    val step = 10.dp.toPx()
-    val cellA = blendDarkCrystalTint(accentColor, mix = 0.14f, alpha = 0.35f)
-    val cellB = blendDarkCrystalTint(accentColor, mix = 0.08f, alpha = 0.35f)
-    var x = 0f
-    while (x < size.width) {
-        var y = 0f
-        while (y < size.height) {
-            drawRect(
-                color = cellA,
-                topLeft = Offset(x, y),
-                size = Size(step * 0.45f, step * 0.45f)
-            )
-            drawRect(
-                color = cellB,
-                topLeft = Offset(x + step * 0.5f, y + step * 0.5f),
-                size = Size(step * 0.45f, step * 0.45f)
-            )
-            y += step
+    val cell = 6.dp.toPx().coerceAtLeast(5f)
+    val litTop = Color(0xFF202732)
+    val litBase = Color(0xFF12171F)
+    val shadedTop = Color(0xFF12171F)
+    val shadedBase = Color(0xFF080B0F)
+    var row = 0
+    var y = 0f
+    while (y < size.height) {
+        var col = 0
+        var x = 0f
+        while (x < size.width) {
+            val phase = (col - row + 4) % 4
+            val isRaised = phase < 2
+            val cw = (cell - 1f).coerceAtLeast(2f)
+            val ch = (cell - 1f).coerceAtLeast(2f)
+            if (isRaised) {
+                drawRect(color = litBase, topLeft = Offset(x, y), size = Size(cw, ch))
+                drawRect(color = litTop, topLeft = Offset(x + 0.5f, y + 0.5f), size = Size(cw - 1f, ch * 0.48f))
+            } else {
+                drawRect(color = shadedBase, topLeft = Offset(x, y), size = Size(cw, ch))
+                drawRect(color = shadedTop, topLeft = Offset(x + 0.5f, y + 0.5f), size = Size(cw * 0.45f, ch - 1f))
+            }
+            x += cell
+            col++
         }
-        x += step
+        y += cell
+        row++
     }
 }
 

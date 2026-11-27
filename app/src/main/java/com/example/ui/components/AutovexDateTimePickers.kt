@@ -32,7 +32,7 @@ fun AutovexDatePickerDialog(
     onDateSelected: (Long) -> Unit
 ) {
     val fuelTheme = LocalFuelVisualTheme.current
-    val modalBg = blendDarkCrystalTint(fuelTheme.primary, mix = 0.14f, alpha = 0.96f)
+    val modalBg = Color(0xFF141920)
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = initialTimestampMs
     )
@@ -96,7 +96,7 @@ fun AutovexTimePickerDialog(
     onTimeSelected: (Long) -> Unit
 ) {
     val fuelTheme = LocalFuelVisualTheme.current
-    val modalBg = blendDarkCrystalTint(fuelTheme.primary, mix = 0.14f, alpha = 0.96f)
+    val modalBg = Color(0xFF141920)
     val initCal = Calendar.getInstance().apply { timeInMillis = initialTimestampMs }
     val timePickerState = rememberTimePickerState(
         initialHour = initCal.get(Calendar.HOUR_OF_DAY),
@@ -121,13 +121,13 @@ fun AutovexTimePickerDialog(
             TimePicker(
                 state = timePickerState,
                 colors = TimePickerDefaults.colors(
-                    clockDialColor = blendDarkCrystalTint(fuelTheme.primary, mix = 0.22f, alpha = 0.92f),
+                    clockDialColor = Color(0xFF0B0E14),
                     clockDialSelectedContentColor = Color.White,
                     clockDialUnselectedContentColor = TextPrimary,
-                    selectorColor = fuelTheme.primary.copy(alpha = 0.58f),
+                    selectorColor = fuelTheme.primary.copy(alpha = 0.68f),
                     periodSelectorBorderColor = fuelTheme.highlight.copy(alpha = 0.65f),
-                    timeSelectorSelectedContainerColor = fuelTheme.primary.copy(alpha = 0.42f),
-                    timeSelectorUnselectedContainerColor = blendDarkCrystalTint(fuelTheme.primary, mix = 0.16f, alpha = 0.88f),
+                    timeSelectorSelectedContainerColor = fuelTheme.primary.copy(alpha = 0.38f),
+                    timeSelectorUnselectedContainerColor = Color(0xFF1D242E),
                     timeSelectorSelectedContentColor = Color.White,
                     timeSelectorUnselectedContentColor = TextPrimary
                 )

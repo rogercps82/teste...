@@ -38,10 +38,9 @@ import androidx.compose.ui.unit.dp
 import com.example.core.util.Formatters
 import com.example.ui.animations.rememberChartRevealProgress
 import com.example.ui.components.Autovex3DMath
-import com.example.ui.components.blendDarkCrystalTint
+import com.example.ui.components.drawMachinedRecessedCavity
 import com.example.ui.theme.AutovexColors
 import com.example.ui.theme.AutovexMotionTokens
-import com.example.ui.theme.LiquidCrystalRim
 import com.example.ui.theme.LiquidCyan
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
@@ -78,7 +77,7 @@ data class CinematicDonutSegment(
 )
 
 /**
- * Palco em perspectiva 3D sob gráficos de barras/linhas para dar profundidade espacial imediata.
+ * Leito técnico automotivo em aço escovado escuro com baixo-relevo, grade fina e eixos metálicos.
  */
 internal fun DrawScope.draw3DFloorStage(
     left: Float,
@@ -89,69 +88,17 @@ internal fun DrawScope.draw3DFloorStage(
     dashEffect: PathEffect? = null,
     accentColor: Color = LiquidCyan
 ) {
-    val bright = Autovex3DMath.lighten(accentColor, 0.44f)
-    val stagePath = Path().apply {
-        moveTo(left + floorDepth * 0.8f, bottom - floorDepth)
-        lineTo(right, bottom - floorDepth)
-        lineTo(right - floorDepth * 0.4f, bottom)
-        lineTo(left, bottom)
-        close()
-    }
-    drawPath(
-        path = stagePath,
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                blendDarkCrystalTint(accentColor, mix = 0.22f, alpha = 0.28f),
-                blendDarkCrystalTint(accentColor, mix = 0.14f, alpha = 0.36f),
-                blendDarkCrystalTint(accentColor, mix = 0.08f, alpha = 0.46f)
-            ),
-            startY = bottom - floorDepth,
-            endY = bottom
-        )
+    drawSportInstrumentPlotBed(
+        plotLeft = left,
+        plotTop = top,
+        plotRight = right,
+        plotBottom = (bottom - floorDepth * 0.25f).coerceAtLeast(top + 8f),
+        accentColor = accentColor,
+        dashEffect = dashEffect,
+        showAxesLines = true,
+        showGrid = true,
+        cutPx = 8.dp.toPx()
     )
-    // Reflexo cristalino discreto sobre o palco de leitura
-    drawLine(
-        brush = Brush.horizontalGradient(
-            listOf(
-                Color.Transparent,
-                accentColor.copy(alpha = 0.36f),
-                Color.White.copy(alpha = 0.46f),
-                bright.copy(alpha = 0.34f),
-                Color.Transparent
-            )
-        ),
-        start = Offset(left + floorDepth * 0.55f, bottom - floorDepth * 0.45f),
-        end = Offset(right - floorDepth * 0.35f, bottom - floorDepth * 0.45f),
-        strokeWidth = 1.1f
-    )
-    drawLine(
-        color = accentColor.copy(alpha = 0.32f),
-        start = Offset(left + floorDepth * 0.8f, bottom - floorDepth),
-        end = Offset(right, bottom - floorDepth),
-        strokeWidth = 1.0f
-    )
-    drawLine(
-        color = AutovexColors.BorderBrushed.copy(alpha = 0.48f),
-        start = Offset(left, top),
-        end = Offset(left, bottom),
-        strokeWidth = 1.1f
-    )
-    drawLine(
-        color = AutovexColors.BorderBrushed.copy(alpha = 0.56f),
-        start = Offset(left, bottom),
-        end = Offset(right, bottom),
-        strokeWidth = 1.2f
-    )
-    if (dashEffect != null) {
-        val midY = top + (bottom - floorDepth - top) * 0.5f
-        drawLine(
-            color = AutovexColors.BorderSubtle.copy(alpha = 0.52f),
-            start = Offset(left, midY),
-            end = Offset(right, midY),
-            strokeWidth = 0.9f,
-            pathEffect = dashEffect
-        )
-    }
 }
 
 /**
@@ -221,7 +168,7 @@ internal fun DrawScope.draw3DElevatedLineRail(
     drawVolumetricCrystalConduit(
         revealPath = revealPath,
         accentColor = accentColor,
-        tubeWidthPx = (4.2.dp.toPx() * strokeScale).coerceAtLeast(3.0.dp.toPx())
+        tubeWidthPx = (2.8.dp.toPx() * strokeScale).coerceIn(2.0.dp.toPx(), 3.4.dp.toPx())
     )
 }
 
@@ -361,47 +308,35 @@ fun AutovexCinematicLineChart(
         ) {
             val w = size.width
             val h = size.height
-            val tubeW = if (showAxes) 4.4.dp.toPx() else 3.4.dp.toPx()
+            val tubeW = if (showAxes) 2.8.dp.toPx() else 2.3.dp.toPx()
             val pad = if (showAxes) 12.dp.toPx() else 8.dp.toPx()
-            val stageDepth = if (showAxes) 8.dp.toPx() else 0f
+            val stageDepth = if (showAxes) 6.dp.toPx() else 0f
             val usableW = (w - pad * 2f).coerceAtLeast(1f)
             val floorY = h - pad
             val usableH = (floorY - stageDepth - pad).coerceAtLeast(1f)
+            val stageFloorY = if (showAxes) floorY + pad * 0.25f - stageDepth * 0.25f else floorY
 
             if (showAxes) {
                 draw3DFloorStage(
                     left = pad * 0.7f,
-                    top = pad * 0.6f,
+                    top = pad * 0.65f,
                     right = w - pad * 0.7f,
-                    bottom = floorY + pad * 0.35f,
+                    bottom = floorY + pad * 0.25f,
                     floorDepth = stageDepth,
                     dashEffect = dashEffect,
                     accentColor = accentColor
                 )
             } else {
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            blendDarkCrystalTint(accentColor, mix = 0.10f, alpha = 0.30f),
-                            blendDarkCrystalTint(accentColor, mix = 0.05f, alpha = 0.48f)
-                        )
-                    ),
-                    topLeft = Offset.Zero,
-                    size = Size(w, h),
-                    cornerRadius = CornerRadius(11.dp.toPx(), 11.dp.toPx())
-                )
-                drawRoundRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.22f),
-                            accentColor.copy(alpha = 0.28f),
-                            Color.White.copy(alpha = 0.10f)
-                        )
-                    ),
-                    topLeft = Offset(0.5f, 0.5f),
-                    size = Size(w - 1f, h - 1f),
-                    cornerRadius = CornerRadius(11.dp.toPx(), 11.dp.toPx()),
-                    style = Stroke(width = 0.85f)
+                drawSportInstrumentPlotBed(
+                    plotLeft = pad * 0.7f,
+                    plotTop = pad * 0.7f,
+                    plotRight = w - pad * 0.7f,
+                    plotBottom = stageFloorY,
+                    accentColor = accentColor,
+                    dashEffect = dashEffect,
+                    showAxesLines = false,
+                    showGrid = true,
+                    cutPx = 7.dp.toPx()
                 )
             }
 
@@ -410,10 +345,10 @@ fun AutovexCinematicLineChart(
                 val refNorm = if (range > 1e-9) ((validRef - minVal) / range).toFloat().coerceIn(0f, 1f) else 0.5f
                 val refY = pad + (1f - refNorm) * usableH
                 drawLine(
-                    color = Color.White.copy(alpha = 0.48f),
+                    color = Color(0x9EE2ECF8),
                     start = Offset(pad * 0.75f, refY),
                     end = Offset(w - pad * 0.75f, refY),
-                    strokeWidth = 1.25.dp.toPx(),
+                    strokeWidth = 1.05.dp.toPx(),
                     pathEffect = refDashEffect
                 )
             }
@@ -429,36 +364,36 @@ fun AutovexCinematicLineChart(
                 coords = coords,
                 targetPath = cachedLinePath,
                 minY = pad,
-                maxY = floorY - stageDepth * 0.3f
+                maxY = stageFloorY
             )
 
             cachedFillPath.reset()
             cachedFillPath.addPath(cachedLinePath)
-            cachedFillPath.lineTo(coords.last().x, floorY - stageDepth * 0.25f)
-            cachedFillPath.lineTo(coords.first().x, floorY - stageDepth * 0.25f)
+            cachedFillPath.lineTo(coords.last().x, stageFloorY)
+            cachedFillPath.lineTo(coords.first().x, stageFloorY)
             cachedFillPath.close()
 
             val effectiveReveal = if (motionEnabled) reveal else 1f
             val clipRight = pad + usableW * effectiveReveal
+            val topCurveY = coords.minOf { it.y }.coerceAtMost(stageFloorY - 4f)
 
             clipRect(left = 0f, top = 0f, right = clipRight.coerceAtMost(w), bottom = h) {
                 drawPath(
                     path = cachedFillPath,
                     brush = Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0.00f to accentColor.copy(alpha = 0.24f),
-                            0.46f to accentColor.copy(alpha = 0.10f),
-                            0.84f to accentColor.copy(alpha = 0.03f),
+                            0.00f to accentColor.copy(alpha = 0.30f),
+                            0.36f to accentColor.copy(alpha = 0.15f),
+                            0.74f to accentColor.copy(alpha = 0.045f),
                             1.00f to Color.Transparent
                         ),
-                        startY = pad,
-                        endY = floorY
+                        startY = topCurveY,
+                        endY = stageFloorY
                     )
                 )
             }
 
-            // Linha guia vertical de telemetria acompanhando seleção ativa ou ponto mais recente
-            val stageFloorY = floorY - stageDepth * 0.25f
+            // Linha guia vertical técnica acompanhando seleção ativa ou ponto mais recente
             coords.forEachIndexed { idx, pt ->
                 val isSelected = selectedIdx == idx
                 val isLast = idx == coords.lastIndex && effectiveReveal >= 0.96f
@@ -467,16 +402,16 @@ fun AutovexCinematicLineChart(
                         brush = Brush.verticalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                Color.White.copy(alpha = 0.55f),
-                                accentColor.copy(alpha = 0.65f),
+                                Color(0x88E4EEF8),
+                                accentColor.copy(alpha = 0.58f),
                                 Color.Transparent
                             ),
-                            startY = pad * 0.6f,
+                            startY = pad * 0.65f,
                             endY = stageFloorY
                         ),
-                        start = Offset(pt.x, pad * 0.6f),
+                        start = Offset(pt.x, pad * 0.65f),
                         end = Offset(pt.x, stageFloorY),
-                        strokeWidth = 1.2.dp.toPx()
+                        strokeWidth = 1.0.dp.toPx()
                     )
                     drawNodeFloorLightPillar(
                         nodeCenter = pt,
@@ -489,7 +424,7 @@ fun AutovexCinematicLineChart(
                         nodeCenter = pt,
                         floorY = stageFloorY,
                         accentColor = accentColor,
-                        isHighlighted = true
+                        isHighlighted = false
                     )
                 }
             }
@@ -513,8 +448,9 @@ fun AutovexCinematicLineChart(
                         drawCrystalMeasurementNode(
                             center = headPos,
                             accentColor = accentColor,
-                            radius = if (showAxes) 3.4.dp.toPx() else 2.8.dp.toPx(),
-                            isHighlighted = true
+                            radius = if (showAxes) 3.1.dp.toPx() else 2.6.dp.toPx(),
+                            isHighlighted = true,
+                            isLatest = true
                         )
                     }
                 }
@@ -532,18 +468,19 @@ fun AutovexCinematicLineChart(
                     val isLast = idx == coords.lastIndex && effectiveReveal >= 0.96f
                     val baseR = if (showAxes) {
                         when {
-                            isSelected -> 4.1.dp.toPx()
-                            isLast -> 3.2.dp.toPx()
-                            else -> 2.5.dp.toPx()
+                            isSelected -> 3.8.dp.toPx()
+                            isLast -> 3.1.dp.toPx()
+                            else -> 2.4.dp.toPx()
                         }
                     } else {
-                        if (isLast) 2.9.dp.toPx() else 2.2.dp.toPx()
+                        if (isLast) 2.8.dp.toPx() else 2.1.dp.toPx()
                     }
                     drawCrystalMeasurementNode(
                         center = pt,
                         accentColor = accentColor,
                         radius = baseR * nodeScale,
-                        isHighlighted = isSelected || (selectedIdx == null && isLast)
+                        isHighlighted = isSelected,
+                        isLatest = isLast && selectedIdx == null
                     )
                 }
             }
@@ -646,33 +583,19 @@ fun AutovexCinematicVerticalBarChart(
                     top = topPad,
                     right = w - rightPad * 0.7f,
                     bottom = h - bottomPad + 2.dp.toPx(),
-                    floorDepth = 8.dp.toPx(),
+                    floorDepth = 6.dp.toPx(),
                     accentColor = accentColor
                 )
             } else {
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            blendDarkCrystalTint(accentColor, mix = 0.12f, alpha = 0.36f),
-                            blendDarkCrystalTint(accentColor, mix = 0.06f, alpha = 0.58f)
-                        )
-                    ),
-                    topLeft = Offset.Zero,
-                    size = Size(w, h),
-                    cornerRadius = CornerRadius(11.dp.toPx(), 11.dp.toPx())
-                )
-                drawRoundRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.28f),
-                            accentColor.copy(alpha = 0.38f),
-                            Color.White.copy(alpha = 0.14f)
-                        )
-                    ),
-                    topLeft = Offset(0.5f, 0.5f),
-                    size = Size(w - 1f, h - 1f),
-                    cornerRadius = CornerRadius(11.dp.toPx(), 11.dp.toPx()),
-                    style = Stroke(width = 1.0f)
+                drawSportInstrumentPlotBed(
+                    plotLeft = leftPad * 0.7f,
+                    plotTop = topPad,
+                    plotRight = w - rightPad * 0.7f,
+                    plotBottom = h - bottomPad + 1.dp.toPx(),
+                    accentColor = accentColor,
+                    showAxesLines = false,
+                    showGrid = true,
+                    cutPx = 7.dp.toPx()
                 )
             }
 
@@ -698,7 +621,7 @@ fun AutovexCinematicVerticalBarChart(
                     tubeBottom = bottom,
                     fillFraction = animatedRatio,
                     color = accentColor,
-                    isHighlighted = selectedIdx == idx || (!showAxes && idx == points.lastIndex),
+                    isHighlighted = selectedIdx == idx || (selectedIdx == null && idx == points.lastIndex),
                     showGraduations = showAxes,
                     shimmerPhase = (shimmer.value + idx * 0.09f) % 1f
                 )
@@ -832,11 +755,22 @@ fun AutovexCinematicGroupedBarChart(
                 val isSelected = selectedIdx == idx
 
                 if (isSelected) {
+                    val selLeft = centerX - capsuleW - gap
+                    val selTop = topPad * 0.65f
+                    val selW = capsuleW * 2f + gap * 2f
+                    val selH = (bottom - selTop).coerceAtLeast(4f)
                     drawRoundRect(
-                        color = fuelTheme.primary.copy(alpha = 0.14f),
-                        topLeft = Offset(centerX - capsuleW - gap, topPad * 0.6f),
-                        size = Size(capsuleW * 2f + gap * 2f, (bottom - topPad * 0.6f).coerceAtLeast(4f)),
-                        cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+                        color = fuelTheme.primary.copy(alpha = 0.11f),
+                        topLeft = Offset(selLeft, selTop),
+                        size = Size(selW, selH),
+                        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = fuelTheme.primary.copy(alpha = 0.34f),
+                        topLeft = Offset(selLeft, selTop),
+                        size = Size(selW, selH),
+                        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                        style = Stroke(width = 0.9.dp.toPx())
                     )
                 }
 
@@ -1014,11 +948,22 @@ fun AutovexCinematicStackedAndLineChart(
                 )
                 val isSelected = selectedIdx == idx
                 if (isSelected) {
+                    val selLeft = left - 3.dp.toPx()
+                    val selTop = topPad * 0.65f
+                    val selW = barW + 6.dp.toPx()
+                    val selH = (bottom - selTop).coerceAtLeast(4f)
                     drawRoundRect(
-                        color = fuelTheme.primary.copy(alpha = 0.14f),
-                        topLeft = Offset(left - 3.dp.toPx(), topPad * 0.6f),
-                        size = Size(barW + 6.dp.toPx(), (bottom - topPad * 0.6f).coerceAtLeast(4f)),
-                        cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+                        color = fuelTheme.primary.copy(alpha = 0.11f),
+                        topLeft = Offset(selLeft, selTop),
+                        size = Size(selW, selH),
+                        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = fuelTheme.primary.copy(alpha = 0.34f),
+                        topLeft = Offset(selLeft, selTop),
+                        size = Size(selW, selH),
+                        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                        style = Stroke(width = 0.9.dp.toPx())
                     )
                 }
 
@@ -1055,7 +1000,7 @@ fun AutovexCinematicStackedAndLineChart(
                     drawVolumetricCrystalConduit(
                         revealPath = cachedLineReveal,
                         accentColor = lineColor,
-                        tubeWidthPx = 3.8.dp.toPx(),
+                        tubeWidthPx = 2.6.dp.toPx(),
                         shimmerPhase = shimmer.value
                     )
                 }
@@ -1072,8 +1017,9 @@ fun AutovexCinematicStackedAndLineChart(
                     drawCrystalMeasurementNode(
                         center = c,
                         accentColor = lineColor,
-                        radius = (if (isSelected) 3.8.dp.toPx() else if (isLast) 3.1.dp.toPx() else 2.4.dp.toPx()) * nodeScale,
-                        isHighlighted = isSelected || isLast
+                        radius = (if (isSelected) 3.6.dp.toPx() else if (isLast) 3.0.dp.toPx() else 2.3.dp.toPx()) * nodeScale,
+                        isHighlighted = isSelected,
+                        isLatest = isLast
                     )
                 }
             }
@@ -1198,20 +1144,48 @@ fun AutovexCinematicDonutChart(
             val baseTop = (this.size.height - diameter - extrudeDepth * 0.5f) / 2f
             val arcSize = Size(diameter, diameter)
 
-            // 1. Sombra profunda projetada do disco
+            // 1. Alojamento circular rebaixado em aço escovado escuro centralizado sob o disco 3D
+            val ringCenter = Offset(this.size.width / 2f, this.size.height / 2f)
+            val outerWellRadius = (minOf(this.size.width, this.size.height) * 0.495f)
+            drawCircle(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFF04060A), Color(0xFF0D131C), Color(0xFF17202C)),
+                    start = Offset(ringCenter.x - outerWellRadius, ringCenter.y - outerWellRadius),
+                    end = Offset(ringCenter.x + outerWellRadius, ringCenter.y + outerWellRadius)
+                ),
+                radius = outerWellRadius,
+                center = ringCenter
+            )
+            // Chanfro externo usinado do alojamento circular
+            drawCircle(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xD8020305),
+                        Color(0x585E6E80),
+                        Color(0xB8AEBFD2)
+                    ),
+                    start = Offset(ringCenter.x - outerWellRadius, ringCenter.y - outerWellRadius),
+                    end = Offset(ringCenter.x + outerWellRadius, ringCenter.y + outerWellRadius)
+                ),
+                radius = outerWellRadius,
+                center = ringCenter,
+                style = Stroke(width = 1.25.dp.toPx())
+            )
+
+            // Sombra profunda projetada do disco metálico
             drawArc(
-                color = Color.Black.copy(alpha = 0.56f),
+                color = Color.Black.copy(alpha = 0.58f),
                 startAngle = 0f,
                 sweepAngle = 360f,
                 useCenter = false,
-                topLeft = Offset(baseLeft + 2.dp.toPx(), baseTop + extrudeDepth + 3.dp.toPx()),
+                topLeft = Offset(baseLeft + 1.5.dp.toPx(), baseTop + extrudeDepth + 2.dp.toPx()),
                 size = arcSize,
-                style = Stroke(width = baseStroke + 3f)
+                style = Stroke(width = baseStroke + 2.5f)
             )
 
-            // 2. Trilha base em vidro líquido cristalino 3D tingido pelo combustível ativo
+            // 2. Trilha base em grafite metálico escuro usinado (sem vidro translúcido)
             drawArc(
-                color = blendDarkCrystalTint(fuelTheme.primary, mix = 0.08f, alpha = 0.94f),
+                color = Color(0xFF090C12),
                 startAngle = 0f,
                 sweepAngle = 360f,
                 useCenter = false,
@@ -1220,7 +1194,7 @@ fun AutovexCinematicDonutChart(
                 style = Stroke(width = baseStroke)
             )
             drawArc(
-                color = blendDarkCrystalTint(fuelTheme.primary, mix = 0.20f, alpha = 0.86f),
+                color = Color(0xFF141B24),
                 startAngle = 0f,
                 sweepAngle = 360f,
                 useCenter = false,
@@ -1228,13 +1202,13 @@ fun AutovexCinematicDonutChart(
                 size = arcSize,
                 style = Stroke(width = baseStroke)
             )
-            // Aro interno cristalino com refração dinâmica
+            // Aro interno usinado com catchlight metálico discreto
             drawArc(
                 brush = Brush.linearGradient(
                     listOf(
-                        LiquidCrystalRim.copy(alpha = 0.48f),
+                        Color(0xFF9FB0C2),
                         fuelTheme.primary.copy(alpha = 0.36f),
-                        fuelTheme.secondary.copy(alpha = 0.32f)
+                        Color(0xFF283240)
                     )
                 ),
                 startAngle = 0f,
@@ -1242,7 +1216,7 @@ fun AutovexCinematicDonutChart(
                 useCenter = false,
                 topLeft = Offset(baseLeft + baseStroke * 0.5f, baseTop + baseStroke * 0.5f),
                 size = Size((diameter - baseStroke).coerceAtLeast(4f), (diameter - baseStroke).coerceAtLeast(4f)),
-                style = Stroke(width = 1.3f)
+                style = Stroke(width = 1.25f)
             )
 
             if (total > 0.0) {
@@ -1270,9 +1244,9 @@ fun AutovexCinematicDonutChart(
                     val layerOffsetY = extrudeDepth * t
                     segmentSpecs.forEach { (seg, startDeg, sweepDeg) ->
                         val isSelected = selectedKey == seg.key
-                        val strokeW = if (isSelected) baseStroke * 1.14f else baseStroke
+                        val strokeW = if (isSelected) baseStroke * 1.12f else baseStroke
                         val liftOffset = if (isSelected) -2.dp.toPx() else 0f
-                        val shadeFactor = (0.45f + t * 0.35f).coerceIn(0f, 0.85f)
+                        val shadeFactor = (0.48f + t * 0.32f).coerceIn(0f, 0.85f)
                         drawArc(
                             color = Autovex3DMath.darken(seg.color, shadeFactor),
                             startAngle = startDeg,
@@ -1285,27 +1259,27 @@ fun AutovexCinematicDonutChart(
                     }
                 }
 
-                // Passo B: Face superior iluminada + bisel especular das bordas
+                // Passo B: Face superior anodizada + bisel especular discreto das bordas
                 segmentSpecs.forEach { (seg, startDeg, sweepDeg) ->
                     val isSelected = selectedKey == seg.key
-                    val strokeW = if (isSelected) baseStroke * 1.14f else baseStroke
+                    val strokeW = if (isSelected) baseStroke * 1.12f else baseStroke
                     val liftOffset = if (isSelected) -2.dp.toPx() else 0f
                     val topOffset = Offset(baseLeft, baseTop + liftOffset)
-                    val bright = Autovex3DMath.lighten(seg.color, if (isSelected) 0.35f else 0.20f)
-                    val dark = Autovex3DMath.darken(seg.color, 0.25f)
+                    val bright = Autovex3DMath.lighten(seg.color, if (isSelected) 0.32f else 0.18f)
+                    val dark = Autovex3DMath.darken(seg.color, 0.28f)
 
-                    // Halo suave
+                    // Iluminação difusa contida (sem neon exagerado)
                     drawArc(
-                        color = seg.color.copy(alpha = if (isSelected) 0.38f else 0.18f),
+                        color = seg.color.copy(alpha = if (isSelected) 0.22f else 0.09f),
                         startAngle = startDeg,
                         sweepAngle = sweepDeg,
                         useCenter = false,
                         topLeft = topOffset,
                         size = arcSize,
-                        style = Stroke(width = strokeW + 6f, cap = StrokeCap.Butt)
+                        style = Stroke(width = strokeW + 5f, cap = StrokeCap.Butt)
                     )
 
-                    // Corpo superior do disco
+                    // Corpo superior do disco metálico anodizado
                     drawArc(
                         brush = Brush.linearGradient(
                             colors = listOf(bright, seg.color, dark),
@@ -1320,15 +1294,15 @@ fun AutovexCinematicDonutChart(
                         style = Stroke(width = strokeW, cap = StrokeCap.Butt)
                     )
 
-                    // Anel especular no topo do aro metálico
+                    // Filete especular fino no topo do aro metálico
                     drawArc(
-                        color = Color.White.copy(alpha = if (isSelected) 0.62f else 0.38f),
+                        color = Color.White.copy(alpha = if (isSelected) 0.56f else 0.34f),
                         startAngle = startDeg,
                         sweepAngle = sweepDeg,
                         useCenter = false,
                         topLeft = Offset(topOffset.x + strokeW * 0.14f, topOffset.y + strokeW * 0.14f),
                         size = Size(diameter - strokeW * 0.28f, diameter - strokeW * 0.28f),
-                        style = Stroke(width = (strokeW * 0.14f).coerceAtLeast(1.4f), cap = StrokeCap.Butt)
+                        style = Stroke(width = (strokeW * 0.12f).coerceAtLeast(1.2f), cap = StrokeCap.Butt)
                     )
                 }
             }

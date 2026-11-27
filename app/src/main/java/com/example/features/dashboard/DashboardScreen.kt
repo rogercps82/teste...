@@ -133,6 +133,7 @@ import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.TelemetryChartType
 import com.example.ui.components.autovexEdgeOpacityFeatherMask
 import com.example.ui.components.blendDarkCrystalTint
+import com.example.ui.components.drawMachinedRecessedCavity
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.AnimatedFuelVisualTheme
 import com.example.ui.theme.AutovexColors
@@ -429,18 +430,15 @@ private fun AutomaticMeasurementPanel(
                     Box(
                         modifier = Modifier
                             .testTag("badge_measurement_status")
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(fuelTheme.badgeSurface)
-                            .border(
-                                1.dp,
-                                Brush.linearGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.78f),
-                                        pillAccent.copy(alpha = 0.85f)
-                                    )
-                                ),
-                                RoundedCornerShape(10.dp)
-                            )
+                            .clip(CutCornerShape(5.dp))
+                            .drawBehind {
+                                drawMachinedRecessedCavity(
+                                    cutPx = 5.dp.toPx(),
+                                    accentColor = pillAccent,
+                                    isFocused = activeFlag,
+                                    accentIntensity = if (activeFlag) 0.72f else 0.35f
+                                )
+                            }
                             .padding(horizontal = 8.dp, vertical = 3.5.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -817,19 +815,16 @@ private fun CockpitMaintenancePanel(
 
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (summary.overdueCount > 0) badgeColor.copy(alpha = 0.24f) else fuelTheme.badgeSurface)
-                        .border(
-                            1.dp,
-                            Brush.linearGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.72f),
-                                    badgeColor.copy(alpha = 0.78f)
-                                )
-                            ),
-                            RoundedCornerShape(10.dp)
-                        )
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .clip(CutCornerShape(5.dp))
+                        .drawBehind {
+                            drawMachinedRecessedCavity(
+                                cutPx = 5.dp.toPx(),
+                                accentColor = badgeColor,
+                                isFocused = summary.overdueCount > 0 || summary.upcomingCount > 0,
+                                accentIntensity = if (summary.overdueCount > 0) 0.78f else 0.50f
+                            )
+                        }
+                        .padding(horizontal = 8.dp, vertical = 3.5.dp)
                 ) {
                     Text(
                         text = badgeText,
@@ -1790,13 +1785,17 @@ private fun LastFuelEntryPanel(
                         )
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = lastFuelTheme.badgeSurface,
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.85f), fuelAccent))
-                                )
+                            Box(
+                                modifier = Modifier
+                                    .clip(CutCornerShape(4.dp))
+                                    .drawBehind {
+                                        drawMachinedRecessedCavity(
+                                            cutPx = 4.dp.toPx(),
+                                            accentColor = fuelAccent,
+                                            isFocused = true,
+                                            accentIntensity = 0.70f
+                                        )
+                                    }
                             ) {
                                 Text(
                                     text = fuelType,
@@ -1808,7 +1807,7 @@ private fun LastFuelEntryPanel(
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
                                 )
                             }
 
@@ -1865,27 +1864,15 @@ private fun LastFuelEntryPanel(
             Box(
                 modifier = Modifier
                     .size(78.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            listOf(
-                                Color(0x52FFFFFF),
-                                fuelAccent.copy(alpha = 0.34f),
-                                lastFuelTheme.deepAmbient.copy(alpha = 0.72f)
-                            )
+                    .clip(CutCornerShape(10.dp))
+                    .drawBehind {
+                        drawMachinedRecessedCavity(
+                            cutPx = 10.dp.toPx(),
+                            accentColor = fuelAccent,
+                            isFocused = true,
+                            accentIntensity = 0.78f
                         )
-                    )
-                    .border(
-                        1.8.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.92f),
-                                fuelAccent.copy(alpha = 0.85f),
-                                lastFuelTheme.secondary.copy(alpha = 0.65f)
-                            )
-                        ),
-                        CircleShape
-                    ),
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Column(
@@ -1941,7 +1928,8 @@ private fun OdometerUpdateDialog(
         modifier = Modifier
             .fillMaxWidth(0.92f)
             .widthIn(max = 420.dp),
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, mix = 0.14f, alpha = 0.96f),
+        containerColor = Color(0xFF141920),
+        shape = CutCornerShape(12.dp),
         title = {
             Text(
                 text = "ATUALIZAR ODÔMETRO",
@@ -2054,8 +2042,8 @@ internal fun QuickFuelDialog(
         AlertDialog(
             onDismissRequest = { if (!isSubmitting) onDismiss() },
             properties = DialogProperties(usePlatformDefaultWidth = false),
-            containerColor = blendDarkCrystalTint(dialogFuelTheme.primary, mix = 0.16f, alpha = 0.96f),
-            shape = RoundedCornerShape(20.dp),
+            containerColor = Color(0xFF141920),
+            shape = CutCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 420.dp)
@@ -2070,20 +2058,17 @@ internal fun QuickFuelDialog(
                             color = TextPrimary
                         )
                     )
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = dialogFuelTheme.badgeSurface,
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.80f),
-                                    dialogFuelTheme.primary,
-                                    dialogFuelTheme.highlight.copy(alpha = 0.65f)
-                                )
-                            )
-                        ),
+                    Box(
                         modifier = Modifier
+                            .clip(CutCornerShape(5.dp))
+                            .drawBehind {
+                                drawMachinedRecessedCavity(
+                                    cutPx = 5.dp.toPx(),
+                                    accentColor = dialogFuelTheme.primary,
+                                    isFocused = true,
+                                    accentIntensity = 0.75f
+                                )
+                            }
                             .semantics(mergeDescendants = true) {}
                             .testTag("quick_fuel_dialog_fuel_badge")
                     ) {
@@ -2377,7 +2362,8 @@ private fun CockpitMaintenanceConfirmDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, mix = 0.14f, alpha = 0.96f),
+        containerColor = Color(0xFF141920),
+        shape = CutCornerShape(12.dp),
         title = {
             Text(
                 text = "CONFIRMAR MANUTENÇÃO",

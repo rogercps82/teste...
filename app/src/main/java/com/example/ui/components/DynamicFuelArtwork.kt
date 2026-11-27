@@ -27,9 +27,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -114,57 +113,69 @@ fun AnimatedCrystalBorder(
 
         val strokePx = 1.65.dp.toPx()
         val inset = strokePx * 0.5f
-        val r = cornerRadius.toPx().coerceAtMost(minOf(w, h) * 0.45f)
-        val cr = CornerRadius(r, r)
+        val cutPx = cornerRadius.toPx().coerceAtMost(minOf(w, h) * 0.28f)
         val p = progressState.value
 
-        // 1. Moldura externa estática de cristal lapidado alinhada 100% ao formato real da imagem
-        drawRoundRect(
+        // 1. Moldura externa estática octogonal chanfrada em aço escuro usinado
+        buildOctagonalChamferPath(
+            left = inset,
+            top = inset,
+            width = w - strokePx,
+            height = h - strokePx,
+            cutPx = cutPx,
+            outPath = perimeterPath
+        )
+        drawPath(
+            path = perimeterPath,
             brush = Brush.linearGradient(
                 colorStops = arrayOf(
-                    0.00f to Color.White.copy(alpha = 0.88f),
-                    0.26f to fuelTheme.borderStart.copy(alpha = 0.78f),
-                    0.55f to fuelTheme.primary.copy(alpha = 0.68f),
+                    0.00f to Color(0xFFD6E3F0),
+                    0.26f to fuelTheme.borderStart.copy(alpha = 0.85f),
+                    0.55f to fuelTheme.primary.copy(alpha = 0.72f),
                     0.82f to fuelTheme.borderEnd.copy(alpha = 0.56f),
-                    1.00f to fuelTheme.highlight.copy(alpha = 0.72f)
+                    1.00f to Color(0xFF1D242E)
                 ),
                 start = Offset(inset, inset),
                 end = Offset(w - inset, h - inset)
             ),
-            topLeft = Offset(inset, inset),
-            size = Size(w - strokePx, h - strokePx),
-            cornerRadius = cr,
             style = Stroke(width = strokePx)
         )
 
-        // 2. Bisel interno fino de cristal lapidado (espessura óptica estática)
-        val innerInset = 2.9.dp.toPx()
+        // 2. Bisel interno fino chanfrado em aço acetinado
+        val innerInset = 2.8.dp.toPx()
         if (w > innerInset * 4f && h > innerInset * 4f) {
-            drawRoundRect(
+            buildOctagonalChamferPath(
+                left = innerInset,
+                top = innerInset,
+                width = w - innerInset * 2f,
+                height = h - innerInset * 2f,
+                cutPx = (cutPx - innerInset * 0.7f).coerceAtLeast(2f),
+                outPath = segmentPath
+            )
+            drawPath(
+                path = segmentPath,
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.46f),
-                        fuelTheme.highlight.copy(alpha = 0.24f),
+                        Color(0x88DCE6F2),
+                        fuelTheme.highlight.copy(alpha = 0.28f),
                         fuelTheme.primary.copy(alpha = 0.36f),
-                        Color.White.copy(alpha = 0.20f)
+                        Color(0x3805070B)
                     ),
                     start = Offset(innerInset, innerInset),
                     end = Offset(w - innerInset, h - innerInset)
                 ),
-                topLeft = Offset(innerInset, innerInset),
-                size = Size(w - innerInset * 2f, h - innerInset * 2f),
-                cornerRadius = CornerRadius((r - innerInset * 0.65f).coerceAtLeast(2f)),
                 style = Stroke(width = 0.85.dp.toPx())
             )
         }
 
-        // 3. Perímetro real calculado das dimensões efetivas da moldura (4 bordas + cantos arredondados)
-        perimeterPath.reset()
-        perimeterPath.addRoundRect(
-            RoundRect(
-                rect = Rect(inset, inset, w - inset, h - inset),
-                cornerRadius = cr
-            )
+        // 3. Perímetro octogonal real calculado das dimensões efetivas da moldura
+        buildOctagonalChamferPath(
+            left = inset,
+            top = inset,
+            width = w - strokePx,
+            height = h - strokePx,
+            cutPx = cutPx,
+            outPath = perimeterPath
         )
         pathMeasure.setPath(perimeterPath, true)
         val totalLen = pathMeasure.length
@@ -269,9 +280,10 @@ fun DynamicFuelArtwork(
     isMeasurementActive: Boolean,
     activeFuelTitle: String,
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 20.dp
+    cornerRadius: Dp = 12.dp
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
+    val cutDp = cornerRadius.coerceIn(8.dp, 14.dp)
+    val shape = CutCornerShape(cutDp)
     val motionEnabled = LocalMotionEnabled.current
 
     Box(
@@ -279,34 +291,46 @@ fun DynamicFuelArtwork(
             .fillMaxWidth()
             .testTag("dynamic_fuel_artwork_container")
             .drawBehind {
-                val r = cornerRadius.toPx()
-                // Sombra 3D industrial espessa destacando a moldura sobre a fibra de carbono
-                drawRoundRect(
-                    color = Color(0x70000000),
-                    topLeft = Offset(2.dp.toPx(), 8.dp.toPx()),
-                    size = Size(size.width + 2.dp.toPx(), size.height + 2.dp.toPx()),
-                    cornerRadius = CornerRadius(r + 2.dp.toPx(), r + 2.dp.toPx())
+                val cutPx = cutDp.toPx().coerceAtMost(minOf(size.width, size.height) * 0.28f)
+                val ambientShadow = buildOctagonalChamferPath(
+                    left = 3.dp.toPx(),
+                    top = 6.dp.toPx(),
+                    width = size.width,
+                    height = size.height,
+                    cutPx = cutPx
                 )
-                drawRoundRect(
-                    color = Color(0xC2000000),
-                    topLeft = Offset(1.dp.toPx(), 4.dp.toPx()),
-                    size = size,
-                    cornerRadius = CornerRadius(r, r)
+                drawPath(path = ambientShadow, color = Color(0x42000000))
+                val contactShadow = buildOctagonalChamferPath(
+                    left = 1.6.dp.toPx(),
+                    top = 3.2.dp.toPx(),
+                    width = size.width,
+                    height = size.height,
+                    cutPx = cutPx
                 )
+                drawPath(path = contactShadow, color = Color(0x78000000))
             }
             .clip(shape)
-            .background(Color(0xFF0D1014))
+            .background(Color(0xFF0A0D12))
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
         ) {
-            // 1. Arte temática independente por combustível preservada integralmente com transição suave
+            // 1. Arte temática independente por combustível integrada por difusão suave ao fundo grafite
             Crossfade(
                 targetState = fuelTheme.source,
                 animationSpec = tween(durationMillis = if (motionEnabled) 420 else 0),
-                label = "fuel_hero_artwork_crossfade"
+                label = "fuel_hero_artwork_crossfade",
+                modifier = Modifier
+                    .fillMaxSize()
+                    .autovexEdgeOpacityFeatherMask(
+                        fadeTopEdge = true,
+                        topOpaqueStart = 0.14f,
+                        bottomFadeStart = 0.60f,
+                        leftFadeWidth = 0.14f,
+                        rightFadeWidth = 0.14f
+                    )
             ) { currentSource ->
                 Image(
                     painter = painterResource(id = currentSource.imageRes),
@@ -342,30 +366,27 @@ fun DynamicFuelArtwork(
                     )
             )
 
-            // 4. Borda cristalina animada sincronizada com a identidade cromática do combustível
+            // 4. Moldura chanfrada animada sincronizada com a identidade cromática do combustível
             AnimatedCrystalBorder(
                 fuelTheme = fuelTheme,
-                cornerRadius = cornerRadius,
+                cornerRadius = cutDp,
                 modifier = Modifier.testTag("smart_opening_animated_border")
             )
 
-            // 5. Etiqueta temática superior esquerda em vidro cristalino com cor do combustível
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = fuelTheme.badgeSurface,
-                border = BorderStroke(
-                    1.15.dp,
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.80f),
-                            fuelTheme.primary.copy(alpha = 0.90f),
-                            fuelTheme.highlight.copy(alpha = 0.55f)
-                        )
-                    )
-                ),
+            // 5. Etiqueta temática superior esquerda em cavidade chanfrada industrial
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(10.dp)
+                    .clip(CutCornerShape(5.dp))
+                    .drawBehind {
+                        drawMachinedRecessedCavity(
+                            cutPx = 5.dp.toPx(),
+                            accentColor = fuelTheme.primary,
+                            isFocused = true,
+                            accentIntensity = 0.78f
+                        )
+                    }
                     .semantics(mergeDescendants = true) {}
                     .testTag("smart_opening_fuel_badge")
             ) {
@@ -539,13 +560,20 @@ fun DynamicFuelThemeStrip(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = fuelTheme.badgeSurface,
-                    border = BorderStroke(0.9.dp, fuelTheme.highlight.copy(alpha = 0.68f))
+                Box(
+                    modifier = Modifier
+                        .clip(CutCornerShape(4.dp))
+                        .drawBehind {
+                            drawMachinedRecessedCavity(
+                                cutPx = 4.dp.toPx(),
+                                accentColor = fuelTheme.primary,
+                                isFocused = true,
+                                accentIntensity = 0.70f
+                            )
+                        }
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(

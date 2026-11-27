@@ -189,11 +189,11 @@ fun AutovexGlassIconButton(
     val cornerDp = autovexPremiumButtonCornerDp(cornerRadius, isCompact = true)
     val shape = CutCornerShape(cornerDp)
     val baseMod = if (!testTag.isNullOrBlank()) modifier.testTag(testTag) else modifier
+    val effectiveSize = size.coerceAtLeast(48.dp)
 
     Box(
         modifier = baseMod
-            .width(size)
-            .height(size + 4.dp)
+            .size(effectiveSize)
             .drawBehind {
                 drawPremiumIndustrialButton3D(
                     topLeft = Offset.Zero,

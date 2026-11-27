@@ -134,27 +134,18 @@ fun AutovexScreenHeader(
             Spacer(modifier = Modifier.width(8.dp))
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF0A0D11),
-                                Color(0xFF141920)
-                            )
+                    .size(40.dp)
+                    .drawBehind {
+                        drawMachinedRecessedCavity(
+                            topLeft = Offset.Zero,
+                            cavitySize = size,
+                            cutPx = 6.dp.toPx(),
+                            accentColor = accentColor,
+                            isFocused = true,
+                            accentIntensity = 0.72f
                         )
-                    )
-                    .border(
-                        1.15.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                Color(0xFF040608),
-                                accentColor.copy(alpha = 0.72f),
-                                Color(0xFFA2ADB9)
-                            )
-                        ),
-                        RoundedCornerShape(10.dp)
-                    ),
+                    }
+                    .clip(CutCornerShape(6.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -266,24 +257,23 @@ fun AutovexStatusBadge(
         0.9f
     }
 
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = Color(0xFF0B0F15),
-        border = BorderStroke(
-            1.15.dp,
-            Brush.linearGradient(
-                listOf(
-                    accentColor.copy(alpha = 0.92f),
-                    accentColor.copy(alpha = 0.62f),
-                    Color(0xFF9AA8B8)
-                )
-            )
-        ),
+    Box(
         modifier = modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            .drawBehind {
+                drawMachinedRecessedCavity(
+                    topLeft = Offset.Zero,
+                    cavitySize = size,
+                    cutPx = 5.dp.toPx(),
+                    accentColor = accentColor,
+                    isFocused = true,
+                    accentIntensity = 0.65f
+                )
+            }
+            .clip(CutCornerShape(5.dp))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -392,26 +382,18 @@ fun AutovexEmptyState(
         ) {
             Box(
                 modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            listOf(
-                                accentColor.copy(alpha = 0.28f),
-                                blendDarkCrystalTint(accentColor, mix = 0.16f, alpha = 0.82f)
-                            )
+                    .size(48.dp)
+                    .drawBehind {
+                        drawMachinedRecessedCavity(
+                            topLeft = Offset.Zero,
+                            cavitySize = size,
+                            cutPx = 8.dp.toPx(),
+                            accentColor = accentColor,
+                            isFocused = true,
+                            accentIntensity = 0.65f
                         )
-                    )
-                    .border(
-                        1.15.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                LiquidCrystalRim.copy(alpha = 0.70f),
-                                accentColor.copy(alpha = 0.65f)
-                            )
-                        ),
-                        CircleShape
-                    ),
+                    }
+                    .clip(CutCornerShape(8.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -483,10 +465,11 @@ fun AutovexLoadingState(
     val fuelTheme = LocalFuelVisualTheme.current
     val brush = Brush.linearGradient(
         colors = listOf(
-            blendDarkCrystalTint(fuelTheme.primary, mix = 0.26f, alpha = 0.52f),
-            fuelTheme.highlight.copy(alpha = 0.36f),
-            blendDarkCrystalTint(fuelTheme.secondary, mix = 0.30f, alpha = 0.56f),
-            blendDarkCrystalTint(fuelTheme.primary, mix = 0.16f, alpha = 0.54f)
+            Color(0xFF151A22),
+            Color(0xFF232B36),
+            fuelTheme.primary.copy(alpha = 0.22f),
+            Color(0xFF192029),
+            Color(0xFF11151C)
         ),
         start = Offset(shimmerOffset * 320f - 140f, 0f),
         end = Offset(shimmerOffset * 320f + 140f, 90f)
@@ -517,45 +500,41 @@ fun AutovexLoadingState(
             }
         }
         repeat(cardCount) { idx ->
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color.Transparent,
-                border = BorderStroke(
-                    1.dp,
-                    Brush.linearGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.68f),
-                            fuelTheme.primary.copy(alpha = 0.48f),
-                            Color.White.copy(alpha = 0.16f)
-                        )
-                    )
-                ),
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(if (idx == 0) 110.dp else 82.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(brush)
-                        .padding(14.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(0.45f)
-                                .height(12.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(fuelTheme.primary.copy(alpha = 0.28f))
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(0.8f)
-                                .height(18.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(LiquidCrystalRim.copy(alpha = 0.16f))
+                    .drawBehind {
+                        drawOpticalLiquidGlassPanel(
+                            topLeft = Offset.Zero,
+                            glassSize = size,
+                            cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
+                            accentColor = fuelTheme.primary,
+                            drawDropShadow = true,
+                            cutCornerPx = 10.dp.toPx(),
+                            hasRivets = false,
+                            shimmerProgress = shimmerOffset
                         )
                     }
+                    .clip(CutCornerShape(10.dp))
+                    .background(brush)
+                    .padding(14.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.45f)
+                            .height(12.dp)
+                            .clip(CutCornerShape(3.dp))
+                            .background(fuelTheme.primary.copy(alpha = 0.28f))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.8f)
+                            .height(18.dp)
+                            .clip(CutCornerShape(3.dp))
+                            .background(Color(0x28B8C6D6))
+                    )
                 }
             }
         }

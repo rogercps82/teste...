@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -63,7 +64,7 @@ import com.example.ui.charts.CrystalGlassInspectorPanel
 import com.example.ui.charts.CrystalInspectorMetric
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
-import com.example.ui.components.blendDarkCrystalTint
+import com.example.ui.components.drawMachinedRecessedCavity
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.AutovexMotionTokens
 import com.example.ui.theme.LocalFuelVisualTheme
@@ -533,18 +534,23 @@ internal fun HorizontalComparisonBarsPanel(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(CutCornerShape(6.dp))
                                 .then(
                                     if (isSelected) {
-                                        Modifier
-                                            .background(blendDarkCrystalTint(highlightColor, mix = 0.16f, alpha = 0.55f))
-                                            .border(0.9.dp, highlightColor.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                                        Modifier.drawBehind {
+                                            drawMachinedRecessedCavity(
+                                                cutPx = 6.dp.toPx(),
+                                                accentColor = highlightColor,
+                                                isFocused = true,
+                                                accentIntensity = 0.52f
+                                            )
+                                        }
                                     } else Modifier
                                 )
                                 .clickable {
                                     selectedIdx = if (selectedIdx == idx) null else idx
                                 }
-                                .padding(horizontal = if (isSelected) 6.dp else 2.dp, vertical = 4.dp),
+                                .padding(horizontal = if (isSelected) 7.dp else 2.dp, vertical = 4.dp),
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Row(
@@ -612,7 +618,7 @@ internal fun ChartHeader(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = TextPrimary,
+            tint = Color(0xFFE4EEF8),
             modifier = Modifier.size(18.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
@@ -630,7 +636,7 @@ internal fun ChartHeader(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontSize = 10.5.sp,
-                    color = TextSecondary
+                    color = Color(0xFFB8C6D6)
                 )
             )
         }
@@ -645,7 +651,15 @@ internal fun ChartLegendItem(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
-                .size(8.dp)
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF0A0E14))
+                .border(
+                    width = 1.dp,
+                    brush = Brush.linearGradient(listOf(Color(0xFFE6F0FA), Color(0xFF3E4A58))),
+                    shape = CircleShape
+                )
+                .padding(2.dp)
                 .clip(CircleShape)
                 .background(color)
         )
@@ -653,8 +667,9 @@ internal fun ChartLegendItem(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.sp,
-                color = TextPrimary
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFE8F0F8)
             )
         )
     }
@@ -689,20 +704,22 @@ internal fun InsufficientChartBox(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(blendDarkCrystalTint(fuelTheme.primary, mix = 0.08f, alpha = 0.42f))
-            .border(
-                1.dp,
-                Brush.linearGradient(listOf(fuelTheme.primary.copy(alpha = 0.35f), Color(0x42FFFFFF))),
-                RoundedCornerShape(12.dp)
-            )
+            .clip(CutCornerShape(8.dp))
+            .drawBehind {
+                drawMachinedRecessedCavity(
+                    cutPx = 8.dp.toPx(),
+                    accentColor = fuelTheme.primary,
+                    isFocused = false,
+                    accentIntensity = 0.24f
+                )
+            }
             .padding(14.dp)
             .testTag(testTag)
     ) {
         Text(
             text = message,
             style = MaterialTheme.typography.bodySmall.copy(
-                color = TextSecondary,
+                color = Color(0xFFC2CEDB),
                 fontSize = 11.5.sp
             )
         )
@@ -711,7 +728,8 @@ internal fun InsufficientChartBox(
 
 @Composable
 internal fun axisTextStyle() = MaterialTheme.typography.labelSmall.copy(
-    fontSize = 9.sp,
+    fontSize = 9.5.sp,
     fontFamily = FontFamily.Monospace,
-    color = TextSecondary
+    fontWeight = FontWeight.Medium,
+    color = Color(0xFFC4D0DD)
 )

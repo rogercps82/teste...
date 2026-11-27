@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
@@ -44,7 +44,6 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,7 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -89,10 +88,10 @@ import com.example.ui.charts.CrystalPeriodComparisonCard
 import com.example.ui.charts.MetricPolarity
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
-import com.example.ui.components.blendDarkCrystalTint
+import com.example.ui.components.drawMachinedRecessedCavity
+import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.AnimatedFuelVisualTheme
 import com.example.ui.theme.AutovexColors
-import com.example.ui.theme.AutovexLiquidGlassTokens
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -237,37 +236,17 @@ private fun IntelligenceFilterChip(
     onClick: () -> Unit,
     testTag: String
 ) {
-    val bgColor = if (selected) {
-        blendDarkCrystalTint(accentColor, mix = 0.34f, alpha = 0.90f)
-    } else {
-        blendDarkCrystalTint(accentColor, mix = 0.10f, alpha = 0.65f)
-    }
-    val borderBrush = if (selected) {
-        Brush.horizontalGradient(
-            listOf(
-                Color.White.copy(alpha = 0.85f),
-                accentColor.copy(alpha = 0.95f),
-                highlightColor.copy(alpha = 0.72f)
-            )
-        )
-    } else {
-        Brush.horizontalGradient(
-            listOf(
-                accentColor.copy(alpha = 0.32f),
-                AutovexLiquidGlassTokens.PrismCrystal.copy(alpha = 0.18f)
-            )
-        )
-    }
-
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = bgColor,
-        border = BorderStroke(if (selected) 1.1.dp else 0.85.dp, borderBrush),
+    Box(
         modifier = Modifier
             .defaultMinSize(minHeight = 36.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .opticalLiquidGlassChip(
+                isSelected = selected,
+                accentColor = accentColor,
+                cornerRadius = 6.dp
+            )
             .clickable(onClick = onClick)
-            .testTag(testTag)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -351,10 +330,17 @@ private fun MonthlySpendProjectionCard(
                     }
                 }
                 Spacer(modifier = Modifier.width(6.dp))
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = fuelTheme.badgeSurface,
-                    border = BorderStroke(0.85.dp, fuelTheme.highlight.copy(alpha = 0.65f))
+                Box(
+                    modifier = Modifier
+                        .clip(CutCornerShape(5.dp))
+                        .drawBehind {
+                            drawMachinedRecessedCavity(
+                                cutPx = 5.dp.toPx(),
+                                accentColor = fuelTheme.primary,
+                                isFocused = true,
+                                accentIntensity = 0.65f
+                            )
+                        }
                 ) {
                     Text(
                         text = if (projection.status == SpendProjectionStatus.AVAILABLE) "ESTIMATIVA" else "PARCIAL",
@@ -603,10 +589,16 @@ private fun EfficiencyTrendCard(
                 Spacer(modifier = Modifier.width(6.dp))
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(statusColor.copy(alpha = 0.16f))
-                        .border(0.85.dp, statusColor.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                        .clip(CutCornerShape(5.dp))
+                        .drawBehind {
+                            drawMachinedRecessedCavity(
+                                cutPx = 5.dp.toPx(),
+                                accentColor = statusColor,
+                                isFocused = true,
+                                accentIntensity = 0.65f
+                            )
+                        }
+                        .padding(horizontal = 7.dp, vertical = 3.5.dp)
                         .testTag("badge_efficiency_trend_status"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -637,9 +629,15 @@ private fun EfficiencyTrendCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(blendDarkCrystalTint(statusColor, mix = 0.16f, alpha = 0.78f))
-                    .border(0.8.dp, statusColor.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
+                    .clip(CutCornerShape(7.dp))
+                    .drawBehind {
+                        drawMachinedRecessedCavity(
+                            cutPx = 7.dp.toPx(),
+                            accentColor = statusColor,
+                            isFocused = false,
+                            accentIntensity = 0.45f
+                        )
+                    }
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -1058,9 +1056,15 @@ private fun MonthlyUsageCalendarCard(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(blendDarkCrystalTint(fuelTheme.primary, mix = 0.12f, alpha = 0.72f))
-                                    .border(0.7.dp, fuelTheme.primary.copy(alpha = 0.32f), RoundedCornerShape(8.dp))
+                                    .clip(CutCornerShape(6.dp))
+                                    .drawBehind {
+                                        drawMachinedRecessedCavity(
+                                            cutPx = 6.dp.toPx(),
+                                            accentColor = fuelTheme.primary,
+                                            isFocused = false,
+                                            accentIntensity = 0.35f
+                                        )
+                                    }
                                     .padding(horizontal = 9.dp, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
@@ -1150,12 +1154,12 @@ private fun UsageCalendarDayTile(
     Box(
         modifier = modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(CutCornerShape(5.dp))
             .background(bgColor)
             .border(
                 width = if (isSelected || cell.isToday) 1.3.dp else 0.7.dp,
                 color = borderColor,
-                shape = RoundedCornerShape(8.dp)
+                shape = CutCornerShape(5.dp)
             )
             .clickable(onClick = onClick)
             .semantics {
@@ -1386,13 +1390,18 @@ private fun UnusualVariationAlertItem(
         VariationSeverity.INFO -> fuelTheme.highlight
     }
 
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = blendDarkCrystalTint(badgeColor, mix = 0.16f, alpha = 0.80f),
-        border = BorderStroke(0.95.dp, badgeColor.copy(alpha = 0.52f)),
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(CutCornerShape(7.dp))
+            .drawBehind {
+                drawMachinedRecessedCavity(
+                    cutPx = 7.dp.toPx(),
+                    accentColor = badgeColor,
+                    isFocused = isExpanded,
+                    accentIntensity = 0.55f
+                )
+            }
             .clickable(onClick = onToggle)
             .testTag("variation_alert_${alert.id}")
     ) {
@@ -1429,10 +1438,17 @@ private fun UnusualVariationAlertItem(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = badgeColor.copy(alpha = 0.22f),
-                        border = BorderStroke(0.75.dp, badgeColor.copy(alpha = 0.70f))
+                    Box(
+                        modifier = Modifier
+                            .clip(CutCornerShape(4.dp))
+                            .drawBehind {
+                                drawMachinedRecessedCavity(
+                                    cutPx = 4.dp.toPx(),
+                                    accentColor = badgeColor,
+                                    isFocused = true,
+                                    accentIntensity = 0.72f
+                                )
+                            }
                     ) {
                         Text(
                             text = alert.deltaBadge,
@@ -1458,8 +1474,8 @@ private fun UnusualVariationAlertItem(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(Color(0x66060B14))
+                        .clip(CutCornerShape(5.dp))
+                        .background(Color(0xFF06080D))
                         .padding(horizontal = 8.dp, vertical = 7.dp)
                         .testTag("variation_alert_details_${alert.id}"),
                     verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -1497,8 +1513,15 @@ private fun IntelligenceDisclaimerBox(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(blendDarkCrystalTint(accentColor, mix = 0.08f, alpha = 0.58f))
+            .clip(CutCornerShape(6.dp))
+            .drawBehind {
+                drawMachinedRecessedCavity(
+                    cutPx = 6.dp.toPx(),
+                    accentColor = accentColor,
+                    isFocused = false,
+                    accentIntensity = 0.28f
+                )
+            }
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)

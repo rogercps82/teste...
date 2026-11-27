@@ -160,14 +160,14 @@ fun AutovexMetallicNavigation(
                         size = Size(w, 6.dp.toPx())
                     )
 
-                    // 2. Corpo sólido metálico em aço escovado chumbo (grafite metálico profundo)
+                    // 2. Corpo sólido metálico em aço escovado grafite escuro (Sport Dark Brushed Steel)
                     drawRect(
                         brush = Brush.verticalGradient(
                             colorStops = arrayOf(
-                                0.00f to Color(0xFF3E4855),
-                                0.16f to Color(0xFF2D3541),
-                                0.58f to Color(0xFF1F252F),
-                                1.00f to Color(0xFF131820)
+                                0.00f to Color(0xFF28303B),
+                                0.16f to Color(0xFF1D232C),
+                                0.58f to Color(0xFF141920),
+                                1.00f to Color(0xFF0D1117)
                             ),
                             startY = 0f,
                             endY = h
@@ -180,11 +180,11 @@ fun AutovexMetallicNavigation(
                         topLeft = Offset.Zero,
                         glassSize = Size(w, h),
                         accentColor = fuelTheme.primary,
-                        domeAlpha = 0.16f,
-                        diagonalBandAlpha = 0.14f
+                        domeAlpha = 0.14f,
+                        diagonalBandAlpha = 0.13f
                     )
 
-                    // 4. Degrau chanfrado central superior em alumínio acetinado (sem brilho branco estourado)
+                    // 4. Degrau chanfrado central superior em aço acetinado (sem brilho branco estourado)
                     val notchInset = (w * 0.16f).coerceIn(48.dp.toPx(), 96.dp.toPx())
                     val notchPath = Path().apply {
                         moveTo(0f, topBevelH)
@@ -198,19 +198,19 @@ fun AutovexMetallicNavigation(
                         path = notchPath,
                         brush = Brush.horizontalGradient(
                             colors = listOf(
-                                Color(0x7CC6D4E2),
-                                Color(0xCFE2ECF6),
-                                Color(0xB4D0DCE8),
-                                Color(0xCFE2ECF6),
-                                Color(0x7CC6D4E2)
+                                Color(0x66B0C0D0),
+                                Color(0xB8D2DFEC),
+                                Color(0x98C0CEDC),
+                                Color(0xB8D2DFEC),
+                                Color(0x66B0C0D0)
                             )
                         ),
-                        style = Stroke(width = 1.4.dp.toPx())
+                        style = Stroke(width = 1.3.dp.toPx())
                     )
 
                     // Linha de sulco moderada logo abaixo do chanfro superior
                     drawLine(
-                        color = Color(0x780A0E14),
+                        color = Color(0x9006090D),
                         start = Offset(0f, topBevelH + 1.3.dp.toPx()),
                         end = Offset(w, topBevelH + 1.3.dp.toPx()),
                         strokeWidth = 0.95.dp.toPx()
@@ -220,10 +220,10 @@ fun AutovexMetallicNavigation(
                     val rivetY = 10.dp.toPx()
                     val rivetR = 2.0.dp.toPx()
                     listOf(Offset(8.dp.toPx(), rivetY), Offset(w - 8.dp.toPx(), rivetY)).forEach { c ->
-                        drawCircle(color = Color(0x8C080B10), radius = rivetR * 1.3f, center = Offset(c.x + 0.35f, c.y + 0.45f))
+                        drawCircle(color = Color(0x9906090D), radius = rivetR * 1.3f, center = Offset(c.x + 0.35f, c.y + 0.45f))
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(Color(0xFFDCE6F0), Color(0xFF96A5B5), Color(0xFF2D3642)),
+                                colors = listOf(Color(0xFFD0DCE8), Color(0xFF8896A6), Color(0xFF232A34)),
                                 center = Offset(c.x - rivetR * 0.3f, c.y - rivetR * 0.3f),
                                 radius = rivetR * 1.28f
                             ),
@@ -267,40 +267,20 @@ fun AutovexMetallicNavigation(
                             val cutPx = 8.dp.toPx().coerceAtMost(minOf(w, h) * 0.26f)
                             val slotPath = buildOctagonalChamferPath(0f, 0f, w, h, cutPx)
 
-                            // Leito escavado em baixo-relevo profundo do módulo ativo
-                            drawPath(
-                                path = slotPath,
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color(0xFF080B10),
-                                        Color(0xFF0E131B),
-                                        Color(0xFF151C27)
-                                    )
-                                )
+                            drawMachinedRecessedCavity(
+                                topLeft = Offset.Zero,
+                                cavitySize = size,
+                                cutPx = cutPx,
+                                accentColor = fuelTheme.primary,
+                                isFocused = true,
+                                accentIntensity = 0.85f
                             )
 
                             clipPath(slotPath) {
-                                // Sombreamento interno superior e esquerdo para sensação de cavidade escavada
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(Color(0xA8000000), Color(0x3D000000), Color.Transparent),
-                                        startY = 0f,
-                                        endY = h * 0.38f
-                                    ),
-                                    size = Size(w, h * 0.38f)
-                                )
-                                drawRect(
-                                    brush = Brush.horizontalGradient(
-                                        colors = listOf(Color(0x82000000), Color(0x28000000), Color.Transparent),
-                                        startX = 0f,
-                                        endX = 9.dp.toPx()
-                                    ),
-                                    size = Size(9.dp.toPx(), h)
-                                )
                                 // Reflexo interno suave da luz LED na base do compartimento
                                 drawRect(
                                     brush = Brush.verticalGradient(
-                                        colors = listOf(Color.Transparent, fuelTheme.primary.copy(alpha = 0.18f)),
+                                        colors = listOf(Color.Transparent, fuelTheme.primary.copy(alpha = 0.16f)),
                                         startY = h * 0.58f,
                                         endY = h
                                     ),
@@ -312,32 +292,9 @@ fun AutovexMetallicNavigation(
                                 val ledStartX = (w - ledSpan) * 0.5f
                                 drawLine(
                                     color = fuelTheme.highlight.copy(alpha = 0.94f),
-                                    start = Offset(ledStartX, 2.2.dp.toPx()),
-                                    end = Offset(ledStartX + ledSpan, 2.2.dp.toPx()),
+                                    start = Offset(ledStartX, 2.4.dp.toPx()),
+                                    end = Offset(ledStartX + ledSpan, 2.4.dp.toPx()),
                                     strokeWidth = 1.6.dp.toPx(),
-                                    cap = StrokeCap.Round
-                                )
-                                // Realce interno inferior/direito da parede oposta da cavidade
-                                drawLine(
-                                    brush = Brush.horizontalGradient(
-                                        colors = listOf(
-                                            fuelTheme.primary.copy(alpha = 0.45f),
-                                            fuelTheme.highlight.copy(alpha = 0.92f),
-                                            fuelTheme.primary.copy(alpha = 0.45f)
-                                        ),
-                                        startX = cutPx,
-                                        endX = w - cutPx
-                                    ),
-                                    start = Offset(cutPx, h - 0.85.dp.toPx()),
-                                    end = Offset(w - cutPx, h - 0.85.dp.toPx()),
-                                    strokeWidth = 1.35.dp.toPx(),
-                                    cap = StrokeCap.Round
-                                )
-                                drawLine(
-                                    color = fuelTheme.highlight.copy(alpha = 0.65f),
-                                    start = Offset(w - 0.85.dp.toPx(), cutPx),
-                                    end = Offset(w - 0.85.dp.toPx(), h - cutPx),
-                                    strokeWidth = 1.1.dp.toPx(),
                                     cap = StrokeCap.Round
                                 )
                             }

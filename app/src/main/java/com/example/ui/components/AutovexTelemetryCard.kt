@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,7 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -119,27 +119,15 @@ fun AutovexTelemetryCard(
                     Box(
                         modifier = Modifier
                             .size(28.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.42f),
-                                        resolvedAccent.copy(alpha = 0.44f),
-                                        blendDarkCrystalTint(resolvedAccent, mix = 0.22f, alpha = 0.66f)
-                                    )
+                            .clip(CutCornerShape(6.dp))
+                            .drawBehind {
+                                drawMachinedRecessedCavity(
+                                    cutPx = 6.dp.toPx(),
+                                    accentColor = resolvedAccent,
+                                    isFocused = false,
+                                    accentIntensity = 0.65f
                                 )
-                            )
-                            .border(
-                                1.15.dp,
-                                Brush.linearGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.92f),
-                                        resolvedAccent.copy(alpha = 0.72f),
-                                        Color.White.copy(alpha = 0.28f)
-                                    )
-                                ),
-                                CircleShape
-                            ),
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

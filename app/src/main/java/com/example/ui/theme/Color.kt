@@ -2,43 +2,43 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// AUTOVEX 2.0 — IDENTIDADE INDUSTRIAL AUTOMOTIVA (FIBRA DE CARBONO + AÇO ESCOVADO 3D)
-// Substrato escuro de fibra de carbono e grafite técnico com alto contraste de metal escovado
-val ObsidianBlack = Color(0xFF0A0C10)        // Base profunda fibra de carbono escura
-val GraphiteDark = Color(0xFF0D1117)         // Leito escuro opaco para cavidades em baixo-relevo
-val GraphiteSurface = Color(0xFF171C24)      // Superfície estrutural grafite industrial
-val TitaniumCard = Color(0xFF212731)         // Corpo base de card em aço escovado chumbo 3D
-val TitaniumCardElevated = Color(0xFF2D3542) // Superfície elevada em aço escovado chumbo
-val BrushedMetalLight = Color(0xFF3E4855)    // Estrutura metálica secundária / chanfro iluminado
-val BrushedMetalBorder = Color(0xFF7B8A9C)   // Borda metálica usinada de aço escovado
-val SteelHighlight = Color(0xFFF0F5FB)       // Catchlight metálico superior de alto contraste
+// AUTOVEX 2.0 — IDENTIDADE INDUSTRIAL AUTOMOTIVA (SPORT DARK BRUSHED STEEL + 3D CARBON FIBER)
+// Substrato escuro de fibra de carbono 3D e aço escovado grafite escuro de alto contraste
+val ObsidianBlack = Color(0xFF07090C)        // Base profunda fibra de carbono escura
+val GraphiteDark = Color(0xFF0A0D12)         // Leito escuro opaco para cavidades em baixo-relevo
+val GraphiteSurface = Color(0xFF12161D)      // Superfície estrutural grafite escuro
+val TitaniumCard = Color(0xFF1B212A)         // Corpo base de card em aço escovado grafite escuro 3D
+val TitaniumCardElevated = Color(0xFF242C37) // Superfície elevada em aço escovado grafite
+val BrushedMetalLight = Color(0xFF333C49)    // Estrutura metálica secundária / chanfro iluminado
+val BrushedMetalBorder = Color(0xFF6B798B)   // Borda metálica usinada de aço escovado
+val SteelHighlight = Color(0xFFEDF3FA)       // Catchlight metálico superior de alto contraste
 val TitaniumWhite = Color(0xFFFFFFFF)        // Branco técnico de máxima legibilidade
 
 // Camadas de acabamento metálico preservadas para compatibilidade de tokens
-val GlassSmokedTop = Color(0xFF38424F)       // Topo iluminado de chapa de aço escovado chumbo
-val GlassSmokedMid = Color(0xFF242B35)       // Núcleo sólido de metal escovado chumbo
-val GlassSmokedBottom = Color(0xFF161B23)    // Base sombreada de placa metálica chumbo
-val GlassSpecularWhite = Color(0xFFF0F6FC)   // Reflexo metálico frio controlado
-val CarbonBase = Color(0xFF0B0D11)           // Base estrutural fibra de carbono
-val CarbonWeaveLight = Color(0xFF1D232C)     // Trama iluminada da fibra de carbono
-val CarbonWeaveDark = Color(0xFF07090C)      // Sulco profundo da fibra de carbono
-val TitaniumBevelBright = Color(0xFFE5EDF6)  // Quina superior chanfrada de metal usinado
+val GlassSmokedTop = Color(0xFF2A323E)       // Topo iluminado de chapa de aço escovado grafite
+val GlassSmokedMid = Color(0xFF1B212A)       // Núcleo sólido de aço escovado grafite
+val GlassSmokedBottom = Color(0xFF10141B)    // Base sombreada de placa metálica grafite
+val GlassSpecularWhite = Color(0xFFEAF1F8)   // Reflexo metálico frio controlado
+val CarbonBase = Color(0xFF06080B)           // Base estrutural fibra de carbono
+val CarbonWeaveLight = Color(0xFF222A35)     // Trama iluminada da fibra de carbono 3D
+val CarbonWeaveDark = Color(0xFF040608)      // Sulco profundo da fibra de carbono 3D
+val TitaniumBevelBright = Color(0xFFE0E9F3)  // Quina superior chanfrada de metal usinado
 
-// Paleta industrial de suporte (nomes preservados para compatibilidade retroativa sem vidro translúcido)
-val LiquidDeepBlue = Color(0xFF28303B)       // Aço escovado médio
-val LiquidDeepBlueLight = Color(0xFF3D4857)  // Aço escovado claro
-val LiquidDeepBlueDark = Color(0xFF090C11)   // Leito escavado em baixo-relevo
+// Paleta industrial de suporte (nomes preservados para compatibilidade retroativa)
+val LiquidDeepBlue = Color(0xFF1F2630)       // Aço escovado grafite médio
+val LiquidDeepBlueLight = Color(0xFF303A48)  // Aço escovado grafite claro
+val LiquidDeepBlueDark = Color(0xFF070A0E)   // Leito escavado em baixo-relevo
 val LiquidCyan = Color(0xFF10DCE8)           // Ciano técnico elétrico (GNV / telemetria)
 val LiquidCyanBright = Color(0xFF7AF6FF)     // Realce ciano luminoso
 val LiquidViolet = Color(0xFFB37EEB)         // Lilás seletivo vibrante (Outros combustíveis)
 val LiquidVioletDeep = Color(0xFF523475)     // Base escura lilás industrial
-val LiquidCrystalRim = Color(0xFFE8EFF7)     // Filete de borda metálica clara
-val LiquidModalSurface = Color(0xF7181D25)   // Superfície opaca industrial para modais
+val LiquidCrystalRim = Color(0xFFDCE6F2)     // Filete de borda metálica clara
+val LiquidModalSurface = Color(0xF8131820)   // Superfície opaca industrial para modais
 
 // Tokens preservados para compatibilidade semântica com componentes existentes
-val DarkGrayMetal = Color(0xFF212731)
-val DarkGrayMetalLight = Color(0xFF343E4B)
-val DarkGrayMetalDark = Color(0xFF10141B)
+val DarkGrayMetal = Color(0xFF1A2029)
+val DarkGrayMetalLight = Color(0xFF2B3340)
+val DarkGrayMetalDark = Color(0xFF0C1016)
 val DarkGrayAccent = Color(0xFFB8C1C9)
 val DarkGrayGlow = Color(0xFFB8C1C9)
 val DarkGraySpecular = SteelHighlight

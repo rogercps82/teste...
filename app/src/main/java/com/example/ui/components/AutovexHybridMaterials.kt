@@ -248,13 +248,13 @@ internal fun DrawScope.drawCrystalSurfaceReflections(
     val h = glassSize.height
     if (w <= 8f || h <= 8f) return
 
-    // 1. Iluminação metálica superior discreta para preservar o tom grafite chumbo profundo
-    val topSheenH = (h * 0.34f).coerceAtLeast(14.dp.toPx().coerceAtMost(h))
+    // 1. Iluminação superior-esquerda sutil de aço escovado grafite escuro
+    val topSheenH = (h * 0.36f).coerceAtLeast(14.dp.toPx().coerceAtMost(h))
     drawRect(
         brush = Brush.verticalGradient(
             colorStops = arrayOf(
-                0.00f to Color(0xFFD0DCE8).copy(alpha = (domeAlpha * 0.48f).coerceIn(0.06f, 0.13f)),
-                0.38f to Color(0xFF9AA9BA).copy(alpha = (domeAlpha * 0.22f).coerceIn(0.025f, 0.06f)),
+                0.00f to Color(0xFFD6E2F0).copy(alpha = (domeAlpha * 0.44f).coerceIn(0.055f, 0.115f)),
+                0.42f to Color(0xFF98A7B8).copy(alpha = (domeAlpha * 0.18f).coerceIn(0.02f, 0.05f)),
                 1.00f to Color.Transparent
             ),
             startY = topLeft.y,
@@ -264,17 +264,17 @@ internal fun DrawScope.drawCrystalSurfaceReflections(
         size = Size(w, topSheenH)
     )
 
-    // 2. Bandas horizontais anisotrópicas do aço escovado chumbo (luz e sombra ao longo da escovação)
+    // 2. Bandas horizontais anisotrópicas do aço escovado grafite (contraste direcional realista ao longo da chapa)
     drawRect(
         brush = Brush.verticalGradient(
             colorStops = arrayOf(
-                0.00f to Color(0x0CCCD8E6),
-                0.18f to Color(0x16DCE6F2),
-                0.34f to Color(0x06A8B8C8),
-                0.50f to Color(0x2404070B),
-                0.64f to Color(0x10B4C2D2),
-                0.78f to Color(0x26030509),
-                0.93f to Color(0x0EA8B8C8),
+                0.00f to Color(0x14D6E2F0),
+                0.14f to Color(0x1EE2ECF8),
+                0.28f to Color(0x07A6B6C6),
+                0.45f to Color(0x2A030508),
+                0.61f to Color(0x18BCCAD9),
+                0.76f to Color(0x2E020407),
+                0.90f to Color(0x10B0C0D0),
                 1.00f to Color.Transparent
             ),
             startY = topLeft.y,
@@ -284,16 +284,16 @@ internal fun DrawScope.drawCrystalSurfaceReflections(
         size = glassSize
     )
 
-    // 3. Feixe especular diagonal usinado discreto (mantém percepção de chapa metálica sem clarear o card)
+    // 3. Feixe especular diagonal metálico controlado (confere leitura tátil de aço usinado sob luz rasante)
     drawRect(
         brush = Brush.linearGradient(
             colorStops = arrayOf(
                 0.00f to Color.Transparent,
-                0.15f to Color(0x08C8D6E6),
-                0.34f to Color(0xFFDCE6F2).copy(alpha = (diagonalBandAlpha * 0.56f).coerceIn(0.055f, 0.13f)),
-                0.49f to Color(0x1498A8B8),
-                0.66f to Color(0x1005080D),
-                0.82f to Color(0x0CC0CEDD),
+                0.15f to Color(0x0FD0DEEE),
+                0.34f to Color(0xFFEAF2FA).copy(alpha = (diagonalBandAlpha * 0.62f).coerceIn(0.07f, 0.14f)),
+                0.49f to Color(0x1AA6B6C6),
+                0.68f to Color(0x1204060A),
+                0.85f to Color(0x0EC4D2E2),
                 1.00f to Color.Transparent
             ),
             start = Offset(topLeft.x, topLeft.y),
@@ -303,9 +303,9 @@ internal fun DrawScope.drawCrystalSurfaceReflections(
         size = glassSize
     )
 
-    // 4. Micro-escovado metálico horizontal orgânico calibrado para grafite chumbo escuro
-    val fineStep = (1.55.dp.toPx()).coerceAtLeast(1.8f)
-    val maxTracks = 88
+    // 4. Micro-escovado metálico horizontal orgânico calibrado para grafite escuro premium
+    val fineStep = (1.45.dp.toPx()).coerceAtLeast(1.7f)
+    val maxTracks = 96
     val actualStep = maxOf(fineStep, h / maxTracks)
     val startX = topLeft.x + 1.5f
     val usableW = (w - 3.0f).coerceAtLeast(4f)
@@ -314,7 +314,6 @@ internal fun DrawScope.drawCrystalSurfaceReflections(
     var row = 0
 
     while (gy < endY) {
-        // Hash determinístico rápido por faixa horizontal (zero alocações no loop)
         var h1 = (row * 374761393) xor 0x5bd1e995
         h1 = (h1 xor (h1 ushr 13)) * 1274126177
         val h2 = h1 xor (h1 ushr 16)
@@ -324,8 +323,8 @@ internal fun DrawScope.drawCrystalSurfaceReflections(
         val u3 = (((h2 and 0xFF) / 255f))
         val u4 = (((h2 ushr 8) and 0xFF) / 255f)
 
-        // Fio contínuo ultra-fino de base estabelecendo a direção horizontal do escovado
-        val baseStroke = if (row % 2 == 0) 0x07DCE6F2 else 0x1204060A
+        // Fio base direcional horizontal
+        val baseStroke = if (row % 2 == 0) 0x09DCE6F2 else 0x16030508
         drawLine(
             color = Color(baseStroke),
             start = Offset(startX, gy),
@@ -333,35 +332,35 @@ internal fun DrawScope.drawCrystalSurfaceReflections(
             strokeWidth = 0.8f
         )
 
-        // Segmento 1: micro-risco metálico acetinado (contraste nítido sem esbranquiçar a chapa)
-        val s1Start = startX + usableW * (0.04f + u1 * 0.42f)
-        val s1End = (s1Start + usableW * (0.24f + u2 * 0.36f)).coerceAtMost(startX + usableW)
-        val lightAlpha = (0.055f + u3 * 0.065f)
+        // Micro-risco acetinado de aço
+        val s1Start = startX + usableW * (0.03f + u1 * 0.40f)
+        val s1End = (s1Start + usableW * (0.26f + u2 * 0.36f)).coerceAtMost(startX + usableW)
+        val lightAlpha = (0.06f + u3 * 0.065f)
         drawLine(
-            color = Color(0xFFDCE6F2).copy(alpha = lightAlpha),
+            color = Color(0xFFDCE7F3).copy(alpha = lightAlpha),
             start = Offset(s1Start, gy),
             end = Offset(s1End, gy),
-            strokeWidth = 0.88f + u2 * 0.40f
+            strokeWidth = 0.88f + u2 * 0.38f
         )
 
-        // Segmento 2: micro-sulco escuro escovado (profundidade do grão no aço chumbo)
-        val s2Start = startX + usableW * (0.18f + u3 * 0.46f)
-        val s2End = (s2Start + usableW * (0.20f + u4 * 0.34f)).coerceAtMost(startX + usableW)
-        val darkAlpha = (0.10f + u4 * 0.09f)
+        // Micro-sulco escuro escovado
+        val s2Start = startX + usableW * (0.16f + u3 * 0.46f)
+        val s2End = (s2Start + usableW * (0.22f + u4 * 0.34f)).coerceAtMost(startX + usableW)
+        val darkAlpha = (0.13f + u4 * 0.10f)
         drawLine(
-            color = Color(0xFF04060A).copy(alpha = darkAlpha),
+            color = Color(0xFF030508).copy(alpha = darkAlpha),
             start = Offset(s2Start, gy + 0.55f),
             end = Offset(s2End, gy + 0.55f),
             strokeWidth = 0.85f + u1 * 0.35f
         )
 
-        // Segmento 3: micro-brilho seletivo acompanhando a incidência diagonal de luz
+        // Micro-brilho seletivo seguindo a incidência diagonal
         if (row % 3 == 0) {
             val diagBias = ((gy - topLeft.y) / h).coerceIn(0f, 1f) * 0.45f
-            val glintStart = startX + usableW * (diagBias + u2 * 0.16f).coerceIn(0.05f, 0.78f)
-            val glintEnd = (glintStart + usableW * (0.12f + u1 * 0.20f)).coerceAtMost(startX + usableW)
+            val glintStart = startX + usableW * (diagBias + u2 * 0.16f).coerceIn(0.04f, 0.78f)
+            val glintEnd = (glintStart + usableW * (0.14f + u1 * 0.20f)).coerceAtMost(startX + usableW)
             drawLine(
-                color = Color(0xFFEAF2FA).copy(alpha = 0.075f + u4 * 0.055f),
+                color = Color(0xFFEAF2FA).copy(alpha = 0.085f + u4 * 0.055f),
                 start = Offset(glintStart, gy),
                 end = Offset(glintEnd, gy),
                 strokeWidth = 0.95f
@@ -373,13 +372,13 @@ internal fun DrawScope.drawCrystalSurfaceReflections(
     }
 
     // 5. Rebote metálico discreto na base da chapa
-    val bottomBounceH = (h * 0.18f).coerceAtLeast(8.dp.toPx().coerceAtMost(h))
+    val bottomBounceH = (h * 0.16f).coerceAtLeast(8.dp.toPx().coerceAtMost(h))
     drawRect(
         brush = Brush.verticalGradient(
             colorStops = arrayOf(
                 0.00f to Color.Transparent,
-                0.65f to Color(0x0AA0B0C2),
-                1.00f to Color(0x16B8C8D8)
+                0.65f to Color(0x0CA0B0C2),
+                1.00f to Color(0x1AB8C8D8)
             ),
             startY = topLeft.y + h - bottomBounceH,
             endY = topLeft.y + h
@@ -442,25 +441,25 @@ internal fun DrawScope.drawMachinedOctagonalBevelStroke(
         cutPx = (c - half * 0.5f).coerceAtLeast(0f)
     )
 
-    // Perímetro chanfrado principal metálico acetinado (relevo evidente sem contorno preto duro)
+    // Perímetro chanfrado metálico usinado: topo/esquerda iluminados, base/direita sombreados (sem borda preta pesada)
     drawPath(
         path = borderPath,
         brush = Brush.linearGradient(
             colorStops = if (accentPerimeterGlow) {
                 arrayOf(
-                    0.00f to Color(0xFFD6E2EE),
-                    0.24f to accentColor.copy(alpha = 0.74f),
-                    0.56f to Color(0xFF6D7C8D),
-                    0.82f to accentColor.copy(alpha = 0.48f),
-                    1.00f to Color(0xFF222A35)
+                    0.00f to Color(0xFFD6E3F0),
+                    0.22f to accentColor.copy(alpha = 0.78f),
+                    0.56f to Color(0xFF566374),
+                    0.84f to accentColor.copy(alpha = 0.44f),
+                    1.00f to Color(0xFF1D242E)
                 )
             } else {
                 arrayOf(
-                    0.00f to Color(0xFFD6E2EE),
-                    0.28f to Color(0xFFA2B0C0),
-                    0.56f to Color(0xFF53606F),
-                    0.82f to Color(0xFF2B3440),
-                    1.00f to Color(0xFF1C232C)
+                    0.00f to Color(0xFFD0DCE8),
+                    0.28f to Color(0xFF8C9BAE),
+                    0.56f to Color(0xFF424E5C),
+                    0.84f to Color(0xFF232B36),
+                    1.00f to Color(0xFF181F28)
                 )
             },
             start = Offset(l, t),
@@ -469,63 +468,76 @@ internal fun DrawScope.drawMachinedOctagonalBevelStroke(
         style = Stroke(width = strokeWidthPx)
     )
 
-    // Faceta superior iluminada direcional controlada (alumínio acetinado)
+    // Faceta superior iluminada direcional (alumínio/aço acetinado)
     if (w > c * 2f + 4f) {
         drawLine(
             brush = Brush.horizontalGradient(
                 colors = listOf(
-                    Color(0x66DAE6F2),
-                    Color(0xC2ECF3FA),
-                    Color(0xA6D6E2EE),
-                    Color(0x529EACBC)
+                    Color(0x5CD6E3F0),
+                    Color(0xC8EAF2FA),
+                    Color(0x9ED0DCE8),
+                    Color(0x4696A4B4)
                 ),
                 startX = l + c,
                 endX = r - c
             ),
             start = Offset(l + c + 1f, t + 1.0.dp.toPx()),
             end = Offset(r - c - 1f, t + 1.0.dp.toPx()),
-            strokeWidth = 1.3.dp.toPx(),
+            strokeWidth = 1.25.dp.toPx(),
             cap = StrokeCap.Round
         )
     }
 
-    // Faceta chanfrada superior esquerda (reflexo direcional 45° natural)
+    // Faceta chanfrada superior esquerda (reflexo direcional 45° usinado)
     if (c >= 3f) {
         drawLine(
-            color = Color(0x9EE2ECF6),
+            color = Color(0xD2EEF5FC),
             start = Offset(l + 1.0.dp.toPx(), t + c),
             end = Offset(l + c, t + 1.0.dp.toPx()),
-            strokeWidth = 1.3.dp.toPx(),
+            strokeWidth = 1.40.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+        // Micro-reflexo rasante no chanfro superior direito
+        drawLine(
+            color = Color(0x5CC8D6E6),
+            start = Offset(r - c, t + 1.0.dp.toPx()),
+            end = Offset(r - 1.0.dp.toPx(), t + c),
+            strokeWidth = 1.05.dp.toPx(),
             cap = StrokeCap.Round
         )
     }
 
-    // Lateral esquerda iluminada suavemente
+    // Lateral esquerda iluminada
     if (h > c * 2f + 4f) {
         drawLine(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    Color(0x94D6E2EE),
-                    Color(0x52A2B0C0),
-                    Color(0x1C637180)
+                    Color(0xAADAE6F4),
+                    Color(0x589EADC0),
+                    Color(0x1C5A6878)
                 ),
                 startY = t + c,
                 endY = b - c
             ),
             start = Offset(l + 1.0.dp.toPx(), t + c + 1f),
             end = Offset(l + 1.0.dp.toPx(), b - c - 1f),
-            strokeWidth = 1.15.dp.toPx(),
+            strokeWidth = 1.20.dp.toPx(),
             cap = StrokeCap.Round
         )
-    }
-
-    // Sombra sutil de espessura inferior sem contorno preto pesado
-    if (w > c * 2f + 4f) {
+        // Filete metálico discreto na lateral direita (evidencia espessura do card sem borda preta)
         drawLine(
-            color = Color(0x610F141B),
-            start = Offset(l + c, b - 1.0.dp.toPx()),
-            end = Offset(r - c, b - 1.0.dp.toPx()),
-            strokeWidth = 1.05.dp.toPx(),
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color(0x4C9BB0C4),
+                    Color(0x387B8C9F),
+                    Color(0x1A495666)
+                ),
+                startY = t + c,
+                endY = b - c
+            ),
+            start = Offset(r - 0.95.dp.toPx(), t + c + 1f),
+            end = Offset(r - 0.95.dp.toPx(), b - c - 1f),
+            strokeWidth = 0.95.dp.toPx(),
             cap = StrokeCap.Round
         )
     }
@@ -617,37 +629,37 @@ internal fun DrawScope.drawOpticalLiquidGlassPanel(
         else -> minOf(cornerRadius.x, 13.dp.toPx()).coerceAtLeast(8.dp.toPx())
     }.coerceAtMost(minOf(w, h) * 0.30f)
 
-    // Paleta de aço escovado chumbo / grafite metálico profundo (alto contraste sem perder brilho metálico)
-    val deckTop = tintTop?.takeIf { it.alpha >= 0.98f } ?: Color(0xFF3E4855)
-    val deckUpperMid = tintMid?.takeIf { it.alpha >= 0.98f } ?: Color(0xFF2E3642)
-    val deckLowerMid = Color(0xFF212731)
-    val deckBottom = tintBottom?.takeIf { it.alpha >= 0.98f } ?: Color(0xFF161B23)
+    // Paleta Sport Dark Brushed Steel — aço escovado grafite escuro de alto contraste
+    val deckTop = tintTop?.takeIf { it.alpha >= 0.98f } ?: Color(0xFF2B333F)
+    val deckUpperMid = tintMid?.takeIf { it.alpha >= 0.98f } ?: Color(0xFF1F2630)
+    val deckLowerMid = Color(0xFF161C24)
+    val deckBottom = tintBottom?.takeIf { it.alpha >= 0.98f } ?: Color(0xFF10141B)
 
     val outerPath = buildOctagonalChamferPath(topLeft.x, topLeft.y, w, h, resolvedCut)
 
-    // 1. Sombras externas direcionais suaves (para baixo e para a direita) + chapa espessa sobre carbono
+    // 1. Sombras externas direcionais suaves exclusivamente para baixo e para a direita + extrusão física
     if (drawDropShadow) {
         val softAmbientShadow = buildOctagonalChamferPath(
-            left = topLeft.x + 2.6.dp.toPx(),
-            top = topLeft.y + 6.2.dp.toPx(),
-            width = w + 1.4.dp.toPx(),
-            height = h + 1.4.dp.toPx(),
-            cutPx = resolvedCut + 0.8.dp.toPx()
-        )
-        drawPath(path = softAmbientShadow, color = Color(0x3E000000))
-
-        val contactShadow = buildOctagonalChamferPath(
-            left = topLeft.x + 1.5.dp.toPx(),
-            top = topLeft.y + 3.4.dp.toPx(),
+            left = topLeft.x + 3.4.dp.toPx(),
+            top = topLeft.y + 6.8.dp.toPx(),
             width = w,
             height = h,
             cutPx = resolvedCut
         )
-        drawPath(path = contactShadow, color = Color(0x6E000000))
+        drawPath(path = softAmbientShadow, color = Color(0x36000000))
 
-        // Espessura física real da carcaça metálica apoiada sobre a fibra de carbono (2.6dp base + 1.3dp direita)
-        val extrudeX = 1.3.dp.toPx()
-        val extrudeY = 2.6.dp.toPx()
+        val contactShadow = buildOctagonalChamferPath(
+            left = topLeft.x + 2.0.dp.toPx(),
+            top = topLeft.y + 4.0.dp.toPx(),
+            width = w,
+            height = h,
+            cutPx = resolvedCut
+        )
+        drawPath(path = contactShadow, color = Color(0x66000000))
+
+        // Espessura física real da placa metálica sobre a fibra de carbono (3.2dp base + 1.8dp direita)
+        val extrudeX = 1.8.dp.toPx()
+        val extrudeY = 3.2.dp.toPx()
         val extrudePath = buildOctagonalChamferPath(
             left = topLeft.x + extrudeX,
             top = topLeft.y + extrudeY,
@@ -659,35 +671,50 @@ internal fun DrawScope.drawOpticalLiquidGlassPanel(
             path = extrudePath,
             brush = Brush.linearGradient(
                 colorStops = arrayOf(
-                    0.00f to Color(0xFF27303B),
-                    0.40f to Color(0xFF1A2029),
-                    0.80f to Color(0xFF11161D),
-                    1.00f to Color(0xFF0A0D12)
+                    0.00f to Color(0xFF343F4D),
+                    0.38f to Color(0xFF202732),
+                    0.78f to Color(0xFF131820),
+                    1.00f to Color(0xFF0C1016)
                 ),
-                start = Offset(topLeft.x, topLeft.y + h * 0.4f),
-                end = Offset(topLeft.x + w + extrudeX, topLeft.y + h + extrudeY)
+                start = Offset(topLeft.x + w, topLeft.y + h * 0.15f),
+                end = Offset(topLeft.x + w * 0.45f, topLeft.y + h + extrudeY)
             )
+        )
+        // Filete metálico rasante na aresta da extrusão separando o card da sombra sobre a fibra de carbono
+        drawPath(
+            path = extrudePath,
+            brush = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0.00f to Color.Transparent,
+                    0.50f to Color(0x368A9EB4),
+                    0.82f to Color(0x46A8BBD0),
+                    1.00f to Color(0x22687788)
+                ),
+                start = topLeft,
+                end = Offset(topLeft.x + w + extrudeX, topLeft.y + h + extrudeY)
+            ),
+            style = Stroke(width = 0.85.dp.toPx())
         )
     }
 
-    // 2. Moldura metálica externa espessa em aço chumbo usinado (chanfro facetado)
+    // 2. Moldura metálica externa usinada em grafite escuro (chanfro facetado sem contorno preto)
     drawPath(
         path = outerPath,
         brush = Brush.linearGradient(
             colorStops = arrayOf(
-                0.00f to Color(0xFFB4C2D2),
-                0.24f to Color(0xFF6B7888),
-                0.54f to Color(0xFF394350),
-                0.82f to Color(0xFF1D242E),
-                1.00f to Color(0xFF10141B)
+                0.00f to Color(0xFFA2B1C2),
+                0.24f to Color(0xFF536070),
+                0.56f to Color(0xFF2B3440),
+                0.84f to Color(0xFF181E27),
+                1.00f to Color(0xFF11161D)
             ),
             start = topLeft,
             end = Offset(topLeft.x + w, topLeft.y + h)
         )
     )
 
-    // 3. Placa interna principal sobreposta em aço escovado (degrau metálico usinado de 2.4dp)
-    val flangeInset = 2.4.dp.toPx().coerceAtMost(minOf(w, h) * 0.10f)
+    // 3. Placa interna sobreposta em aço escovado grafite escuro (degrau usinado de 2.2dp)
+    val flangeInset = 2.2.dp.toPx().coerceAtMost(minOf(w, h) * 0.10f)
     val innerW = (w - flangeInset * 2f).coerceAtLeast(2f)
     val innerH = (h - flangeInset * 2f).coerceAtLeast(2f)
     val innerCut = (resolvedCut - flangeInset * 0.72f).coerceAtLeast(2f)
@@ -713,25 +740,25 @@ internal fun DrawScope.drawOpticalLiquidGlassPanel(
         )
     )
 
-    // 4. Textura de aço escovado + reflexos metálicos direcionais controlados recortados à placa interna
+    // 4. Textura de aço escovado grafite + reflexos direcionais controlados
     clipPath(innerPath) {
         drawCrystalSurfaceReflections(
             topLeft = Offset(topLeft.x + flangeInset, topLeft.y + flangeInset),
             glassSize = Size(innerW, innerH),
             accentColor = accentColor,
-            domeAlpha = 0.22f,
-            diagonalBandAlpha = 0.20f,
+            domeAlpha = 0.20f,
+            diagonalBandAlpha = 0.19f,
             shimmerProgress = shimmerProgress
         )
 
-        // Reflexo lateral/inferior sutil na cor seletiva apenas em cards com iluminação LED ativa
+        // Iluminação lateral/superior sutil sincronizada ao combustível ativo
         if (accentPerimeterGlow) {
             drawRect(
                 brush = Brush.horizontalGradient(
                     colorStops = arrayOf(
-                        0.00f to accentColor.copy(alpha = 0.08f),
-                        0.18f to Color.Transparent,
-                        0.82f to Color.Transparent,
+                        0.00f to accentColor.copy(alpha = 0.10f),
+                        0.16f to Color.Transparent,
+                        0.84f to Color.Transparent,
                         1.00f to accentColor.copy(alpha = 0.08f)
                     ),
                     startX = topLeft.x + flangeInset,
@@ -743,20 +770,20 @@ internal fun DrawScope.drawOpticalLiquidGlassPanel(
         }
     }
 
-    // 5. Sulco metálico usinado entre a moldura externa chanfrada e o deck interno de aço escovado
+    // 5. Sulco metálico usinado entre a moldura externa chanfrada e o deck interno
     drawPath(
         path = innerPath,
         brush = Brush.linearGradient(
             colorStops = arrayOf(
-                0.00f to Color(0x82070A0F),
-                0.42f to Color(0x30141C26),
-                0.78f to Color(0x4CA6B4C4),
-                1.00f to Color(0x76D0DCE8)
+                0.00f to Color(0x8805070B),
+                0.42f to Color(0x32121821),
+                0.78f to Color(0x529BAAB8),
+                1.00f to Color(0x7CC8D5E2)
             ),
             start = Offset(topLeft.x + flangeInset, topLeft.y + flangeInset),
             end = Offset(topLeft.x + w - flangeInset, topLeft.y + h - flangeInset)
         ),
-        style = Stroke(width = 1.05.dp.toPx())
+        style = Stroke(width = 1.0.dp.toPx())
     )
 
     // 6. Filete LED seletivo concentrado e discreto na base (sem halo neon largo)
@@ -835,9 +862,9 @@ internal fun DrawScope.drawSmokedGlassLayer(
         path = glassPath,
         brush = Brush.linearGradient(
             colorStops = arrayOf(
-                0.00f to Color(0xFF3E4855),
-                0.38f to Color(0xFF28303B),
-                1.00f to Color(0xFF161B23)
+                0.00f to Color(0xFF2B333F),
+                0.38f to Color(0xFF1B212A),
+                1.00f to Color(0xFF10141B)
             ),
             start = Offset(left, top),
             end = Offset(left + width * 0.85f, top + height)
@@ -850,7 +877,7 @@ internal fun DrawScope.drawSmokedGlassLayer(
                 topLeft = Offset(left, top),
                 glassSize = Size(width, height),
                 accentColor = secondaryCyan,
-                domeAlpha = 0.22f,
+                domeAlpha = 0.20f,
                 diagonalBandAlpha = 0.18f
             )
         }
@@ -859,16 +886,16 @@ internal fun DrawScope.drawSmokedGlassLayer(
             brush = Brush.horizontalGradient(
                 colors = listOf(
                     Color.Transparent,
-                    Color(0xE6EEF4FA),
-                    Color(0xB8C6D2E0),
+                    Color(0xD8E4EEF8),
+                    Color(0xA4B6C4D4),
                     Color.Transparent
                 ),
                 startX = left,
                 endX = left + width
             ),
-            start = Offset(left + width * 0.04f, top + 1.15.dp.toPx()),
-            end = Offset(left + width * 0.94f, top + 1.15.dp.toPx()),
-            strokeWidth = 1.3.dp.toPx(),
+            start = Offset(left + width * 0.04f, top + 1.1.dp.toPx()),
+            end = Offset(left + width * 0.94f, top + 1.1.dp.toPx()),
+            strokeWidth = 1.25.dp.toPx(),
             cap = StrokeCap.Round
         )
 
@@ -876,16 +903,16 @@ internal fun DrawScope.drawSmokedGlassLayer(
             brush = Brush.horizontalGradient(
                 colors = listOf(
                     Color.Transparent,
-                    Color(0xC805070A),
-                    Color(0xEB05070A),
+                    Color(0x9C05070A),
+                    Color(0xC205070A),
                     Color.Transparent
                 ),
                 startX = left,
                 endX = left + width
             ),
-            start = Offset(left + width * 0.06f, top + height - 1.25.dp.toPx()),
-            end = Offset(left + width * 0.94f, top + height - 1.25.dp.toPx()),
-            strokeWidth = 1.3.dp.toPx(),
+            start = Offset(left + width * 0.06f, top + height - 1.2.dp.toPx()),
+            end = Offset(left + width * 0.94f, top + height - 1.2.dp.toPx()),
+            strokeWidth = 1.15.dp.toPx(),
             cap = StrokeCap.Round
         )
     }
@@ -894,15 +921,15 @@ internal fun DrawScope.drawSmokedGlassLayer(
         path = glassPath,
         brush = Brush.linearGradient(
             colorStops = arrayOf(
-                0.00f to Color(0xFFEAF2FA),
-                0.32f to Color(0xFFA6B4C4),
-                0.68f to Color(0xFF3E4855),
-                1.00f to Color(0xFF0A0D11)
+                0.00f to Color(0xFFD6E2EF),
+                0.32f to Color(0xFF8C9AAE),
+                0.68f to Color(0xFF343D4B),
+                1.00f to Color(0xFF161B23)
             ),
             start = Offset(left, top),
             end = Offset(left + width, top + height)
         ),
-        style = Stroke(width = 1.4.dp.toPx())
+        style = Stroke(width = 1.35.dp.toPx())
     )
 }
 
@@ -1149,11 +1176,229 @@ fun Modifier.opticalLiquidGlassChip(
 }
 
 /**
+ * Motor compartilhado de cavidade em BAIXO-RELEVO PROFUNDO sem borda externa pesada:
+ * - Degrau externo chanfrado evidenciando a espessura do aço escovado ao redor do recorte.
+ * - Leito metálico escavado com gradiente direcional realista (sombra superior-esquerda -> base iluminada).
+ * - Sombras internas intensas no topo e esquerda simulando parede escavada e oclusão física.
+ * - Parede interna chanfrada iluminada na base, chanfro 45° e lateral direita (catchlight metálico).
+ */
+internal fun DrawScope.drawMachinedRecessedCavity(
+    topLeft: Offset = Offset.Zero,
+    cavitySize: Size = size,
+    cutPx: Float,
+    accentColor: Color,
+    isFocused: Boolean = false,
+    accentIntensity: Float = 0f
+) {
+    val w = cavitySize.width
+    val h = cavitySize.height
+    if (w <= 4f || h <= 4f) return
+    val c = cutPx.coerceIn(0f, minOf(w, h) * 0.30f)
+    val l = topLeft.x
+    val t = topLeft.y
+    val r = l + w
+    val b = t + h
+    val cavityPath = buildOctagonalChamferPath(l, t, w, h, c)
+    val accentBlend = if (isFocused) 0.94f else accentIntensity.coerceIn(0f, 0.72f)
+
+    // 1. Degrau chanfrado externo da cavidade: topo/esquerda em sombra de corte, base/direita refletindo luz
+    val wallSlopeStroke = Brush.linearGradient(
+        colorStops = arrayOf(
+            0.00f to Color(0xCC020305),
+            0.38f to Color(0x88080C12),
+            0.66f to Color(0xA64B5A6D),
+            0.88f to if (accentBlend > 0.16f) {
+                accentColor.copy(alpha = (accentBlend * 0.58f).coerceIn(0.18f, 0.62f))
+            } else {
+                Color(0xC28A9CB0)
+            },
+            1.00f to Color(0xCC6D7E92)
+        ),
+        start = Offset(l, t),
+        end = Offset(r, b)
+    )
+
+    // 2. Leito profundo escavado com iluminação direcional no fundo da cavidade (sem parecer bloco preto plano)
+    drawPath(
+        path = cavityPath,
+        brush = Brush.linearGradient(
+            colorStops = arrayOf(
+                0.00f to Color(0xFF040609),
+                0.42f to Color(0xFF0A0E15),
+                0.80f to Color(0xFF101620),
+                1.00f to Color(0xFF161E2B)
+            ),
+            start = Offset(l, t),
+            end = Offset(r, b)
+        )
+    )
+
+    clipPath(cavityPath) {
+        // Textura micro-usinada sutil no fundo da cavidade (diferencia metal escavado de preto sólido)
+        if (h >= 24.dp.toPx()) {
+            val floorStep = 2.6.dp.toPx().coerceAtLeast(2.6f)
+            var fy = t + floorStep
+            var rowIdx = 0
+            while (fy < b - floorStep * 0.5f) {
+                drawLine(
+                    color = if (rowIdx % 2 == 0) Color(0x09CFE0F2) else Color(0x0B010204),
+                    start = Offset(l + 1f, fy),
+                    end = Offset(r - 1f, fy),
+                    strokeWidth = 0.75f
+                )
+                fy += floorStep
+                rowIdx++
+            }
+        }
+
+        // 3. Oclusão interna profunda projetada pela borda superior e esquerda da chapa
+        val topShadowH = minOf(18.dp.toPx(), h * 0.50f)
+        val leftShadowW = minOf(14.dp.toPx(), w * 0.34f)
+
+        drawRect(
+            brush = Brush.verticalGradient(
+                colorStops = arrayOf(
+                    0.00f to Color(0xEB000000),
+                    0.26f to Color(0xA6000000),
+                    0.64f to Color(0x42000000),
+                    1.00f to Color.Transparent
+                ),
+                startY = t,
+                endY = t + topShadowH
+            ),
+            topLeft = topLeft,
+            size = Size(w, topShadowH)
+        )
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colorStops = arrayOf(
+                    0.00f to Color(0xD8000000),
+                    0.30f to Color(0x7A000000),
+                    0.70f to Color(0x28000000),
+                    1.00f to Color.Transparent
+                ),
+                startX = l,
+                endX = l + leftShadowW
+            ),
+            topLeft = topLeft,
+            size = Size(leftShadowW, h)
+        )
+
+        // Parede interna chanfrada iluminada na base e direita (rebote de luz entrando na cavidade)
+        val innerSlopeBottomH = minOf(4.2.dp.toPx(), h * 0.22f)
+        val innerSlopeRightW = minOf(3.8.dp.toPx(), w * 0.16f)
+        val slopeHighlightColor = if (accentBlend > 0.16f) {
+            accentColor.copy(alpha = (0.18f + accentBlend * 0.18f).coerceAtMost(0.36f))
+        } else {
+            Color(0x2EAEC0D4)
+        }
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.Transparent, slopeHighlightColor),
+                startY = b - innerSlopeBottomH,
+                endY = b
+            ),
+            topLeft = Offset(l, b - innerSlopeBottomH),
+            size = Size(w, innerSlopeBottomH)
+        )
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, slopeHighlightColor.copy(alpha = slopeHighlightColor.alpha * 0.85f)),
+                startX = r - innerSlopeRightW,
+                endX = r
+            ),
+            topLeft = Offset(r - innerSlopeRightW, t),
+            size = Size(innerSlopeRightW, h)
+        )
+
+        // Degrau interno escuro no topo, chanfro superior-esquerdo e lateral esquerda
+        if (w > c * 2f + 4f) {
+            drawLine(
+                color = Color(0xED010204),
+                start = Offset(l + c, t + 1.15.dp.toPx()),
+                end = Offset(r - c, t + 1.15.dp.toPx()),
+                strokeWidth = 2.1.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+        if (c >= 3f) {
+            drawLine(
+                color = Color(0xE0010204),
+                start = Offset(l + 1.1.dp.toPx(), t + c),
+                end = Offset(l + c, t + 1.1.dp.toPx()),
+                strokeWidth = 2.0.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+        if (h > c * 2f + 4f) {
+            drawLine(
+                color = Color(0xD4010204),
+                start = Offset(l + 1.1.dp.toPx(), t + c),
+                end = Offset(l + 1.1.dp.toPx(), b - c),
+                strokeWidth = 1.9.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+
+        // 4. Iluminação interna nítida na borda inferior, chanfro e lateral direita
+        if (w > c * 2f + 4f) {
+            drawLine(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color(0x669FB2C6),
+                        Color(0xD4CFE0F0),
+                        if (accentBlend > 0.1f) accentColor.copy(alpha = accentBlend) else Color(0xF2E8F2FC),
+                        Color(0xD4CFE0F0),
+                        Color(0x669FB2C6)
+                    ),
+                    startX = l + c,
+                    endX = r - c
+                ),
+                start = Offset(l + c, b - 0.90.dp.toPx()),
+                end = Offset(r - c, b - 0.90.dp.toPx()),
+                strokeWidth = 1.55.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+        if (h > c * 2f + 4f) {
+            drawLine(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0x4C9CB0C4),
+                        Color(0xB3C8D8E8),
+                        if (accentBlend > 0.1f) accentColor.copy(alpha = accentBlend * 0.92f) else Color(0xE6E0ECF8)
+                    ),
+                    startY = t + c,
+                    endY = b - c
+                ),
+                start = Offset(r - 0.90.dp.toPx(), t + c),
+                end = Offset(r - 0.90.dp.toPx(), b - c),
+                strokeWidth = 1.40.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+        if (c >= 3f) {
+            drawLine(
+                color = if (accentBlend > 0.1f) accentColor.copy(alpha = accentBlend * 0.94f) else Color(0xE0E0ECF8),
+                start = Offset(r - c, b - 0.90.dp.toPx()),
+                end = Offset(r - 0.90.dp.toPx(), b - c),
+                strokeWidth = 1.45.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+    }
+
+    // Bisel chanfrado externo conectando o plano do card à parede escavada
+    drawPath(
+        path = cavityPath,
+        brush = wallSlopeStroke,
+        style = Stroke(width = 1.15.dp.toPx())
+    )
+}
+
+/**
  * Caixa em BAIXO-RELEVO 3D REALISTA fresado no metal para campos de texto, buscas,
  * valores numéricos, containers internos de gráficos, listas e legendas.
- * - Geometria chanfrada octogonal em cavidade profunda (#080C11 -> #151C26).
- * - Sombras internas pesadas no topo e à esquerda (oclusão física de cavidade fresada).
- * - Lábio metálico claro de aço na base e direita (#B4C2D2 / #DCE6F2) para alto contraste contra o card.
  */
 @Composable
 fun Modifier.opticalLiquidGlassInset(
@@ -1168,93 +1413,14 @@ fun Modifier.opticalLiquidGlassInset(
             val h = size.height
             if (w <= 4f || h <= 4f) return@drawBehind
             val cutPx = cutDp.toPx().coerceAtMost(minOf(w, h) * 0.28f)
-            val cavityPath = buildOctagonalChamferPath(0f, 0f, w, h, cutPx)
-
-            // 1. Leito escuro escavado em baixo-relevo profundo (sem borda externa)
-            drawPath(
-                path = cavityPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF080B10),
-                        Color(0xFF0D121A),
-                        Color(0xFF141B25)
-                    ),
-                    startY = 0f,
-                    endY = h
-                )
+            drawMachinedRecessedCavity(
+                topLeft = Offset.Zero,
+                cavitySize = size,
+                cutPx = cutPx,
+                accentColor = accentColor,
+                isFocused = isFocused,
+                accentIntensity = if (isFocused) 0.94f else 0.34f
             )
-
-            clipPath(cavityPath) {
-                // 2. Sombras internas direcionais reforçadas no topo e à esquerda
-                val topShadowH = minOf(12.5.dp.toPx(), h * 0.42f)
-                val leftShadowW = minOf(9.5.dp.toPx(), w * 0.28f)
-
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xAD000000), Color(0x4A000000), Color.Transparent),
-                        startY = 0f,
-                        endY = topShadowH
-                    ),
-                    topLeft = Offset.Zero,
-                    size = Size(w, topShadowH)
-                )
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(Color(0x8C000000), Color(0x34000000), Color.Transparent),
-                        startX = 0f,
-                        endX = leftShadowW
-                    ),
-                    topLeft = Offset.Zero,
-                    size = Size(leftShadowW, h)
-                )
-
-                // 3. Iluminação interna nítida inferior e direita (parede oposta da cavidade)
-                if (w > cutPx * 2f + 4f) {
-                    drawLine(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color(0x4EB0C2D4),
-                                Color(0xBAD4E2F0),
-                                if (isFocused) accentColor.copy(alpha = 0.94f) else Color(0xE0E6F0FA),
-                                Color(0xBAD4E2F0),
-                                Color(0x4EB0C2D4)
-                            ),
-                            startX = cutPx,
-                            endX = w - cutPx
-                        ),
-                        start = Offset(cutPx, h - 0.85.dp.toPx()),
-                        end = Offset(w - cutPx, h - 0.85.dp.toPx()),
-                        strokeWidth = 1.45.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                }
-                if (h > cutPx * 2f + 4f) {
-                    drawLine(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0x369CB0C4),
-                                Color(0x98C0D0E0),
-                                if (isFocused) accentColor.copy(alpha = 0.85f) else Color(0xD2DCE8F4)
-                            ),
-                            startY = cutPx,
-                            endY = h - cutPx
-                        ),
-                        start = Offset(w - 0.85.dp.toPx(), cutPx),
-                        end = Offset(w - 0.85.dp.toPx(), h - cutPx),
-                        strokeWidth = 1.25.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                }
-                if (cutPx >= 3f) {
-                    drawLine(
-                        color = if (isFocused) accentColor.copy(alpha = 0.86f) else Color(0xC8DCE8F4),
-                        start = Offset(w - cutPx, h - 0.85.dp.toPx()),
-                        end = Offset(w - 0.85.dp.toPx(), h - cutPx),
-                        strokeWidth = 1.25.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                }
-            }
         }
         .clip(CutCornerShape(cutDp))
 }

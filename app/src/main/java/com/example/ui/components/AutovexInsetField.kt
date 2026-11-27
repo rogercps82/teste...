@@ -523,135 +523,19 @@ private fun DrawScope.drawRecessedCavity(
         else -> 5.dp.toPx()
     }.coerceIn(3.dp.toPx(), minOf(w, h) * 0.28f)
 
-    buildOctagonalChamferPath(
-        left = 0f,
-        top = 0f,
-        width = w,
-        height = h,
-        cutPx = resolvedCut,
-        outPath = cavityPath
-    )
-
-    // 1. Leito escuro escavado no metal (contraste real entre cavidade rebaixada e card elevado)
-    drawPath(
-        path = cavityPath,
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFF080B10),
-                Color(0xFF0D121A),
-                Color(0xFF141B25)
-            ),
-            startY = 0f,
-            endY = h
-        )
-    )
-
-    clipPath(cavityPath) {
-        // 2. Sombreamento interno direcional profundo no topo e à esquerda (paredes da cavidade)
-        if (geometry.topShadowHeight > 0.5f) {
-            val shadowH = minOf(h, (geometry.topShadowHeight * 1.12f).coerceAtMost(13.5.dp.toPx()))
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xAD000000),
-                        Color(0x4D000000),
-                        Color.Transparent
-                    ),
-                    startY = 0f,
-                    endY = shadowH
-                ),
-                topLeft = Offset.Zero,
-                size = Size(w, shadowH)
-            )
-        }
-
-        if (geometry.leftShadowWidth > 0.5f) {
-            val shadowW = minOf(w, (geometry.leftShadowWidth * 1.12f).coerceAtMost(10.5.dp.toPx()))
-            drawRect(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        Color(0x8E000000),
-                        Color(0x38000000),
-                        Color.Transparent
-                    ),
-                    startX = 0f,
-                    endX = shadowW
-                ),
-                topLeft = Offset.Zero,
-                size = Size(shadowW, h)
-            )
-        }
-
-        // 3. Iluminação interna das bordas inferior e direita (reflexo na parede oposta escavada)
-        val hasActiveAccent = hasAccentSeam || geometry.focusGlowFraction > 0.08f
-        val accentAlpha = if (geometry.focusGlowFraction > 0.08f) {
-            (0.68f + 0.28f * geometry.focusGlowFraction).coerceAtMost(0.96f)
-        } else {
-            0.78f
-        }
-
-        if (w > resolvedCut * 2f + 4f) {
-            // Sutil rebatimento luminoso suave junto ao piso inferior da cavidade
-            val bottomBounceH = minOf(h * 0.22f, 6.dp.toPx())
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        if (hasActiveAccent) accentColor.copy(alpha = 0.10f) else Color(0x14DCE8F4)
-                    ),
-                    startY = h - bottomBounceH,
-                    endY = h
-                ),
-                topLeft = Offset(0f, h - bottomBounceH),
-                size = Size(w, bottomBounceH)
-            )
-
-            drawLine(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        Color(0x52B0C2D4),
-                        if (hasActiveAccent) accentColor.copy(alpha = accentAlpha * 0.72f) else Color(0xB8D2E0EE),
-                        if (hasActiveAccent) accentColor.copy(alpha = accentAlpha) else Color(0xE0E6F0FA),
-                        if (hasActiveAccent) accentColor.copy(alpha = accentAlpha * 0.72f) else Color(0xB8D2E0EE),
-                        Color(0x52B0C2D4)
-                    ),
-                    startX = resolvedCut,
-                    endX = w - resolvedCut
-                ),
-                start = Offset(resolvedCut, h - 0.85.dp.toPx()),
-                end = Offset(w - resolvedCut, h - 0.85.dp.toPx()),
-                strokeWidth = 1.45.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-        }
-
-        if (h > resolvedCut * 2f + 4f) {
-            drawLine(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0x389CB0C4),
-                        if (hasActiveAccent) accentColor.copy(alpha = accentAlpha * 0.55f) else Color(0x9EC0D0E0),
-                        if (hasActiveAccent) accentColor.copy(alpha = accentAlpha * 0.90f) else Color(0xD2DCE8F4)
-                    ),
-                    startY = resolvedCut,
-                    endY = h - resolvedCut
-                ),
-                start = Offset(w - 0.85.dp.toPx(), resolvedCut),
-                end = Offset(w - 0.85.dp.toPx(), h - resolvedCut),
-                strokeWidth = 1.25.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-        }
-
-        // Chanfro interno inferior direito iluminado ligando parede direita à base
-        if (resolvedCut >= 3f) {
-            drawLine(
-                color = if (hasActiveAccent) accentColor.copy(alpha = accentAlpha * 0.85f) else Color(0xC8DCE8F4),
-                start = Offset(w - resolvedCut, h - 0.85.dp.toPx()),
-                end = Offset(w - 0.85.dp.toPx(), h - resolvedCut),
-                strokeWidth = 1.25.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-        }
+    val hasActiveAccent = hasAccentSeam || geometry.focusGlowFraction > 0.08f
+    val accentIntensity = when {
+        geometry.focusGlowFraction > 0.08f -> (0.68f + 0.28f * geometry.focusGlowFraction).coerceAtMost(0.96f)
+        hasAccentSeam -> 0.72f
+        else -> 0.18f
     }
+
+    drawMachinedRecessedCavity(
+        topLeft = Offset.Zero,
+        cavitySize = Size(w, h),
+        cutPx = resolvedCut,
+        accentColor = accentColor,
+        isFocused = hasActiveAccent,
+        accentIntensity = accentIntensity
+    )
 }

@@ -121,6 +121,7 @@ import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.DynamicFuelArtwork
+import com.example.ui.components.drawMachinedRecessedCavity
 import com.example.ui.components.opticalLiquidGlassSurface
 import com.example.ui.theme.AnimatedFuelVisualTheme
 import com.example.ui.theme.FuelVisualTheme
@@ -373,7 +374,7 @@ private fun OpeningHeaderRow(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .size(36.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(CutCornerShape(6.dp))
                     .border(
                         1.2.dp,
                         Brush.linearGradient(
@@ -382,7 +383,7 @@ private fun OpeningHeaderRow(
                                 fuelTheme.primary.copy(alpha = 0.78f)
                             )
                         ),
-                        RoundedCornerShape(8.dp)
+                        CutCornerShape(6.dp)
                     )
             )
             Spacer(modifier = Modifier.width(10.dp))
@@ -446,20 +447,17 @@ private fun StatusTelemetryBadge(
 
     val badgeColor = if (isActive) fuelTheme.primary else SteelHighlight
 
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (isActive) fuelTheme.badgeSurface else Color(0x400F1C34),
-        border = BorderStroke(
-            1.1.dp,
-            Brush.horizontalGradient(
-                listOf(
-                    fuelTheme.borderStart.copy(alpha = 0.78f),
-                    badgeColor.copy(alpha = 0.85f),
-                    fuelTheme.secondary.copy(alpha = 0.50f)
-                )
-            )
-        ),
+    Box(
         modifier = Modifier
+            .clip(CutCornerShape(6.dp))
+            .drawBehind {
+                drawMachinedRecessedCavity(
+                    cutPx = 6.dp.toPx(),
+                    accentColor = badgeColor,
+                    isFocused = isActive,
+                    accentIntensity = if (isActive) 0.72f else 0.25f
+                )
+            }
             .semantics(mergeDescendants = true) {}
             .testTag("smart_opening_status_badge")
     ) {
@@ -724,13 +722,17 @@ private fun FinalOdometerEstimateCard(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(7.dp),
-                            color = cardAccent.copy(alpha = 0.22f),
-                            border = BorderStroke(
-                                1.dp,
-                                cardAccent.copy(alpha = 0.75f)
-                            )
+                        Box(
+                            modifier = Modifier
+                                .clip(CutCornerShape(4.dp))
+                                .drawBehind {
+                                    drawMachinedRecessedCavity(
+                                        cutPx = 4.dp.toPx(),
+                                        accentColor = cardAccent,
+                                        isFocused = true,
+                                        accentIntensity = 0.65f
+                                    )
+                                }
                         ) {
                             Text(
                                 text = "PROJEÇÃO",
@@ -747,18 +749,17 @@ private fun FinalOdometerEstimateCard(
                                     .testTag("smart_opening_estimate_projection_badge")
                             )
                         }
-                        Surface(
-                            shape = RoundedCornerShape(7.dp),
-                            color = fuelTheme.badgeSurface,
-                            border = BorderStroke(
-                                1.dp,
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        fuelTheme.borderStart.copy(alpha = 0.80f),
-                                        cardAccent.copy(alpha = 0.85f)
+                        Box(
+                            modifier = Modifier
+                                .clip(CutCornerShape(4.dp))
+                                .drawBehind {
+                                    drawMachinedRecessedCavity(
+                                        cutPx = 4.dp.toPx(),
+                                        accentColor = cardAccent,
+                                        isFocused = false,
+                                        accentIntensity = 0.55f
                                     )
-                                )
-                            )
+                                }
                         ) {
                             val cyclesLabel = if (estimateState.pureCyclesCount == 1) {
                                 "1 CICLO"
@@ -1073,18 +1074,17 @@ private fun ConsumptionEvaluationSection(
                 }
 
                 if (evaluation is SmartOpeningConsumptionEvaluation.Available) {
-                    Surface(
-                        shape = RoundedCornerShape(7.dp),
-                        color = fuelTheme.badgeSurface,
-                        border = BorderStroke(
-                            1.dp,
-                            Brush.horizontalGradient(
-                                listOf(
-                                    fuelTheme.borderStart.copy(alpha = 0.82f),
-                                    cardAccent.copy(alpha = 0.85f)
+                    Box(
+                        modifier = Modifier
+                            .clip(CutCornerShape(4.dp))
+                            .drawBehind {
+                                drawMachinedRecessedCavity(
+                                    cutPx = 4.dp.toPx(),
+                                    accentColor = cardAccent,
+                                    isFocused = true,
+                                    accentIntensity = 0.68f
                                 )
-                            )
-                        )
+                            }
                     ) {
                         Text(
                             text = evaluation.classification.label.uppercase(),

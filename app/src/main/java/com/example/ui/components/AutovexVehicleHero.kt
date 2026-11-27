@@ -206,26 +206,15 @@ fun AutovexVehicleHero(
                 Box(
                     modifier = Modifier
                         .clip(CutCornerShape(5.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0xFF0A0E14),
-                                    Color(0xFF141A24)
-                                )
+                        .drawBehind {
+                            drawMachinedRecessedCavity(
+                                cutPx = 5.dp.toPx(),
+                                accentColor = fuelTheme.primary,
+                                isFocused = true,
+                                accentIntensity = 0.65f
                             )
-                        )
-                        .border(
-                            1.dp,
-                            Brush.linearGradient(
-                                listOf(
-                                    fuelTheme.borderStart.copy(alpha = 0.82f),
-                                    fuelTheme.primary.copy(alpha = 0.72f),
-                                    Color(0xFF6B7786)
-                                )
-                            ),
-                            CutCornerShape(5.dp)
-                        )
-                        .padding(horizontal = 7.dp, vertical = 4.dp)
+                        }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(horizontalAlignment = Alignment.End) {
@@ -286,10 +275,18 @@ fun AutovexVehicleHero(
 
                 Spacer(modifier = Modifier.height(3.dp))
 
-                Surface(
-                    color = Color(0xFF0C1016),
-                    shape = CutCornerShape(4.dp),
-                    border = BorderStroke(1.dp, fuelTheme.primary.copy(alpha = 0.65f))
+                Box(
+                    modifier = Modifier
+                        .clip(CutCornerShape(4.dp))
+                        .drawBehind {
+                            drawMachinedRecessedCavity(
+                                cutPx = 4.dp.toPx(),
+                                accentColor = fuelTheme.primary,
+                                isFocused = false,
+                                accentIntensity = 0.55f
+                            )
+                        }
+                        .padding(horizontal = 7.dp, vertical = 2.5.dp)
                 ) {
                     Text(
                         text = "100% OFFLINE",
@@ -300,8 +297,7 @@ fun AutovexVehicleHero(
                             color = Color.White
                         ),
                         maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        softWrap = false
                     )
                 }
             }
@@ -352,28 +348,25 @@ fun AutovexVehicleHero(
                 }
             }
 
-            // Selo cromático do combustível ativo no canto superior esquerdo (alinhado ao grid do Cockpit)
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = fuelTheme.badgeSurface,
-                border = BorderStroke(
-                    1.0.dp,
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.78f),
-                            fuelTheme.primary.copy(alpha = 0.85f),
-                            fuelTheme.highlight.copy(alpha = 0.52f)
-                        )
-                    )
-                ),
+            // Selo cromático do combustível ativo no canto superior esquerdo (cavidade chanfrada industrial)
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .clip(CutCornerShape(5.dp))
+                    .drawBehind {
+                        drawMachinedRecessedCavity(
+                            cutPx = 5.dp.toPx(),
+                            accentColor = fuelTheme.primary,
+                            isFocused = true,
+                            accentIntensity = 0.78f
+                        )
+                    }
                     .semantics(mergeDescendants = true) {}
                     .testTag("cockpit_hero_fuel_badge")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
@@ -422,9 +415,6 @@ fun AutovexVehicleHero(
                             cornerRadius = CornerRadius(cutPx, cutPx),
                             accentColor = fuelTheme.primary,
                             drawDropShadow = true,
-                            tintTop = Color(0xFF3E4855),
-                            tintMid = Color(0xFF2D3541),
-                            tintBottom = Color(0xFF161B23),
                             bottomCyanGlowAlpha = 0.36f,
                             cutCornerPx = cutPx,
                             hasRivets = false,
@@ -523,31 +513,19 @@ fun AutovexVehicleHero(
 
                     Spacer(modifier = Modifier.width(10.dp))
 
-                    // Medalhão circular em baixo-relevo com aro luminoso seletivo (fiel à referência)
+                    // Alojamento chanfrado em baixo-relevo com aro seletivo dinâmico
                     Box(
                         modifier = Modifier
                             .size(42.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    listOf(
-                                        Color(0xFF1C232D),
-                                        Color(0xFF10141B),
-                                        Color(0xFF080B0F)
-                                    )
+                            .clip(CutCornerShape(8.dp))
+                            .drawBehind {
+                                drawMachinedRecessedCavity(
+                                    cutPx = 8.dp.toPx(),
+                                    accentColor = fuelTheme.primary,
+                                    isFocused = true,
+                                    accentIntensity = 0.80f
                                 )
-                            )
-                            .border(
-                                1.8.dp,
-                                Brush.linearGradient(
-                                    listOf(
-                                        fuelTheme.highlight,
-                                        fuelTheme.primary,
-                                        fuelTheme.primary.copy(alpha = 0.65f)
-                                    )
-                                ),
-                                CircleShape
-                            ),
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

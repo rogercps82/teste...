@@ -63,6 +63,16 @@ import com.example.features.opening.SmartOpeningUiState
 import com.example.features.trips.TripManagementScreen
 import com.example.features.trips.TripModuleTab
 import com.example.features.trips.TripUiState
+import com.example.domain.model.ChartDataPoint
+import com.example.features.charts.BarSeriesChartPanel
+import com.example.features.charts.LineChartPanel
+import com.example.ui.charts.AutovexCinematicDonutChart
+import com.example.ui.charts.AutovexCinematicStackedAndLineChart
+import com.example.ui.charts.CinematicDonutSegment
+import com.example.ui.charts.CinematicStackedColumn
+import com.example.ui.charts.CrystalGaugeStyle
+import com.example.ui.charts.CrystalRadialGauge
+import com.example.ui.charts.CrystalTrendGraph
 import com.example.ui.components.AutovexButton
 import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexGlassIconButton
@@ -636,5 +646,160 @@ class IndustrialVisualCaptureTest {
             down(pointerId = 1, position = secondaryCenter)
         }
         captureRootToPng("capture_buttons_states_industrial.png")
+    }
+
+    @Test
+    fun capture05_premiumSportChartsShowcase() {
+        val fuelTheme = FuelVisualTheme.Gasolina.toStaticAnimated()
+
+        val consumptionPoints = listOf(
+            ChartDataPoint(timestamp = 1L, label = "02/10", value = 11.4, secondaryLabel = "Ciclo #1 • Gasolina"),
+            ChartDataPoint(timestamp = 2L, label = "14/10", value = 12.1, secondaryLabel = "Ciclo #2 • Gasolina"),
+            ChartDataPoint(timestamp = 3L, label = "27/10", value = 11.8, secondaryLabel = "Ciclo #3 • Gasolina"),
+            ChartDataPoint(timestamp = 4L, label = "08/11", value = 12.9, secondaryLabel = "Ciclo #4 • Gasolina"),
+            ChartDataPoint(timestamp = 5L, label = "19/11", value = 13.4, secondaryLabel = "Ciclo #5 • Gasolina"),
+            ChartDataPoint(timestamp = 6L, label = "26/11", value = 13.8, secondaryLabel = "Ciclo #6 • Gasolina")
+        )
+        val spendPoints = listOf(
+            ChartDataPoint(timestamp = 1L, label = "Jul", value = 410.0, secondaryLabel = "Combustível"),
+            ChartDataPoint(timestamp = 2L, label = "Ago", value = 520.0, secondaryLabel = "Combustível"),
+            ChartDataPoint(timestamp = 3L, label = "Set", value = 465.0, secondaryLabel = "Combustível"),
+            ChartDataPoint(timestamp = 4L, label = "Out", value = 610.0, secondaryLabel = "Combustível"),
+            ChartDataPoint(timestamp = 5L, label = "Nov", value = 548.0, secondaryLabel = "Combustível")
+        )
+        val stackedCols = listOf(
+            CinematicStackedColumn(
+                label = "Ago",
+                segments = listOf(340.0 to FuelVisualTheme.Gasolina.primary, 160.0 to Color(0xFFD8E4F2)),
+                lineOverlayValue = 500.0
+            ),
+            CinematicStackedColumn(
+                label = "Set",
+                segments = listOf(410.0 to FuelVisualTheme.Gasolina.primary, 90.0 to Color(0xFFD8E4F2)),
+                lineOverlayValue = 1000.0
+            ),
+            CinematicStackedColumn(
+                label = "Out",
+                segments = listOf(380.0 to FuelVisualTheme.Gasolina.primary, 220.0 to Color(0xFFD8E4F2)),
+                lineOverlayValue = 1600.0
+            ),
+            CinematicStackedColumn(
+                label = "Nov",
+                segments = listOf(450.0 to FuelVisualTheme.Gasolina.primary, 130.0 to Color(0xFFD8E4F2)),
+                lineOverlayValue = 2180.0
+            )
+        )
+
+        composeRule.setContent {
+            AutovexTheme {
+                CompositionLocalProvider(
+                    LocalMotionEnabled provides false,
+                    LocalFuelVisualTheme provides fuelTheme
+                ) {
+                    AutovexHudBackground(modifier = Modifier.fillMaxSize()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            LineChartPanel(
+                                title = "CONSUMO POR CICLO REAL",
+                                subtitle = "Evolução medida em tanques cheios consecutivos",
+                                icon = Icons.Filled.TrendingUp,
+                                accentColor = FuelVisualTheme.Gasolina.primary,
+                                points = consumptionPoints,
+                                valueFormatter = { "${com.example.core.util.Formatters.formatNumber(it, 1)} km/L" },
+                                legendText = "Consumo real (km/L)",
+                                emptyMessage = "Sem dados",
+                                testTag = "showcase_line_panel"
+                            )
+
+                            BarSeriesChartPanel(
+                                title = "GASTO MENSAL COMBUSTÍVEL",
+                                subtitle = "Consolidado real dos abastecimentos",
+                                icon = Icons.Filled.LocalGasStation,
+                                accentColor = FuelVisualTheme.Etanol.primary,
+                                points = spendPoints,
+                                valueFormatter = { com.example.core.util.Formatters.formatCurrency(it) },
+                                legendText = "Total pago no mês",
+                                emptyMessage = "Sem dados",
+                                testTag = "showcase_bar_panel"
+                            )
+
+                            AutovexMetallicCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                glowAccent = fuelTheme.primary
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(
+                                        text = "INSTRUMENTOS • DONUT, GAUGE & TENDÊNCIA",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = Color(0xFFC4D0DD),
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.7.sp
+                                        )
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceEvenly,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        AutovexCinematicDonutChart(
+                                            segments = listOf(
+                                                CinematicDonutSegment("fuel", "Combustível", 680.0, FuelVisualTheme.Gasolina.primary),
+                                                CinematicDonutSegment("maint", "Manutenção", 240.0, Color(0xFFDCE8F8)),
+                                                CinematicDonutSegment("toll", "Pedágios", 120.0, FuelVisualTheme.Gnv.primary)
+                                            ),
+                                            size = 102.dp,
+                                            strokeWidth = 15.dp,
+                                            centerContent = {
+                                                Text(
+                                                    text = "100%",
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        color = Color.White,
+                                                        fontWeight = FontWeight.Black
+                                                    )
+                                                )
+                                            }
+                                        )
+                                        CrystalRadialGauge(
+                                            fraction = 0.78f,
+                                            displayValue = "78%",
+                                            label = "EFICIÊNCIA",
+                                            subtitle = "Base real",
+                                            style = CrystalGaugeStyle.SEMICIRCULAR,
+                                            accentColor = FuelVisualTheme.Diesel.primary,
+                                            size = 112.dp
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        CrystalTrendGraph(
+                                            values = listOf(11.2, 11.9, 11.6, 12.5, 13.1, 13.6),
+                                            accentColor = FuelVisualTheme.Gnv.primary,
+                                            height = 56.dp,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        AutovexCinematicStackedAndLineChart(
+                                            columns = stackedCols,
+                                            lineColor = FuelVisualTheme.Etanol.primary,
+                                            height = 56.dp,
+                                            interactiveTooltip = false,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        captureRootToPng("capture_charts_sport_refined.png")
     }
 }

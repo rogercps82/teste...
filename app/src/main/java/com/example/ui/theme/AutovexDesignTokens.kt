@@ -17,16 +17,16 @@ import androidx.compose.ui.unit.dp
  */
 object AutovexColors {
     val BackgroundPrimary = ObsidianBlack
-    val BackgroundDeep = Color(0xFF080A0D)
+    val BackgroundDeep = Color(0xFF05070A)
     val SurfaceDark = GraphiteDark
     val SurfaceCard = TitaniumCard
-    val SurfaceTitanium = Color(0xFF232A34)
+    val SurfaceTitanium = Color(0xFF1B212A)
     val SurfaceElevated = TitaniumCardElevated
-    val SurfaceInset = Color(0xFF0C0F14)
+    val SurfaceInset = Color(0xFF080B10)
 
     val BorderBrushed = BrushedMetalBorder
-    val BorderSubtle = Color(0xFF424B57)
-    val BorderLightMetal = Color(0xFFADB7C2)
+    val BorderSubtle = Color(0xFF333C48)
+    val BorderLightMetal = Color(0xFF9EAAB8)
     val ChromeHighlight = SteelHighlight
 
     val OrangePrimary = IndustrialOrange
@@ -61,43 +61,43 @@ object AutovexColors {
  * Tokens estruturais do acabamento metálico industrial 3D (nomes preservados para compatibilidade total).
  */
 object AutovexLiquidGlassTokens {
-    // Superfície opaca de aço escovado chumbo (ALTO-RELEVO)
-    val GlassSurfaceTop = Color(0xFF38424F)            // Topo iluminado de chapa de aço escovado chumbo
-    val GlassSurfaceMid = Color(0xFF242B35)            // Núcleo metálico sólido
-    val GlassSurfaceBottom = Color(0xFF161B23)         // Base metálica sombreada
-    val GlassSurfaceBounce = Color(0xFF2D3542)         // Transição metálica intermediária
-    val GlassSurfaceElevatedTop = Color(0xFF404B59)    // Topo elevado de aço escovado chumbo
-    val GlassSurfaceElevatedBottom = Color(0xFF1A2029) // Base elevada sólida
-    val GlassModalBackdrop = Color(0xF7161B22)         // Superfície opaca de modal industrial
+    // Superfície opaca de aço escovado grafite escuro (ALTO-RELEVO)
+    val GlassSurfaceTop = Color(0xFF2B333F)            // Topo iluminado de chapa de aço escovado grafite
+    val GlassSurfaceMid = Color(0xFF1B212A)            // Núcleo metálico grafite sólido
+    val GlassSurfaceBottom = Color(0xFF11151B)         // Base metálica sombreada
+    val GlassSurfaceBounce = Color(0xFF222934)         // Transição metálica intermediária
+    val GlassSurfaceElevatedTop = Color(0xFF333D4B)    // Topo elevado de aço escovado grafite
+    val GlassSurfaceElevatedBottom = Color(0xFF141920) // Base elevada sólida
+    val GlassModalBackdrop = Color(0xF812171F)         // Superfície opaca de modal industrial
 
     // Micro-reflexos metálicos controlados (sem aspecto de vidro)
-    val CrystalDomeTop = Color(0x24FFFFFF)
-    val CrystalDomeMid = Color(0x0EE4EBF2)
+    val CrystalDomeTop = Color(0x20FFFFFF)
+    val CrystalDomeMid = Color(0x0DE0E8F0)
     val CrystalDiagonalPrimary = Color(0x14FFFFFF)
     val CrystalDiagonalSecondary = Color(0x0CE2E8F0)
-    val CrystalFresnelCyan = Color(0x38AEB5BA)
-    val CrystalFresnelViolet = Color(0x1A20262E)
+    val CrystalFresnelCyan = Color(0x32AEB5BA)
+    val CrystalFresnelViolet = Color(0x1A1B212A)
 
     // Espessura física 3D de placa metálica chanfrada (Alto-relevo)
-    val CrystalBevelLedgeDark = Color(0xFF0A0C10)
-    val CrystalBevelLedgeCyan = Color(0xFF2E3540)
-    val CrystalBevelLedgeWhite = Color(0xFF5A6472)
+    val CrystalBevelLedgeDark = Color(0xFF080A0E)
+    val CrystalBevelLedgeCyan = Color(0xFF242B35)
+    val CrystalBevelLedgeWhite = Color(0xFF4F5A69)
 
     // Bordas metálicas usinadas (topo/esquerda brilhantes, base/direita escuras)
-    val BorderTopWhite = Color(0xFFE0E6ED)
-    val BorderLeftWhite = Color(0xFF9EA9B6)
-    val BorderBottomRightWhite = Color(0xFF101318)
-    val BorderBottomCyan = Color(0xFF171C22)
-    val InnerTopRimWhite = Color(0x99EBF0F6)
-    val InnerBottomCyanGlow = Color(0x6606080B)
-    val DropShadowAmbient = Color(0xB8000000)
+    val BorderTopWhite = Color(0xFFD9E3EE)
+    val BorderLeftWhite = Color(0xFF8C99A8)
+    val BorderBottomRightWhite = Color(0xFF12161D)
+    val BorderBottomCyan = Color(0xFF151B22)
+    val InnerTopRimWhite = Color(0x8CE3ECF5)
+    val InnerBottomCyanGlow = Color(0x6605070A)
+    val DropShadowAmbient = Color(0xC2000000)
 
     // Tokens preservados para compatibilidade semântica
     val PrismCrystal = BorderTopWhite
     val PrismIceWhite = BorderLeftWhite
-    val PrismCyan = Color(0xFF8C97A4)
-    val PrismDeepBlue = Color(0xFF404955)
-    val PrismViolet = Color(0xFF262C35)
+    val PrismCyan = Color(0xFF7C8897)
+    val PrismDeepBlue = Color(0xFF313A46)
+    val PrismViolet = Color(0xFF1E242D)
 
     // Reflexos metálicos discretos
     val SpecularCoatingStart = CrystalDomeTop
@@ -106,33 +106,33 @@ object AutovexLiquidGlassTokens {
     val SpecularDomeUpperMid = CrystalDomeMid
     val SpecularDomeShelf = Color.Transparent
     val SpecularDomeMid = CrystalDomeMid
-    val SpecularSweepPeak = Color(0x24FFFFFF)
-    val SpecularSweepEdge = Color(0x10DCE4EC)
-    val SpecularSecondaryStreak = Color(0x14AEB5BA)
-    val CausticCyan = Color(0x24AEB5BA)
-    val CausticViolet = Color(0x141A2028)
+    val SpecularSweepPeak = Color(0x20FFFFFF)
+    val SpecularSweepEdge = Color(0x0EDCE4EC)
+    val SpecularSecondaryStreak = Color(0x12AEB5BA)
+    val CausticCyan = Color(0x20AEB5BA)
+    val CausticViolet = Color(0x14151B23)
     val BottomRefractionBounce = InnerBottomCyanGlow
 
     // Sombras e extrusão 3D metálica
-    val ExtrusionSideTop = Color(0xFF2A313A)
-    val ExtrusionSideMid = Color(0xFF1B2027)
-    val ExtrusionSideBottom = Color(0xFF0E1116)
-    val ExtrusionBottomLeft = Color(0xFF14181E)
-    val ExtrusionBottomCenter = Color(0xFF262D36)
-    val ExtrusionBottomRight = Color(0xFF0B0D11)
+    val ExtrusionSideTop = Color(0xFF222933)
+    val ExtrusionSideMid = Color(0xFF161B22)
+    val ExtrusionSideBottom = Color(0xFF0B0E13)
+    val ExtrusionBottomLeft = Color(0xFF10141A)
+    val ExtrusionBottomCenter = Color(0xFF1F2630)
+    val ExtrusionBottomRight = Color(0xFF090C10)
     val AmbientShadowDeep = Color(0xFF000000)
 
     // Baixo-relevo 3D profundo (cavidades metálicas escuras opacas)
-    val InsetBedTop = Color(0xFF070A0E)                // Fundo mais escuro no topo sob sombra interna
-    val InsetBedMid = Color(0xFF0C1118)                // Núcleo escuro opaco de máxima legibilidade
-    val InsetBedBottom = Color(0xFF121822)             // Base interna levemente iluminada pelo chanfro
-    val InsetInnerShadow = Color(0xF5000000)           // Oclusão interna profunda no topo/esquerda
-    val InsetCatchlightCrystal = Color(0xFFD6E2EF)     // Quina metálica iluminada na base/direita
+    val InsetBedTop = Color(0xFF05070B)                // Fundo mais escuro no topo sob sombra interna
+    val InsetBedMid = Color(0xFF090D13)                // Núcleo escuro opaco de máxima legibilidade
+    val InsetBedBottom = Color(0xFF0F151E)             // Base interna levemente iluminada pelo chanfro
+    val InsetInnerShadow = Color(0xFA000000)           // Oclusão interna profunda no topo/esquerda
+    val InsetCatchlightCrystal = Color(0xFFD4E0ED)     // Quina metálica iluminada na base/direita
 
     // Botões mecânicos em alto-relevo
-    val InactiveCapsuleFill = Color(0xFF343C47)
-    val InactiveCapsuleTint = Color(0xFF232931)
-    val InactiveCapsuleBorder = Color(0xFF8C97A4)
+    val InactiveCapsuleFill = Color(0xFF272F3A)
+    val InactiveCapsuleTint = Color(0xFF191F27)
+    val InactiveCapsuleBorder = Color(0xFF7B8898)
     val AmberCrystalStart = Color(0xFFFF9838)
     val AmberCrystalEnd = Color(0xFFD66000)
     val AmberCrystalGlow = Color(0x52FF7900)
@@ -141,23 +141,23 @@ object AutovexLiquidGlassTokens {
     val PanelCornerRadius: Dp = 16.dp
     val CardCornerRadius: Dp = 14.dp
     val InsetCornerRadius: Dp = 10.dp
-    val PanelExtrudeX: Dp = 1.5.dp
-    val PanelExtrudeY: Dp = 3.2.dp
-    val CardExtrudeX: Dp = 1.5.dp
-    val CardExtrudeY: Dp = 3.0.dp
-    val ButtonExtrudeX: Dp = 1.2.dp
-    val ButtonExtrudeY: Dp = 3.2.dp
+    val PanelExtrudeX: Dp = 1.6.dp
+    val PanelExtrudeY: Dp = 3.4.dp
+    val CardExtrudeX: Dp = 1.6.dp
+    val CardExtrudeY: Dp = 3.2.dp
+    val ButtonExtrudeX: Dp = 1.4.dp
+    val ButtonExtrudeY: Dp = 3.4.dp
     val AmbientOrbBlurRadius: Dp = 20.dp
     val ModalSurfaceBlurRadius: Dp = 20.dp
 }
 
 /**
- * Tokens preservados redirecionados para aço escovado e fibra de carbono industrial.
+ * Tokens preservados redirecionados para aço escovado grafite e fibra de carbono 3D industrial.
  */
 object AutovexHybridTokens {
-    val TitaniumFrameLight = Color(0xFFD6DEE8)
-    val TitaniumFrameMid = Color(0xFF7B8694)
-    val TitaniumFrameDark = Color(0xFF171C23)
+    val TitaniumFrameLight = Color(0xFFD0DAE6)
+    val TitaniumFrameMid = Color(0xFF6B7786)
+    val TitaniumFrameDark = Color(0xFF12171E)
     val TitaniumCatchlight = SteelHighlight
 
     val GlassPaneTop = AutovexLiquidGlassTokens.GlassSurfaceTop
@@ -168,12 +168,12 @@ object AutovexHybridTokens {
     val GlassInnerRimBottom = AutovexLiquidGlassTokens.InnerBottomCyanGlow
 
     val CarbonWeaveCellLight = CarbonWeaveLight
-    val CarbonWeaveCellMid = Color(0xFF12161C)
+    val CarbonWeaveCellMid = Color(0xFF0E1319)
     val CarbonWeaveCellDark = CarbonWeaveDark
 
-    val DarkGrayMetalLight = Color(0xFF3B434F)
-    val DarkGrayMetalMid = Color(0xFF272D36)
-    val DarkGrayMetalDark = Color(0xFF11151B)
+    val DarkGrayMetalLight = Color(0xFF2F3743)
+    val DarkGrayMetalMid = Color(0xFF1D232B)
+    val DarkGrayMetalDark = Color(0xFF0D1117)
     val DarkGrayAccent = com.example.ui.theme.DarkGrayAccent
     val DarkGrayGlow = Color(0xFFAEB5BA)
     val DarkGraySpecular = SteelHighlight

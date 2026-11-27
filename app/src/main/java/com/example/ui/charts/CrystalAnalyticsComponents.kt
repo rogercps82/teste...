@@ -21,20 +21,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -53,9 +54,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.util.Formatters
 import com.example.ui.components.Autovex3DMath
-import com.example.ui.components.blendDarkCrystalTint
+import com.example.ui.components.drawMachinedRecessedCavity
+import com.example.ui.components.drawOpticalLiquidGlassPanel
 import com.example.ui.theme.AutovexColors
-import com.example.ui.theme.AutovexLiquidGlassTokens
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
 import com.example.ui.theme.StatusGreen
@@ -89,28 +90,30 @@ fun CrystalGlassInspectorPanel(
     testTag: String? = null
 ) {
     val highlight = Autovex3DMath.lighten(accentColor, 0.36f)
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = blendDarkCrystalTint(accentColor, mix = 0.22f, alpha = 0.90f),
-        border = BorderStroke(
-            1.15.dp,
-            Brush.horizontalGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.86f),
-                    accentColor.copy(alpha = 0.92f),
-                    highlight.copy(alpha = 0.72f),
-                    Color.White.copy(alpha = 0.34f)
-                )
-            )
-        ),
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            .drawBehind {
+                val cutPx = 8.dp.toPx().coerceAtMost(minOf(size.width, size.height) * 0.28f)
+                drawOpticalLiquidGlassPanel(
+                    topLeft = Offset.Zero,
+                    glassSize = size,
+                    cornerRadius = CornerRadius(cutPx, cutPx),
+                    accentColor = accentColor,
+                    drawDropShadow = true,
+                    bottomCyanGlowAlpha = 0.28f,
+                    cutCornerPx = cutPx,
+                    hasRivets = false,
+                    accentPerimeterGlow = true
+                )
+            }
+            .clip(CutCornerShape(8.dp))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 11.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Row(
@@ -125,7 +128,15 @@ fun CrystalGlassInspectorPanel(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(7.dp)
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF0A0E14))
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.linearGradient(listOf(Color(0xFFE6F0FA), Color(0xFF3E4A58))),
+                                shape = CircleShape
+                            )
+                            .padding(2.dp)
                             .clip(CircleShape)
                             .background(highlight)
                     )
@@ -135,7 +146,7 @@ fun CrystalGlassInspectorPanel(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = AutovexColors.TextPrimary,
+                                color = Color(0xFFF2F6FB),
                                 fontSize = 10.5.sp
                             ),
                             maxLines = 1,
@@ -146,7 +157,7 @@ fun CrystalGlassInspectorPanel(
                                 text = subtitle,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 9.5.sp,
-                                    color = AutovexColors.TextSecondary
+                                    color = Color(0xFFC4D0DD)
                                 ),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
@@ -178,9 +189,15 @@ fun CrystalGlassInspectorPanel(
                         val chipAccent = metric.accentColor ?: accentColor
                         Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(7.dp))
-                                .background(blendDarkCrystalTint(chipAccent, mix = 0.14f, alpha = 0.72f))
-                                .border(0.75.dp, chipAccent.copy(alpha = 0.45f), RoundedCornerShape(7.dp))
+                                .clip(CutCornerShape(4.dp))
+                                .drawBehind {
+                                    drawMachinedRecessedCavity(
+                                        cutPx = 4.dp.toPx(),
+                                        accentColor = chipAccent,
+                                        isFocused = false,
+                                        accentIntensity = 0.45f
+                                    )
+                                }
                                 .padding(horizontal = 7.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -276,23 +293,73 @@ fun CrystalRadialGauge(
             val arcSize = Size(arcDiameter, arcDiameter)
             val center = Offset(arcLeft + arcDiameter / 2f, arcTop + arcDiameter / 2f)
 
-            // 1. Sombra suave de profundidade sob o trilho de cristal
+            // 0. Leito circular/semicircular rebaixado em aço escovado escuro de instrumento automotivo
+            val dialR = (arcDiameter / 2f + strokePx * 0.62f).coerceAtMost(minOf(this.size.width, this.size.height) * 0.96f)
+            if (style == CrystalGaugeStyle.CIRCULAR) {
+                drawCircle(
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color(0xFF04060A), Color(0xFF0C121B), Color(0xFF161F2B)),
+                        start = Offset(center.x - dialR, center.y - dialR),
+                        end = Offset(center.x + dialR, center.y + dialR)
+                    ),
+                    radius = dialR,
+                    center = center
+                )
+                drawCircle(
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color(0xCC020305), Color(0x665B6C7E), Color(0xB8AEBFD2)),
+                        start = Offset(center.x - dialR, center.y - dialR),
+                        end = Offset(center.x + dialR, center.y + dialR)
+                    ),
+                    radius = dialR,
+                    center = center,
+                    style = Stroke(width = 1.15.dp.toPx())
+                )
+            } else {
+                drawArc(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFF05080D), Color(0xFF0E1520)),
+                        startY = arcTop - strokePx * 0.5f,
+                        endY = center.y + 4.dp.toPx()
+                    ),
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = true,
+                    topLeft = Offset(center.x - dialR, center.y - dialR),
+                    size = Size(dialR * 2f, dialR * 2f)
+                )
+                drawArc(
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color(0xCC020305), Color(0x665B6C7E), Color(0xB8AEBFD2)),
+                        start = Offset(center.x - dialR, center.y - dialR),
+                        end = Offset(center.x + dialR, center.y)
+                    ),
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(center.x - dialR, center.y - dialR),
+                    size = Size(dialR * 2f, dialR * 2f),
+                    style = Stroke(width = 1.1.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+
+            // 1. Sombra suave de profundidade sob o trilho usinado
             drawArc(
-                color = Color.Black.copy(alpha = 0.44f),
+                color = Color.Black.copy(alpha = 0.58f),
                 startAngle = startAngle,
                 sweepAngle = maxSweep,
                 useCenter = false,
-                topLeft = Offset(arcLeft, arcTop + 2.5.dp.toPx()),
+                topLeft = Offset(arcLeft + 1.dp.toPx(), arcTop + 2.dp.toPx()),
                 size = arcSize,
                 style = Stroke(width = strokePx + 2.dp.toPx(), cap = StrokeCap.Round)
             )
 
-            // 2. Trilho de vidro escuro translúcido
+            // 2. Trilho rebaixado em grafite escuro usinado
             drawArc(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        blendDarkCrystalTint(accentColor, mix = 0.16f, alpha = 0.86f),
-                        blendDarkCrystalTint(accentColor, mix = 0.08f, alpha = 0.94f)
+                        Color(0xFF05080C),
+                        Color(0xFF0E141E)
                     )
                 ),
                 startAngle = startAngle,
@@ -303,13 +370,13 @@ fun CrystalRadialGauge(
                 style = Stroke(width = strokePx, cap = StrokeCap.Round)
             )
 
-            // Contorno prismático fino no trilho
+            // Contorno metálico chanfrado fino no trilho
             drawArc(
                 brush = Brush.linearGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.34f),
-                        accentColor.copy(alpha = 0.36f),
-                        fuelTheme.highlight.copy(alpha = 0.24f)
+                        Color(0x9AC8D6E6),
+                        accentColor.copy(alpha = 0.30f),
+                        Color(0xFF283240)
                     )
                 ),
                 startAngle = startAngle,
@@ -320,42 +387,42 @@ fun CrystalRadialGauge(
                 style = Stroke(width = 0.9.dp.toPx(), cap = StrokeCap.Round)
             )
 
-            // Marcações discretas de instrumento automotivo
+            // Marcações técnicas de alta legibilidade de instrumento automotivo
             val tickCount = if (style == CrystalGaugeStyle.SEMICIRCULAR) 10 else 12
             val innerTickR = arcDiameter / 2f - strokePx * 0.72f
             for (i in 0..tickCount) {
                 val deg = startAngle + (maxSweep * i / tickCount)
                 val rad = deg * PI / 180.0
                 val isMajor = i == 0 || i == tickCount || i % 2 == 0
-                val tickLen = if (isMajor) 3.4.dp.toPx() else 1.8.dp.toPx()
+                val tickLen = if (isMajor) 3.6.dp.toPx() else 2.0.dp.toPx()
                 val sx = center.x + (innerTickR * cos(rad)).toFloat()
                 val sy = center.y + (innerTickR * sin(rad)).toFloat()
                 val ex = center.x + ((innerTickR - tickLen) * cos(rad)).toFloat()
                 val ey = center.y + ((innerTickR - tickLen) * sin(rad)).toFloat()
                 drawLine(
-                    color = if (isMajor) Color.White.copy(alpha = 0.36f) else accentColor.copy(alpha = 0.24f),
+                    color = if (isMajor) Color(0x8AE2ECF8) else accentColor.copy(alpha = 0.34f),
                     start = Offset(sx, sy),
                     end = Offset(ex, ey),
-                    strokeWidth = if (isMajor) 1.1.dp.toPx() else 0.75.dp.toPx(),
+                    strokeWidth = if (isMajor) 1.15.dp.toPx() else 0.75.dp.toPx(),
                     cap = StrokeCap.Round
                 )
             }
 
-            // 3. Arco cristalino luminoso proporcional ao valor real
+            // 3. Arco metálico luminoso proporcional ao valor real
             val sweep = maxSweep * animatedFraction
             if (sweep > 0.4f) {
-                // Halo contido
+                // Iluminação difusa contida (sem neon exagerado)
                 drawArc(
-                    color = accentColor.copy(alpha = 0.22f),
+                    color = accentColor.copy(alpha = 0.14f),
                     startAngle = startAngle,
                     sweepAngle = sweep,
                     useCenter = false,
                     topLeft = Offset(arcLeft, arcTop),
                     size = arcSize,
-                    style = Stroke(width = strokePx + 5.dp.toPx(), cap = StrokeCap.Round)
+                    style = Stroke(width = strokePx + 4.dp.toPx(), cap = StrokeCap.Round)
                 )
 
-                // Corpo do líquido luminoso
+                // Corpo do arco metálico anodizado
                 drawArc(
                     brush = Brush.linearGradient(
                         colors = listOf(deep, accentColor, highlight),
@@ -370,26 +437,27 @@ fun CrystalRadialGauge(
                     style = Stroke(width = strokePx * 0.84f, cap = StrokeCap.Round)
                 )
 
-                // Reflexo especular fino ao longo do arco
+                // Filete especular fino ao longo do arco
                 drawArc(
-                    color = Color.White.copy(alpha = 0.72f),
+                    color = Color.White.copy(alpha = 0.56f),
                     startAngle = startAngle,
                     sweepAngle = sweep,
                     useCenter = false,
                     topLeft = Offset(arcLeft + strokePx * 0.14f, arcTop + strokePx * 0.14f),
                     size = Size(arcDiameter - strokePx * 0.28f, arcDiameter - strokePx * 0.28f),
-                    style = Stroke(width = (strokePx * 0.18f).coerceIn(1.dp.toPx(), 2.dp.toPx()), cap = StrokeCap.Round)
+                    style = Stroke(width = (strokePx * 0.15f).coerceIn(0.85.dp.toPx(), 1.5.dp.toPx()), cap = StrokeCap.Round)
                 )
 
-                // Joia luminosa no ponto final do arco
+                // Marcador metálico iluminado na ponta do arco
                 val endRad = (startAngle + sweep) * PI / 180.0
                 val tipX = center.x + ((arcDiameter / 2f) * cos(endRad)).toFloat()
                 val tipY = center.y + ((arcDiameter / 2f) * sin(endRad)).toFloat()
                 drawCrystalMeasurementNode(
                     center = Offset(tipX, tipY),
                     accentColor = accentColor,
-                    radius = (strokePx * 0.36f).coerceIn(2.6.dp.toPx(), 4.2.dp.toPx()),
-                    isHighlighted = true
+                    radius = (strokePx * 0.34f).coerceIn(2.4.dp.toPx(), 3.8.dp.toPx()),
+                    isHighlighted = false,
+                    isLatest = true
                 )
             }
         }
@@ -430,9 +498,9 @@ fun CrystalRadialGauge(
                 text = label.uppercase(),
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 8.sp,
+                    fontSize = 8.2.sp,
                     fontWeight = FontWeight.Bold,
-                    color = AutovexColors.TextSecondary
+                    color = Color(0xFFCCD8E6)
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -442,8 +510,8 @@ fun CrystalRadialGauge(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 7.8.sp,
-                        color = AutovexColors.TextMuted
+                        fontSize = 8.sp,
+                        color = Color(0xFF9EB0C4)
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -578,27 +646,24 @@ fun CrystalPeriodComparisonCard(
     val maxScale = maxOf(abs(valueA ?: 0.0), abs(valueB ?: 0.0))
     val hasBarScale = valueA != null && valueB != null && maxScale > 1e-6
 
-    Surface(
-        shape = RoundedCornerShape(11.dp),
-        color = blendDarkCrystalTint(fuelTheme.primary, mix = 0.14f, alpha = 0.80f),
-        border = BorderStroke(
-            1.dp,
-            Brush.horizontalGradient(
-                listOf(
-                    semanticColor.copy(alpha = 0.65f),
-                    fuelTheme.primary.copy(alpha = 0.45f),
-                    AutovexLiquidGlassTokens.PrismCrystal.copy(alpha = 0.25f)
-                )
-            )
-        ),
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            .clip(CutCornerShape(8.dp))
+            .drawBehind {
+                drawMachinedRecessedCavity(
+                    cutPx = 8.dp.toPx(),
+                    accentColor = semanticColor,
+                    isFocused = false,
+                    accentIntensity = 0.35f
+                )
+            }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = 9.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
@@ -621,10 +686,16 @@ fun CrystalPeriodComparisonCard(
                 Spacer(modifier = Modifier.width(6.dp))
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(semanticColor.copy(alpha = 0.18f))
-                        .border(0.8.dp, semanticColor.copy(alpha = 0.62f), RoundedCornerShape(7.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .clip(CutCornerShape(4.dp))
+                        .drawBehind {
+                            drawMachinedRecessedCavity(
+                                cutPx = 4.dp.toPx(),
+                                accentColor = semanticColor,
+                                isFocused = true,
+                                accentIntensity = 0.68f
+                            )
+                        }
+                        .padding(horizontal = 6.dp, vertical = 2.5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
@@ -754,21 +825,21 @@ fun CrystalPeriodComparisonCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = if (result.absoluteDelta != null) {
-                        "Diferença: ${deltaAbsFormatter(result.absoluteDelta)}"
-                    } else {
-                        "Base insuficiente em um dos períodos"
-                    },
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 9.2.sp,
-                        color = AutovexColors.TextSecondary
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
+                    Text(
+                        text = if (result.absoluteDelta != null) {
+                            "Diferença: ${deltaAbsFormatter(result.absoluteDelta)}"
+                        } else {
+                            "Base insuficiente em um dos períodos"
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.4.sp,
+                            color = Color(0xFFC4D0DD)
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = trendLabel,
