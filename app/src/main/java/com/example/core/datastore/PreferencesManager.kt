@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.core.constants.AppConstants
+import com.example.domain.model.BarAutonomyCalibrationEngine
+import com.example.domain.model.BarAutonomySimulationRecord
 import com.example.domain.model.ComponentThresholdConfig
 import com.example.domain.model.MonitoredTelemetryComponent
 import kotlinx.coroutines.flow.Flow
@@ -66,6 +68,9 @@ open class PreferencesManager(private val context: Context) {
         val KEY_HOME_ADDRESS = stringPreferencesKey("key_home_address")
         val KEY_CLOSED_DAYS = stringSetPreferencesKey("key_closed_days")
         val KEY_MANUAL_TOLL_ASSIGNMENTS = stringSetPreferencesKey("key_manual_toll_assignments")
+        val KEY_BAR_SIMULATOR_HISTORY_JSON = stringPreferencesKey("key_bar_simulator_history_json")
+        val KEY_BAR_SIMULATOR_LAST_BARS = intPreferencesKey("key_bar_simulator_last_bars")
+        val KEY_BAR_SIMULATOR_LAST_FUEL = stringPreferencesKey("key_bar_simulator_last_fuel")
     }
 
     val vehicleAccentColor: Flow<String> = context.dataStore.data.map { preferences ->
@@ -152,6 +157,58 @@ open class PreferencesManager(private val context: Context) {
                 .filter { it > 0L }
                 .toSet()
         }
+
+    open val barAutonomySimulations: Flow<List<BarAutonomySimulationRecord>> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { preferences ->
+            BarAutonomyCalibrationEngine.decodeRecordsFromJson(preferences[KEY_BAR_SIMULATOR_HISTORY_JSON])
+        }
+
+    open val barAutonomyLastSelection: Flow<Pair<Int?, String?>> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { preferences ->
+            val bars = preferences[KEY_BAR_SIMULATOR_LAST_BARS]
+            val fuel = preferences[KEY_BAR_SIMULATOR_LAST_FUEL]
+            bars to fuel
+        }
+
+    open suspend fun saveBarAutonomySimulations(records: List<BarAutonomySimulationRecord>) {
+        val encoded = BarAutonomyCalibrationEngine.encodeRecordsToJson(records)
+        context.dataStore.edit { preferences ->
+            preferences[KEY_BAR_SIMULATOR_HISTORY_JSON] = encoded
+        }
+    }
+
+    open suspend fun saveBarAutonomyLastSelection(bars: Int, fuelName: String) {
+        val safeBars = bars.coerceIn(0, BarAutonomyCalibrationEngine.TOTAL_BARS)
+        val safeFuel = fuelName.trim()
+        context.dataStore.edit { preferences ->
+            preferences[KEY_BAR_SIMULATOR_LAST_BARS] = safeBars
+            if (safeFuel.isNotEmpty()) {
+                preferences[KEY_BAR_SIMULATOR_LAST_FUEL] = safeFuel
+            }
+        }
+    }
+
+    open suspend fun clearBarAutonomySimulationsForTesting() {
+        context.dataStore.edit { preferences ->
+            preferences.remove(KEY_BAR_SIMULATOR_HISTORY_JSON)
+            preferences.remove(KEY_BAR_SIMULATOR_LAST_BARS)
+            preferences.remove(KEY_BAR_SIMULATOR_LAST_FUEL)
+        }
+    }
 
     open suspend fun getManuallyAssignedTollIdsSync(): Set<Long> {
         return try {

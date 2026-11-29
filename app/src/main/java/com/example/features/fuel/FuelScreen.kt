@@ -165,6 +165,16 @@ fun FuelScreen(
     onSimulatorIntendedFuelChanged: (String) -> Unit = {},
     onToggleSimulatorAdditionalFuels: () -> Unit = {},
     onResetSimulator: () -> Unit = {},
+    onSelectSimulatorSubTab: (FuelSimulatorSubTab) -> Unit = {},
+    onSelectBarLevel: (Int) -> Unit = {},
+    onSelectBarFuel: (String) -> Unit = {},
+    onSelectCalibrationChartFuel: (String) -> Unit = {},
+    onSaveBarSimulation: () -> Unit = {},
+    onDeleteBarSimulation: (String) -> Unit = {},
+    onInspectBarSimulation: (String?) -> Unit = {},
+    onManuallyAssociateBarSimulation: (String, Long, String) -> Unit = { _, _, _ -> },
+    onDissociateBarSimulation: (String, String) -> Unit = { _, _ -> },
+    onStartGuidedFullTankRefuel: () -> Unit = {},
     onNavigateToSmartTimeline: () -> Unit = {},
     onConsumeCockpitOdometerTransfer: (Long) -> Unit = {},
     onOpenFilteredHistory: (String) -> Unit = { onSetFuelTypeFilter(it) },
@@ -200,7 +210,17 @@ fun FuelScreen(
             globalFuelTheme.source
         }
     )
-    val selectedFuelTheme = if (uiState.selectedTab == 0) formFuelTheme else historyFuelTheme
+    val barSimulatorFuelTheme = rememberAnimatedFuelTheme(
+        targetTheme = FuelVisualTheme.fromFuelName(
+            fuelName = uiState.simulator.barAutonomy.selectedFuelName,
+            isActive = true
+        )
+    )
+    val selectedFuelTheme = when {
+        uiState.selectedTab == 0 -> formFuelTheme
+        uiState.selectedTab == 2 && uiState.simulator.activeSubTab == FuelSimulatorSubTab.BAR_AUTONOMY -> barSimulatorFuelTheme
+        else -> historyFuelTheme
+    }
 
     LaunchedEffect(uiState.userMessage) {
         uiState.userMessage?.let { msg ->
@@ -470,17 +490,44 @@ fun FuelScreen(
                             }
                         }
                     } else {
-                        // SIMULADOR INTELIGENTE DE ABASTECIMENTO (TEMPORÁRIO E OFFLINE)
+                        // SUBABAS DO SIMULADOR EXISTENTE: CUSTO / POSTO vs. AUTONOMIA POR BARRAS
                         item {
-                            FuelSmartSimulatorPanel(
-                                simulatorState = uiState.simulator,
-                                onPriceChanged = onSimulatorPriceChanged,
-                                onDesiredLitersChanged = onSimulatorDesiredLitersChanged,
-                                onDesiredDistanceChanged = onSimulatorDesiredDistanceChanged,
-                                onIntendedFuelChanged = onSimulatorIntendedFuelChanged,
-                                onToggleAdditionalFuels = onToggleSimulatorAdditionalFuels,
-                                onResetSimulator = onResetSimulator
+                            FuelSimulatorSubTabSelector(
+                                activeSubTab = uiState.simulator.activeSubTab,
+                                accentColor = selectedFuelTheme.primary,
+                                onSelectSubTab = onSelectSimulatorSubTab
                             )
+                        }
+
+                        if (uiState.simulator.activeSubTab == FuelSimulatorSubTab.COST_COMPARISON) {
+                            // SIMULADOR INTELIGENTE DE ABASTECIMENTO (TEMPORÁRIO E OFFLINE)
+                            item {
+                                FuelSmartSimulatorPanel(
+                                    simulatorState = uiState.simulator,
+                                    onPriceChanged = onSimulatorPriceChanged,
+                                    onDesiredLitersChanged = onSimulatorDesiredLitersChanged,
+                                    onDesiredDistanceChanged = onSimulatorDesiredDistanceChanged,
+                                    onIntendedFuelChanged = onSimulatorIntendedFuelChanged,
+                                    onToggleAdditionalFuels = onToggleSimulatorAdditionalFuels,
+                                    onResetSimulator = onResetSimulator
+                                )
+                            }
+                        } else {
+                            // SUBABA AUTONOMIA POR BARRAS (MEDIDOR 9 BARRAS SANDERO + CALIBRAÇÃO ISOLADA)
+                            item {
+                                BarAutonomySimulatorPanel(
+                                    barState = uiState.simulator.barAutonomy,
+                                    onSelectBars = onSelectBarLevel,
+                                    onSelectFuel = onSelectBarFuel,
+                                    onSelectChartFuel = onSelectCalibrationChartFuel,
+                                    onSaveSimulation = onSaveBarSimulation,
+                                    onDeleteSimulation = onDeleteBarSimulation,
+                                    onInspectSimulation = onInspectBarSimulation,
+                                    onManualAssociate = onManuallyAssociateBarSimulation,
+                                    onDissociate = onDissociateBarSimulation,
+                                    onStartGuidedFullTankRefuel = onStartGuidedFullTankRefuel
+                                )
+                            }
                         }
                     }
 

@@ -421,6 +421,20 @@ fun AutovexNavHost(
                     onSimulatorIntendedFuelChanged = { fuel -> fuelViewModel.onSimulatorIntendedFuelChanged(fuel) },
                     onToggleSimulatorAdditionalFuels = { fuelViewModel.onToggleSimulatorAdditionalFuels() },
                     onResetSimulator = { fuelViewModel.resetSimulator() },
+                    onSelectSimulatorSubTab = { subTab -> fuelViewModel.onSelectSimulatorSubTab(subTab) },
+                    onSelectBarLevel = { bars -> fuelViewModel.onSelectBarLevel(bars) },
+                    onSelectBarFuel = { fuel -> fuelViewModel.onSelectBarFuel(fuel) },
+                    onSelectCalibrationChartFuel = { fuel -> fuelViewModel.onSelectCalibrationChartFuel(fuel) },
+                    onSaveBarSimulation = { fuelViewModel.onSaveBarSimulation() },
+                    onDeleteBarSimulation = { id -> fuelViewModel.onDeleteBarSimulation(id) },
+                    onInspectBarSimulation = { id -> fuelViewModel.onInspectBarSimulation(id) },
+                    onManuallyAssociateBarSimulation = { simId, refuelId, justification ->
+                        fuelViewModel.onManuallyAssociateBarSimulation(simId, refuelId, justification)
+                    },
+                    onDissociateBarSimulation = { simId, justification ->
+                        fuelViewModel.onDissociateBarSimulation(simId, justification)
+                    },
+                    onStartGuidedFullTankRefuel = { fuelViewModel.onStartGuidedFullTankRefuel() },
                     onNavigateToSmartTimeline = {
                         navController.navigate(AutovexDestination.SmartTimeline.route)
                     },
