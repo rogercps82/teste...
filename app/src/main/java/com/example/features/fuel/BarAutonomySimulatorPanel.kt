@@ -48,9 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.util.Formatters
 import com.example.domain.model.BarAutonomyCalibrationEngine
-import com.example.domain.model.CalibrationConfidenceStatus
 import com.example.domain.model.ChartsAdvancedAnalytics
 import com.example.domain.model.EnrichedBarSimulationItem
+import com.example.domain.model.SaveMeasurementStatus
 import com.example.domain.model.SimulationCalibrationStatus
 import com.example.ui.charts.CalibrationEvolutionChartPanel
 import com.example.ui.components.AutovexIndustrialButton
@@ -283,11 +283,21 @@ fun BarAutonomySimulatorPanel(
                 }
 
                 // Medidor horizontal de 9 barras verticais em dois níveis de baixo-relevo
+                val calibratedBarLevels = remember(barState.calibrationSummary.levels) {
+                    barState.calibrationSummary.levels
+                        .filter {
+                            it.barLevel in BarAutonomyCalibrationEngine.CALIBRATABLE_BARS_MIN..BarAutonomyCalibrationEngine.CALIBRATABLE_BARS_MAX &&
+                                it.isCalibrated
+                        }
+                        .map { it.barLevel }
+                        .toSet()
+                }
                 SanderoNineBarFuelGauge(
                     selectedBars = calc.selectedBars,
                     fuelAccentColor = fuelSpec.accent,
                     fuelHighlightColor = fuelSpec.glow,
-                    onSelectBars = onSelectBars
+                    onSelectBars = onSelectBars,
+                    calibratedBarLevels = calibratedBarLevels
                 )
 
                 // Alerta visual de reserva (níveis 1/9 e 2/9)
@@ -369,9 +379,10 @@ fun BarAutonomySimulatorPanel(
                         Text(
                             text = when {
                                 calc.selectedBars == 0 -> "Tanque vazio na simulação (0/9 barras)"
-                                calc.isUsingCalibratedVolume -> "Baseado em calibração real (${calc.levelObservationsCount} obs.) • Estimativa"
-                                calc.isAverageAvailable -> "Baseado na divisão proporcional inicial • Estimativa"
-                                else -> "Sem ciclos completos suficientes para ${calc.fuelName} — média não fabricada"
+                                calc.isFullTankReferenceLevel -> "Referência de tanque cheio (${formatCleanLiters(calc.tankCapacityLiters)} L)"
+                                calc.isUsingCalibratedVolume -> "Calibrado (${calc.levelObservationsCount} obs. real) • Estimativa"
+                                calc.isAverageAvailable -> "Estimativa proporcional inicial • Nível pendente"
+                                else -> "Histórico de consumo insuficiente para calcular a autonomia."
                             },
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.sp,
@@ -398,10 +409,10 @@ fun BarAutonomySimulatorPanel(
                     BarMetricTile(
                         label = "VOLUME EST.",
                         value = "${formatCleanLiters(calc.activeEstimatedLiters)} L",
-                        subValue = if (calc.isUsingCalibratedVolume) {
-                            "Init: ${formatCleanLiters(calc.initialEstimatedLiters)} L"
-                        } else {
-                            "Proporcional"
+                        subValue = when {
+                            calc.isFullTankReferenceLevel -> "Tanque cheio"
+                            calc.isUsingCalibratedVolume -> "Calibrado"
+                            else -> "Proporcional"
                         },
                         valueColor = effectiveHighlight,
                         accentColor = effectiveAccent,
@@ -427,7 +438,7 @@ fun BarAutonomySimulatorPanel(
                     )
                 }
 
-                // Nota curta de transparência técnica
+                // Status da calibração e orientação do botão SALVAR MEDIÇÃO
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -444,19 +455,31 @@ fun BarAutonomySimulatorPanel(
                             .padding(top = 1.dp)
                     )
                     Text(
-                        text = "Estimativa matemática baseada nas 9 barras e na média real de ${calc.fuelName}. Não lê sensor físico/OBD e nunca altera abastecimentos reais ou hodômetro.",
+                        text = if (calc.saveMeasurementStatus == SaveMeasurementStatus.CALIBRATION_COMPLETE) {
+                            "CALIBRAÇÃO COMPLETA — ${calc.saveMeasurementMessage}"
+                        } else {
+                            calc.saveMeasurementMessage.ifBlank {
+                                "Estimativa matemática baseada nas 9 barras e na média real de ${calc.fuelName}."
+                            }
+                        },
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 9.5.sp,
                             color = TextMuted
-                        )
+                        ),
+                        modifier = Modifier.testTag("txt_save_measurement_status")
                     )
                 }
 
-                // Botão principal: SALVAR SIMULAÇÃO
+                // Botão principal: SALVAR MEDIÇÃO (habilitado apenas quando nível 1/9..8/9 estiver pendente)
+                val saveButtonText = if (calc.canSaveMeasurement) {
+                    "SALVAR MEDIÇÃO (${calc.selectedBars}/9)"
+                } else {
+                    "SALVAR MEDIÇÃO"
+                }
                 AutovexIndustrialButton(
-                    text = "SALVAR SIMULAÇÃO (${calc.selectedBars}/9)",
+                    text = saveButtonText,
                     onClick = onSaveSimulation,
-                    enabled = calc.isTankCapacityValid,
+                    enabled = calc.canSaveMeasurement,
                     type = IndustrialButtonType.ORANGE_PRIMARY,
                     icon = Icons.Filled.Save,
                     accentColor = fuelSpec.accent,
@@ -542,7 +565,7 @@ fun BarAutonomySimulatorPanel(
                         contentPadding = PaddingValues(12.dp)
                     ) {
                         Text(
-                            text = "Nenhuma simulação salva para ${calc.fuelName}. Selecione as barras atuais do painel e toque em \"SALVAR SIMULAÇÃO\" para acompanhar e calibrar com seus abastecimentos completos reais.",
+                            text = "Nenhuma medição salva para ${calc.fuelName}. Selecione um nível pendente (1/9 a 8/9) e toque em \"SALVAR MEDIÇÃO\" para calibrar com seus abastecimentos completos reais.",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.5.sp,
                                 color = TextSecondary

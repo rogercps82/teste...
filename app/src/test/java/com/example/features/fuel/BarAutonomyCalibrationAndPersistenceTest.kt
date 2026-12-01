@@ -332,7 +332,7 @@ class BarAutonomyCalibrationAndPersistenceTest {
         assertEquals(0, initialSummary.totalValidObservations)
         assertEquals(0, initialSummary.calibratedLevelsCount)
 
-        // 2 observações válidas => EM_APRENDIZADO
+        // 2 observações válidas em 1 nível (1/8) => EM_APRENDIZADO
         val learning = listOf(
             linkedRecord(4, 21.0, baseTimeMs + 1 * hourMs, 101L),
             linkedRecord(4, 21.4, baseTimeMs + 2 * hourMs, 102L)
@@ -345,25 +345,36 @@ class BarAutonomyCalibrationAndPersistenceTest {
         )
         assertEquals(CalibrationConfidenceStatus.EM_APRENDIZADO, learningSummary.confidenceStatus)
         assertEquals(2, learningSummary.totalValidObservations)
+        assertEquals(1, learningSummary.calibratedLevelsCount)
+        assertFalse(learningSummary.isCalibrationComplete)
 
-        // 6 observações válidas distribuídas em 3 níveis => CALIBRACAO_CONSOLIDADA
-        val consolidated = listOf(
-            linkedRecord(2, 9.5, baseTimeMs + 1 * hourMs, 201L),
-            linkedRecord(2, 9.8, baseTimeMs + 2 * hourMs, 202L),
-            linkedRecord(4, 21.0, baseTimeMs + 3 * hourMs, 203L),
-            linkedRecord(4, 21.4, baseTimeMs + 4 * hourMs, 204L),
-            linkedRecord(6, 31.2, baseTimeMs + 5 * hourMs, 205L),
-            linkedRecord(6, 31.6, baseTimeMs + 6 * hourMs, 206L)
-        )
-        val consolidatedSummary = BarAutonomyCalibrationEngine.buildFuelCalibrationSummary(
+        // 7 níveis calibrados (1..7) => ainda EM_APRENDIZADO (falta o 8º nível)
+        val sevenLevels = (1..7).map { lvl ->
+            linkedRecord(lvl, lvl * 5.0, baseTimeMs + lvl * hourMs, 200L + lvl)
+        }
+        val sevenSummary = BarAutonomyCalibrationEngine.buildFuelCalibrationSummary(
             fuelName = FuelTypeCatalog.GASOLINA_COMUM,
             fuelKey = gasKey,
             tankCapacityLiters = 45.0,
-            savedRecords = consolidated
+            savedRecords = sevenLevels
         )
-        assertEquals(CalibrationConfidenceStatus.CALIBRACAO_CONSOLIDADA, consolidatedSummary.confidenceStatus)
-        assertEquals(6, consolidatedSummary.totalValidObservations)
-        assertEquals(3, consolidatedSummary.calibratedLevelsCount)
+        assertEquals(CalibrationConfidenceStatus.EM_APRENDIZADO, sevenSummary.confidenceStatus)
+        assertEquals(7, sevenSummary.calibratedLevelsCount)
+        assertFalse(sevenSummary.isCalibrationComplete)
+
+        // 8 níveis calibrados (1..8) => CALIBRAÇÃO COMPLETA automaticamente
+        val eightLevels = sevenLevels + linkedRecord(8, 40.0, baseTimeMs + 8 * hourMs, 208L)
+        val completeSummary = BarAutonomyCalibrationEngine.buildFuelCalibrationSummary(
+            fuelName = FuelTypeCatalog.GASOLINA_COMUM,
+            fuelKey = gasKey,
+            tankCapacityLiters = 45.0,
+            savedRecords = eightLevels
+        )
+        assertEquals(CalibrationConfidenceStatus.CALIBRACAO_CONSOLIDADA, completeSummary.confidenceStatus)
+        assertEquals("CALIBRAÇÃO COMPLETA", completeSummary.confidenceStatus.label)
+        assertEquals(8, completeSummary.totalValidObservations)
+        assertEquals(8, completeSummary.calibratedLevelsCount)
+        assertTrue(completeSummary.isCalibrationComplete)
     }
 
     @Test
@@ -476,7 +487,7 @@ class BarAutonomyCalibrationAndPersistenceTest {
         assertEquals(20.0, calibratedGasItem.record.initialEstimatedLiters, 0.01)
         assertEquals(22.0, calibratedGasItem.observedLiters!!, 0.01)
         assertEquals(2.0, calibratedGasItem.deltaFromInitialLiters!!, 0.01)
-        assertEquals(SimulationCalibrationStatus.PARCIALMENTE_CALIBRADA, calibratedGasItem.effectiveStatus)
+        assertEquals(SimulationCalibrationStatus.CALIBRADA, calibratedGasItem.effectiveStatus)
 
         // Desvincular sem justificativa válida falha; com justificativa grava histórico de revisão
         viewModel.onDissociateBarSimulation(gasSimId, "ok")
@@ -557,20 +568,21 @@ class BarAutonomyCalibrationAndPersistenceTest {
         }
         val calibrated = state.simulator.barAutonomy.historyForSelectedFuel.first { it.record.id == simId }
         assertEquals(16.0, calibrated.observedLiters!!, 0.05)
-        assertEquals(SimulationCalibrationStatus.PARCIALMENTE_CALIBRADA, calibrated.effectiveStatus)
+        assertEquals(SimulationCalibrationStatus.CALIBRADA, calibrated.effectiveStatus)
         assertEquals(1, state.simulator.barAutonomy.calibrationSummary.totalValidObservations)
 
         job.cancel()
     }
 
     @Test
-    fun guidedCalibration_computesExactRemainingFullTankEntriesAndGuidedRefuelShortcut() = runBlocking {
+    fun guidedCalibration_computesExactRemainingLevelsOfEightAndGuidedRefuelShortcut() = runBlocking {
         val job = launch(testDispatcher) { viewModel.uiState.collect {} }
 
-        // 0 observações -> faltam 6 Tanques Cheios, passo ativo = STEP_1_SELECT_AND_SAVE
+        // 0 níveis calibrados -> faltam 8 níveis (1/9..8/9), passo ativo = STEP_1_SELECT_AND_SAVE
         var state = awaitState { it.vehicle != null }
-        var guidance = state.simulator.barAutonomy.guidance
-        assertEquals(6, guidance.minimumRemainingFullTankEntries)
+        val guidance = state.simulator.barAutonomy.guidance
+        assertEquals(8, guidance.minimumRemainingFullTankEntries)
+        assertEquals(8, guidance.requiredDistinctLevels)
         assertEquals(com.example.domain.model.CalibrationWizardStep.STEP_1_SELECT_AND_SAVE, guidance.activeStep)
         assertFalse(guidance.isFullyCalibrated)
 
@@ -586,7 +598,7 @@ class BarAutonomyCalibrationAndPersistenceTest {
         state = awaitState { it.selectedTab == 0 && it.formFuelType == FuelTypeCatalog.ETANOL }
         assertTrue(state.formIsFullTank)
 
-        // Verifica cálculo matemático quando há 5 obs em apenas 1 nível -> faltam 2 Tanques Cheios (para 2 novos níveis!)
+        // 5 observações apenas no nível 4 -> apenas 1/8 nível calibrado (faltam 7 níveis distintos)
         val fiveSameLevel = (1..5).map { idx ->
             linkedRecord(4, 21.0 + idx * 0.1, baseTimeMs + idx * hourMs, 500L + idx)
         }
@@ -597,24 +609,20 @@ class BarAutonomyCalibrationAndPersistenceTest {
             savedRecords = fiveSameLevel
         )
         val guidance5Same = BarAutonomyCalibrationEngine.buildCalibrationGuidance(summary5Same, emptyList(), 4)
-        assertEquals(1, guidance5Same.remainingObservationsForConsolidation)
-        assertEquals(2, guidance5Same.remainingDistinctLevelsForConsolidation)
-        assertEquals(2, guidance5Same.minimumRemainingFullTankEntries)
+        assertEquals(1, guidance5Same.calibratedLevelsCount)
+        assertEquals(7, guidance5Same.remainingDistinctLevelsForConsolidation)
+        assertEquals(7, guidance5Same.minimumRemainingFullTankEntries)
+        assertFalse(guidance5Same.isFullyCalibrated)
 
-        // 6 observações distribuídas em 3 níveis -> 0 pendentes e totalmente calibrado
-        val sixAcrossThree = listOf(
-            linkedRecord(2, 9.5, baseTimeMs + 1 * hourMs, 601L),
-            linkedRecord(2, 9.7, baseTimeMs + 2 * hourMs, 602L),
-            linkedRecord(4, 21.0, baseTimeMs + 3 * hourMs, 603L),
-            linkedRecord(4, 21.2, baseTimeMs + 4 * hourMs, 604L),
-            linkedRecord(6, 31.0, baseTimeMs + 5 * hourMs, 605L),
-            linkedRecord(6, 31.3, baseTimeMs + 6 * hourMs, 606L)
-        )
+        // 8 níveis (1/9..8/9) calibrados -> 0 pendentes e CALIBRAÇÃO COMPLETA
+        val allEightLevels = (1..8).map { lvl ->
+            linkedRecord(lvl, lvl * 5.0, baseTimeMs + lvl * hourMs, 600L + lvl)
+        }
         val summaryDone = BarAutonomyCalibrationEngine.buildFuelCalibrationSummary(
             fuelName = FuelTypeCatalog.GASOLINA_COMUM,
             fuelKey = gasKey,
             tankCapacityLiters = 45.0,
-            savedRecords = sixAcrossThree
+            savedRecords = allEightLevels
         )
         val guidanceDone = BarAutonomyCalibrationEngine.buildCalibrationGuidance(summaryDone, emptyList(), 4)
         assertEquals(0, guidanceDone.minimumRemainingFullTankEntries)
@@ -624,15 +632,323 @@ class BarAutonomyCalibrationAndPersistenceTest {
         job.cancel()
     }
 
+    // -------------------------------------------------------------------------
+    // REFINEMENT TESTS (MANDATORY SCENARIOS 1..17)
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun saveControl_pendingCalibratedInvalidLevelsAndBarNineReference() = runBlocking {
+        val job = launch(testDispatcher) { viewModel.uiState.collect {} }
+        awaitState { it.vehicle != null }
+
+        // Cenário 1: Nível pendente (4/9) permite salvar observação válida
+        viewModel.onSelectBarFuel(FuelTypeCatalog.GASOLINA_COMUM)
+        viewModel.onSelectBarLevel(4)
+        var state = awaitState { it.simulator.barAutonomy.selectedBars == 4 }
+        assertTrue(state.simulator.barAutonomy.calculation.canSaveMeasurement)
+        assertEquals(com.example.domain.model.SaveMeasurementStatus.READY_TO_SAVE, state.simulator.barAutonomy.calculation.saveMeasurementStatus)
+
+        val t0 = baseTimeMs + 10 * hourMs
+        viewModel.onSaveBarSimulation(timestampMs = t0, odometerKm = 50_000.0)
+        awaitState { it.simulator.barAutonomy.allSavedSimulations.size == 1 }
+
+        // Registra tanque cheio real para calibrar nível 4/9 (45 - 24 = 21 L)
+        fuelRepository.addFuelEntry(refuel(0L, t0 + hourMs, 50_005.0, 24.0, FuelTypeCatalog.GASOLINA_COMUM, true))
+        state = awaitState { it.simulator.barAutonomy.calibrationSummary.calibratedLevelsCount == 1 }
+
+        // Cenário 2: Nível 4/9 já calibrado desabilita botão e bloqueia salvamento
+        assertFalse(state.simulator.barAutonomy.calculation.canSaveMeasurement)
+        assertEquals(com.example.domain.model.SaveMeasurementStatus.LEVEL_ALREADY_CALIBRATED, state.simulator.barAutonomy.calculation.saveMeasurementStatus)
+        val countBeforeBlocked = state.simulator.barAutonomy.allSavedSimulations.size
+        viewModel.onSaveBarSimulation(timestampMs = t0 + 2 * hourMs, odometerKm = 50_100.0)
+        assertEquals(countBeforeBlocked, viewModel.uiState.value.simulator.barAutonomy.allSavedSimulations.size)
+
+        // Cenário 5: Calibrar 4/9 NÃO bloqueia outro nível pendente (ex.: 5/9)
+        viewModel.onSelectBarLevel(5)
+        state = awaitState { it.simulator.barAutonomy.selectedBars == 5 }
+        assertTrue(state.simulator.barAutonomy.calculation.canSaveMeasurement)
+        assertEquals(com.example.domain.model.SaveMeasurementStatus.READY_TO_SAVE, state.simulator.barAutonomy.calculation.saveMeasurementStatus)
+
+        // Cenário 3: Nível 0/9 é inválido -> desabilita e bloqueia
+        viewModel.onSelectBarLevel(0)
+        state = awaitState { it.simulator.barAutonomy.selectedBars == 0 }
+        assertFalse(state.simulator.barAutonomy.calculation.canSaveMeasurement)
+        assertEquals(com.example.domain.model.SaveMeasurementStatus.INVALID_LEVEL, state.simulator.barAutonomy.calculation.saveMeasurementStatus)
+        viewModel.onSaveBarSimulation(timestampMs = t0 + 3 * hourMs)
+        assertEquals(countBeforeBlocked, viewModel.uiState.value.simulator.barAutonomy.allSavedSimulations.size)
+
+        // Cenário 3 & Seção 6: Barra 9/9 é referência de tanque cheio (45 L) -> não exige medição, não conta no 8/8 e desabilita salvar
+        viewModel.onSelectBarLevel(9)
+        state = awaitState { it.simulator.barAutonomy.selectedBars == 9 }
+        assertTrue(state.simulator.barAutonomy.calculation.isFullTankReferenceLevel)
+        assertEquals(45.0, state.simulator.barAutonomy.calculation.activeEstimatedLiters, 0.001)
+        assertFalse(state.simulator.barAutonomy.calculation.canSaveMeasurement)
+        assertEquals(com.example.domain.model.SaveMeasurementStatus.FULL_TANK_REFERENCE, state.simulator.barAutonomy.calculation.saveMeasurementStatus)
+        viewModel.onSaveBarSimulation(timestampMs = t0 + 4 * hourMs)
+        assertEquals(countBeforeBlocked, viewModel.uiState.value.simulator.barAutonomy.allSavedSimulations.size)
+
+        job.cancel()
+    }
+
+    @Test
+    fun idempotency_rapidDoubleTapDoesNotDuplicateWhileDistinctConditionAllowsSaving() = runBlocking {
+        val job = launch(testDispatcher) { viewModel.uiState.collect {} }
+        awaitState { it.vehicle != null }
+
+        viewModel.onSelectBarFuel(FuelTypeCatalog.GASOLINA_COMUM)
+        viewModel.onSelectBarLevel(6)
+        awaitState { it.simulator.barAutonomy.selectedBars == 6 }
+
+        // Cenário 4: Dois toques rápidos (2s de diferença) NÃO duplicam registro
+        val t0 = baseTimeMs + 20 * hourMs
+        viewModel.onSaveBarSimulation(timestampMs = t0, odometerKm = 50_100.0)
+        viewModel.onSaveBarSimulation(timestampMs = t0 + 2_000L, odometerKm = 50_100.0)
+        val afterDoubleTap = awaitState { it.simulator.barAutonomy.allSavedSimulations.size == 1 }
+        assertEquals(1, afterDoubleTap.simulator.barAutonomy.allSavedSimulations.size)
+
+        // Mesmo nível pendente no mesmo hodômetro sem abastecimento intermediário continua protegido
+        viewModel.onSaveBarSimulation(timestampMs = t0 + 120_000L, odometerKm = 50_100.0)
+        assertEquals(1, viewModel.uiState.value.simulator.barAutonomy.allSavedSimulations.size)
+
+        // Nova condição real de uso (outro hodômetro após dirigir + fora da janela de toque duplo) permite salvar
+        viewModel.onSaveBarSimulation(timestampMs = t0 + hourMs, odometerKm = 50_180.0)
+        val afterNewCondition = awaitState { it.simulator.barAutonomy.allSavedSimulations.size == 2 }
+        assertEquals(2, afterNewCondition.simulator.barAutonomy.allSavedSimulations.size)
+
+        job.cancel()
+    }
+
+    @Test
+    fun flexibleCalibration_outOfOrderSixThenFiveCalibratesOnlyFiveAndLeavesSixPending() {
+        val t0 = baseTimeMs
+        val (calc6, _) = BarAutonomyCalibrationEngine.evaluateCurrentSimulation(6, FuelTypeCatalog.GASOLINA_COMUM, sandero45, emptyList(), emptyList())
+        val (calc5, _) = BarAutonomyCalibrationEngine.evaluateCurrentSimulation(5, FuelTypeCatalog.GASOLINA_COMUM, sandero45, emptyList(), emptyList())
+
+        // Cenários 6 e 7: usuário registra 6/9 (50.000 km), dirige e registra 5/9 (50.020 km), depois completa o tanque (50.023 km)
+        val sim6 = BarAutonomyCalibrationEngine.createSimulationRecord(calc6, t0, id = "sim-6", odometerKm = 50_000.0)
+        val sim5 = BarAutonomyCalibrationEngine.createSimulationRecord(calc5, t0 + 45 * 60_000L, id = "sim-5", odometerKm = 50_020.0)
+        val fullRefuel = refuel(77L, t0 + hourMs, 50_023.0, 20.0, FuelTypeCatalog.GASOLINA_COMUM, isFullTank = true)
+
+        val res = BarAutonomyCalibrationEngine.reconcileAutoAssociations(
+            savedRecords = listOf(sim6, sim5),
+            fuelEntries = listOf(fullRefuel),
+            currentTankCapacityLiters = 45.0
+        )
+
+        val updated6 = res.updatedRecords.first { it.id == "sim-6" }
+        val updated5 = res.updatedRecords.first { it.id == "sim-5" }
+
+        // Apenas 5/9 é associado; 6/9 permanece pendente; 1 abastecimento nunca calibra múltiplos níveis
+        assertEquals(77L, updated5.associatedRefuelId)
+        assertEquals(25.0, updated5.observedLiters!!, 0.001)
+        assertEquals(SimulationCalibrationStatus.CALIBRADA, updated5.status)
+
+        assertNull(updated6.associatedRefuelId)
+        assertNull(updated6.observedLiters)
+        assertEquals(SimulationCalibrationStatus.AGUARDANDO, updated6.status)
+        assertEquals(1, res.updatedRecords.count { it.associatedRefuelId != null })
+    }
+
+    @Test
+    fun odometerAndSequenceAssociation_worksBeyondSixHoursWithLowDriftAndRejectsLargeDriftOrInvertedOdometer() {
+        val t0 = baseTimeMs
+        val (calc5, _) = BarAutonomyCalibrationEngine.evaluateCurrentSimulation(5, FuelTypeCatalog.GASOLINA_COMUM, sandero45, emptyList(), emptyList())
+
+        // Cenário 8a: Leitura às 22h (50.100 km), carro dormiu na garagem, abasteceu tanque cheio 10h depois (50.103 km, delta 3 km)
+        // NÃO depende apenas de janela fixa de 6h!
+        val overnightSim = BarAutonomyCalibrationEngine.createSimulationRecord(calc5, t0, id = "sim-overnight", odometerKm = 50_100.0)
+        val morningFull = refuel(81L, t0 + 10 * hourMs, 50_103.0, 20.5, FuelTypeCatalog.GASOLINA_COMUM, isFullTank = true)
+        val overnightRes = BarAutonomyCalibrationEngine.reconcileAutoAssociations(
+            savedRecords = listOf(overnightSim),
+            fuelEntries = listOf(morningFull),
+            currentTankCapacityLiters = 45.0
+        )
+        assertEquals(81L, overnightRes.updatedRecords.first().associatedRefuelId)
+        assertEquals(24.5, overnightRes.updatedRecords.first().observedLiters!!, 0.001)
+
+        // Cenário 8b: Usuário rodou 90 km após registrar 5/9 antes de abastecer -> rejeitado por deslocamento incompatível
+        val staleDriftRefuel = refuel(82L, t0 + 2 * hourMs, 50_190.0, 32.0, FuelTypeCatalog.GASOLINA_COMUM, isFullTank = true)
+        val staleDriftRes = BarAutonomyCalibrationEngine.reconcileAutoAssociations(
+            savedRecords = listOf(overnightSim),
+            fuelEntries = listOf(staleDriftRefuel),
+            currentTankCapacityLiters = 45.0
+        )
+        assertNull(staleDriftRes.updatedRecords.first().associatedRefuelId)
+
+        // Cenário 8c: Hodômetro invertido (abastecimento com km menor que a observação) -> rejeitado
+        val invertedOdoRefuel = refuel(83L, t0 + hourMs, 50_050.0, 20.0, FuelTypeCatalog.GASOLINA_COMUM, isFullTank = true)
+        val invertedRes = BarAutonomyCalibrationEngine.reconcileAutoAssociations(
+            savedRecords = listOf(overnightSim),
+            fuelEntries = listOf(invertedOdoRefuel),
+            currentTankCapacityLiters = 45.0
+        )
+        assertNull(invertedRes.updatedRecords.first().associatedRefuelId)
+
+        // Cenário 8d: Rajada ambígua (5/9 e 4/9 com 2 min de diferença no mesmo hodômetro) -> rejeitada como ambígua (Cenário 9)
+        val (calc4, _) = BarAutonomyCalibrationEngine.evaluateCurrentSimulation(4, FuelTypeCatalog.GASOLINA_COMUM, sandero45, emptyList(), emptyList())
+        val burst5 = BarAutonomyCalibrationEngine.createSimulationRecord(calc5, t0, id = "burst-5", odometerKm = 50_200.0)
+        val burst4 = BarAutonomyCalibrationEngine.createSimulationRecord(calc4, t0 + 2 * 60_000L, id = "burst-4", odometerKm = 50_200.0)
+        val burstRefuel = refuel(84L, t0 + 15 * 60_000L, 50_202.0, 22.0, FuelTypeCatalog.GASOLINA_COMUM, isFullTank = true)
+        val burstRes = BarAutonomyCalibrationEngine.reconcileAutoAssociations(
+            savedRecords = listOf(burst5, burst4),
+            fuelEntries = listOf(burstRefuel),
+            currentTankCapacityLiters = 45.0
+        )
+        assertTrue(burstRes.updatedRecords.all { it.associatedRefuelId == null })
+        assertEquals(setOf("burst-5", "burst-4"), burstRes.ambiguousPendingIds)
+
+        // Edição de abastecimento já associado (mudou para parcial) -> invalida associação automaticamente
+        val linked = overnightRes.updatedRecords
+        val editedToPartial = morningFull.copy(isFullTank = false)
+        val revalidated = BarAutonomyCalibrationEngine.reconcileAutoAssociations(
+            savedRecords = linked,
+            fuelEntries = listOf(editedToPartial),
+            currentTankCapacityLiters = 45.0
+        )
+        assertNull(revalidated.updatedRecords.first().associatedRefuelId)
+        assertEquals(SimulationCalibrationStatus.AGUARDANDO, revalidated.updatedRecords.first().status)
+    }
+
+    @Test
+    fun fuelIndependence_eightLevelCompletionRestartPersistenceAndPostCompletionAutonomy() = runBlocking {
+        val job = launch(testDispatcher) { viewModel.uiState.collect {} }
+
+        // Seed 2 tanques cheios de Gasolina para média real (360 km / 30 L = 12 km/L)
+        fuelRepository.addFuelEntry(refuel(0L, baseTimeMs, 50_000.0, 35.0, FuelTypeCatalog.GASOLINA_COMUM, true))
+        fuelRepository.addFuelEntry(refuel(0L, baseTimeMs + 24 * hourMs, 50_360.0, 30.0, FuelTypeCatalog.GASOLINA_COMUM, true))
+        val entries = database.fuelDao().getAllEntriesListSync()
+        val refIdBase = entries.first().id
+
+        // Prepara 7 níveis calibrados de Gasolina (1..7) + 5 níveis calibrados de Etanol (1..5)
+        // Usa IDs de abastecimentos reais existentes no banco para garantir persistência e reconciliação pós-reinício
+        val gasRefIds = (1..8).map { idx ->
+            fuelRepository.addFuelEntry(
+                refuel(0L, baseTimeMs + (48 + idx * 12) * hourMs, 50_400.0 + idx * 100.0, 45.0 - idx * 5.0, FuelTypeCatalog.GASOLINA_COMUM, true)
+            )
+            database.fuelDao().getAllEntriesListSync().maxByOrNull { it.id }!!.id
+        }
+        val ethRefIds = (1..5).map { idx ->
+            fuelRepository.addFuelEntry(
+                refuel(0L, baseTimeMs + (200 + idx * 12) * hourMs, 51_500.0 + idx * 80.0, 45.0 - idx * 5.0, FuelTypeCatalog.ETANOL, true)
+            )
+            database.fuelDao().getAllEntriesListSync().maxByOrNull { it.id }!!.id
+        }
+
+        val sevenGasRecords = (1..7).map { lvl ->
+            linkedRecord(lvl, lvl * 5.0, baseTimeMs + (48 + lvl * 12) * hourMs - 30 * 60_000L, gasRefIds[lvl - 1], FuelTypeCatalog.GASOLINA_COMUM)
+        }
+        val fiveEthRecords = (1..5).map { lvl ->
+            linkedRecord(lvl, lvl * 5.0, baseTimeMs + (200 + lvl * 12) * hourMs - 30 * 60_000L, ethRefIds[lvl - 1], FuelTypeCatalog.ETANOL)
+        }
+        preferencesManager.saveBarAutonomySimulations(sevenGasRecords + fiveEthRecords)
+
+        // Cenário 11: 7/8 em Gasolina continua pendente; nível 8/9 ainda habilitado
+        viewModel.onSelectBarFuel(FuelTypeCatalog.GASOLINA_COMUM)
+        viewModel.onSelectBarLevel(8)
+        var state = awaitState {
+            it.simulator.barAutonomy.calibrationSummary.calibratedLevelsCount == 7 &&
+                it.simulator.barAutonomy.selectedBars == 8
+        }
+        assertFalse(state.simulator.barAutonomy.calibrationSummary.isCalibrationComplete)
+        assertTrue(state.simulator.barAutonomy.calculation.canSaveMeasurement)
+
+        // Cenário 12 e 13: Validar o 8º nível conclui automaticamente e desabilita SALVAR MEDIÇÃO
+        val eighthGasRecord = linkedRecord(8, 39.5, baseTimeMs + (48 + 8 * 12) * hourMs - 30 * 60_000L, gasRefIds[7], FuelTypeCatalog.GASOLINA_COMUM)
+        preferencesManager.saveBarAutonomySimulations(sevenGasRecords + eighthGasRecord + fiveEthRecords)
+
+        state = awaitState { it.simulator.barAutonomy.calibrationSummary.isCalibrationComplete }
+        assertEquals(8, state.simulator.barAutonomy.calibrationSummary.calibratedLevelsCount)
+        assertEquals(CalibrationConfidenceStatus.CALIBRACAO_CONSOLIDADA, state.simulator.barAutonomy.calibrationSummary.confidenceStatus)
+        assertEquals("CALIBRAÇÃO COMPLETA", state.simulator.barAutonomy.calibrationSummary.confidenceStatus.label)
+        assertFalse(state.simulator.barAutonomy.calculation.canSaveMeasurement)
+        assertEquals(com.example.domain.model.SaveMeasurementStatus.CALIBRATION_COMPLETE, state.simulator.barAutonomy.calculation.saveMeasurementStatus)
+
+        // Cenário 15 e 16: Após conclusão, histórico, gráfico e cálculo de autonomia continuam funcionando normalmente
+        assertEquals(8, state.simulator.barAutonomy.historyForSelectedFuel.size)
+        assertEquals(8, state.simulator.barAutonomy.chartCalibrationSummary.levels.count { it.isCalibrated })
+        assertNotNull(state.simulator.barAutonomy.calculation.estimatedAutonomyKm)
+        assertTrue(state.simulator.barAutonomy.calculation.estimatedAutonomyKm!! > 0.0)
+
+        // Cenário 10: Independência por combustível — Etanol com 5/8 continua habilitado no nível 6/9 pendente!
+        viewModel.onSelectBarFuel(FuelTypeCatalog.ETANOL)
+        viewModel.onSelectBarLevel(6)
+        state = awaitState {
+            it.simulator.barAutonomy.selectedFuelName == FuelTypeCatalog.ETANOL &&
+                it.simulator.barAutonomy.selectedBars == 6
+        }
+        assertEquals(5, state.simulator.barAutonomy.calibrationSummary.calibratedLevelsCount)
+        assertFalse(state.simulator.barAutonomy.calibrationSummary.isCalibrationComplete)
+        assertTrue(state.simulator.barAutonomy.calculation.canSaveMeasurement)
+
+        // Cenário 14: Reiniciar o app (novo ViewModel) reconstrói CALIBRAÇÃO COMPLETA para Gasolina sem reabrir calibração
+        val restartedVm = FuelViewModel(fuelRepository, vehicleRepository, preferencesManager)
+        val restartJob = launch(testDispatcher) { restartedVm.uiState.collect {} }
+        restartedVm.onSelectBarFuel(FuelTypeCatalog.GASOLINA_COMUM)
+        restartedVm.onSelectBarLevel(3)
+        val restartedState = awaitState(restartedVm) {
+            it.simulator.barAutonomy.selectedFuelName == FuelTypeCatalog.GASOLINA_COMUM &&
+                it.simulator.barAutonomy.calibrationSummary.isCalibrationComplete
+        }
+        assertTrue(restartedState.simulator.barAutonomy.calibrationSummary.isCalibrationComplete)
+        assertFalse(restartedState.simulator.barAutonomy.calculation.canSaveMeasurement)
+        assertEquals(com.example.domain.model.SaveMeasurementStatus.CALIBRATION_COMPLETE, restartedState.simulator.barAutonomy.calculation.saveMeasurementStatus)
+        assertTrue(refIdBase > 0L)
+
+        restartJob.cancel()
+        job.cancel()
+    }
+
+    @Test
+    fun legacyJsonCompatibility_loadsOldRecordsWithoutFabricatingRetroactiveOdometer() {
+        // Cenário 17: JSON antigo sem odometerKm, associatedRefuelSyncUuid e idempotencyKey
+        val legacyJson = """
+            [
+              {
+                "id": "legacy-1",
+                "timestampMs": ${baseTimeMs},
+                "fuelName": "Gasolina Comum",
+                "fuelKey": "$gasKey",
+                "selectedBars": 4,
+                "tankCapacityLiters": 45.0,
+                "initialEstimatedLiters": 20.0,
+                "status": "AGUARDANDO",
+                "associationMode": "NONE",
+                "blockAutoAssociation": false,
+                "revisionHistory": []
+              }
+            ]
+        """.trimIndent()
+
+        val decoded = BarAutonomyCalibrationEngine.decodeRecordsFromJson(legacyJson)
+        assertEquals(1, decoded.size)
+        val legacyRec = decoded.first()
+        assertEquals("legacy-1", legacyRec.id)
+        assertEquals(4, legacyRec.selectedBars)
+        assertNull("Nunca deve fabricar hodômetro retroativo para registro legado", legacyRec.odometerKm)
+        assertNull(legacyRec.idempotencyKey)
+        assertNull(legacyRec.associatedRefuelSyncUuid)
+
+        // Registro legado continua compatível com reconciliação automática dentro da janela conservadora de 6h
+        val fullRefuel = refuel(99L, baseTimeMs + 2 * hourMs, 50_200.0, 23.0, FuelTypeCatalog.GASOLINA_COMUM, isFullTank = true)
+        val reconciled = BarAutonomyCalibrationEngine.reconcileAutoAssociations(
+            savedRecords = decoded,
+            fuelEntries = listOf(fullRefuel),
+            currentTankCapacityLiters = 45.0
+        )
+        assertEquals(99L, reconciled.updatedRecords.first().associatedRefuelId)
+        assertEquals(22.0, reconciled.updatedRecords.first().observedLiters!!, 0.001)
+    }
+
     private fun linkedRecord(
         bars: Int,
         observedLiters: Double,
         timestampMs: Long,
-        refuelId: Long
+        refuelId: Long,
+        fuelName: String = FuelTypeCatalog.GASOLINA_COMUM
     ): com.example.domain.model.BarAutonomySimulationRecord {
         val (calc, _) = BarAutonomyCalibrationEngine.evaluateCurrentSimulation(
             selectedBars = bars,
-            selectedFuelName = FuelTypeCatalog.GASOLINA_COMUM,
+            selectedFuelName = fuelName,
             vehicle = sandero45,
             fuelEntries = emptyList(),
             savedRecords = emptyList()

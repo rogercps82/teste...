@@ -28,8 +28,13 @@ import com.example.database.entity.TollImportBatchEntity
 import com.example.database.entity.TollReimbursementHistoryEntity
 import com.example.database.entity.TripEntryEntity
 import com.example.database.entity.VehicleEntity
+import com.example.domain.model.BarAutonomyCalibrationEngine
+import com.example.domain.model.BarAutonomySimulationRecord
 import com.example.domain.model.DefaultMaintenanceCatalog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -42,6 +47,7 @@ import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 
 data class BackupPreviewSummary(
     val schemaVersion: Int,
@@ -59,6 +65,11 @@ data class BackupPreviewSummary(
     val revenuesCount: Int = 0,
     val revenuePaymentsCount: Int = 0,
     val kmRateConfigsCount: Int = 0,
+    val barSimulatorRecordsCount: Int = 0,
+    val barSimulatorAssociatedCount: Int = 0,
+    val barSimulatorPendingCount: Int = 0,
+    val barSimulatorLastBars: Int? = null,
+    val barSimulatorLastFuel: String? = null,
     val integrityVerified: Boolean = false,
     val unknownTopLevelFields: List<String> = emptyList()
 )
@@ -97,6 +108,23 @@ class BackupManager(
         const val APP_NAME = "AUTOVEX 2.0"
         const val RESTORE_WARNING_MESSAGE =
             "A restauração substituirá os dados atuais do aplicativo pelos dados contidos no backup selecionado. Faça uma cópia dos dados atuais antes de continuar."
+
+        private val activeRestoreCounter = AtomicInteger(0)
+        private val _isRestoreInProgress = MutableStateFlow(false)
+        val isRestoreInProgress: StateFlow<Boolean> = _isRestoreInProgress.asStateFlow()
+
+        internal fun beginRestoreOperation() {
+            if (activeRestoreCounter.incrementAndGet() > 0) {
+                _isRestoreInProgress.value = true
+            }
+        }
+
+        internal fun endRestoreOperation() {
+            val remaining = activeRestoreCounter.updateAndGet { current -> (current - 1).coerceAtLeast(0) }
+            if (remaining == 0) {
+                _isRestoreInProgress.value = false
+            }
+        }
 
         internal val KNOWN_TOP_LEVEL_KEYS = setOf(
             "app",
@@ -518,6 +546,12 @@ class BackupManager(
         val homeAddress = preferencesManager.homeAddress.first()
         val closedDays = preferencesManager.closedDays.first()
         val manualTollAssignments = preferencesManager.getManuallyAssignedTollIdsSync()
+        val barSimulatorSnapshot = preferencesManager.readBarAutonomySnapshotStrict()
+        val barSimulatorHistoryJson = BarAutonomyCalibrationEngine.encodeRecordsToJson(barSimulatorSnapshot.records)
+        val barSimulatorAssociatedCount = barSimulatorSnapshot.records.count {
+            it.associatedRefuelId != null || !it.associatedRefuelSyncUuid.isNullOrBlank()
+        }
+        val barSimulatorPendingCount = barSimulatorSnapshot.records.size - barSimulatorAssociatedCount
 
         val json = JSONObject().apply {
             put("app", APP_NAME)
@@ -880,7 +914,7 @@ class BackupManager(
                 }
             })
 
-            // 8. Preferências e Limites Personalizados (V4+, V8+ e V11)
+            // 8. Preferências e Limites Personalizados (V4+, V8+, V11 e Calibração 9 Barras)
             put("preferences", JSONObject().apply {
                 put("auto_backup_enabled", autoBackupEnabled)
                 put("maintenance_alerts_enabled", maintenanceAlertsEnabled)
@@ -889,6 +923,9 @@ class BackupManager(
                 put("home_address", homeAddress)
                 put("closed_days", JSONArray(closedDays.sorted()))
                 put("manual_toll_assignments", JSONArray(manualTollAssignments.sorted()))
+                put("bar_simulator_history_json", JSONArray(barSimulatorHistoryJson))
+                barSimulatorSnapshot.lastBars?.let { put("bar_simulator_last_bars", it) }
+                barSimulatorSnapshot.lastFuel?.let { put("bar_simulator_last_fuel", it) }
             })
 
             if (telemetryLimits.isNotEmpty()) {
@@ -911,6 +948,9 @@ class BackupManager(
                 put("revenue_entries", revenueEntries.size)
                 put("revenue_payments", revenuePayments.size)
                 put("km_rate_configs", kmRateConfigs.size)
+                put("bar_simulator_records", barSimulatorSnapshot.records.size)
+                put("bar_simulator_associated", barSimulatorAssociatedCount)
+                put("bar_simulator_pending", barSimulatorPendingCount)
             })
         }
 
@@ -919,11 +959,96 @@ class BackupManager(
         return Result.success(json)
     }
 
+    private data class ParsedBarSimulatorBackupData(
+        val hasHistorySection: Boolean,
+        val records: List<BarAutonomySimulationRecord>,
+        val associatedCount: Int,
+        val pendingCount: Int,
+        val lastBars: Int?,
+        val lastFuel: String?
+    )
+
     private data class ValidatedBackupHeader(
         val json: JSONObject,
         val integrityVerified: Boolean,
-        val unknownTopLevelFields: List<String>
+        val unknownTopLevelFields: List<String>,
+        val barSimulatorData: ParsedBarSimulatorBackupData
     )
+
+    private fun parseBarSimulatorBackupSection(json: JSONObject): Result<ParsedBarSimulatorBackupData> {
+        val prefsObj = json.optJSONObject("preferences")
+            ?: return Result.success(
+                ParsedBarSimulatorBackupData(
+                    hasHistorySection = false,
+                    records = emptyList(),
+                    associatedCount = 0,
+                    pendingCount = 0,
+                    lastBars = null,
+                    lastFuel = null
+                )
+            )
+
+        val hasHistoryField = prefsObj.has("bar_simulator_history_json") && !prefsObj.isNull("bar_simulator_history_json")
+        val decodedRecords: List<BarAutonomySimulationRecord> = if (hasHistoryField) {
+            val rawValue = prefsObj.opt("bar_simulator_history_json")
+            val rawJsonStr = when (rawValue) {
+                is JSONArray -> rawValue.toString()
+                is String -> rawValue
+                else -> return Result.failure(
+                    IllegalArgumentException("Backup corrompido: campo 'bar_simulator_history_json' possui formato inválido.")
+                )
+            }
+            BarAutonomyCalibrationEngine.decodeRecordsFromJsonStrict(rawJsonStr)
+                .getOrElse { err ->
+                    return Result.failure(
+                        IllegalArgumentException("Backup corrompido no histórico das 9 barras: ${err.message}", err)
+                    )
+                }
+        } else {
+            emptyList()
+        }
+
+        val lastBars: Int? = if (prefsObj.has("bar_simulator_last_bars") && !prefsObj.isNull("bar_simulator_last_bars")) {
+            val rawBars = prefsObj.opt("bar_simulator_last_bars")
+            val parsedBars = when (rawBars) {
+                is Number -> rawBars.toInt()
+                is String -> rawBars.trim().toIntOrNull()
+                else -> null
+            } ?: return Result.failure(
+                IllegalArgumentException("Backup corrompido: 'bar_simulator_last_bars' inválido.")
+            )
+            if (parsedBars !in 0..BarAutonomyCalibrationEngine.TOTAL_BARS) {
+                return Result.failure(
+                    IllegalArgumentException("Backup corrompido: 'bar_simulator_last_bars' fora do intervalo 0..9 ($parsedBars).")
+                )
+            }
+            parsedBars
+        } else {
+            null
+        }
+
+        val lastFuel: String? = if (prefsObj.has("bar_simulator_last_fuel") && !prefsObj.isNull("bar_simulator_last_fuel")) {
+            prefsObj.optString("bar_simulator_last_fuel", "").trim().takeIf { it.isNotEmpty() }
+        } else {
+            null
+        }
+
+        val associatedCount = decodedRecords.count {
+            it.associatedRefuelId != null || !it.associatedRefuelSyncUuid.isNullOrBlank()
+        }
+        val pendingCount = decodedRecords.size - associatedCount
+
+        return Result.success(
+            ParsedBarSimulatorBackupData(
+                hasHistorySection = hasHistoryField,
+                records = decodedRecords,
+                associatedCount = associatedCount,
+                pendingCount = pendingCount,
+                lastBars = lastBars,
+                lastFuel = lastFuel
+            )
+        )
+    }
 
     private fun validateAndParseHeader(rawJson: String): Result<ValidatedBackupHeader> {
         if (rawJson.isBlank()) {
@@ -954,6 +1079,8 @@ class BackupManager(
         if (!tankCap.isFinite() || tankCap <= 0.0) {
             return Result.failure(IllegalArgumentException("Arquivo de backup corrompido: capacidade do tanque inválida."))
         }
+
+        val barSimulatorData = parseBarSimulatorBackupSection(json).getOrElse { return Result.failure(it) }
 
         // Diagnóstico explícito de campos de nível superior desconhecidos (nunca descarta silenciosamente)
         val unknownTopLevelFields = mutableListOf<String>()
@@ -994,7 +1121,10 @@ class BackupManager(
                 "toll_reimbursement_history" to (json.optJSONArray("toll_reimbursement_history")?.length() ?: 0),
                 "revenue_entries" to (json.optJSONArray("revenue_entries")?.length() ?: 0),
                 "revenue_payments" to (json.optJSONArray("revenue_payments")?.length() ?: 0),
-                "km_rate_configs" to (json.optJSONArray("km_rate_configs")?.length() ?: 0)
+                "km_rate_configs" to (json.optJSONArray("km_rate_configs")?.length() ?: 0),
+                "bar_simulator_records" to barSimulatorData.records.size,
+                "bar_simulator_associated" to barSimulatorData.associatedCount,
+                "bar_simulator_pending" to barSimulatorData.pendingCount
             )
             countChecks.forEach { (section, actualCount) ->
                 if (recordCountsObj.has(section) && !recordCountsObj.isNull(section)) {
@@ -1033,7 +1163,8 @@ class BackupManager(
             ValidatedBackupHeader(
                 json = json,
                 integrityVerified = integrityVerified,
-                unknownTopLevelFields = unknownTopLevelFields
+                unknownTopLevelFields = unknownTopLevelFields,
+                barSimulatorData = barSimulatorData
             )
         )
     }
@@ -1044,6 +1175,7 @@ class BackupManager(
     private fun parseSummaryFromJsonString(rawJson: String): Result<BackupPreviewSummary> {
         val validated = validateAndParseHeader(rawJson).getOrElse { return Result.failure(it) }
         val json = validated.json
+        val barData = validated.barSimulatorData
         val vehicleObj = json.getJSONObject("vehicle")
         val brand = vehicleObj.optString("brand", "AUTOVEX").trim()
         val model = vehicleObj.optString("model", "Veículo").trim()
@@ -1070,6 +1202,11 @@ class BackupManager(
                 revenuesCount = json.optJSONArray("revenue_entries")?.length() ?: 0,
                 revenuePaymentsCount = json.optJSONArray("revenue_payments")?.length() ?: 0,
                 kmRateConfigsCount = json.optJSONArray("km_rate_configs")?.length() ?: 0,
+                barSimulatorRecordsCount = barData.records.size,
+                barSimulatorAssociatedCount = barData.associatedCount,
+                barSimulatorPendingCount = barData.pendingCount,
+                barSimulatorLastBars = barData.lastBars,
+                barSimulatorLastFuel = barData.lastFuel,
                 integrityVerified = validated.integrityVerified,
                 unknownTopLevelFields = validated.unknownTopLevelFields
             )
@@ -1742,154 +1879,274 @@ class BackupManager(
                 createManualBackup()
             }
 
-            // Transação Atômica no Room Database (limpeza limpa filho -> pai, inserção pai -> filho)
-            database.withTransaction {
-                database.kmRateConfigDao().clearAll()
-                database.revenueDao().clearAllPayments()
-                database.revenueDao().clearAllRevenues()
-                database.tollDao().clearAllReimbursementHistory()
-                database.tollDao().clearAllEntries()
-                database.tollDao().clearAllBatches()
-                database.tripDao().clearAll()
-                database.fuelDao().clearAll()
-                database.measurementDao().clearAll()
-                database.financialDao().clearAll()
-                database.maintenanceDao().clearAll()
-                database.maintenancePlanDao().clearAll()
-                database.alertDao().clearAll()
+            // Captura snapshot prévio do simulador para proteção contra falha de gravação no DataStore
+            val previousBarSnapshot = runCatching { preferencesManager.readBarAutonomySnapshotStrict() }.getOrNull()
 
-                database.vehicleDao().insertOrUpdate(vehicleEntity)
+            beginRestoreOperation()
+            try {
+                // Etapas 2, 3 e 4: Transação Atômica no Room Database (veículo -> fuel_entries -> demais tabelas)
+                database.withTransaction {
+                    database.kmRateConfigDao().clearAll()
+                    database.revenueDao().clearAllPayments()
+                    database.revenueDao().clearAllRevenues()
+                    database.tollDao().clearAllReimbursementHistory()
+                    database.tollDao().clearAllEntries()
+                    database.tollDao().clearAllBatches()
+                    database.tripDao().clearAll()
+                    database.fuelDao().clearAll()
+                    database.measurementDao().clearAll()
+                    database.financialDao().clearAll()
+                    database.maintenanceDao().clearAll()
+                    database.maintenancePlanDao().clearAll()
+                    database.alertDao().clearAll()
 
-                if (kmRateConfigList.isNotEmpty()) database.kmRateConfigDao().insertAll(kmRateConfigList)
-                if (fuelList.isNotEmpty()) database.fuelDao().insertAll(fuelList)
-                if (measurementList.isNotEmpty()) database.measurementDao().insertAll(measurementList)
-                if (financialList.isNotEmpty()) database.financialDao().insertAll(financialList)
-                if (maintenanceList.isNotEmpty()) database.maintenanceDao().insertAll(maintenanceList)
-                if (maintenancePlanList.isNotEmpty()) database.maintenancePlanDao().insertAll(maintenancePlanList)
-                if (tripList.isNotEmpty()) database.tripDao().insertAll(tripList)
-                if (alertList.isNotEmpty()) database.alertDao().insertAll(alertList)
+                    // Etapa 2: Restaurar dados do veículo
+                    database.vehicleDao().insertOrUpdate(vehicleEntity)
 
-                val validTripIds = database.tripDao().getAllListSync().map { it.id }.toSet()
+                    // Etapa 3: Restaurar abastecimentos reais em fuel_entries
+                    if (fuelList.isNotEmpty()) database.fuelDao().insertAll(fuelList)
 
-                if (tollBatchList.isNotEmpty()) {
-                    database.tollDao().insertBatches(tollBatchList)
-                }
-                if (tollEntryList.isNotEmpty()) {
-                    val validBatchIds = database.tollDao().getAllBatchesListSync().map { it.id }.toSet()
-                    val safeEntries = tollEntryList
-                        .filter { it.batchId == null || it.batchId in validBatchIds }
-                        .map { entry ->
-                            if (entry.tripId != null && entry.tripId !in validTripIds) {
-                                entry.copy(
-                                    tripId = null,
-                                    associationStatus = TollAssociationStatus.UNASSOCIATED
-                                )
+                    // Etapa 4: Restaurar demais entidades do Room
+                    if (kmRateConfigList.isNotEmpty()) database.kmRateConfigDao().insertAll(kmRateConfigList)
+                    if (measurementList.isNotEmpty()) database.measurementDao().insertAll(measurementList)
+                    if (financialList.isNotEmpty()) database.financialDao().insertAll(financialList)
+                    if (maintenanceList.isNotEmpty()) database.maintenanceDao().insertAll(maintenanceList)
+                    if (maintenancePlanList.isNotEmpty()) database.maintenancePlanDao().insertAll(maintenancePlanList)
+                    if (tripList.isNotEmpty()) database.tripDao().insertAll(tripList)
+                    if (alertList.isNotEmpty()) database.alertDao().insertAll(alertList)
+
+                    val validTripIds = database.tripDao().getAllListSync().map { it.id }.toSet()
+
+                    if (tollBatchList.isNotEmpty()) {
+                        database.tollDao().insertBatches(tollBatchList)
+                    }
+                    if (tollEntryList.isNotEmpty()) {
+                        val validBatchIds = database.tollDao().getAllBatchesListSync().map { it.id }.toSet()
+                        val safeEntries = tollEntryList
+                            .filter { it.batchId == null || it.batchId in validBatchIds }
+                            .map { entry ->
+                                if (entry.tripId != null && entry.tripId !in validTripIds) {
+                                    entry.copy(
+                                        tripId = null,
+                                        associationStatus = TollAssociationStatus.UNASSOCIATED
+                                    )
+                                } else {
+                                    entry
+                                }
+                            }
+                        if (safeEntries.isNotEmpty()) {
+                            database.tollDao().insertEntries(safeEntries)
+                        }
+                    }
+                    if (tollHistoryList.isNotEmpty()) {
+                        val validBatchIds = database.tollDao().getAllBatchesListSync().map { it.id }.toSet()
+                        val validEntryIds = database.tollDao().getAllEntriesListSync().map { it.id }.toSet()
+                        val safeHistory = tollHistoryList.filter {
+                            (it.batchId == null || it.batchId in validBatchIds) && it.tollEntryId in validEntryIds
+                        }
+                        if (safeHistory.isNotEmpty()) {
+                            database.tollDao().insertReimbursementHistoryList(safeHistory)
+                        }
+                    }
+
+                    if (revenueList.isNotEmpty()) {
+                        val safeRevenues = revenueList.map { rev ->
+                            if (rev.tripId != null && rev.tripId !in validTripIds) {
+                                rev.copy(tripId = null)
                             } else {
-                                entry
+                                rev
                             }
                         }
-                    if (safeEntries.isNotEmpty()) {
-                        database.tollDao().insertEntries(safeEntries)
+                        safeRevenues.forEach { database.revenueDao().insertRevenue(it) }
+                        val validRevenueIds = database.revenueDao().getAllRevenuesListSync().map { it.id }.toSet()
+                        revenuePaymentList
+                            .filter { it.revenueId in validRevenueIds }
+                            .forEach { database.revenueDao().insertPayment(it) }
                     }
-                }
-                if (tollHistoryList.isNotEmpty()) {
-                    val validBatchIds = database.tollDao().getAllBatchesListSync().map { it.id }.toSet()
-                    val validEntryIds = database.tollDao().getAllEntriesListSync().map { it.id }.toSet()
-                    val safeHistory = tollHistoryList.filter {
-                        (it.batchId == null || it.batchId in validBatchIds) && it.tollEntryId in validEntryIds
+
+                    // Recalcula odômetro preservando leituras maiores válidas (combustível, manutenção, viagens ou veículo restaurado)
+                    val maxFuelKm = database.fuelDao().getLatestEntry()?.odometer ?: 0.0
+                    val maxMaintKm = maintenanceList.maxOfOrNull { it.odometer } ?: 0.0
+                    val maxTripKm = tripList.mapNotNull { it.endOdometer ?: it.startOdometer }.maxOrNull() ?: 0.0
+                    val targetOdometer = maxOf(
+                        vehicleEntity.initialOdometer,
+                        vehicleEntity.currentOdometer,
+                        maxFuelKm,
+                        maxMaintKm,
+                        maxTripKm
+                    )
+                    database.vehicleDao().updateOdometer(targetOdometer)
+
+                    // Protocolo ADX 1.0 (Room v12+): limpa fila/tombstones/recibos transitórios,
+                    // preserva chaves de pareamento, rotaciona syncEpochUuid e zera cursores
+                    // para exigir exportação FULL antes de incrementais.
+                    val deviceFallback = SyncUuidGenerator.newUuid()
+                    var rotatedEpoch = SyncUuidGenerator.newUuid()
+                    while (rotatedEpoch == deviceFallback) {
+                        rotatedEpoch = SyncUuidGenerator.newUuid()
                     }
-                    if (safeHistory.isNotEmpty()) {
-                        database.tollDao().insertReimbursementHistoryList(safeHistory)
-                    }
+                    database.adxDao().resetTransientSyncStateForRestore(
+                        deviceInstanceUuidFallback = deviceFallback,
+                        newSyncEpochUuid = rotatedEpoch
+                    )
                 }
 
-                if (revenueList.isNotEmpty()) {
-                    val safeRevenues = revenueList.map { rev ->
-                        if (rev.tripId != null && rev.tripId !in validTripIds) {
-                            rev.copy(tripId = null)
-                        } else {
-                            rev
+                val restoredLimitsObj = json.optJSONObject("telemetry_limits")
+                if (restoredLimitsObj != null) {
+                    val restoredLimits = preferencesManager.parseLimitsFromJsonObject(restoredLimitsObj)
+                    preferencesManager.saveAllLimits(restoredLimits)
+                }
+
+                val prefsObj = json.optJSONObject("preferences")
+                if (prefsObj != null) {
+                    if (prefsObj.has("auto_backup_enabled")) {
+                        preferencesManager.setAutoBackupEnabled(prefsObj.optBoolean("auto_backup_enabled", true))
+                    }
+                    if (prefsObj.has("maintenance_alerts_enabled")) {
+                        preferencesManager.setMaintenanceAlertsEnabled(prefsObj.optBoolean("maintenance_alerts_enabled", true))
+                    }
+                    if (prefsObj.has("consumption_alerts_enabled")) {
+                        preferencesManager.setConsumptionAlertsEnabled(prefsObj.optBoolean("consumption_alerts_enabled", true))
+                    }
+                    if (prefsObj.has("cost_alerts_enabled")) {
+                        preferencesManager.setCostAlertsEnabled(prefsObj.optBoolean("cost_alerts_enabled", true))
+                    }
+                    val restoredHome = prefsObj.optString("home_address", "")
+                    val closedSet = mutableSetOf<String>()
+                    prefsObj.optJSONArray("closed_days")?.let { arr ->
+                        for (i in 0 until arr.length()) {
+                            arr.optString(i).takeIf { it.isNotBlank() }?.let { closedSet.add(it) }
                         }
                     }
-                    safeRevenues.forEach { database.revenueDao().insertRevenue(it) }
-                    val validRevenueIds = database.revenueDao().getAllRevenuesListSync().map { it.id }.toSet()
-                    revenuePaymentList
-                        .filter { it.revenueId in validRevenueIds }
-                        .forEach { database.revenueDao().insertPayment(it) }
-                }
+                    preferencesManager.restoreTripPreferences(restoredHome, closedSet)
 
-                // Recalcula odômetro preservando leituras maiores válidas (combustível, manutenção, viagens ou veículo restaurado)
-                val maxFuelKm = database.fuelDao().getLatestEntry()?.odometer ?: 0.0
-                val maxMaintKm = maintenanceList.maxOfOrNull { it.odometer } ?: 0.0
-                val maxTripKm = tripList.mapNotNull { it.endOdometer ?: it.startOdometer }.maxOrNull() ?: 0.0
-                val targetOdometer = maxOf(
-                    vehicleEntity.initialOdometer,
-                    vehicleEntity.currentOdometer,
-                    maxFuelKm,
-                    maxMaintKm,
-                    maxTripKm
-                )
-                database.vehicleDao().updateOdometer(targetOdometer)
-
-                // Protocolo ADX 1.0 (Room v12+): limpa fila/tombstones/recibos transitórios,
-                // preserva chaves de pareamento, rotaciona syncEpochUuid e zera cursores
-                // para exigir exportação FULL antes de incrementais.
-                val deviceFallback = SyncUuidGenerator.newUuid()
-                var rotatedEpoch = SyncUuidGenerator.newUuid()
-                while (rotatedEpoch == deviceFallback) {
-                    rotatedEpoch = SyncUuidGenerator.newUuid()
-                }
-                database.adxDao().resetTransientSyncStateForRestore(
-                    deviceInstanceUuidFallback = deviceFallback,
-                    newSyncEpochUuid = rotatedEpoch
-                )
-            }
-
-            val restoredLimitsObj = json.optJSONObject("telemetry_limits")
-            if (restoredLimitsObj != null) {
-                val restoredLimits = preferencesManager.parseLimitsFromJsonObject(restoredLimitsObj)
-                preferencesManager.saveAllLimits(restoredLimits)
-            }
-
-            val prefsObj = json.optJSONObject("preferences")
-            if (prefsObj != null) {
-                if (prefsObj.has("auto_backup_enabled")) {
-                    preferencesManager.setAutoBackupEnabled(prefsObj.optBoolean("auto_backup_enabled", true))
-                }
-                if (prefsObj.has("maintenance_alerts_enabled")) {
-                    preferencesManager.setMaintenanceAlertsEnabled(prefsObj.optBoolean("maintenance_alerts_enabled", true))
-                }
-                if (prefsObj.has("consumption_alerts_enabled")) {
-                    preferencesManager.setConsumptionAlertsEnabled(prefsObj.optBoolean("consumption_alerts_enabled", true))
-                }
-                if (prefsObj.has("cost_alerts_enabled")) {
-                    preferencesManager.setCostAlertsEnabled(prefsObj.optBoolean("cost_alerts_enabled", true))
-                }
-                val restoredHome = prefsObj.optString("home_address", "")
-                val closedSet = mutableSetOf<String>()
-                prefsObj.optJSONArray("closed_days")?.let { arr ->
-                    for (i in 0 until arr.length()) {
-                        arr.optString(i).takeIf { it.isNotBlank() }?.let { closedSet.add(it) }
-                    }
-                }
-                preferencesManager.restoreTripPreferences(restoredHome, closedSet)
-
-                val manualTollIds = mutableSetOf<Long>()
-                prefsObj.optJSONArray("manual_toll_assignments")?.let { arr ->
-                    for (i in 0 until arr.length()) {
-                        val parsedId = arr.optLong(i, 0L)
-                        if (parsedId > 0L) {
-                            manualTollIds.add(parsedId)
+                    val manualTollIds = mutableSetOf<Long>()
+                    prefsObj.optJSONArray("manual_toll_assignments")?.let { arr ->
+                        for (i in 0 until arr.length()) {
+                            val parsedId = arr.optLong(i, 0L)
+                            if (parsedId > 0L) {
+                                manualTollIds.add(parsedId)
+                            }
                         }
                     }
+                    preferencesManager.restoreManualTollAssignments(manualTollIds)
+                } else {
+                    preferencesManager.restoreManualTollAssignments(emptySet())
                 }
-                preferencesManager.restoreManualTollAssignments(manualTollIds)
-            } else {
-                preferencesManager.restoreManualTollAssignments(emptySet())
-            }
 
-            // Importação/restauração NUNCA deve ser registrada falsamente como exportação portátil realizada.
-            Result.success(Unit)
+                // Etapas 5 a 10: Restauração coordenada do Simulador de 9 Barras no DataStore
+                // com reconciliação via syncUuid pós-Room e validação estrita de leitura/gravação.
+                try {
+                    val barData = validated.barSimulatorData
+                    val initialRecordsToRestore = if (barData.hasHistorySection) {
+                        barData.records
+                    } else {
+                        // Backup legado sem calibração: inicia limpo sem contaminar com dados anteriores do aparelho
+                        emptyList()
+                    }
+
+                    // Etapa 5: Restaurar histórico completo no DataStore
+                    preferencesManager.saveBarAutonomySimulations(initialRecordsToRestore)
+
+                    // Etapas 6 e 7: Restaurar último nível selecionado e último combustível selecionado
+                    val targetLastBars = barData.lastBars
+                    val targetLastFuel = barData.lastFuel
+                    when {
+                        targetLastBars != null && targetLastFuel != null -> {
+                            preferencesManager.saveBarAutonomyLastSelection(targetLastBars, targetLastFuel)
+                        }
+                        targetLastBars != null -> {
+                            preferencesManager.clearBarAutonomyLastSelection()
+                            preferencesManager.saveBarAutonomyLastSelection(targetLastBars, "")
+                        }
+                        targetLastFuel != null -> {
+                            preferencesManager.saveBarAutonomyLastFuelOnly(targetLastFuel)
+                        }
+                        else -> {
+                            preferencesManager.clearBarAutonomyLastSelection()
+                        }
+                    }
+
+                    // Etapa 8: Executar reconciliação das associações utilizando syncUuid com fuel_entries já no Room
+                    val restoredFuelEntries = database.fuelDao().getAllEntriesListSync()
+                    val restoredVehicle = database.vehicleDao().getVehicle()
+                    val tankCapacity = restoredVehicle?.tankCapacityLiters ?: vehicleEntity.tankCapacityLiters
+                    val reconciled = BarAutonomyCalibrationEngine.reconcileAutoAssociations(
+                        savedRecords = initialRecordsToRestore,
+                        fuelEntries = restoredFuelEntries,
+                        currentTankCapacityLiters = tankCapacity
+                    )
+
+                    // Etapa 9: Recalcular estados de calibração por combustível e persistir histórico consolidado
+                    val finalizedRecords = BarAutonomyCalibrationEngine.applyCalibrationStatuses(
+                        records = reconciled.updatedRecords,
+                        currentTankCapacityLiters = tankCapacity
+                    )
+                    finalizedRecords.map { it.fuelKey }.distinct().forEach { fuelKey ->
+                        val sampleFuel = finalizedRecords.first { it.fuelKey == fuelKey }.fuelName
+                        BarAutonomyCalibrationEngine.buildFuelCalibrationSummary(
+                            fuelName = sampleFuel,
+                            fuelKey = fuelKey,
+                            tankCapacityLiters = tankCapacity,
+                            savedRecords = finalizedRecords,
+                            fuelEntries = restoredFuelEntries
+                        )
+                    }
+                    preferencesManager.saveBarAutonomySimulations(finalizedRecords)
+
+                    // Etapa 10: Confirmar integridade final no DataStore (leitura estrita pós-gravação)
+                    val verifiedSnapshot = preferencesManager.readBarAutonomySnapshotStrict()
+                    val expectedStoredRecords = finalizedRecords
+                        .sortedByDescending { it.timestampMs }
+                        .take(BarAutonomyCalibrationEngine.MAX_STORED_SIMULATIONS)
+                    if (verifiedSnapshot.records.size != expectedStoredRecords.size ||
+                        verifiedSnapshot.records.map { it.id } != expectedStoredRecords.map { it.id }
+                    ) {
+                        throw IllegalStateException(
+                            "Divergência na confirmação pós-gravação do histórico das 9 barras " +
+                                "(esperado=${expectedStoredRecords.size}, persistido=${verifiedSnapshot.records.size})."
+                        )
+                    }
+                    if (verifiedSnapshot.lastBars != targetLastBars || verifiedSnapshot.lastFuel != targetLastFuel) {
+                        throw IllegalStateException(
+                            "Divergência na confirmação da última seleção do simulador de 9 barras " +
+                                "(esperado=${targetLastBars}/${targetLastFuel}, persistido=${verifiedSnapshot.lastBars}/${verifiedSnapshot.lastFuel})."
+                        )
+                    }
+                } catch (barError: Exception) {
+                    // Em caso de falha de leitura/gravação do DataStore, tenta preservar o estado anterior e reporta erro
+                    if (previousBarSnapshot != null) {
+                        runCatching {
+                            preferencesManager.saveBarAutonomySimulations(previousBarSnapshot.records)
+                            val prevBars = previousBarSnapshot.lastBars
+                            val prevFuel = previousBarSnapshot.lastFuel
+                            when {
+                                prevBars != null && prevFuel != null ->
+                                    preferencesManager.saveBarAutonomyLastSelection(prevBars, prevFuel)
+                                prevBars != null -> {
+                                    preferencesManager.clearBarAutonomyLastSelection()
+                                    preferencesManager.saveBarAutonomyLastSelection(prevBars, "")
+                                }
+                                prevFuel != null ->
+                                    preferencesManager.saveBarAutonomyLastFuelOnly(prevFuel)
+                                else ->
+                                    preferencesManager.clearBarAutonomyLastSelection()
+                            }
+                        }
+                    }
+                    return@withContext Result.failure(
+                        IllegalStateException(
+                            "Falha ao restaurar ou validar a calibração das 9 barras no DataStore: ${barError.message}",
+                            barError
+                        )
+                    )
+                }
+
+                // Importação/restauração NUNCA deve ser registrada falsamente como exportação portátil realizada.
+                Result.success(Unit)
+            } finally {
+                endRestoreOperation()
+            }
         } catch (e: Exception) {
             Result.failure(e)
         }

@@ -10,11 +10,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.example.database.entity.FuelEntryEntity
 import com.example.domain.model.BarAutonomyCalibrationEngine
 import com.example.domain.model.CalibrationAssociationMode
@@ -321,14 +322,14 @@ class BarAutonomySimulatorUiTest {
             }
         }
 
-        // Estado inicial exibe explicitamente "Faltam 6 registros de Tanque Cheio"
+        // Estado inicial exibe explicitamente "Faltam 8 níveis (1/9 a 8/9)" e "0/8"
         composeRule.onNodeWithTag("txt_calibration_remaining_full_tanks")
-            .assertTextContains("Faltam 6", substring = true)
-            .assertTextContains("Tanque Cheio", substring = true)
+            .assertTextContains("Faltam 8", substring = true)
         composeRule.onNodeWithTag("txt_calibration_obs_count")
-            .assertTextContains("0/6", substring = true)
+            .assertTextContains("0/8", substring = true)
 
-        // Passo 1 interativo: clicar em salvar leitura dispara onSaveSimulation e avança para Passo 2
+        // Passo 1 interativo: clicar em salvar medição dispara onSaveSimulation e avança para Passo 2
+        composeRule.onNodeWithTag("btn_guide_save_reading").assertIsEnabled()
         composeRule.onNodeWithTag("btn_guide_save_reading").performClick()
         composeRule.waitForIdle()
         assertEquals(1, saveClickedCount)
@@ -344,5 +345,112 @@ class BarAutonomySimulatorUiTest {
         composeRule.onNodeWithTag("guide_level_chip_6").performClick()
         composeRule.waitForIdle()
         assertEquals(6, selectedBars)
+    }
+
+    @Test
+    fun saveMeasurementButtonUi_enablesOnlyForPendingLevelsAndDisablesWhenCalibratedInvalidOrComplete() {
+        val gasEntries = listOf(
+            FuelEntryEntity(1L, 1L, baseTimeMs, 50_000.0, 35.0, 6.0, 210.0, FuelTypeCatalog.GASOLINA_COMUM, "Posto A", true),
+            FuelEntryEntity(2L, 1L, baseTimeMs + 24 * hourMs, 50_360.0, 30.0, 6.0, 180.0, FuelTypeCatalog.GASOLINA_COMUM, "Posto A", true)
+        )
+
+        fun makeLinked(bars: Int, fuel: String, refId: Long): com.example.domain.model.BarAutonomySimulationRecord {
+            val (c, _) = BarAutonomyCalibrationEngine.evaluateCurrentSimulation(bars, fuel, sandero45, emptyList(), emptyList())
+            return BarAutonomyCalibrationEngine.createSimulationRecord(c, baseTimeMs + bars * hourMs).copy(
+                associatedRefuelId = refId,
+                associatedRefuelTimestampMs = baseTimeMs + bars * hourMs + 30 * 60_000L,
+                associatedRefuelLiters = 45.0 - bars * 5.0,
+                observedLiters = bars * 5.0,
+                associationMode = CalibrationAssociationMode.AUTOMATIC
+            )
+        }
+
+        // Começa com apenas nível 4/9 calibrado em Gasolina
+        var records by mutableStateOf(listOf(makeLinked(4, FuelTypeCatalog.GASOLINA_COMUM, 101L)))
+        var selectedBars by mutableIntStateOf(4)
+        var selectedFuel by mutableStateOf(FuelTypeCatalog.GASOLINA_COMUM)
+
+        composeRule.setContent {
+            val (calc, summary) = BarAutonomyCalibrationEngine.evaluateCurrentSimulation(
+                selectedBars = selectedBars,
+                selectedFuelName = selectedFuel,
+                vehicle = sandero45,
+                fuelEntries = gasEntries,
+                savedRecords = records
+            )
+            val guidance = BarAutonomyCalibrationEngine.buildCalibrationGuidance(summary, emptyList(), selectedBars, calc)
+            val barState = BarAutonomySimulatorUiState(
+                selectedBars = selectedBars,
+                selectedFuelName = selectedFuel,
+                selectedChartFuelName = selectedFuel,
+                calculation = calc,
+                calibrationSummary = summary,
+                chartCalibrationSummary = summary,
+                allSavedSimulations = records,
+                guidance = guidance
+            )
+            AutovexTheme {
+                BarAutonomySimulatorPanel(
+                    barState = barState,
+                    onSelectBars = { selectedBars = it },
+                    onSelectFuel = { selectedFuel = it },
+                    onSelectChartFuel = {},
+                    onSaveSimulation = {},
+                    onDeleteSimulation = {},
+                    onInspectSimulation = {},
+                    onManualAssociate = { _, _, _ -> },
+                    onDissociate = { _, _ -> }
+                )
+            }
+        }
+
+        // Nível 4/9 já calibrado -> botão desabilitado + micro-LED verde na barra 4 e 1/8 no medidor
+        composeRule.onNodeWithTag("btn_save_bar_simulation").assertIsNotEnabled()
+        composeRule.onNodeWithTag("txt_save_measurement_status")
+            .assertTextContains("Este nível já está calibrado", substring = true)
+        composeRule.onNodeWithTag("txt_gauge_calibrated_summary")
+            .assertTextContains("1/8", substring = true)
+        composeRule.onNodeWithTag("gauge_calibrated_indicator_4")
+            .assert(hasStateDescription("CALIBRATED"))
+        composeRule.onNodeWithTag("gauge_calibrated_indicator_5")
+            .assert(hasStateDescription("PENDING"))
+        composeRule.onNodeWithTag("gauge_calibrated_indicator_9")
+            .assert(hasStateDescription("REFERENCE"))
+
+        // Troca para nível 5/9 pendente -> botão habilitado
+        selectedBars = 5
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("btn_save_bar_simulation").assertIsEnabled()
+        composeRule.onNodeWithTag("txt_save_measurement_status")
+            .assertTextContains("Este nível ainda precisa de uma observação válida", substring = true)
+
+        // Troca para barra 9/9 (referência tanque cheio) -> botão desabilitado
+        selectedBars = 9
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("btn_save_bar_simulation").assertIsNotEnabled()
+
+        // Completa todos os 8 níveis (1/9..8/9) de Gasolina -> CALIBRAÇÃO COMPLETA, 8/8 no medidor e botão desabilitado
+        records = (1..8).map { lvl -> makeLinked(lvl, FuelTypeCatalog.GASOLINA_COMUM, 200L + lvl) } +
+            (1..5).map { lvl -> makeLinked(lvl, FuelTypeCatalog.ETANOL, 300L + lvl) }
+        selectedBars = 6
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("btn_save_bar_simulation").assertIsNotEnabled()
+        composeRule.onNodeWithTag("txt_save_measurement_status")
+            .assertTextContains("CALIBRAÇÃO COMPLETA", substring = true)
+        composeRule.onNodeWithTag("txt_gauge_calibrated_summary")
+            .assertTextContains("8/8", substring = true)
+        composeRule.onNodeWithTag("gauge_calibrated_indicator_8")
+            .assert(hasStateDescription("CALIBRATED"))
+
+        // Troca para Etanol (5/8 calibrados, nível 6/9 pendente) -> 5/8 no medidor, barra 6 pendente e botão HABILITADO!
+        selectedFuel = FuelTypeCatalog.ETANOL
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("txt_gauge_calibrated_summary")
+            .assertTextContains("5/8", substring = true)
+        composeRule.onNodeWithTag("gauge_calibrated_indicator_5")
+            .assert(hasStateDescription("CALIBRATED"))
+        composeRule.onNodeWithTag("gauge_calibrated_indicator_6")
+            .assert(hasStateDescription("PENDING"))
+        composeRule.onNodeWithTag("btn_save_bar_simulation").assertIsEnabled()
     }
 }

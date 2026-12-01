@@ -6,6 +6,8 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +19,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.BarAutonomyCalibrationEngine
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -87,9 +94,15 @@ fun SanderoNineBarFuelGauge(
     fuelAccentColor: Color,
     fuelHighlightColor: Color,
     onSelectBars: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    calibratedBarLevels: Set<Int> = emptySet()
 ) {
     val clampedBars = selectedBars.coerceIn(0, BarAutonomyCalibrationEngine.TOTAL_BARS)
+    val calibratedCount = remember(calibratedBarLevels) {
+        calibratedBarLevels.count {
+            it in BarAutonomyCalibrationEngine.CALIBRATABLE_BARS_MIN..BarAutonomyCalibrationEngine.CALIBRATABLE_BARS_MAX
+        }
+    }
     val isReserve = BarAutonomyCalibrationEngine.isReserveAlertLevel(clampedBars)
     val motionEnabled = LocalMotionEnabled.current
 
@@ -204,15 +217,14 @@ fun SanderoNineBarFuelGauge(
             .testTag("sandero_nine_bar_gauge"),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Cabeçalho de escala instrumental: E (0/9) ... 1/2 ... F (9/9)
-        Row(
+        // Cabeçalho de escala instrumental: E (0/9) ... 1/2 ... [X/8] F
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 4.dp)
         ) {
             Row(
+                modifier = Modifier.align(Alignment.CenterStart),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -252,6 +264,7 @@ fun SanderoNineBarFuelGauge(
 
             Text(
                 text = "1/2",
+                modifier = Modifier.align(Alignment.Center),
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
@@ -260,15 +273,55 @@ fun SanderoNineBarFuelGauge(
                 )
             )
 
-            Text(
-                text = "F",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 11.sp,
-                    color = if (clampedBars == BarAutonomyCalibrationEngine.TOTAL_BARS) activeHighlight else TextSecondary
+            Row(
+                modifier = Modifier.align(Alignment.CenterEnd),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Indicador discreto de progresso de barras calibradas (1/9..8/9)
+                val allDone = calibratedCount >= BarAutonomyCalibrationEngine.REQUIRED_CALIBRATED_LEVELS
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .semantics {
+                            contentDescription = "$calibratedCount de ${BarAutonomyCalibrationEngine.REQUIRED_CALIBRATED_LEVELS} barras calibradas"
+                        }
+                        .testTag("txt_gauge_calibrated_summary")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.5.dp)
+                            .background(
+                                color = if (calibratedCount > 0) StatusGreen else Color(0xFF3A4858),
+                                shape = CircleShape
+                            )
+                    )
+                    Text(
+                        text = "$calibratedCount/${BarAutonomyCalibrationEngine.REQUIRED_CALIBRATED_LEVELS}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = if (allDone) FontWeight.Black else FontWeight.Bold,
+                            fontSize = 9.5.sp,
+                            color = when {
+                                allDone -> StatusGreen
+                                calibratedCount > 0 -> StatusGreen.copy(alpha = 0.88f)
+                                else -> TextMuted
+                            }
+                        )
+                    )
+                }
+
+                Text(
+                    text = "F",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 11.sp,
+                        color = if (clampedBars == BarAutonomyCalibrationEngine.TOTAL_BARS) activeHighlight else TextSecondary
+                    )
                 )
-            )
+            }
         }
 
         // Estrutura metálica horizontal de dois níveis de baixo-relevo + camada interativa das 9 barras
@@ -404,7 +457,7 @@ fun SanderoNineBarFuelGauge(
             }
         }
 
-        // Régua numérica 1..9 alinhada abaixo das barras para leitura imediata no celular
+        // Régua numérica 1..9 alinhada abaixo das barras + micro-LED discreto de barra calibrada (1..8)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -413,23 +466,66 @@ fun SanderoNineBarFuelGauge(
         ) {
             for (barIndex in 1..BarAutonomyCalibrationEngine.TOTAL_BARS) {
                 val isFilled = barIndex <= clampedBars
+                val isCalibratable = barIndex in BarAutonomyCalibrationEngine.CALIBRATABLE_BARS_MIN..BarAutonomyCalibrationEngine.CALIBRATABLE_BARS_MAX
+                val isCalibrated = isCalibratable && barIndex in calibratedBarLevels
                 val labelColor = when {
                     isFilled && isReserve -> SanderoGaugeColors.ReserveRedHighlight
                     isFilled -> activeHighlight
+                    isCalibrated -> StatusGreen.copy(alpha = 0.90f)
                     else -> TextMuted
                 }
-                Box(
+                val ledStateDesc = when {
+                    !isCalibratable -> "REFERENCE"
+                    isCalibrated -> "CALIBRATED"
+                    else -> "PENDING"
+                }
+                Column(
                     modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.Center
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Text(
                         text = "$barIndex",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
-                            fontWeight = if (isFilled) FontWeight.Black else FontWeight.Medium,
+                            fontWeight = if (isFilled || isCalibrated) FontWeight.Black else FontWeight.Medium,
                             fontSize = 9.5.sp,
                             color = labelColor
                         )
+                    )
+                    // Micro-filete LED automotivo: verde aceso = barra concluída; grafite discreto = pendente; barra 9 = referência
+                    Box(
+                        modifier = Modifier
+                            .width(if (isCalibratable) 12.dp else 6.dp)
+                            .height(3.dp)
+                            .background(
+                                color = when {
+                                    isCalibrated -> StatusGreen
+                                    isCalibratable -> Color(0xFF283442)
+                                    else -> Color(0xFF47576A)
+                                },
+                                shape = RoundedCornerShape(1.5.dp)
+                            )
+                            .then(
+                                if (isCalibrated) {
+                                    Modifier.border(
+                                        width = 0.5.dp,
+                                        color = Color(0xFFA7F3D0).copy(alpha = 0.7f),
+                                        shape = RoundedCornerShape(1.5.dp)
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .semantics {
+                                contentDescription = when {
+                                    !isCalibratable -> "Barra 9 de 9: referência de tanque cheio"
+                                    isCalibrated -> "Barra $barIndex de 9: calibrada"
+                                    else -> "Barra $barIndex de 9: pendente de calibração"
+                                }
+                                stateDescription = ledStateDesc
+                            }
+                            .testTag("gauge_calibrated_indicator_$barIndex")
                     )
                 }
             }

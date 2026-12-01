@@ -3,8 +3,10 @@ package com.example.adx
 import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
+import com.example.backup.BackupManager
 import com.example.core.constants.AppConstants
 import com.example.core.datastore.PreferencesManager
+import com.example.domain.model.BarAutonomyCalibrationEngine
 import com.example.database.AutovexDatabase
 import com.example.database.PreMigrationDatabaseBackup
 import com.example.database.SyncUuidGenerator
@@ -275,7 +277,9 @@ class HistoricalAdxImportManager(
         var excludedLocalInsertedCount = 0
         val tollIdMapForPrefs = mutableMapOf<Long, Long>()
 
-        database.withTransaction {
+        BackupManager.beginRestoreOperation()
+        try {
+            database.withTransaction {
             val db = loadExistingDbSnapshot()
             val txReport = HistoricalAdxReconciler.analyzeDryRun(sourceLabel, bundle, db)
             if (!txReport.canConfirm) {
@@ -1033,8 +1037,14 @@ class HistoricalAdxImportManager(
             beforeTransactionCommitTestHook?.invoke()
         }
 
-        // Mescla preferências de forma não-destrutiva apenas após commit bem-sucedido no Room
-        mergePreferencesSafely(bundle.preferences, tollIdMapForPrefs)
+            // Mescla preferências de forma não-destrutiva apenas após commit bem-sucedido no Room
+            mergePreferencesSafely(bundle.preferences, tollIdMapForPrefs)
+
+            // Reconcilia calibrações locais das 9 barras via syncUuid sem sobrescrever o histórico local
+            reconcileExistingLocalBarCalibrationsSafely()
+        } finally {
+            BackupManager.endRestoreOperation()
+        }
 
         val finalSnapshot = AdxFinancialMapper.loadSnapshot(database)
         val totalActiveFinancialCore = finalSnapshot.vehicles.size +
@@ -1105,6 +1115,30 @@ class HistoricalAdxImportManager(
                     preferencesManager.saveAllLimits(parsed)
                 }
             }
+        }
+    }
+
+    /**
+     * Reconcilia exclusivamente vínculos de calibrações locais já existentes contra o Room
+     * após a importação histórica (que pode gerar novos IDs locais em `fuel_entries`),
+     * utilizando `syncUuid` como identidade estável e sem jamais sobrescrever o histórico local
+     * nem incluir calibrações no contrato ADX 1.0.
+     */
+    private suspend fun reconcileExistingLocalBarCalibrationsSafely() {
+        val existingLocal = runCatching {
+            preferencesManager.barAutonomySimulations.first()
+        }.getOrDefault(emptyList())
+        if (existingLocal.isEmpty()) return
+
+        val currentFuelEntries = database.fuelDao().getAllEntriesListSync()
+        val currentVehicle = database.vehicleDao().getVehicle()
+        val reconciled = BarAutonomyCalibrationEngine.reconcileAutoAssociations(
+            savedRecords = existingLocal,
+            fuelEntries = currentFuelEntries,
+            currentTankCapacityLiters = currentVehicle?.tankCapacityLiters
+        )
+        if (reconciled.updatedRecords != existingLocal) {
+            preferencesManager.saveBarAutonomySimulations(reconciled.updatedRecords)
         }
     }
 

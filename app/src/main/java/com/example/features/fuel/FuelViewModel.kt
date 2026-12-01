@@ -3,6 +3,7 @@ package com.example.features.fuel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.backup.BackupManager
 import com.example.core.datastore.PreferencesManager
 import com.example.database.entity.FuelEntryEntity
 import com.example.domain.model.BarAutonomyCalibrationEngine
@@ -147,6 +148,38 @@ class FuelViewModel(
     init {
         if (preferencesManager != null) {
             viewModelScope.launch {
+                var wasRestoring = false
+                BackupManager.isRestoreInProgress.collect { restoring ->
+                    if (wasRestoring && !restoring) {
+                        // Restauração finalizada: recarrega seleção e histórico já reconciliados pelo BackupManager
+                        hasUserChangedBarSelection = false
+                        val (savedBars, savedFuel) = runCatching {
+                            preferencesManager.barAutonomyLastSelection.first()
+                        }.getOrDefault(null to null)
+                        val restoredRecords = runCatching {
+                            preferencesManager.barAutonomySimulations.first()
+                        }.getOrDefault(emptyList())
+                        _uiState.update { currentState ->
+                            val curBar = currentState.simulator.barAutonomy
+                            val nextFuel = savedFuel?.takeIf { it.isNotBlank() } ?: FuelTypeCatalog.GASOLINA_COMUM
+                            val nextBars = savedBars?.coerceIn(0, BarAutonomyCalibrationEngine.TOTAL_BARS) ?: 4
+                            val nextBar = recomputeBarAutonomy(
+                                vehicle = currentState.vehicle,
+                                entries = currentState.allEntries,
+                                barState = curBar.copy(
+                                    selectedBars = nextBars,
+                                    selectedFuelName = nextFuel,
+                                    selectedChartFuelName = nextFuel,
+                                    allSavedSimulations = restoredRecords
+                                )
+                            )
+                            currentState.copy(simulator = currentState.simulator.copy(barAutonomy = nextBar))
+                        }
+                    }
+                    wasRestoring = restoring
+                }
+            }
+            viewModelScope.launch {
                 val (savedBars, savedFuel) = runCatching {
                     preferencesManager.barAutonomyLastSelection.first()
                 }.getOrDefault(null to null)
@@ -171,11 +204,12 @@ class FuelViewModel(
             viewModelScope.launch {
                 preferencesManager.barAutonomySimulations.collect { storedRecords ->
                     val currentSnapshot = _uiState.value
-                    val resolvedRecords = if (hasLoadedFuelEntriesFromDb) {
+                    val resolvedRecords = if (hasLoadedFuelEntriesFromDb && !BackupManager.isRestoreInProgress.value) {
                         val reconciled = withContext(computationDispatcher) {
                             BarAutonomyCalibrationEngine.reconcileAutoAssociations(
                                 savedRecords = storedRecords,
-                                fuelEntries = currentSnapshot.allEntries
+                                fuelEntries = currentSnapshot.allEntries,
+                                currentTankCapacityLiters = currentSnapshot.vehicle?.tankCapacityLiters
                             )
                         }
                         if (reconciled.newlyAssociatedIds.isNotEmpty() || reconciled.updatedRecords != storedRecords) {
@@ -183,7 +217,8 @@ class FuelViewModel(
                         }
                         reconciled.updatedRecords
                     } else {
-                        // Room ainda não emitiu os abastecimentos reais; preserva vínculos salvos até o carregamento
+                        // Room ainda não emitiu os abastecimentos reais ou restauração está em andamento;
+                        // preserva vínculos salvos sem reconciliação prematura.
                         storedRecords
                     }
                     _uiState.update { currentState ->
@@ -283,12 +318,21 @@ class FuelViewModel(
                 val vehicleOdometerChanged = vehicle?.currentOdometer != lastSyncedVehicleOdometer
                 lastSyncedVehicleOdometer = vehicle?.currentOdometer
 
+                val restoreActive = BackupManager.isRestoreInProgress.value
                 val savedBeforeReconcile = _uiState.value.simulator.barAutonomy.allSavedSimulations
-                val reconciledBar = withContext(computationDispatcher) {
-                    BarAutonomyCalibrationEngine.reconcileAutoAssociations(
-                        savedRecords = savedBeforeReconcile,
-                        fuelEntries = entries
+                val reconciledBar = if (restoreActive) {
+                    com.example.domain.model.AutoAssociationResult(
+                        updatedRecords = savedBeforeReconcile,
+                        newlyAssociatedIds = emptySet()
                     )
+                } else {
+                    withContext(computationDispatcher) {
+                        BarAutonomyCalibrationEngine.reconcileAutoAssociations(
+                            savedRecords = savedBeforeReconcile,
+                            fuelEntries = entries,
+                            currentTankCapacityLiters = vehicle?.tankCapacityLiters
+                        )
+                    }
                 }
 
                 _uiState.update { currentState ->
@@ -355,13 +399,16 @@ class FuelViewModel(
                         currentState.formFuelType to currentState.formCustomFuelType
                     }
 
-                    val effectiveSavedRecords = if (currentState.simulator.barAutonomy.allSavedSimulations == savedBeforeReconcile) {
-                        reconciledBar.updatedRecords
-                    } else {
-                        BarAutonomyCalibrationEngine.reconcileAutoAssociations(
-                            savedRecords = currentState.simulator.barAutonomy.allSavedSimulations,
-                            fuelEntries = entries
-                        ).updatedRecords
+                    val effectiveSavedRecords = when {
+                        restoreActive -> currentState.simulator.barAutonomy.allSavedSimulations
+                        currentState.simulator.barAutonomy.allSavedSimulations == savedBeforeReconcile ->
+                            reconciledBar.updatedRecords
+                        else ->
+                            BarAutonomyCalibrationEngine.reconcileAutoAssociations(
+                                savedRecords = currentState.simulator.barAutonomy.allSavedSimulations,
+                                fuelEntries = entries,
+                                currentTankCapacityLiters = vehicle?.tankCapacityLiters
+                            ).updatedRecords
                     }
 
                     val updatedSimulator = recomputeSimulator(
@@ -402,7 +449,9 @@ class FuelViewModel(
                 }
 
                 val latestSaved = _uiState.value.simulator.barAutonomy.allSavedSimulations
-                if (reconciledBar.newlyAssociatedIds.isNotEmpty() || latestSaved != savedBeforeReconcile) {
+                if (!restoreActive &&
+                    (reconciledBar.newlyAssociatedIds.isNotEmpty() || latestSaved != savedBeforeReconcile)
+                ) {
                     persistBarSimulations(latestSaved)
                 }
             }
@@ -466,7 +515,8 @@ class FuelViewModel(
                 fuelName = normalizedChartFuel,
                 fuelKey = chartFuelKey,
                 tankCapacityLiters = calc.tankCapacityLiters,
-                savedRecords = barState.allSavedSimulations
+                savedRecords = barState.allSavedSimulations,
+                fuelEntries = entries
             )
         }
         val historyForFuel = BarAutonomyCalibrationEngine.buildEnrichedHistoryForFuel(
@@ -490,7 +540,8 @@ class FuelViewModel(
         val guidance = BarAutonomyCalibrationEngine.buildCalibrationGuidance(
             summary = calSummary,
             historyForFuel = historyForFuel,
-            selectedBars = calc.selectedBars
+            selectedBars = calc.selectedBars,
+            calculation = calc
         )
         return barState.copy(
             selectedBars = calc.selectedBars,
@@ -1216,23 +1267,49 @@ class FuelViewModel(
         }
     }
 
-    fun onSaveBarSimulation(timestampMs: Long = System.currentTimeMillis()) {
+    fun onSaveBarSimulation(
+        timestampMs: Long = System.currentTimeMillis(),
+        odometerKm: Double? = null
+    ) {
         val currentState = _uiState.value
         val calc = currentState.simulator.barAutonomy.calculation
-        if (!calc.isTankCapacityValid) {
+        if (!calc.canSaveMeasurement) {
             _uiState.update {
-                it.copy(userMessage = "Configure a capacidade do tanque do veículo antes de salvar a simulação.")
+                it.copy(
+                    userMessage = calc.saveMeasurementMessage.ifBlank {
+                        "Configure a capacidade do tanque do veículo antes de salvar a medição."
+                    }
+                )
             }
             return
         }
+
+        val effectiveOdometerKm = odometerKm?.takeIf { it.isFinite() && it > 0.0 }
+            ?: currentState.vehicle?.currentOdometer?.takeIf { it.isFinite() && it > 0.0 }
+
+        val existingRecords = currentState.simulator.barAutonomy.allSavedSimulations
+        if (BarAutonomyCalibrationEngine.isDuplicateSaveAttempt(
+                existingRecords = existingRecords,
+                fuelKey = calc.fuelKey,
+                selectedBars = calc.selectedBars,
+                odometerKm = effectiveOdometerKm,
+                timestampMs = timestampMs,
+                activeFuelEntries = currentState.allEntries
+            )
+        ) {
+            return
+        }
+
         val newRecord = BarAutonomyCalibrationEngine.createSimulationRecord(
             calc = calc,
-            timestampMs = timestampMs
+            timestampMs = timestampMs,
+            odometerKm = effectiveOdometerKm
         )
-        val combined = listOf(newRecord) + currentState.simulator.barAutonomy.allSavedSimulations
+        val combined = listOf(newRecord) + existingRecords
         val reconciled = BarAutonomyCalibrationEngine.reconcileAutoAssociations(
             savedRecords = combined,
-            fuelEntries = currentState.allEntries
+            fuelEntries = currentState.allEntries,
+            currentTankCapacityLiters = currentState.vehicle?.tankCapacityLiters
         )
         _uiState.update { state ->
             val nextBar = recomputeBarAutonomy(
@@ -1240,9 +1317,14 @@ class FuelViewModel(
                 entries = state.allEntries,
                 barState = state.simulator.barAutonomy.copy(allSavedSimulations = reconciled.updatedRecords)
             )
+            val feedbackMessage = if (nextBar.calibrationSummary.isCalibrationComplete) {
+                "CALIBRAÇÃO COMPLETA — Todos os níveis possuem referências reais."
+            } else {
+                "Medição ${calc.selectedBars}/9 (${calc.fuelName}) salva no histórico isolado."
+            }
             state.copy(
                 simulator = state.simulator.copy(barAutonomy = nextBar),
-                userMessage = "Simulação ${calc.selectedBars}/9 (${calc.fuelName}) salva no histórico isolado."
+                userMessage = feedbackMessage
             )
         }
         viewModelScope.launch {
@@ -1254,7 +1336,10 @@ class FuelViewModel(
         val currentState = _uiState.value
         val remaining = currentState.simulator.barAutonomy.allSavedSimulations
             .filterNot { it.id == simulationId }
-        val updatedStatuses = BarAutonomyCalibrationEngine.applyCalibrationStatuses(remaining)
+        val updatedStatuses = BarAutonomyCalibrationEngine.applyCalibrationStatuses(
+            records = remaining,
+            currentTankCapacityLiters = currentState.vehicle?.tankCapacityLiters
+        )
         _uiState.update { state ->
             val nextBar = recomputeBarAutonomy(
                 vehicle = state.vehicle,

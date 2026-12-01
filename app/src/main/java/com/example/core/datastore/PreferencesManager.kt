@@ -184,6 +184,28 @@ open class PreferencesManager(private val context: Context) {
             bars to fuel
         }
 
+    data class BarAutonomyBackupSnapshot(
+        val rawHistoryJson: String?,
+        val records: List<BarAutonomySimulationRecord>,
+        val lastBars: Int?,
+        val lastFuel: String?
+    )
+
+    open suspend fun readBarAutonomySnapshotStrict(): BarAutonomyBackupSnapshot {
+        val prefs = context.dataStore.data.first()
+        val rawJson = prefs[KEY_BAR_SIMULATOR_HISTORY_JSON]
+        val records = BarAutonomyCalibrationEngine.decodeRecordsFromJsonStrict(rawJson)
+            .getOrElse { throw IllegalStateException("Erro ao ler histórico do simulador de 9 barras no DataStore: ${it.message}", it) }
+        val bars = prefs[KEY_BAR_SIMULATOR_LAST_BARS]?.coerceIn(0, BarAutonomyCalibrationEngine.TOTAL_BARS)
+        val fuel = prefs[KEY_BAR_SIMULATOR_LAST_FUEL]?.trim()?.takeIf { it.isNotEmpty() }
+        return BarAutonomyBackupSnapshot(
+            rawHistoryJson = rawJson,
+            records = records,
+            lastBars = bars,
+            lastFuel = fuel
+        )
+    }
+
     open suspend fun saveBarAutonomySimulations(records: List<BarAutonomySimulationRecord>) {
         val encoded = BarAutonomyCalibrationEngine.encodeRecordsToJson(records)
         context.dataStore.edit { preferences ->
@@ -199,6 +221,31 @@ open class PreferencesManager(private val context: Context) {
             if (safeFuel.isNotEmpty()) {
                 preferences[KEY_BAR_SIMULATOR_LAST_FUEL] = safeFuel
             }
+        }
+    }
+
+    open suspend fun clearBarAutonomyLastSelection() {
+        context.dataStore.edit { preferences ->
+            preferences.remove(KEY_BAR_SIMULATOR_LAST_BARS)
+            preferences.remove(KEY_BAR_SIMULATOR_LAST_FUEL)
+        }
+    }
+
+    open suspend fun saveBarAutonomyLastFuelOnly(fuelName: String) {
+        val safeFuel = fuelName.trim()
+        context.dataStore.edit { preferences ->
+            preferences.remove(KEY_BAR_SIMULATOR_LAST_BARS)
+            if (safeFuel.isNotEmpty()) {
+                preferences[KEY_BAR_SIMULATOR_LAST_FUEL] = safeFuel
+            } else {
+                preferences.remove(KEY_BAR_SIMULATOR_LAST_FUEL)
+            }
+        }
+    }
+
+    internal suspend fun writeRawBarAutonomyHistoryForTesting(rawJson: String) {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_BAR_SIMULATOR_HISTORY_JSON] = rawJson
         }
     }
 

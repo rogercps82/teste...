@@ -165,15 +165,15 @@ internal fun BarCalibrationGuideCard(
                 }
             }
 
-            // 2. Painel de contagem explícita de quantos "Tanque Cheio" ainda faltam
+            // 2. Painel de progresso individual dos 8 níveis calibráveis (1/9 até 8/9)
             val remaining = guidance.minimumRemainingFullTankEntries
             val remainingHeadline = when {
                 guidance.isFullyCalibrated ->
-                    "SISTEMA CALIBRADO • 0 \"Tanque Cheio\" pendentes"
+                    "CALIBRAÇÃO COMPLETA"
                 remaining == 1 ->
-                    "Falta 1 registro de \"Tanque Cheio\" para calibrar"
+                    "Falta 1 nível (1/9 a 8/9) para completar a calibração"
                 else ->
-                    "Faltam $remaining registros de \"Tanque Cheio\" para calibrar"
+                    "Faltam $remaining níveis (1/9 a 8/9) para completar a calibração"
             }
 
             AutovexInsetField(
@@ -195,16 +195,16 @@ internal fun BarCalibrationGuideCard(
                         modifier = Modifier.testTag("txt_calibration_remaining_full_tanks")
                     )
 
-                    // Barra segmentada de 6 slots (meta mínima de 6 Tanques Cheios válidos)
+                    // Barra segmentada dos 8 níveis calibráveis (1/9 até 8/9)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("calibration_progress_segments"),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        val filledSlots = guidance.completedFullTankObservations
-                            .coerceAtMost(guidance.requiredTotalObservations)
-                        for (slot in 1..guidance.requiredTotalObservations) {
+                        val filledSlots = guidance.calibratedLevelsCount
+                            .coerceAtMost(guidance.requiredDistinctLevels)
+                        for (slot in 1..guidance.requiredDistinctLevels) {
                             val isDone = slot <= filledSlots
                             val slotColor = when {
                                 isDone && guidance.isFullyCalibrated -> StatusGreen
@@ -233,22 +233,22 @@ internal fun BarCalibrationGuideCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Tanque Cheio reais: ${guidance.completedFullTankObservations}/${guidance.requiredTotalObservations}",
+                            text = "Níveis calibrados: ${guidance.calibratedLevelsCount}/${guidance.requiredDistinctLevels}",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.5.sp,
-                                color = TextPrimary
+                                color = if (guidance.isFullyCalibrated) StatusGreen else TextPrimary
                             ),
                             modifier = Modifier.testTag("txt_calibration_obs_count")
                         )
                         Text(
-                            text = "Níveis distintos: ${guidance.calibratedLevelsCount}/${guidance.requiredDistinctLevels} mín.",
+                            text = "Obs. reais: ${guidance.completedFullTankObservations}",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.5.sp,
-                                color = if (guidance.remainingDistinctLevelsForConsolidation == 0) StatusGreen else fuelHighlight
+                                color = if (guidance.isFullyCalibrated) StatusGreen else fuelHighlight
                             ),
                             modifier = Modifier.testTag("txt_calibration_levels_count")
                         )
@@ -417,18 +417,16 @@ private fun Step1SelectAndSaveContent(
                 )
             )
             Text(
-                text = if (guidance.selectedBarLevel == 0) {
-                    "O nível 0/9 não calibra. Toque em uma barra entre 1/9 e 9/9 (sugestão: ${guidance.suggestedNextBarLevel}/9) e salve a leitura antes de encher o tanque."
-                } else {
-                    "Com o painel marcando ${guidance.selectedBarLevel}/9 de ${guidance.fuelName}, salve 1 leitura aqui antes de abastecer. Evite salvar várias leituras seguidas para o mesmo abastecimento."
+                text = guidance.saveStatusMessage.ifBlank {
+                    "Selecione um nível pendente (1/9 a 8/9) para salvar a leitura antes de abastecer."
                 },
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 10.5.sp,
-                    color = TextSecondary
+                    color = if (guidance.isFullyCalibrated) StatusGreen else TextSecondary
                 )
             )
 
-            if (guidance.selectedBarLevel == 0) {
+            if (guidance.selectedBarLevel == 0 && !guidance.isFullyCalibrated) {
                 AutovexIndustrialButton(
                     text = "SELECIONAR ${guidance.suggestedNextBarLevel}/9 BARRAS",
                     onClick = { onSelectBars(guidance.suggestedNextBarLevel) },
@@ -439,13 +437,19 @@ private fun Step1SelectAndSaveContent(
                     testTag = "btn_guide_select_suggested_bar"
                 )
             } else {
+                val canSaveNow = isTankCapacityValid && guidance.canSaveSelectedLevel
+                val guideSaveLabel = if (canSaveNow) {
+                    "SALVAR MEDIÇÃO (${guidance.selectedBarLevel}/9)"
+                } else {
+                    "SALVAR MEDIÇÃO"
+                }
                 AutovexIndustrialButton(
-                    text = "SALVAR LEITURA ${guidance.selectedBarLevel}/9 AGORA",
+                    text = guideSaveLabel,
                     onClick = {
                         onSaveSimulation()
                         onAdvanceToStep2()
                     },
-                    enabled = isTankCapacityValid,
+                    enabled = canSaveNow,
                     type = IndustrialButtonType.ORANGE_PRIMARY,
                     icon = Icons.Filled.Save,
                     accentColor = fuelAccent,
@@ -499,7 +503,7 @@ private fun Step2FullTankRefuelContent(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "Há ${guidance.pendingSimulationsCount} simulações pendentes para ${guidance.fuelName}. Por segurança contra ambiguidade, a associação automática pausa quando várias leituras disputam o mesmo tanque cheio. Revise ou associe manualmente no histórico.",
+                            text = "Não foi possível identificar com segurança o abastecimento correspondente. Revise a associação antes de calibrar.",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.sp,
                                 color = StatusAmber
@@ -524,9 +528,9 @@ private fun Step2FullTankRefuelContent(
                     }
                 }
 
-                guidance.pendingSimulationsCount == 1 -> {
+                guidance.pendingSimulationsCount >= 1 -> {
                     Text(
-                        text = "Leitura pronta! Agora registre 1 abastecimento real marcado como \"Tanque cheio\" com ${guidance.fuelName} em até 6 horas (sem abastecimento parcial no meio). A calibração acontece automaticamente ao salvar.",
+                        text = "Leitura pendente pronta! Ao registrar o próximo \"Tanque cheio\" com ${guidance.fuelName}, o sistema associa automaticamente a observação válida mais recente.",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 10.5.sp,
                             color = StatusGreen
@@ -536,7 +540,7 @@ private fun Step2FullTankRefuelContent(
 
                 else -> {
                     Text(
-                        text = "Depois de salvar uma leitura no Passo 1, vá em ABASTECER e registre um abastecimento real de \"Tanque cheio\" com ${guidance.fuelName} em até 6h para que o app calcule automaticamente o volume real restante.",
+                        text = "Salve um nível pendente (1/9 a 8/9) no Passo 1 e registre seu abastecimento completo normalmente com ${guidance.fuelName} para calibrar automaticamente.",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 10.5.sp,
                             color = TextSecondary
@@ -579,9 +583,9 @@ private fun Step3ConsolidateMatrixContent(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = if (guidance.isFullyCalibrated) {
-                    "PASSO 3 DE 3 — CALIBRAÇÃO CONSOLIDADA"
+                    "PASSO 3 DE 3 — CALIBRAÇÃO COMPLETA"
                 } else {
-                    "PASSO 3 DE 3 — COBERTURA DOS 9 NÍVEIS DE BARRAS"
+                    "PASSO 3 DE 3 — COBERTURA DOS 8 NÍVEIS (1/9 A 8/9)"
                 },
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = FontFamily.Monospace,
@@ -592,14 +596,9 @@ private fun Step3ConsolidateMatrixContent(
             )
 
             val guidanceBody = if (guidance.isFullyCalibrated) {
-                "Meta atingida (${guidance.completedFullTankObservations} Tanques Cheios em ${guidance.calibratedLevelsCount} níveis). Cada novo tanque cheio continua refinando automaticamente a precisão do seu medidor."
+                "Todos os níveis possuem referências reais. Não é necessário salvar novas medições."
             } else {
-                val levelsHint = if (guidance.remainingDistinctLevelsForConsolidation > 0) {
-                    " Inclua pelo menos mais ${guidance.remainingDistinctLevelsForConsolidation} nível(is) diferente(s) — sugestão: ${guidance.suggestedNextBarLevel}/9."
-                } else {
-                    " Você já cobriu ${guidance.calibratedLevelsCount} níveis; faltam apenas ${guidance.minimumRemainingFullTankEntries} Tanque(s) Cheio(s) para consolidar."
-                }
-                "Toque em qualquer barra abaixo para preparar a próxima leitura.$levelsHint"
+                "Calibração progressiva sem ordem obrigatória (${guidance.calibratedLevelsCount}/${guidance.requiredDistinctLevels} níveis). Toque em qualquer nível pendente abaixo para selecionar. Barra 9/9 usa referência de tanque cheio."
             }
 
             Text(
@@ -610,25 +609,26 @@ private fun Step3ConsolidateMatrixContent(
                 )
             )
 
-            // Matriz interativa 1..9 mostrando observações por barra (toque prepara leitura)
+            // Matriz interativa 1..9 mostrando status individual (1..8 calibráveis; 9/9 referência tanque cheio)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 for (level in 1..BarAutonomyCalibrationEngine.TOTAL_BARS) {
                     val cal = summary.levels.firstOrNull { it.barLevel == level }
+                    val isFullRef = level == BarAutonomyCalibrationEngine.TOTAL_BARS
                     val count = cal?.validObservationsCount ?: 0
-                    val isConsolidated = cal?.isConsolidated == true
-                    val isSuggested = !guidance.isFullyCalibrated && level == guidance.suggestedNextBarLevel
+                    val isCalibrated = !isFullRef && cal?.isCalibrated == true
+                    val isSuggested = !guidance.isFullyCalibrated && !isFullRef && level == guidance.suggestedNextBarLevel
                     val chipBorder = when {
-                        isConsolidated -> StatusGreen
-                        count > 0 -> fuelAccent
+                        isCalibrated -> StatusGreen
+                        isFullRef -> fuelHighlight.copy(alpha = 0.65f)
                         isSuggested -> fuelHighlight
                         else -> Color(0xFF2D3947)
                     }
                     val chipBg = when {
-                        isConsolidated -> StatusGreen.copy(alpha = 0.16f)
-                        count > 0 -> fuelAccent.copy(alpha = 0.16f)
+                        isCalibrated -> StatusGreen.copy(alpha = 0.16f)
+                        isFullRef -> fuelAccent.copy(alpha = 0.12f)
                         isSuggested -> fuelHighlight.copy(alpha = 0.10f)
                         else -> Color(0xFF10161E)
                     }
@@ -644,7 +644,11 @@ private fun Step3ConsolidateMatrixContent(
                                 onClick = { onSelectBars(level) }
                             )
                             .semantics {
-                                contentDescription = "Barra $level de 9: $count observações reais"
+                                contentDescription = if (isFullRef) {
+                                    "Barra 9 de 9: referência de tanque cheio"
+                                } else {
+                                    "Barra $level de 9: $count observações reais"
+                                }
                             }
                             .padding(vertical = 7.dp)
                             .testTag("guide_level_chip_$level"),
@@ -656,18 +660,23 @@ private fun Step3ConsolidateMatrixContent(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Black,
                                 fontSize = 10.sp,
-                                color = if (count > 0 || isSuggested) TextPrimary else TextMuted
+                                color = if (isCalibrated || isSuggested || isFullRef) TextPrimary else TextMuted
                             )
                         )
                         Text(
-                            text = if (count > 0) "${count}x" else if (isSuggested) "★" else "·",
+                            text = when {
+                                isFullRef -> "REF"
+                                isCalibrated -> "${count}x"
+                                isSuggested -> "★"
+                                else -> "·"
+                            },
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 8.5.sp,
                                 color = when {
-                                    isConsolidated -> StatusGreen
-                                    count > 0 -> fuelHighlight
+                                    isCalibrated -> StatusGreen
+                                    isFullRef -> fuelHighlight
                                     isSuggested -> StatusAmber
                                     else -> TextMuted
                                 }
