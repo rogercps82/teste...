@@ -36,6 +36,7 @@ import com.example.ui.charts.CrystalBarChart
 import com.example.ui.charts.CrystalTrendGraph
 import com.example.ui.theme.AutovexColors
 import com.example.ui.theme.AutovexNumericTypography
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.RajdhaniFontFamily
 
@@ -173,6 +174,7 @@ fun AutovexTelemetryCard(
                         Text(
                             text = unit,
                             style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = AutovexColors.TextSecondary
@@ -201,8 +203,10 @@ fun AutovexTelemetryCard(
                     Text(
                         text = "Dados insuficientes para gerar tendência",
                         style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Normal,
                             fontSize = 10.sp,
-                            color = AutovexColors.TextMuted
+                            color = AutovexColors.TextSecondary
                         ),
                         maxLines = 1,
                         softWrap = false,

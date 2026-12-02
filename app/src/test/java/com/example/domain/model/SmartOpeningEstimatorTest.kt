@@ -438,4 +438,90 @@ class SmartOpeningEstimatorTest {
         assertEquals(85_000.0, vehicle.currentOdometer, 0.0)
         assertEquals(snapshotBefore, entries)
     }
+
+    @Test
+    fun efficiencyGaugeState_returnsInsufficientDataOnEmptyOrMixedOrSwitchedFuelWithoutHistory() {
+        val emptyResult = SmartOpeningEstimator.evaluate(testVehicle(80_000.0), emptyList())
+        assertTrue(emptyResult.efficiencyGaugeState is OpeningEfficiencyGaugeState.InsufficientData)
+
+        // Apenas tanque cheio inicial sem ciclo completo
+        val singleFullTank = SmartOpeningEstimator.evaluate(
+            testVehicle(80_100.0),
+            listOf(entry(id = 1, odometer = 80_000.0, liters = 40.0, fuelType = "Gasolina Comum", isFullTank = true))
+        )
+        val insufficientSingle = singleFullTank.efficiencyGaugeState as OpeningEfficiencyGaugeState.InsufficientData
+        assertEquals("Gasolina Comum", insufficientSingle.fuelName)
+
+        // Trocou para Etanol tendo apenas histórico de Gasolina -> nunca mistura combustíveis
+        val switchedEntries = listOf(
+            entry(id = 1, odometer = 80_000.0, liters = 40.0, fuelType = "Gasolina Comum", isFullTank = true),
+            entry(id = 2, odometer = 80_480.0, liters = 40.0, fuelType = "Gasolina Comum", isFullTank = true),
+            entry(id = 3, odometer = 80_900.0, liters = 35.0, fuelType = "Etanol", isFullTank = true)
+        )
+        val switchedResult = SmartOpeningEstimator.evaluate(testVehicle(80_950.0), switchedEntries)
+        val insufficientSwitched = switchedResult.efficiencyGaugeState as OpeningEfficiencyGaugeState.InsufficientData
+        assertEquals("Etanol", insufficientSwitched.fuelName)
+
+        // Ciclo atual misto -> suspende leitura em km/L
+        val mixedActive = listOf(
+            entry(id = 1, odometer = 80_000.0, liters = 40.0, fuelType = "Etanol", isFullTank = true),
+            entry(id = 2, odometer = 80_320.0, liters = 40.0, fuelType = "Etanol", isFullTank = true),
+            entry(id = 3, odometer = 80_500.0, liters = 15.0, fuelType = "Gasolina Comum", isFullTank = false)
+        )
+        val mixedResult = SmartOpeningEstimator.evaluate(testVehicle(80_600.0), mixedActive)
+        assertTrue(mixedResult.efficiencyGaugeState is OpeningEfficiencyGaugeState.InsufficientData)
+    }
+
+    @Test
+    fun efficiencyGaugeState_distinguishesValidClosedCycleFromOngoingCycleAndReactsOnNewFullTank() {
+        // Ciclo 1 concluído exatamente em 80.320 km (8,0 km/L), odômetro ainda igual ao fechamento -> ValidMeasurement
+        val justClosedEntries = listOf(
+            entry(id = 1, odometer = 80_000.0, liters = 40.0, fuelType = "Etanol", isFullTank = true, timestamp = 1_700_000_000_000L),
+            entry(id = 2, odometer = 80_320.0, liters = 40.0, fuelType = "Etanol", isFullTank = true, timestamp = 1_700_100_000_000L)
+        )
+        val validResult = SmartOpeningEstimator.evaluate(testVehicle(80_320.0), justClosedEntries)
+        val validGauge = validResult.efficiencyGaugeState as OpeningEfficiencyGaugeState.ValidMeasurement
+        assertEquals(8.0, validGauge.kmPerLiter, 0.0001)
+        assertEquals(1, validGauge.cycleNumber)
+        assertEquals("Etanol", validGauge.fuelName)
+        assertEquals(20.0, validGauge.scaleMaxKmL, 0.0001)
+
+        // Usuário rodou além de 80.320 ou inseriu parcial no ciclo 2 -> OngoingMeasurement referenciando Ciclo #1
+        val ongoingEntries = justClosedEntries + entry(
+            id = 3,
+            odometer = 80_500.0,
+            liters = 15.0,
+            fuelType = "Etanol",
+            isFullTank = false,
+            timestamp = 1_700_200_000_000L
+        )
+        val ongoingResult = SmartOpeningEstimator.evaluate(testVehicle(80_550.0), ongoingEntries)
+        val ongoingGauge = ongoingResult.efficiencyGaugeState as OpeningEfficiencyGaugeState.OngoingMeasurement
+        assertEquals(8.0, ongoingGauge.lastCycleKmPerLiter, 0.0001)
+        assertEquals(1, ongoingGauge.referenceCycleNumber)
+        assertEquals("Etanol", ongoingGauge.fuelName)
+
+        // Fecha ciclo 2 com tanque cheio em 80.720 km (distância 400 km / (15 + 25 = 40 L) = 10,0 km/L!)
+        val newlyClosedEntries = ongoingEntries + entry(
+            id = 4,
+            odometer = 80_720.0,
+            liters = 25.0,
+            fuelType = "Etanol",
+            isFullTank = true,
+            timestamp = 1_700_300_000_000L
+        )
+        val updatedValidResult = SmartOpeningEstimator.evaluate(testVehicle(80_720.0), newlyClosedEntries)
+        val updatedGauge = updatedValidResult.efficiencyGaugeState as OpeningEfficiencyGaugeState.ValidMeasurement
+        assertEquals(10.0, updatedGauge.kmPerLiter, 0.0001)
+        assertEquals(2, updatedGauge.cycleNumber)
+    }
+
+    @Test
+    fun resolveSpeedometerScaleMaxKmL_adaptsLinearCeilingWithoutDistortion() {
+        assertEquals(20.0, SmartOpeningEstimator.resolveSpeedometerScaleMaxKmL(null), 0.0001)
+        assertEquals(20.0, SmartOpeningEstimator.resolveSpeedometerScaleMaxKmL(10.0), 0.0001)
+        assertEquals(25.0, SmartOpeningEstimator.resolveSpeedometerScaleMaxKmL(19.5), 0.0001)
+        assertEquals(30.0, SmartOpeningEstimator.resolveSpeedometerScaleMaxKmL(23.5), 0.0001)
+        assertEquals(35.0, SmartOpeningEstimator.resolveSpeedometerScaleMaxKmL(27.0), 0.0001)
+    }
 }

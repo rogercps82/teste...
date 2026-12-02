@@ -78,6 +78,7 @@ import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
 import com.example.ui.theme.LocalVehicleThemeColor
 import com.example.ui.theme.AutovexNumericTypography
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextPrimary
@@ -190,9 +191,10 @@ fun AutovexVehicleHero(
                     Text(
                         text = "CONTROLE INTELIGENTE. DESEMPENHO ABSOLUTO.",
                         style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
                             fontSize = 8.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextSecondary.copy(alpha = 0.90f),
+                            color = TextSecondary.copy(alpha = 0.92f),
                             letterSpacing = 0.1.sp,
                             lineHeight = 11.sp
                         ),
@@ -222,9 +224,10 @@ fun AutovexVehicleHero(
                             Text(
                                 text = "MONITORAMENTO",
                                 style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
                                     fontSize = 8.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.1.sp,
+                                    letterSpacing = 0.15.sp,
                                     lineHeight = 9.5.sp,
                                     color = Color.White
                                 ),
@@ -234,11 +237,12 @@ fun AutovexVehicleHero(
                             Text(
                                 text = "EM TEMPO REAL",
                                 style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
                                     fontSize = 8.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.1.sp,
+                                    letterSpacing = 0.15.sp,
                                     lineHeight = 9.5.sp,
-                                    color = Color(0xDBFFFFFF)
+                                    color = Color(0xE6FFFFFF)
                                 ),
                                 maxLines = 1,
                                 softWrap = false
@@ -294,9 +298,10 @@ fun AutovexVehicleHero(
                     Text(
                         text = "100% OFFLINE",
                         style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
                             fontSize = 8.sp,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.15.sp,
+                            letterSpacing = 0.2.sp,
                             color = Color.White
                         ),
                         maxLines = 1,
@@ -505,6 +510,8 @@ fun AutovexVehicleHero(
                             Text(
                                 text = infoSnippet,
                                 style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Medium,
                                     fontSize = 10.5.sp,
                                     fontFeatureSettings = "tnum",
                                     color = TextSecondary

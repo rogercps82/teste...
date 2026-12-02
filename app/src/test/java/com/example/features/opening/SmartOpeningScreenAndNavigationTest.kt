@@ -613,4 +613,66 @@ class SmartOpeningScreenAndNavigationTest {
             .assertTextContains("85.160 km")
         errorStore.clear()
     }
+
+    @Test
+    fun efficiencySpeedometer_rendersAwaitingStateWithoutHistory_andUpdatesReactivelyOnCycleCompletion() {
+        // Estado inicial sem ciclos completos -> exibe --,- km/L e AGUARDANDO MEDIÇÃO VÁLIDA
+        setAppContent()
+
+        composeRule.onNodeWithTag("smart_opening_efficiency_speedometer").performScrollTo()
+        composeRule.onNodeWithTag("smart_opening_efficiency_speedometer").assertIsDisplayed()
+        composeRule.onNodeWithTag("speedometer_dial_canvas").assertIsDisplayed()
+        composeRule.onNodeWithTag("speedometer_efficiency_value").assertTextContains("--,-")
+        composeRule.onNodeWithTag("speedometer_efficiency_unit").assertTextContains("km/L")
+        composeRule.onNodeWithTag("speedometer_efficiency_status").assertTextContains("STANDBY")
+        composeRule.onNodeWithTag("speedometer_efficiency_origin")
+            .assertTextContains("AGUARDANDO MEDIÇÃO VÁLIDA", substring = true)
+
+        // Semeia ciclos de Etanol a 8,0 km/L (fechamento em 80.960 km) com parcial em 81.160 km e odômetro 81.200 km -> REFERÊNCIA ATIVA
+        runBlocking {
+            vehicleRepository.updateOdometer(81_200.0)
+            database.fuelDao().insertAll(
+                listOf(
+                    FuelEntryEntity(odometer = 80_000.0, liters = 40.0, pricePerLiter = 3.8, totalPrice = 152.0, fuelType = "Etanol", isFullTank = true, timestamp = 1_700_000_000_000L),
+                    FuelEntryEntity(odometer = 80_320.0, liters = 40.0, pricePerLiter = 3.8, totalPrice = 152.0, fuelType = "Etanol", isFullTank = true, timestamp = 1_700_100_000_000L),
+                    FuelEntryEntity(odometer = 80_640.0, liters = 40.0, pricePerLiter = 3.8, totalPrice = 152.0, fuelType = "Etanol", isFullTank = true, timestamp = 1_700_200_000_000L),
+                    FuelEntryEntity(odometer = 80_960.0, liters = 40.0, pricePerLiter = 3.8, totalPrice = 152.0, fuelType = "Etanol", isFullTank = true, timestamp = 1_700_300_000_000L),
+                    FuelEntryEntity(odometer = 81_160.0, liters = 20.0, pricePerLiter = 3.9, totalPrice = 78.0, fuelType = "Etanol", isFullTank = false, timestamp = 1_700_400_000_000L)
+                )
+            )
+        }
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodesWithText("8,0", substring = false)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("speedometer_efficiency_value").assertTextContains("8,0")
+        composeRule.onNodeWithTag("speedometer_efficiency_unit").assertTextContains("km/L")
+        composeRule.onNodeWithTag("speedometer_efficiency_status").assertTextContains("REFERÊNCIA ATIVA")
+        composeRule.onNodeWithTag("speedometer_efficiency_origin")
+            .assertTextContains("Ciclo atual em andamento", substring = true)
+
+        // Fecha ciclo #4 em 81.360 km (400 km / (20 L parcial + 20 L full = 40 L) = 10,0 km/L!) -> MEDIÇÃO VÁLIDA
+        runBlocking {
+            vehicleRepository.updateOdometer(81_360.0)
+            database.fuelDao().insert(
+                FuelEntryEntity(
+                    odometer = 81_360.0,
+                    liters = 20.0,
+                    pricePerLiter = 3.9,
+                    totalPrice = 78.0,
+                    fuelType = "Etanol",
+                    isFullTank = true,
+                    timestamp = 1_700_500_000_000L
+                )
+            )
+        }
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodesWithText("10,0", substring = false)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("speedometer_efficiency_value").assertTextContains("10,0")
+        composeRule.onNodeWithTag("speedometer_efficiency_status").assertTextContains("MEDIÇÃO VÁLIDA")
+        composeRule.onNodeWithTag("speedometer_efficiency_origin")
+            .assertTextContains("Ciclo #4 concluído", substring = true)
+    }
 }

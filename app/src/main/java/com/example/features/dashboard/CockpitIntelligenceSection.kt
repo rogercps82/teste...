@@ -93,6 +93,7 @@ import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.AnimatedFuelVisualTheme
 import com.example.ui.theme.AutovexColors
 import com.example.ui.theme.AutovexNumericTypography
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
@@ -158,6 +159,8 @@ fun CockpitIntelligenceSection(
                         Text(
                             text = "Projeções, tendências e padrões reais do veículo",
                             style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Normal,
                                 fontSize = 10.sp,
                                 color = TextSecondary
                             ),
@@ -466,9 +469,11 @@ private fun MonthlySpendProjectionCard(
                         Text(
                             text = projection.methodologyDisclaimer,
                             style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Normal,
                                 fontSize = 10.5.sp,
                                 color = TextSecondary,
-                                lineHeight = 14.5.sp
+                                lineHeight = 15.sp
                             )
                         )
                     }
@@ -497,6 +502,8 @@ private fun ProjectionKpiBox(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 9.sp,
                     color = TextSecondary
                 ),
@@ -644,7 +651,8 @@ private fun EfficiencyTrendCard(
                     Text(
                         text = trend.status.displayLabel,
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = 12.sp,
                             color = statusColor
                         )
@@ -652,9 +660,11 @@ private fun EfficiencyTrendCard(
                     Text(
                         text = trend.explanation,
                         style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Normal,
                             fontSize = 10.2.sp,
                             color = TextSecondary,
-                            lineHeight = 14.sp
+                            lineHeight = 14.5.sp
                         )
                     )
                 }
@@ -795,9 +805,11 @@ private fun EquivalentPeriodComparisonCard(
                     Text(
                         text = comparison.methodologyNote,
                         style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Normal,
                             fontSize = 10.5.sp,
                             color = TextSecondary,
-                            lineHeight = 14.5.sp
+                            lineHeight = 15.sp
                         )
                     )
                 }
@@ -1071,7 +1083,8 @@ private fun MonthlyUsageCalendarCard(
                                     Text(
                                         text = "${rec.timeLabel} • ${rec.category}: ${rec.title}",
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = InterFontFamily,
+                                            fontWeight = FontWeight.SemiBold,
                                             fontSize = 10.sp,
                                             color = TextPrimary
                                         ),
@@ -1082,6 +1095,8 @@ private fun MonthlyUsageCalendarCard(
                                         Text(
                                             text = rec.subtitle,
                                             style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = InterFontFamily,
+                                                fontWeight = FontWeight.Normal,
                                                 fontSize = 9.2.sp,
                                                 color = TextSecondary
                                             ),
@@ -1317,9 +1332,11 @@ private fun UnusualVariationsCard(
                         Text(
                             text = "Histórico insuficiente para análise estatística. Continue registrando abastecimentos e deslocamentos para construir a linha de base real do veículo.",
                             style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Normal,
                                 fontSize = 10.3.sp,
                                 color = TextSecondary,
-                                lineHeight = 14.5.sp
+                                lineHeight = 15.sp
                             )
                         )
                     }
@@ -1345,8 +1362,11 @@ private fun UnusualVariationsCard(
                         Text(
                             text = "Nenhuma variação atípica identificada frente à média histórica registrada.",
                             style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Medium,
                                 fontSize = 10.5.sp,
-                                color = TextPrimary
+                                color = TextPrimary,
+                                lineHeight = 15.sp
                             )
                         )
                     }
@@ -1416,7 +1436,8 @@ private fun UnusualVariationAlertItem(
                     Text(
                         text = alert.headline,
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = 11.5.sp,
                             color = TextPrimary
                         ),
@@ -1426,9 +1447,11 @@ private fun UnusualVariationAlertItem(
                     Text(
                         text = alert.summary,
                         style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Normal,
                             fontSize = 10.sp,
                             color = TextSecondary,
-                            lineHeight = 13.8.sp
+                            lineHeight = 14.5.sp
                         )
                     )
                 }
@@ -1489,9 +1512,11 @@ private fun UnusualVariationAlertItem(
                         Text(
                             text = "• $detail",
                             style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Normal,
                                 fontSize = 9.8.sp,
                                 color = TextPrimary,
-                                lineHeight = 13.5.sp
+                                lineHeight = 14.sp
                             )
                         )
                     }
@@ -1531,9 +1556,11 @@ private fun IntelligenceDisclaimerBox(
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Normal,
                 fontSize = 9.3.sp,
                 color = TextSecondary,
-                lineHeight = 13.sp
+                lineHeight = 13.5.sp
             )
         )
     }

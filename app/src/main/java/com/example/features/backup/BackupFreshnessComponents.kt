@@ -59,6 +59,7 @@ import com.example.domain.model.BackupFreshnessReport
 import com.example.domain.model.BackupFreshnessStatus
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.theme.GraphiteDark
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
@@ -162,8 +163,10 @@ fun BackupFreshnessDetailCard(
                 Text(
                     text = report.reason,
                     style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Normal,
                         color = TextSecondary,
-                        lineHeight = 17.sp
+                        lineHeight = 17.5.sp
                     )
                 )
             }
@@ -212,8 +215,10 @@ fun BackupFreshnessDetailCard(
                     Text(
                         text = "PORTABLE_SAF (externa)",
                         style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Medium,
                             fontSize = 9.sp,
-                            color = TextSubtle
+                            color = TextSecondary
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -259,8 +264,10 @@ fun BackupFreshnessDetailCard(
                     Text(
                         text = "Armazenamento interno",
                         style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Medium,
                             fontSize = 9.sp,
-                            color = TextSubtle
+                            color = TextSecondary
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -309,8 +316,11 @@ fun BackupFreshnessDetailCard(
                         Text(
                             text = breakdown,
                             style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Normal,
                                 fontSize = 11.sp,
-                                color = TextSecondary
+                                color = TextSecondary,
+                                lineHeight = 16.sp
                             )
                         )
                     }
@@ -322,8 +332,10 @@ fun BackupFreshnessDetailCard(
         Text(
             text = report.guidance,
             style = MaterialTheme.typography.bodySmall.copy(
-                color = TextMuted,
-                lineHeight = 16.sp
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Normal,
+                color = TextSecondary,
+                lineHeight = 16.5.sp
             )
         )
 
@@ -372,8 +384,10 @@ fun BackupFreshnessDetailCard(
                         Text(
                             text = coverageSummaryText,
                             style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Medium,
                                 fontSize = 10.sp,
-                                color = TextSubtle
+                                color = TextSecondary
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -403,7 +417,8 @@ fun BackupFreshnessDetailCard(
                             Text(
                                 text = "Fontes do backup monitoradas (${report.monitoredSources.size}):",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = StatusGreen
                                 )
                             )
@@ -411,6 +426,8 @@ fun BackupFreshnessDetailCard(
                                 Text(
                                     text = "• $source",
                                     style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Normal,
                                         fontSize = 11.sp,
                                         color = TextSecondary
                                     )
@@ -422,7 +439,8 @@ fun BackupFreshnessDetailCard(
                             Text(
                                 text = "Fontes do backup sem cobertura de log (${report.uncoveredSources.size}):",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = StatusAmber
                                 )
                             )
@@ -430,8 +448,10 @@ fun BackupFreshnessDetailCard(
                                 Text(
                                     text = "• $source",
                                     style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Normal,
                                         fontSize = 11.sp,
-                                        color = TextMuted
+                                        color = TextSecondary
                                     )
                                 )
                             }
@@ -441,16 +461,19 @@ fun BackupFreshnessDetailCard(
                             Text(
                                 text = "Itens fora do backup portátil (${report.excludedFromBackupSources.size}):",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextSubtle
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TextMuted
                                 )
                             )
                             report.excludedFromBackupSources.forEach { source ->
                                 Text(
                                     text = "• $source",
                                     style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Normal,
                                         fontSize = 11.sp,
-                                        color = TextSubtle
+                                        color = TextMuted
                                     )
                                 )
                             }
@@ -554,8 +577,11 @@ fun BackupFreshnessCompactBanner(
                 Text(
                     text = compactSubtitle,
                     style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 11.sp,
-                        color = TextPrimary
+                        color = TextPrimary,
+                        lineHeight = 15.5.sp
                     ),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis

@@ -24,9 +24,11 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.AutovexLiquidGlassTokens
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LiquidCrystalRim
 import com.example.ui.theme.LiquidCyan
 import com.example.ui.theme.LiquidCyanBright
@@ -112,9 +115,17 @@ fun AutovexInsetField(
                 )
             }
             .padding(contentPadding),
-        contentAlignment = contentAlignment,
-        content = content
-    )
+        contentAlignment = contentAlignment
+    ) {
+        CompositionLocalProvider(
+            LocalTextStyle provides LocalTextStyle.current.copy(
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.Medium
+            )
+        ) {
+            content()
+        }
+    }
 }
 
 @Composable
@@ -154,9 +165,11 @@ fun AutovexInsetFormTextField(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isFocused) Color.White else Color(0xDBFFFFFF),
-                fontSize = 11.5.sp
+                color = if (isFocused) Color.White else Color(0xE6FFFFFF),
+                fontSize = 11.5.sp,
+                letterSpacing = 0.15.sp
             )
         )
 
@@ -184,8 +197,11 @@ fun AutovexInsetFormTextField(
                 singleLine = singleLine,
                 maxLines = maxLines,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Medium,
                     color = Color.White,
-                    fontSize = 14.sp
+                    fontSize = 14.sp,
+                    letterSpacing = 0.1.sp
                 ),
                 cursorBrush = SolidColor(Color.White),
                 keyboardOptions = keyboardOptions,
@@ -202,8 +218,11 @@ fun AutovexInsetFormTextField(
                             Text(
                                 text = placeholder,
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    color = Color(0x9EFFFFFF),
-                                    fontSize = 13.sp
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Normal,
+                                    color = Color(0xB8FFFFFF),
+                                    fontSize = 13.sp,
+                                    letterSpacing = 0.1.sp
                                 ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -286,8 +305,11 @@ fun AutovexInsetSearchField(
                     onValueChange = onValueChange,
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Medium,
                         color = Color.White,
-                        fontSize = 13.5.sp
+                        fontSize = 13.5.sp,
+                        letterSpacing = 0.1.sp
                     ),
                     cursorBrush = SolidColor(Color.White),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -304,8 +326,11 @@ fun AutovexInsetSearchField(
                                 Text(
                                     text = placeholder,
                                     style = MaterialTheme.typography.bodySmall.copy(
-                                        color = Color(0x9EFFFFFF),
-                                        fontSize = 13.sp
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Normal,
+                                        color = Color(0xB8FFFFFF),
+                                        fontSize = 13.sp,
+                                        letterSpacing = 0.1.sp
                                     ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis

@@ -82,6 +82,7 @@ import com.example.ui.theme.LocalMotionEnabled
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonCyanDim
 import com.example.ui.theme.AutovexNumericTypography
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.OxaniumFontFamily
 import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
@@ -459,6 +460,8 @@ fun AutovexStatBox(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Normal,
                         fontSize = 11.5.sp,
                         color = TextSecondary
                     ),
@@ -656,6 +659,8 @@ fun AutovexTopBar(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Normal,
                             fontSize = 11.sp,
                             color = TextSecondary
                         )
@@ -693,8 +698,9 @@ fun AutovexTopBar(
                         Text(
                             text = "OFFLINE",
                             style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
                                 fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
                             )
                         )

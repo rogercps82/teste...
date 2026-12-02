@@ -72,6 +72,7 @@ import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.blendDarkCrystalTint
 import com.example.ui.components.opticalLiquidGlassSurface
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
 import com.example.ui.theme.OxaniumFontFamily
@@ -308,6 +309,8 @@ fun ActiveTripTelemetryCard(
                                 Text(
                                     text = "A: ${activeTrip.origin}",
                                     style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Medium,
                                         color = TextSecondary,
                                         fontSize = 11.sp
                                     ),
@@ -337,8 +340,9 @@ fun ActiveTripTelemetryCard(
                                 Text(
                                     text = "B: ${activeTrip.destination}",
                                     style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = InterFontFamily,
                                         color = TextPrimary,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         fontSize = 11.sp
                                     ),
                                     maxLines = 1,
@@ -648,6 +652,8 @@ private fun OperationalStateCardFrame(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Normal,
                             color = TextSecondary,
                             fontSize = 11.sp
                         ),
@@ -835,6 +841,7 @@ private fun TelemetryMetricBox(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = InterFontFamily,
                     fontSize = 7.5.sp,
                     color = TextSecondary,
                     fontWeight = FontWeight.SemiBold

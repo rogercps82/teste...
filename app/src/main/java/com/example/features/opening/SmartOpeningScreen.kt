@@ -121,11 +121,13 @@ import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.DynamicFuelArtwork
+import com.example.ui.components.FuelEfficiencySpeedometerCard
 import com.example.ui.components.drawMachinedRecessedCavity
 import com.example.ui.components.opticalLiquidGlassSurface
 import com.example.ui.theme.AnimatedFuelVisualTheme
 import com.example.ui.theme.FuelVisualTheme
 import com.example.ui.theme.AutovexNumericTypography
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
 import com.example.ui.theme.OxaniumFontFamily
@@ -317,6 +319,12 @@ fun SmartOpeningScreen(
                                 evaluation = telemetry.consumptionEvaluation,
                                 fuelTheme = animatedFuelTheme
                             )
+
+                            // 6. Instrumento analógico-digital: EFICIÊNCIA ATUAL (km/L) antes do Cockpit
+                            FuelEfficiencySpeedometerCard(
+                                gaugeState = telemetry.efficiencyGaugeState,
+                                fuelTheme = animatedFuelTheme
+                            )
                         }
 
                         // Acesso temporário discreto para exportação de diagnóstico interno de crash
@@ -404,6 +412,7 @@ private fun OpeningHeaderRow(
                 Text(
                     text = telemetry.vehicleDisplayName ?: "TELEMETRIA VEICULAR OFFLINE",
                     style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Medium,
                         fontSize = 10.sp,
                         color = TextSecondary
@@ -663,8 +672,10 @@ private fun TelemetryMetricTile(
                         Text(
                             text = subtext,
                             style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Normal,
                                 fontSize = 9.5.sp,
-                                color = TextMuted
+                                color = TextSecondary
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -840,6 +851,8 @@ private fun FinalOdometerEstimateCard(
                             Text(
                                 text = "Média histórica (${telemetry.activeFuelType}): $animatedAvgKmL km/L",
                                 style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Medium,
                                     color = TextSecondary,
                                     fontSize = 10.5.sp
                                 ),
@@ -848,6 +861,8 @@ private fun FinalOdometerEstimateCard(
                             Text(
                                 text = "Litros acumulados no ciclo atual: $accumulatedLitersFormatted",
                                 style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Medium,
                                     color = TextSecondary,
                                     fontSize = 10.5.sp
                                 ),
@@ -869,7 +884,8 @@ private fun FinalOdometerEstimateCard(
                             Text(
                                 text = estimateState.message,
                                 style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = fuelTheme.highlight,
                                     fontSize = 14.sp
                                 ),
@@ -879,8 +895,11 @@ private fun FinalOdometerEstimateCard(
                                 Text(
                                     text = estimateState.detail,
                                     style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Normal,
                                         color = TextSecondary,
-                                        fontSize = 11.5.sp
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 16.5.sp
                                     )
                                 )
                             }
@@ -910,6 +929,7 @@ private fun FinalOdometerEstimateCard(
                             Text(
                                 text = estimateState.message,
                                 style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = InterFontFamily,
                                     color = TextSecondary,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 12.sp
@@ -944,7 +964,8 @@ private fun FinalOdometerEstimateCard(
                                 Text(
                                     text = estimateState.message,
                                     style = MaterialTheme.typography.titleSmall.copy(
-                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.error,
                                         fontSize = 13.5.sp
                                     ),
@@ -955,8 +976,11 @@ private fun FinalOdometerEstimateCard(
                                 Text(
                                     text = estimateState.detail,
                                     style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Normal,
                                         color = TextSecondary,
-                                        fontSize = 11.5.sp
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 16.5.sp
                                     )
                                 )
                             }
@@ -1006,9 +1030,11 @@ private fun FinalOdometerEstimateCard(
                 Text(
                     text = telemetry.disclaimer,
                     style = MaterialTheme.typography.bodySmall.copy(
-                        color = TextMuted,
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Normal,
+                        color = TextSecondary,
                         fontSize = 10.5.sp,
-                        lineHeight = 14.sp
+                        lineHeight = 14.5.sp
                     ),
                     modifier = Modifier.testTag("smart_opening_estimate_disclaimer")
                 )
@@ -1124,6 +1150,8 @@ private fun ConsumptionEvaluationSection(
                                 Text(
                                     text = "Média real (${evaluation.fuelName})",
                                     style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = TextSecondary,
                                         fontSize = 10.5.sp
                                     ),
@@ -1147,6 +1175,8 @@ private fun ConsumptionEvaluationSection(
                                 Text(
                                     text = "Recente (${evaluation.validCyclesCount} ciclos)",
                                     style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = TextSecondary,
                                         fontSize = 10.sp
                                     ),
@@ -1182,6 +1212,7 @@ private fun ConsumptionEvaluationSection(
                                 Text(
                                     text = "Tendência: ${evaluation.trendSummary}",
                                     style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = InterFontFamily,
                                         fontWeight = FontWeight.SemiBold,
                                         color = fuelTheme.highlight,
                                         fontSize = 10.5.sp
@@ -1193,9 +1224,11 @@ private fun ConsumptionEvaluationSection(
                             Text(
                                 text = evaluation.explanation,
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    color = TextSecondary,
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Normal,
+                                    color = TextPrimary.copy(alpha = 0.88f),
                                     fontSize = 11.5.sp,
-                                    lineHeight = 16.sp
+                                    lineHeight = 16.5.sp
                                 ),
                                 modifier = Modifier.testTag("smart_opening_consumption_eval_explanation")
                             )
@@ -1215,7 +1248,8 @@ private fun ConsumptionEvaluationSection(
                             Text(
                                 text = evaluation.message,
                                 style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = fuelTheme.highlight,
                                     fontSize = 12.5.sp
                                 ),
@@ -1225,9 +1259,11 @@ private fun ConsumptionEvaluationSection(
                                 Text(
                                     text = evaluation.detail,
                                     style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Normal,
                                         color = TextSecondary,
                                         fontSize = 11.sp,
-                                        lineHeight = 15.sp
+                                        lineHeight = 16.sp
                                     )
                                 )
                             }

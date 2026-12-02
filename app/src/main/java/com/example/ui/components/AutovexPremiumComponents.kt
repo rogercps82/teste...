@@ -65,6 +65,7 @@ import com.example.ui.theme.AutovexColors
 import com.example.ui.theme.AutovexLiquidGlassTokens
 import com.example.ui.theme.AutovexMotionTokens
 import com.example.ui.theme.AutovexRadii
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LiquidCrystalRim
 import com.example.ui.theme.LiquidCyan
 import com.example.ui.theme.LiquidViolet
@@ -125,6 +126,8 @@ fun AutovexScreenHeader(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 11.sp,
                         color = AutovexColors.TextSecondary
                     ),
@@ -214,8 +217,11 @@ fun AutovexFeedbackBanner(
                     Text(
                         text = message.orEmpty(),
                         style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Medium,
                             color = AutovexColors.TextPrimary,
-                            fontSize = 11.5.sp
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp
                         )
                     )
                 }
@@ -288,9 +294,10 @@ fun AutovexStatusBadge(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = InterFontFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 9.5.sp,
-                    letterSpacing = 0.35.sp,
+                    letterSpacing = 0.25.sp,
                     color = Color.White
                 ),
                 maxLines = 1

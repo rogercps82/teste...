@@ -28,11 +28,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Validação da Identidade Tipográfica Automotiva Premium do AUTOVEX 2.0 (Oxanium + Rajdhani + Orbitron):
- * - Confirma empacotamento 100% offline dos 17 arquivos .ttf em res/font com cabeçalho TrueType válido.
+ * Validação da Identidade Tipográfica Automotiva Premium do AUTOVEX 2.0
+ * (Oxanium + Rajdhani + Orbitron + Inter para cavidades de baixo-relevo):
+ * - Confirma empacotamento 100% offline dos 20 arquivos .ttf em res/font com cabeçalho TrueType válido.
  * - Confirma cobertura integral dos 15 slots Material 3 em [AutovexTypography] sem fallback para Roboto.
- * - Confirma mapeamento exato de pesos (6 pesos estáticos em Orbitron, sem negrito sintético em Oxanium/Rajdhani).
- * - Confirma escalas refinadas de leitura e estilos numéricos em [AutovexNumericTypography].
+ * - Confirma mapeamento exato de pesos em Oxanium, Rajdhani, Orbitron e Inter (400/500/600).
+ * - Confirma escalas refinadas de leitura, estilos numéricos e tipografia de cavidades [AutovexCavityTypography].
  * - Valida renderização no Compose sob [AutovexTheme] em perfil compacto 360dp (Android 11 / API 30).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -43,7 +44,7 @@ class AutovexTypographyTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun allSeventeenBundledFontResources_existOfflineAndHaveValidTrueTypeHeaders() {
+    fun allTwentyBundledFontResources_existOfflineAndHaveValidTrueTypeHeaders() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val bundledFonts = listOf(
             "oxanium_extralight" to R.font.oxanium_extralight,
@@ -62,10 +63,13 @@ class AutovexTypographyTest {
             "orbitron_semibold" to R.font.orbitron_semibold,
             "orbitron_bold" to R.font.orbitron_bold,
             "orbitron_extrabold" to R.font.orbitron_extrabold,
-            "orbitron_black" to R.font.orbitron_black
+            "orbitron_black" to R.font.orbitron_black,
+            "inter_regular" to R.font.inter_regular,
+            "inter_medium" to R.font.inter_medium,
+            "inter_semibold" to R.font.inter_semibold
         )
 
-        assertEquals(17, bundledFonts.size)
+        assertEquals(20, bundledFonts.size)
 
         bundledFonts.forEach { (name, resId) ->
             assertNotEquals("Resource ID inválido para $name", 0, resId)
@@ -118,6 +122,7 @@ class AutovexTypographyTest {
         val oxaniumFonts = (OxaniumFontFamily as FontListFontFamily).fonts.filterIsInstance<ResourceFont>()
         val rajdhaniFonts = (RajdhaniFontFamily as FontListFontFamily).fonts.filterIsInstance<ResourceFont>()
         val orbitronFonts = (OrbitronFontFamily as FontListFontFamily).fonts.filterIsInstance<ResourceFont>()
+        val interFonts = (InterFontFamily as FontListFontFamily).fonts.filterIsInstance<ResourceFont>()
 
         assertEquals(
             R.font.oxanium_extrabold,
@@ -141,6 +146,11 @@ class AutovexTypographyTest {
         assertEquals(R.font.orbitron_bold, orbitronFonts.first { it.weight == FontWeight.Bold }.resId)
         assertEquals(R.font.orbitron_extrabold, orbitronFonts.first { it.weight == FontWeight.ExtraBold }.resId)
         assertEquals(R.font.orbitron_black, orbitronFonts.first { it.weight == FontWeight.Black }.resId)
+
+        assertEquals(R.font.inter_regular, interFonts.first { it.weight == FontWeight.Normal }.resId)
+        assertEquals(R.font.inter_medium, interFonts.first { it.weight == FontWeight.Medium }.resId)
+        assertEquals(R.font.inter_semibold, interFonts.first { it.weight == FontWeight.SemiBold }.resId)
+        assertEquals(R.font.inter_semibold, interFonts.first { it.weight == FontWeight.Bold }.resId)
     }
 
     @Test
@@ -162,6 +172,13 @@ class AutovexTypographyTest {
         assertEquals(OxaniumFontFamily, AutovexNumericTypography.plateCode.fontFamily)
         assertEquals(OrbitronFontFamily, AutovexNumericTypography.tabularAmount.fontFamily)
         assertEquals("tnum", AutovexNumericTypography.tabularAmount.fontFeatureSettings)
+
+        assertEquals(InterFontFamily, AutovexCavityTypography.infoSecondary.fontFamily)
+        assertEquals(FontWeight.Normal, AutovexCavityTypography.infoSecondary.fontWeight)
+        assertEquals(InterFontFamily, AutovexCavityTypography.infoPrimary.fontFamily)
+        assertEquals(FontWeight.Medium, AutovexCavityTypography.infoPrimary.fontWeight)
+        assertEquals(InterFontFamily, AutovexCavityTypography.infoLabel.fontFamily)
+        assertEquals(FontWeight.SemiBold, AutovexCavityTypography.infoLabel.fontWeight)
     }
 
     @Test

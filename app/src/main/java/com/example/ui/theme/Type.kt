@@ -67,6 +67,22 @@ val OrbitronFontFamily = FontFamily(
 )
 
 /**
+ * INTER — Tipografia de leitura limpa e alta legibilidade em baixas luminosidades para textos
+ * informativos, rótulos, formulários e descrições exibidas dentro de cavidades de baixo-relevo.
+ * Utiliza os 3 pesos estáticos empacotados (400 Regular, 500 Medium, 600 SemiBold).
+ */
+val InterFontFamily = FontFamily(
+    Font(R.font.inter_regular, FontWeight.ExtraLight),
+    Font(R.font.inter_regular, FontWeight.Light),
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_semibold, FontWeight.Bold),
+    Font(R.font.inter_semibold, FontWeight.ExtraBold),
+    Font(R.font.inter_semibold, FontWeight.Black)
+)
+
+/**
  * Hierarquia tipográfica completa do Material 3 (todos os 15 slots cobertos sem fallback para Roboto).
  */
 val AutovexTypography = Typography(
@@ -230,5 +246,39 @@ object AutovexNumericTypography {
         fontSize = 14.sp,
         lineHeight = 17.sp,
         letterSpacing = 1.6.sp
+    )
+}
+
+/**
+ * Tipografia dedicada a textos informativos, rótulos, mensagens e formulários dentro de
+ * cavidades de baixo-relevo (Inter 400 / 500 / 600), garantindo leitura confortável e alto
+ * contraste sem alterar números/datas (Oxanium/Orbitron) nem títulos/botões (Rajdhani).
+ */
+object AutovexCavityTypography {
+    /** Inter Regular 400: textos descritivos, orientações e informações secundárias. */
+    val infoSecondary = TextStyle(
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.5.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.1.sp
+    )
+
+    /** Inter Medium 500: informações principais, textos de campos e conteúdo ativo. */
+    val infoPrimary = TextStyle(
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.1.sp
+    )
+
+    /** Inter SemiBold 600: rótulos internos, informações importantes e pequenos destaques. */
+    val infoLabel = TextStyle(
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 11.5.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.15.sp
     )
 }

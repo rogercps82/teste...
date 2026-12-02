@@ -105,6 +105,36 @@ sealed class SmartOpeningConsumptionEvaluation {
     ) : SmartOpeningConsumptionEvaluation()
 }
 
+sealed class OpeningEfficiencyGaugeState {
+    abstract val scaleMaxKmL: Double
+
+    data class ValidMeasurement(
+        val kmPerLiter: Double,
+        val fuelName: String,
+        val cycleNumber: Int,
+        val distanceKm: Double,
+        val totalLiters: Double,
+        override val scaleMaxKmL: Double
+    ) : OpeningEfficiencyGaugeState()
+
+    data class OngoingMeasurement(
+        val lastCycleKmPerLiter: Double,
+        val fuelName: String,
+        val referenceCycleNumber: Int,
+        val referenceDistanceKm: Double,
+        val referenceTotalLiters: Double,
+        val activeFuelName: String,
+        override val scaleMaxKmL: Double
+    ) : OpeningEfficiencyGaugeState()
+
+    data class InsufficientData(
+        val fuelName: String? = null,
+        val reasonLabel: String = SmartOpeningTelemetry.SPEEDOMETER_AWAITING_LABEL,
+        val detail: String = SmartOpeningTelemetry.SPEEDOMETER_AWAITING_DETAIL,
+        override val scaleMaxKmL: Double = 20.0
+    ) : OpeningEfficiencyGaugeState()
+}
+
 data class SmartOpeningTelemetry(
     val vehicleDisplayName: String? = null,
     val cycleStatus: OpeningCycleStatus = OpeningCycleStatus.EMPTY_HISTORY,
@@ -123,6 +153,7 @@ data class SmartOpeningTelemetry(
         reason = OpeningEstimateUnavailableReason.WAITING_CURRENT_CYCLE_DATA
     ),
     val consumptionEvaluation: SmartOpeningConsumptionEvaluation = SmartOpeningConsumptionEvaluation.Unavailable(),
+    val efficiencyGaugeState: OpeningEfficiencyGaugeState = OpeningEfficiencyGaugeState.InsufficientData(),
     val disclaimer: String = DISCLAIMER_TEXT,
     val diagnostic: OpeningEstimateDiagnostic = OpeningEstimateDiagnostic()
 ) {
@@ -162,6 +193,9 @@ data class SmartOpeningTelemetry(
 
         const val MSG_CONSUMPTION_EVAL_UNAVAILABLE =
             "AVALIAÇÃO INDISPONÍVEL — AGUARDANDO CICLOS COMPLETOS."
+        const val SPEEDOMETER_AWAITING_LABEL = "AGUARDANDO MEDIÇÃO VÁLIDA"
+        const val SPEEDOMETER_AWAITING_DETAIL =
+            "Registre um ciclo completo entre dois tanques cheios para medir a eficiência em km/L."
         const val DISCLAIMER_TEXT =
             "Estimativa baseada no consumo médio histórico deste combustível. A quilometragem real poderá variar."
     }
@@ -266,6 +300,7 @@ object SmartOpeningEstimator {
                     detail = "Nenhum abastecimento registrado ainda. Registre ciclos completos no Cockpit para projetar a quilometragem final.",
                     reason = OpeningEstimateUnavailableReason.INSUFFICIENT_HISTORY
                 ),
+                efficiencyGaugeState = OpeningEfficiencyGaugeState.InsufficientData(),
                 diagnostic = OpeningEstimateDiagnostic(
                     totalEntriesFound = 0,
                     totalCyclesFound = 0,
@@ -304,6 +339,7 @@ object SmartOpeningEstimator {
                     detail = "Nenhum ciclo de medição ativo. Registre um abastecimento com Tanque Cheio para iniciar.",
                     reason = OpeningEstimateUnavailableReason.WAITING_CURRENT_CYCLE_DATA
                 ),
+                efficiencyGaugeState = OpeningEfficiencyGaugeState.InsufficientData(),
                 diagnostic = OpeningEstimateDiagnostic(
                     totalEntriesFound = fuelEntries.size,
                     totalCyclesFound = analysis.completedCycles.size,
@@ -382,6 +418,14 @@ object SmartOpeningEstimator {
             isMixedFuel = isMixedFuel
         )
 
+        val efficiencyGaugeState = computeEfficiencyGaugeState(
+            activeCycle = active,
+            pureMatchingCycles = estimateOutcome.pureMatchingCycles,
+            activeFuelName = resolvedFuelName,
+            isMixedFuel = isMixedFuel,
+            currentOdometerKm = validVehicleOdometer
+        )
+
         return SmartOpeningTelemetry(
             vehicleDisplayName = vehicleName,
             cycleStatus = OpeningCycleStatus.ACTIVE,
@@ -397,8 +441,72 @@ object SmartOpeningEstimator {
             currentOdometerKm = validVehicleOdometer,
             estimateState = estimateOutcome.state,
             consumptionEvaluation = consumptionEvaluation,
+            efficiencyGaugeState = efficiencyGaugeState,
             diagnostic = estimateOutcome.diagnostic
         )
+    }
+
+    internal fun resolveSpeedometerScaleMaxKmL(observedMaxKmL: Double?): Double {
+        val safeMax = observedMaxKmL?.takeIf { it.isFinite() && it > 0.0 } ?: return 20.0
+        val padded = safeMax * 1.18
+        val stepped = kotlin.math.ceil(padded / 5.0) * 5.0
+        return stepped.coerceAtLeast(20.0)
+    }
+
+    private fun computeEfficiencyGaugeState(
+        activeCycle: ActiveFuelCycleProgress,
+        pureMatchingCycles: List<FuelConsumptionCycle>,
+        activeFuelName: String?,
+        isMixedFuel: Boolean,
+        currentOdometerKm: Double?
+    ): OpeningEfficiencyGaugeState {
+        if (isMixedFuel) {
+            return OpeningEfficiencyGaugeState.InsufficientData(
+                fuelName = activeFuelName,
+                detail = "Ciclo atual com mistura de combustíveis distintos. A medição em km/L exige ciclo exclusivo de um combustível."
+            )
+        }
+        if (activeFuelName.isNullOrBlank()) {
+            return OpeningEfficiencyGaugeState.InsufficientData()
+        }
+        if (pureMatchingCycles.isEmpty()) {
+            return OpeningEfficiencyGaugeState.InsufficientData(
+                fuelName = activeFuelName,
+                detail = "Ainda não há ciclo completo exclusivo de $activeFuelName entre dois tanques cheios."
+            )
+        }
+
+        val latestCycle = pureMatchingCycles.last()
+        val maxObservedKmL = pureMatchingCycles.maxOfOrNull { it.kmPerLiter } ?: latestCycle.kmPerLiter
+        val scaleMaxKmL = resolveSpeedometerScaleMaxKmL(maxObservedKmL)
+
+        // Quando o tanque cheio recém-registrado fechou o último ciclo válido e ainda não há
+        // parciais nem deslocamento registrado no novo ciclo aberto, exibe a medição válida do ciclo recém-concluído.
+        val closedByCurrentReference = latestCycle.endEntry.id == activeCycle.referenceFullTank.id &&
+            latestCycle.endEntry.odometer == activeCycle.referenceFullTank.odometer
+        val hasOpenCycleProgress = activeCycle.partialEntries.isNotEmpty() ||
+            (currentOdometerKm != null && currentOdometerKm > activeCycle.referenceFullTank.odometer)
+
+        return if (closedByCurrentReference && !hasOpenCycleProgress) {
+            OpeningEfficiencyGaugeState.ValidMeasurement(
+                kmPerLiter = latestCycle.kmPerLiter,
+                fuelName = activeFuelName,
+                cycleNumber = latestCycle.cycleNumber,
+                distanceKm = latestCycle.distanceKm,
+                totalLiters = latestCycle.totalLiters,
+                scaleMaxKmL = scaleMaxKmL
+            )
+        } else {
+            OpeningEfficiencyGaugeState.OngoingMeasurement(
+                lastCycleKmPerLiter = latestCycle.kmPerLiter,
+                fuelName = activeFuelName,
+                referenceCycleNumber = latestCycle.cycleNumber,
+                referenceDistanceKm = latestCycle.distanceKm,
+                referenceTotalLiters = latestCycle.totalLiters,
+                activeFuelName = activeFuelName,
+                scaleMaxKmL = scaleMaxKmL
+            )
+        }
     }
 
     private fun computeConsumptionEvaluation(
@@ -467,7 +575,8 @@ object SmartOpeningEstimator {
 
     private data class EstimateOutcome(
         val state: OpeningEstimateState,
-        val diagnostic: OpeningEstimateDiagnostic
+        val diagnostic: OpeningEstimateDiagnostic,
+        val pureMatchingCycles: List<FuelConsumptionCycle> = emptyList()
     )
 
     private fun computeEstimateState(
@@ -572,7 +681,8 @@ object SmartOpeningEstimator {
                     detail = "A projeção é suspensa quando há mistura de combustíveis distintos no mesmo ciclo para não distorcer a média.",
                     reason = OpeningEstimateUnavailableReason.MIXED_FUEL_CURRENT_CYCLE
                 ),
-                diagnostic = buildDiagnostic("ACTIVE_CYCLE_MIXED_FUEL")
+                diagnostic = buildDiagnostic("ACTIVE_CYCLE_MIXED_FUEL"),
+                pureMatchingCycles = pureMatchingCycles
             )
         }
 
@@ -583,7 +693,8 @@ object SmartOpeningEstimator {
                     detail = "Combustível do ciclo atual não identificado.",
                     reason = OpeningEstimateUnavailableReason.WAITING_CURRENT_CYCLE_DATA
                 ),
-                diagnostic = buildDiagnostic("ACTIVE_FUEL_NOT_IDENTIFIED")
+                diagnostic = buildDiagnostic("ACTIVE_FUEL_NOT_IDENTIFIED"),
+                pureMatchingCycles = pureMatchingCycles
             )
         }
 
@@ -596,7 +707,8 @@ object SmartOpeningEstimator {
                     detail = "Odômetro atual ausente ou inferior ao início do ciclo. Verifique a quilometragem no Cockpit.",
                     reason = OpeningEstimateUnavailableReason.WAITING_CURRENT_CYCLE_DATA
                 ),
-                diagnostic = buildDiagnostic("INVALID_OR_MISSING_CURRENT_ODOMETER")
+                diagnostic = buildDiagnostic("INVALID_OR_MISSING_CURRENT_ODOMETER"),
+                pureMatchingCycles = pureMatchingCycles
             )
         }
 
@@ -607,7 +719,8 @@ object SmartOpeningEstimator {
                     detail = "Nenhum ciclo histórico completo e válido encontrado para $activeFuelName.",
                     reason = OpeningEstimateUnavailableReason.INSUFFICIENT_HISTORY
                 ),
-                diagnostic = buildDiagnostic("INSUFFICIENT_MATCHING_HISTORICAL_CYCLES")
+                diagnostic = buildDiagnostic("INSUFFICIENT_MATCHING_HISTORICAL_CYCLES"),
+                pureMatchingCycles = pureMatchingCycles
             )
         }
 
@@ -618,7 +731,8 @@ object SmartOpeningEstimator {
                     detail = "Histórico de consumo inválido para $activeFuelName.",
                     reason = OpeningEstimateUnavailableReason.INSUFFICIENT_HISTORY
                 ),
-                diagnostic = buildDiagnostic("INVALID_HISTORICAL_AVERAGE")
+                diagnostic = buildDiagnostic("INVALID_HISTORICAL_AVERAGE"),
+                pureMatchingCycles = pureMatchingCycles
             )
         }
 
@@ -629,7 +743,8 @@ object SmartOpeningEstimator {
                     detail = "Ciclo em andamento aguardando abastecimentos parciais para acumular litros.",
                     reason = OpeningEstimateUnavailableReason.WAITING_CURRENT_CYCLE_DATA
                 ),
-                diagnostic = buildDiagnostic("NO_ACCUMULATED_LITERS_IN_CURRENT_CYCLE")
+                diagnostic = buildDiagnostic("NO_ACCUMULATED_LITERS_IN_CURRENT_CYCLE"),
+                pureMatchingCycles = pureMatchingCycles
             )
         }
 
@@ -646,7 +761,8 @@ object SmartOpeningEstimator {
                     detail = "Não foi possível projetar a quilometragem final com os valores atuais.",
                     reason = OpeningEstimateUnavailableReason.INSUFFICIENT_HISTORY
                 ),
-                diagnostic = buildDiagnostic("NON_FINITE_PROJECTION_RESULT")
+                diagnostic = buildDiagnostic("NON_FINITE_PROJECTION_RESULT"),
+                pureMatchingCycles = pureMatchingCycles
             )
         }
 
@@ -659,7 +775,8 @@ object SmartOpeningEstimator {
                 estimatedRemainingDistanceKm = estimatedRemainingDistanceKm,
                 estimatedFinalOdometerKm = estimatedFinalOdometerKm
             ),
-            diagnostic = buildDiagnostic(failureReason = null)
+            diagnostic = buildDiagnostic(failureReason = null),
+            pureMatchingCycles = pureMatchingCycles
         )
     }
 }

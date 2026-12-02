@@ -139,6 +139,7 @@ import com.example.ui.theme.AutovexColors
 import com.example.ui.theme.AutovexFuelPalette
 import com.example.ui.theme.AutovexNumericTypography
 import com.example.ui.theme.FuelVisualTheme
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
 import com.example.ui.theme.RajdhaniFontFamily
@@ -498,6 +499,8 @@ private fun AutomaticMeasurementPanel(
                             Text(
                                 text = "Combustível em medição:",
                                 style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
                                     fontSize = 10.sp,
                                     color = TextSecondary
                                 ),
@@ -545,6 +548,8 @@ private fun AutomaticMeasurementPanel(
                         Text(
                             text = if (isActive) "Km Inicial Ciclo" else "Odômetro Atual",
                             style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 9.sp,
                                 color = TextSecondary
                             ),
@@ -601,6 +606,8 @@ private fun AutomaticMeasurementPanel(
                             Text(
                                 text = "Parciais / Dist.",
                                 style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
                                     fontSize = 9.sp,
                                     color = TextSecondary
                                 ),
@@ -663,6 +670,8 @@ private fun AutomaticMeasurementPanel(
                             Text(
                                 text = "Início",
                                 style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
                                     fontSize = 9.sp,
                                     color = TextSecondary
                                 ),
@@ -710,8 +719,11 @@ private fun AutomaticMeasurementPanel(
                 Text(
                     text = measurement.guidanceMessage,
                     style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Normal,
                         fontSize = 11.sp,
-                        color = TextSecondary
+                        color = TextPrimary.copy(alpha = 0.90f),
+                        lineHeight = 16.sp
                     )
                 )
             }
@@ -842,8 +854,11 @@ private fun CockpitMaintenancePanel(
                 Text(
                     text = "Nenhuma revisão programada ainda. Configure seus prazos por data ou quilometragem para receber alertas offline.",
                     style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Normal,
                         color = TextSecondary,
-                        fontSize = 11.5.sp
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.5.sp
                     )
                 )
             } else {
@@ -880,7 +895,9 @@ private fun CockpitMaintenancePanel(
                         Text(
                             text = "Previsão: ${dueParts.ifBlank { nextSnapshot.criterion.label }}",
                             style = MaterialTheme.typography.bodySmall.copy(
-                                color = TextSecondary,
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                color = TextPrimary.copy(alpha = 0.90f),
                                 fontSize = 11.5.sp
                             ),
                             maxLines = 1,
@@ -891,6 +908,8 @@ private fun CockpitMaintenancePanel(
                             Text(
                                 text = "+ ${summary.alertItems.size - 1} outro(s) item(ns) em alerta",
                                 style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = fuelTheme.highlight,
                                     fontSize = 10.5.sp
                                 ),
@@ -1200,6 +1219,8 @@ private fun CockpitShortcutsPanel(
                             Text(
                                 text = "Pessoal / Trabalho • Reembolsos • Odômetro",
                                 style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Normal,
                                     color = TextSecondary,
                                     fontSize = 10.sp
                                 ),
@@ -1266,6 +1287,8 @@ private fun CockpitShortcutsPanel(
                             Text(
                                 text = "Ganhos • Pagamentos Parciais • Entradas",
                                 style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Normal,
                                     color = TextSecondary,
                                     fontSize = 10.sp
                                 ),
@@ -1403,6 +1426,8 @@ private fun CockpitShortcutTile(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Normal,
                             fontSize = 9.5.sp,
                             color = TextSecondary
                         ),
@@ -1765,7 +1790,12 @@ private fun LastFuelEntryPanel(
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(
                             text = "Data & Hora",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextSecondary),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 9.sp,
+                                color = TextSecondary
+                            ),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
@@ -1829,7 +1859,12 @@ private fun LastFuelEntryPanel(
                             Column(modifier = Modifier.weight(1f, fill = false)) {
                                 Text(
                                     text = "Quilometragem",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 9.5.sp,
+                                        color = TextSecondary
+                                    ),
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis
@@ -1884,7 +1919,12 @@ private fun LastFuelEntryPanel(
                     )
                     Text(
                         text = "Valor Total",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextSecondary),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 9.sp,
+                            color = TextSecondary
+                        ),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis

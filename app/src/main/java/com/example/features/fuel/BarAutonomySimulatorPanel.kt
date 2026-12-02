@@ -61,6 +61,7 @@ import com.example.ui.components.SanderoGaugeColors
 import com.example.ui.components.SanderoNineBarFuelGauge
 import com.example.ui.theme.AutovexFuelPalette
 import com.example.ui.theme.AutovexNumericTypography
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
@@ -329,6 +330,7 @@ fun BarAutonomySimulatorPanel(
                             Text(
                                 text = "NÍVEL BAIXO ESTIMADO (${calc.selectedBars}/9): destaque vermelho indica alerta visual aproximado de reserva, não leitura física da boia ou luz real do painel.",
                                 style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
                                     fontSize = 10.sp,
                                     color = SanderoGaugeColors.ReserveRedHighlight,
                                     fontWeight = FontWeight.SemiBold
@@ -398,6 +400,8 @@ fun BarAutonomySimulatorPanel(
                                 else -> "Histórico de consumo insuficiente para calcular a autonomia."
                             },
                             style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Normal,
                                 fontSize = 10.sp,
                                 color = TextMuted
                             )
@@ -476,6 +480,8 @@ fun BarAutonomySimulatorPanel(
                             }
                         },
                         style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Normal,
                             fontSize = 9.5.sp,
                             color = TextMuted
                         ),
@@ -581,6 +587,8 @@ fun BarAutonomySimulatorPanel(
                         Text(
                             text = "Nenhuma medição salva para ${calc.fuelName}. Selecione um nível pendente (1/9 a 8/9) e toque em \"SALVAR MEDIÇÃO\" para calibrar com seus abastecimentos completos reais.",
                             style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Normal,
                                 fontSize = 10.5.sp,
                                 color = TextSecondary
                             )
@@ -671,6 +679,8 @@ private fun BarMetricTile(
             Text(
                 text = subValue,
                 style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Normal,
                     fontSize = 9.sp,
                     color = TextSecondary
                 ),
