@@ -6,12 +6,14 @@ import com.example.adx.AdxMutationEvent
 import com.example.adx.AdxOutboxRecorder
 import com.example.adx.AdxProtocol
 import com.example.core.constants.AppConstants
+import com.example.core.datastore.PreferencesManager
 import com.example.database.AutovexDatabase
 import com.example.database.ExpenseScope
 import com.example.database.SyncUuidGenerator
 import com.example.database.entity.FinancialEntryEntity
 import com.example.database.entity.MaintenanceEntryEntity
 import com.example.database.entity.MaintenancePlanEntity
+import com.example.domain.model.BackupSourceCatalog
 import com.example.domain.model.DefaultMaintenanceCatalog
 import com.example.domain.model.MaintenanceCriterion
 import com.example.domain.model.MaintenanceDomainUtils
@@ -21,7 +23,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class MaintenanceRepositoryImpl(
-    private val database: AutovexDatabase
+    private val database: AutovexDatabase,
+    private val preferencesManager: PreferencesManager? = null
 ) : MaintenanceRepository {
 
     private val planDao = database.maintenancePlanDao()
@@ -684,7 +687,16 @@ class MaintenanceRepositoryImpl(
     }
 
     override suspend fun markPlanNotified(planId: Long, alertKey: String) {
+        val existing = planDao.getById(planId)
         planDao.updateLastNotifiedAlertKey(planId, alertKey)
+        if (existing != null && existing.lastNotifiedAlertKey != alertKey) {
+            runCatching {
+                preferencesManager?.recordLocalBackupChange(
+                    source = BackupSourceCatalog.SOURCE_MAINTENANCE_PLAN_NOTIFICATIONS,
+                    operation = BackupSourceCatalog.OP_UPDATE
+                )
+            }
+        }
     }
 
     private suspend fun recalculatePlanFromLatestHistoryInternal(planId: Long): AdxMutationEvent? {

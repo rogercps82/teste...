@@ -21,6 +21,7 @@ import com.example.database.entity.AlertRecordEntity
 import com.example.domain.model.AlertCategory
 import com.example.domain.model.AlertEvaluationCandidate
 import com.example.domain.model.AutovexIntelligenceEngine
+import com.example.domain.model.BackupSourceCatalog
 import com.example.domain.model.MaintenanceDueStatus
 import com.example.domain.model.MaintenanceDomainUtils
 import com.example.domain.model.MaintenancePlanStatusSnapshot
@@ -95,14 +96,18 @@ object MaintenanceNotificationHelper {
 
     suspend fun syncAlertRecords(
         database: AutovexDatabase,
-        nowMillis: Long = System.currentTimeMillis()
-    ): List<AlertRecordEntity> = syncAlertRecordsWithCandidates(database, nowMillis).first
+        nowMillis: Long = System.currentTimeMillis(),
+        preferencesManager: PreferencesManager? = null
+    ): List<AlertRecordEntity> = syncAlertRecordsWithCandidates(database, nowMillis, preferencesManager).first
 
     private suspend fun syncAlertRecordsWithCandidates(
         database: AutovexDatabase,
-        nowMillis: Long
+        nowMillis: Long,
+        preferencesManager: PreferencesManager? = null
     ): Pair<List<AlertRecordEntity>, Map<String, AlertEvaluationCandidate>> = syncMutex.withLock {
-        database.withTransaction {
+        var didCreateAlert = false
+        var didUpdateAlert = false
+        val result = database.withTransaction {
             val vehicleEntity = database.vehicleDao().getVehicle()
                 ?: return@withTransaction emptyList<AlertRecordEntity>() to emptyMap()
             val vehicle = VehicleMapper.toDomain(vehicleEntity)
@@ -153,6 +158,7 @@ object MaintenanceNotificationHelper {
                             lastNotifiedAt = null
                         )
                     )
+                    didCreateAlert = true
                 } else if (existing.isResolved && existing.recommendation.startsWith(AUTO_NORMALIZED_RECOMMENDATION)) {
                     // Reincidência de condição previamente auto-normalizada: reabre o alerta preservando o histórico
                     alertDao.update(
@@ -167,6 +173,7 @@ object MaintenanceNotificationHelper {
                             lastNotifiedAt = null
                         )
                     )
+                    didUpdateAlert = true
                 } else if (
                     existing.description != encodedDescription ||
                     existing.severity != candidate.severity.id ||
@@ -180,6 +187,7 @@ object MaintenanceNotificationHelper {
                             recommendation = candidate.recommendation
                         )
                     )
+                    didUpdateAlert = true
                 }
             }
 
@@ -199,11 +207,22 @@ object MaintenanceNotificationHelper {
                             recommendation = AUTO_NORMALIZED_RECOMMENDATION
                         )
                     )
+                    didUpdateAlert = true
                 }
             }
 
             alertDao.getAllListSync() to candidates.associateBy { it.alertKey }
         }
+        if (didCreateAlert || didUpdateAlert) {
+            runCatching {
+                preferencesManager?.recordLocalBackupChange(
+                    source = BackupSourceCatalog.SOURCE_ALERT_RECORDS,
+                    operation = if (didCreateAlert) BackupSourceCatalog.OP_CREATE else BackupSourceCatalog.OP_UPDATE,
+                    timestampMs = nowMillis
+                )
+            }
+        }
+        result
     }
 
     suspend fun evaluateAndNotify(
@@ -247,13 +266,20 @@ object MaintenanceNotificationHelper {
                 val sent = dispatcher(notificationId, title, body, snapshot)
                 if (sent) {
                     database.maintenancePlanDao().updateLastNotifiedAlertKey(plan.id, alertKey)
+                    runCatching {
+                        preferencesManager?.recordLocalBackupChange(
+                            source = BackupSourceCatalog.SOURCE_MAINTENANCE_PLAN_NOTIFICATIONS,
+                            operation = BackupSourceCatalog.OP_UPDATE,
+                            timestampMs = nowMillis
+                        )
+                    }
                     dispatchedCount++
                 }
             }
         }
 
         // 2. Sincroniza Central Unificada de Alertas e dispara notificações offline de Consumo / Custo sem duplicar
-        val (syncedAlerts, candidatesByKey) = syncAlertRecordsWithCandidates(database, nowMillis)
+        val (syncedAlerts, candidatesByKey) = syncAlertRecordsWithCandidates(database, nowMillis, preferencesManager)
 
         syncedAlerts.forEach { alert ->
             if (alert.isResolved || alert.lastNotifiedAt != null) return@forEach
@@ -269,6 +295,13 @@ object MaintenanceNotificationHelper {
             val sent = smartDispatcher(notificationId, alert.title, alert.description, candidate)
             if (sent) {
                 database.alertDao().updateLastNotifiedAt(alert.alertKey, nowMillis)
+                runCatching {
+                    preferencesManager?.recordLocalBackupChange(
+                        source = BackupSourceCatalog.SOURCE_ALERT_RECORDS,
+                        operation = BackupSourceCatalog.OP_UPDATE,
+                        timestampMs = nowMillis
+                    )
+                }
                 dispatchedCount++
             }
         }

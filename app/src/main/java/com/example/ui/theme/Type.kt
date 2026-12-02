@@ -5,9 +5,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.example.R
 
 /**
  * Sombra óptica sutil e nítida apenas para valores e títulos de destaque sobre vidro cristalino.
@@ -19,78 +21,214 @@ val OpticalTextShadow = Shadow(
     blurRadius = 1.0f
 )
 
+/**
+ * OXANIUM — Painel digital futurista e instrumentação automotiva.
+ * FontWeight.Black (900) é mapeado diretamente para ExtraBold (800) para evitar negrito sintético.
+ */
+val OxaniumFontFamily = FontFamily(
+    Font(R.font.oxanium_extralight, FontWeight.ExtraLight),
+    Font(R.font.oxanium_regular, FontWeight.Light),
+    Font(R.font.oxanium_regular, FontWeight.Normal),
+    Font(R.font.oxanium_medium, FontWeight.Medium),
+    Font(R.font.oxanium_semibold, FontWeight.SemiBold),
+    Font(R.font.oxanium_bold, FontWeight.Bold),
+    Font(R.font.oxanium_extrabold, FontWeight.ExtraBold),
+    Font(R.font.oxanium_extrabold, FontWeight.Black)
+)
+
+/**
+ * RAJDHANI — Identidade automotiva esportiva para títulos, cabeçalhos e botões industriais.
+ * FontWeight.ExtraBold (800) e FontWeight.Black (900) mapeiam diretamente para Bold (700).
+ */
+val RajdhaniFontFamily = FontFamily(
+    Font(R.font.rajdhani_light, FontWeight.Light),
+    Font(R.font.rajdhani_regular, FontWeight.Normal),
+    Font(R.font.rajdhani_medium, FontWeight.Medium),
+    Font(R.font.rajdhani_semibold, FontWeight.SemiBold),
+    Font(R.font.rajdhani_bold, FontWeight.Bold),
+    Font(R.font.rajdhani_bold, FontWeight.ExtraBold),
+    Font(R.font.rajdhani_bold, FontWeight.Black)
+)
+
+/**
+ * ORBITRON — Tipografia geométrica automotiva para textos internos de informações,
+ * descrições, formulários, históricos e valores financeiros/temporais.
+ * Possui todos os 6 pesos estáticos empacotados (400..900) sem fallback para Roboto.
+ */
+val OrbitronFontFamily = FontFamily(
+    Font(R.font.orbitron_regular, FontWeight.ExtraLight),
+    Font(R.font.orbitron_regular, FontWeight.Light),
+    Font(R.font.orbitron_regular, FontWeight.Normal),
+    Font(R.font.orbitron_medium, FontWeight.Medium),
+    Font(R.font.orbitron_semibold, FontWeight.SemiBold),
+    Font(R.font.orbitron_bold, FontWeight.Bold),
+    Font(R.font.orbitron_extrabold, FontWeight.ExtraBold),
+    Font(R.font.orbitron_black, FontWeight.Black)
+)
+
+/**
+ * Hierarquia tipográfica completa do Material 3 (todos os 15 slots cobertos sem fallback para Roboto).
+ */
 val AutovexTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 38.sp,
-        letterSpacing = 0.8.sp,
+        fontFamily = OxaniumFontFamily,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 33.sp,
+        lineHeight = 40.sp,
+        letterSpacing = 0.55.sp,
         shadow = OpticalTextShadow
     ),
     displayMedium = TextStyle(
-        fontFamily = FontFamily.Monospace,
+        fontFamily = OxaniumFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
-        letterSpacing = 0.5.sp,
+        fontSize = 27.sp,
+        lineHeight = 33.sp,
+        letterSpacing = 0.45.sp,
         shadow = OpticalTextShadow
     ),
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+    displaySmall = TextStyle(
+        fontFamily = OxaniumFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 20.sp,
+        fontSize = 23.sp,
+        lineHeight = 29.sp,
+        letterSpacing = 0.35.sp,
+        shadow = OpticalTextShadow
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = RajdhaniFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 25.sp,
+        lineHeight = 30.sp,
+        letterSpacing = 0.4.sp,
+        shadow = OpticalTextShadow
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = RajdhaniFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 21.sp,
         lineHeight = 26.sp,
-        letterSpacing = 0.2.sp,
+        letterSpacing = 0.35.sp,
+        shadow = OpticalTextShadow
+    ),
+    headlineSmall = TextStyle(
+        fontFamily = RajdhaniFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 19.sp,
+        lineHeight = 24.sp,
+        letterSpacing = 0.3.sp
+    ),
+    titleLarge = TextStyle(
+        fontFamily = RajdhaniFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 21.sp,
+        lineHeight = 26.sp,
+        letterSpacing = 0.35.sp,
         shadow = OpticalTextShadow
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 16.sp,
+        fontFamily = RajdhaniFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 17.sp,
         lineHeight = 22.sp,
-        letterSpacing = 0.15.sp
+        letterSpacing = 0.25.sp
+    ),
+    titleSmall = TextStyle(
+        fontFamily = RajdhaniFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.5.sp,
+        lineHeight = 19.sp,
+        letterSpacing = 0.25.sp
     ),
     bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = OrbitronFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
-        lineHeight = 22.sp,
-        letterSpacing = 0.15.sp
+        lineHeight = 23.sp,
+        letterSpacing = 0.05.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = OrbitronFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 13.5.sp,
-        lineHeight = 19.sp,
-        letterSpacing = 0.15.sp
+        fontSize = 14.sp,
+        lineHeight = 21.sp,
+        letterSpacing = 0.05.sp
     ),
     bodySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = OrbitronFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 17.sp,
-        letterSpacing = 0.15.sp
+        fontSize = 12.5.sp,
+        lineHeight = 18.5.sp,
+        letterSpacing = 0.05.sp
     ),
     labelLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = RajdhaniFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.6.sp
+        fontSize = 14.sp,
+        lineHeight = 18.5.sp,
+        letterSpacing = 0.65.sp
     ),
     labelMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = OrbitronFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.4.sp
+        fontSize = 12.5.sp,
+        lineHeight = 17.sp,
+        letterSpacing = 0.1.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = OrbitronFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 15.sp,
-        letterSpacing = 0.35.sp
+        fontSize = 11.5.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.1.sp
     )
 )
+
+/**
+ * Extensão semântica para tipografia numérica e instrumentação digital sem uso indiscriminado
+ * de FontFamily.Monospace.
+ */
+object AutovexNumericTypography {
+    val odometerHero = TextStyle(
+        fontFamily = OxaniumFontFamily,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 29.sp,
+        lineHeight = 33.sp,
+        letterSpacing = 1.0.sp,
+        shadow = OpticalTextShadow
+    )
+
+    val kpiValue = TextStyle(
+        fontFamily = OxaniumFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 21.sp,
+        lineHeight = 25.sp,
+        letterSpacing = 0.45.sp,
+        shadow = OpticalTextShadow
+    )
+
+    val autonomyValue = TextStyle(
+        fontFamily = OxaniumFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 25.sp,
+        lineHeight = 29.sp,
+        letterSpacing = 0.5.sp,
+        shadow = OpticalTextShadow
+    )
+
+    val tabularAmount = TextStyle(
+        fontFamily = OrbitronFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.05.sp,
+        fontFeatureSettings = "tnum"
+    )
+
+    val plateCode = TextStyle(
+        fontFamily = OxaniumFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 14.sp,
+        lineHeight = 17.sp,
+        letterSpacing = 1.6.sp
+    )
+}

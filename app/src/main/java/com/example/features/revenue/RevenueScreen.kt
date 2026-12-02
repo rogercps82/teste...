@@ -50,7 +50,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,7 +75,10 @@ import com.example.ui.components.AutovexReimbursementCategoryIcon
 import com.example.ui.components.formatCompactReimbursementCategoryLabel
 import com.example.ui.components.formatCompactReimbursementTitle
 import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
@@ -149,9 +151,9 @@ fun RevenueScreen(
                                 Text(
                                     text = "MÓDULO RECEITAS",
                                     style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Black,
-                                        letterSpacing = 1.2.sp,
+                                        fontFamily = RajdhaniFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.0.sp,
                                         color = TextPrimary
                                     )
                                 )
@@ -273,7 +275,8 @@ fun RevenueScreen(
                                         Text(
                                             text = "$selectedCount selecionado(s)",
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = OrbitronFontFamily,
+                                                fontFeatureSettings = "tnum",
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (selectedCount > 0) fuelTheme.highlight else TextSecondary,
                                                 fontSize = 10.5.sp
@@ -283,10 +286,10 @@ fun RevenueScreen(
                                         Text(
                                             text = Formatters.formatCurrency(uiState.selectedReimbursementsTotalAmount),
                                             style = MaterialTheme.typography.titleSmall.copy(
-                                                fontFamily = FontFamily.Monospace,
-                                                fontWeight = FontWeight.Black,
+                                                fontFamily = OxaniumFontFamily,
+                                                fontWeight = FontWeight.ExtraBold,
                                                 color = TextPrimary,
-                                                fontSize = 14.sp
+                                                fontSize = 14.5.sp
                                             ),
                                             modifier = Modifier.testTag("text_batch_selected_total")
                                         )
@@ -313,9 +316,9 @@ fun RevenueScreen(
                     Text(
                         text = "LANÇAMENTOS DE RECEITAS E REEMBOLSOS",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.5.sp,
                             color = TextPrimary,
                             letterSpacing = 0.8.sp
                         ),
@@ -401,7 +404,7 @@ fun RevenueScreen(
                 Text(
                     text = "CONFIRMAR RECEBIMENTO EM LOTE",
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -432,8 +435,9 @@ fun RevenueScreen(
                             Text(
                                 text = "Total a receber: $totalFormatted",
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
+                                    fontFamily = OrbitronFontFamily,
+                                    fontFeatureSettings = "tnum",
+                                    fontWeight = FontWeight.Bold,
                                     color = TextPrimary
                                 ),
                                 modifier = Modifier.testTag("dialog_batch_total")
@@ -518,7 +522,7 @@ fun RevenueScreen(
                 Text(
                     text = "CONFIRMAR EXCLUSÃO",
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -568,9 +572,9 @@ private fun RevenueSummaryCard(
             Text(
                 text = "PAINEL FINANCEIRO DE ENTRADAS",
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.5.sp,
                     color = TextPrimary
                 )
             )
@@ -674,8 +678,8 @@ private fun RevenueMetricBox(
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = OxaniumFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
                     fontSize = valueFontSize,
                     color = TextPrimary
                 ),
@@ -818,7 +822,8 @@ private fun RevenueItemCard(
                     Text(
                         text = "$categoryLabel • ${Formatters.formatShortDate(revenue.referenceDate)}",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
                             color = TextSecondary,
                             fontSize = 9.5.sp
                         ),
@@ -861,9 +866,10 @@ private fun RevenueItemCard(
                                     else -> "Total ${Formatters.formatCurrency(revenue.totalAmount)}"
                                 },
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = OrbitronFontFamily,
+                                    fontFeatureSettings = "tnum",
                                     color = if (isReceived) StatusGreen else TextPrimary,
-                                    fontWeight = FontWeight.Black,
+                                    fontWeight = FontWeight.Bold,
                                     fontSize = 11.5.sp
                                 ),
                                 maxLines = 1,
@@ -872,10 +878,10 @@ private fun RevenueItemCard(
                             Text(
                                 text = compactStatus,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     color = accent,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 9.sp
+                                    fontSize = 9.5.sp
                                 ),
                                 maxLines = 1,
                                 softWrap = false
@@ -955,7 +961,7 @@ private fun ManualRevenueDialog(
             Text(
                 text = "NOVA RECEITA / GANHO MANUAL",
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -1045,7 +1051,7 @@ private fun RecordPaymentDialog(
             Text(
                 text = "REGISTRAR RECEBIMENTO",
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -1110,7 +1116,7 @@ private fun RevenueDetailDialog(
             Text(
                 text = "DETALHES DA RECEITA",
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )

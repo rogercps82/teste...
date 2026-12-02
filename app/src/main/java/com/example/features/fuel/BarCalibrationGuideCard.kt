@@ -38,7 +38,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +52,9 @@ import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.AutovexRaisedButton
 import com.example.ui.components.IndustrialButtonType
+import com.example.ui.theme.AutovexNumericTypography
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
@@ -126,10 +128,11 @@ internal fun BarCalibrationGuideCard(
                     Column {
                         Text(
                             text = "GUIA DE CALIBRAÇÃO • ${summary.fuelName.uppercase(Locale("pt", "BR"))}",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 11.5.sp,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp,
+                                letterSpacing = 0.4.sp,
                                 color = TextPrimary
                             ),
                             maxLines = 1,
@@ -156,9 +159,10 @@ internal fun BarCalibrationGuideCard(
                     Text(
                         text = summary.confidenceStatus.label,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 9.sp,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.5.sp,
+                            letterSpacing = 0.4.sp,
                             color = badgeColor
                         )
                     )
@@ -186,10 +190,11 @@ internal fun BarCalibrationGuideCard(
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(
                         text = remainingHeadline,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 12.sp,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            letterSpacing = 0.3.sp,
                             color = if (guidance.isFullyCalibrated) StatusGreen else fuelHighlight
                         ),
                         modifier = Modifier.testTag("txt_calibration_remaining_full_tanks")
@@ -234,20 +239,18 @@ internal fun BarCalibrationGuideCard(
                     ) {
                         Text(
                             text = "Níveis calibrados: ${guidance.calibratedLevelsCount}/${guidance.requiredDistinctLevels}",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 9.5.sp,
+                            style = AutovexNumericTypography.tabularAmount.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 10.sp,
                                 color = if (guidance.isFullyCalibrated) StatusGreen else TextPrimary
                             ),
                             modifier = Modifier.testTag("txt_calibration_obs_count")
                         )
                         Text(
                             text = "Obs. reais: ${guidance.completedFullTankObservations}",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 9.5.sp,
+                            style = AutovexNumericTypography.tabularAmount.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 10.sp,
                                 color = if (guidance.isFullyCalibrated) StatusGreen else fuelHighlight
                             ),
                             modifier = Modifier.testTag("txt_calibration_levels_count")
@@ -370,10 +373,11 @@ private fun CalibrationStepTabButton(
             }
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = if (isSelected) FontWeight.Black else FontWeight.SemiBold,
-                    fontSize = 9.5.sp,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                    fontSize = 10.sp,
+                    letterSpacing = 0.3.sp,
                     color = when {
                         isSelected -> TextPrimary
                         isCompleted -> StatusGreen
@@ -409,10 +413,11 @@ private fun Step1SelectAndSaveContent(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = "PASSO 1 DE 3 — SALVE A LEITURA ANTES DE ABASTECER",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 10.sp,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    letterSpacing = 0.4.sp,
                     color = fuelHighlight
                 )
             )
@@ -482,10 +487,11 @@ private fun Step2FullTankRefuelContent(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = "PASSO 2 DE 3 — REGISTRE O \"TANQUE CHEIO\" REAL",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 10.sp,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    letterSpacing = 0.4.sp,
                     color = fuelHighlight
                 )
             )
@@ -519,9 +525,11 @@ private fun Step2FullTankRefuelContent(
                     ) {
                         Text(
                             text = "REVISAR / ASSOCIAR MANUALMENTE",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                letterSpacing = 0.5.sp,
                                 color = TextPrimary
                             )
                         )
@@ -587,10 +595,11 @@ private fun Step3ConsolidateMatrixContent(
                 } else {
                     "PASSO 3 DE 3 — COBERTURA DOS 8 NÍVEIS (1/9 A 8/9)"
                 },
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 10.sp,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    letterSpacing = 0.4.sp,
                     color = if (guidance.isFullyCalibrated) StatusGreen else fuelHighlight
                 )
             )
@@ -657,9 +666,9 @@ private fun Step3ConsolidateMatrixContent(
                         Text(
                             text = "$level",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 10.sp,
+                                fontFamily = OxaniumFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.5.sp,
                                 color = if (isCalibrated || isSuggested || isFullRef) TextPrimary else TextMuted
                             )
                         )
@@ -671,9 +680,9 @@ private fun Step3ConsolidateMatrixContent(
                                 else -> "·"
                             },
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 8.5.sp,
+                                fontFamily = OxaniumFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 9.sp,
                                 color = when {
                                     isCalibrated -> StatusGreen
                                     isFullRef -> fuelHighlight
@@ -701,9 +710,9 @@ private fun Step3ConsolidateMatrixContent(
                     )
                     Text(
                         text = " Próximo nível recomendado: ${guidance.suggestedNextBarLevel}/9 (★)",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                        style = AutovexNumericTypography.tabularAmount.copy(
                             fontSize = 9.5.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = fuelHighlight
                         )
                     )

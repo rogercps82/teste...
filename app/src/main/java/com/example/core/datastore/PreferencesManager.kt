@@ -1,6 +1,7 @@
 package com.example.core.datastore
 
 import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -11,12 +12,14 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.core.constants.AppConstants
+import com.example.domain.model.BackupSourceCatalog
 import com.example.domain.model.BarAutonomyCalibrationEngine
 import com.example.domain.model.BarAutonomySimulationRecord
 import com.example.domain.model.ComponentThresholdConfig
 import com.example.domain.model.MonitoredTelemetryComponent
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
@@ -25,6 +28,27 @@ import java.io.IOException
 import kotlin.math.abs
 
 private val Context.dataStore by preferencesDataStore(name = AppConstants.DATASTORE_NAME)
+
+data class LocalBackupChangeRecord(
+    val seq: Long,
+    val source: String,
+    val operation: String,
+    val timestampMs: Long
+)
+
+data class LocalBackupTrackerState(
+    val currentSeq: Long = 0L,
+    val lastChangeTimestampMs: Long? = null,
+    val lastSource: String? = null,
+    val lastOperation: String? = null,
+    val recentEvents: List<LocalBackupChangeRecord> = emptyList()
+)
+
+data class RestoreBaselineState(
+    val restoreTimestampMs: Long? = null,
+    val restoreAdxChangeSeq: Long? = null,
+    val restoreLocalChangeSeq: Long? = null
+)
 
 data class TrackingSessionState(
     val isActive: Boolean = false,
@@ -71,6 +95,17 @@ open class PreferencesManager(private val context: Context) {
         val KEY_BAR_SIMULATOR_HISTORY_JSON = stringPreferencesKey("key_bar_simulator_history_json")
         val KEY_BAR_SIMULATOR_LAST_BARS = intPreferencesKey("key_bar_simulator_last_bars")
         val KEY_BAR_SIMULATOR_LAST_FUEL = stringPreferencesKey("key_bar_simulator_last_fuel")
+        // Rastreador local de alterações do backup (independente do ADX 1.0 FINANCIAL_CORE)
+        val KEY_LOCAL_BACKUP_CHANGE_SEQ = longPreferencesKey("key_local_backup_change_seq")
+        val KEY_LOCAL_BACKUP_LAST_CHANGE_TS = longPreferencesKey("key_local_backup_last_change_ts")
+        val KEY_LOCAL_BACKUP_LAST_SOURCE = stringPreferencesKey("key_local_backup_last_source")
+        val KEY_LOCAL_BACKUP_LAST_OP = stringPreferencesKey("key_local_backup_last_op")
+        val KEY_LOCAL_BACKUP_EVENT_LOG_JSON = stringPreferencesKey("key_local_backup_event_log_json")
+        val KEY_LAST_PORTABLE_LOCAL_CHANGE_SEQ = longPreferencesKey("key_last_portable_local_change_seq")
+        val KEY_LAST_RESTORE_TIMESTAMP = longPreferencesKey("key_last_restore_timestamp")
+        val KEY_LAST_RESTORE_ADX_SEQ = longPreferencesKey("key_last_restore_adx_seq")
+        val KEY_LAST_RESTORE_LOCAL_CHANGE_SEQ = longPreferencesKey("key_last_restore_local_change_seq")
+        private const val MAX_LOCAL_BACKUP_LOG_EVENTS = 100
     }
 
     val vehicleAccentColor: Flow<String> = context.dataStore.data.map { preferences ->
@@ -96,6 +131,44 @@ open class PreferencesManager(private val context: Context) {
     val lastBackupChangeSeq: Flow<Long?> = context.dataStore.data.map { preferences ->
         preferences[KEY_LAST_BACKUP_CHANGE_SEQ]
     }
+
+    val lastPortableLocalChangeSeq: Flow<Long?> = context.dataStore.data.map { preferences ->
+        preferences[KEY_LAST_PORTABLE_LOCAL_CHANGE_SEQ]
+    }
+
+    val localBackupTrackerState: Flow<LocalBackupTrackerState> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { preferences ->
+            LocalBackupTrackerState(
+                currentSeq = preferences[KEY_LOCAL_BACKUP_CHANGE_SEQ] ?: 0L,
+                lastChangeTimestampMs = preferences[KEY_LOCAL_BACKUP_LAST_CHANGE_TS],
+                lastSource = preferences[KEY_LOCAL_BACKUP_LAST_SOURCE],
+                lastOperation = preferences[KEY_LOCAL_BACKUP_LAST_OP],
+                recentEvents = parseLocalBackupEventsJson(preferences[KEY_LOCAL_BACKUP_EVENT_LOG_JSON])
+            )
+        }
+
+    val restoreBaselineState: Flow<RestoreBaselineState> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { preferences ->
+            RestoreBaselineState(
+                restoreTimestampMs = preferences[KEY_LAST_RESTORE_TIMESTAMP],
+                restoreAdxChangeSeq = preferences[KEY_LAST_RESTORE_ADX_SEQ],
+                restoreLocalChangeSeq = preferences[KEY_LAST_RESTORE_LOCAL_CHANGE_SEQ]
+            )
+        }
 
     val isAutoBackupEnabled: Flow<Boolean> = context.dataStore.data.map { preferences ->
         preferences[KEY_AUTO_BACKUP_ENABLED] ?: true
@@ -125,23 +198,23 @@ open class PreferencesManager(private val context: Context) {
 
     val telemetryLimits: Flow<Map<String, ComponentThresholdConfig>> = context.dataStore.data.map { preferences ->
         parseLimitsJson(preferences[KEY_TELEMETRY_LIMITS_JSON])
-    }
+    }.distinctUntilChanged()
 
     val acknowledgedAlertKeys: Flow<Set<String>> = context.dataStore.data.map { preferences ->
         preferences[KEY_ACKNOWLEDGED_ALERTS] ?: emptySet()
-    }
+    }.distinctUntilChanged()
 
     val manualOdometerHistory: Flow<List<ManualOdometerChangeRecord>> = context.dataStore.data.map { preferences ->
         parseOdometerHistoryJson(preferences[KEY_ODOMETER_CHANGE_HISTORY_JSON])
-    }
+    }.distinctUntilChanged()
 
     val homeAddress: Flow<String> = context.dataStore.data.map { preferences ->
         preferences[KEY_HOME_ADDRESS] ?: ""
-    }
+    }.distinctUntilChanged()
 
     val closedDays: Flow<Set<String>> = context.dataStore.data.map { preferences ->
         preferences[KEY_CLOSED_DAYS] ?: emptySet()
-    }
+    }.distinctUntilChanged()
 
     val manuallyAssignedTollIds: Flow<Set<Long>> = context.dataStore.data
         .catch { exception ->
@@ -157,6 +230,7 @@ open class PreferencesManager(private val context: Context) {
                 .filter { it > 0L }
                 .toSet()
         }
+        .distinctUntilChanged()
 
     open val barAutonomySimulations: Flow<List<BarAutonomySimulationRecord>> = context.dataStore.data
         .catch { exception ->
@@ -169,6 +243,7 @@ open class PreferencesManager(private val context: Context) {
         .map { preferences ->
             BarAutonomyCalibrationEngine.decodeRecordsFromJson(preferences[KEY_BAR_SIMULATOR_HISTORY_JSON])
         }
+        .distinctUntilChanged()
 
     open val barAutonomyLastSelection: Flow<Pair<Int?, String?>> = context.dataStore.data
         .catch { exception ->
@@ -183,6 +258,7 @@ open class PreferencesManager(private val context: Context) {
             val fuel = preferences[KEY_BAR_SIMULATOR_LAST_FUEL]
             bars to fuel
         }
+        .distinctUntilChanged()
 
     data class BarAutonomyBackupSnapshot(
         val rawHistoryJson: String?,
@@ -206,10 +282,92 @@ open class PreferencesManager(private val context: Context) {
         )
     }
 
+    open suspend fun getCurrentLocalBackupChangeSeqSync(): Long {
+        return try {
+            context.dataStore.data.first()[KEY_LOCAL_BACKUP_CHANGE_SEQ] ?: 0L
+        } catch (_: Exception) {
+            0L
+        }
+    }
+
+    open suspend fun recordLocalBackupChange(
+        source: String,
+        operation: String,
+        timestampMs: Long = System.currentTimeMillis()
+    ): Long {
+        val cleanSource = source.trim().ifEmpty { BackupSourceCatalog.SOURCE_EXPORTED_PREFERENCES }
+        val cleanOp = operation.trim().uppercase().ifEmpty { BackupSourceCatalog.OP_UPDATE }
+        var assignedSeq = 0L
+        context.dataStore.edit { preferences ->
+            assignedSeq = preferences.appendLocalBackupChangeLocked(
+                source = cleanSource,
+                operation = cleanOp,
+                timestampMs = timestampMs
+            )
+        }
+        return assignedSeq
+    }
+
+    @Volatile
+    private var suppressLocalTrackingForRestore: Boolean = false
+
+    internal suspend fun <T> withLocalTrackingSuppressed(block: suspend () -> T): T {
+        suppressLocalTrackingForRestore = true
+        return try {
+            block()
+        } finally {
+            suppressLocalTrackingForRestore = false
+        }
+    }
+
+    private fun MutablePreferences.appendLocalBackupChangeLocked(
+        source: String,
+        operation: String,
+        timestampMs: Long = System.currentTimeMillis()
+    ): Long {
+        if (suppressLocalTrackingForRestore) {
+            return this[KEY_LOCAL_BACKUP_CHANGE_SEQ] ?: 0L
+        }
+        val nextSeq = (this[KEY_LOCAL_BACKUP_CHANGE_SEQ] ?: 0L) + 1L
+        val safeTs = if (timestampMs > 0L) timestampMs else System.currentTimeMillis()
+        this[KEY_LOCAL_BACKUP_CHANGE_SEQ] = nextSeq
+        this[KEY_LOCAL_BACKUP_LAST_CHANGE_TS] = safeTs
+        this[KEY_LOCAL_BACKUP_LAST_SOURCE] = source
+        this[KEY_LOCAL_BACKUP_LAST_OP] = operation
+        val currentEvents = parseLocalBackupEventsJson(this[KEY_LOCAL_BACKUP_EVENT_LOG_JSON]).toMutableList()
+        currentEvents.add(
+            LocalBackupChangeRecord(
+                seq = nextSeq,
+                source = source,
+                operation = operation,
+                timestampMs = safeTs
+            )
+        )
+        val trimmed = if (currentEvents.size > MAX_LOCAL_BACKUP_LOG_EVENTS) {
+            currentEvents.takeLast(MAX_LOCAL_BACKUP_LOG_EVENTS)
+        } else {
+            currentEvents
+        }
+        this[KEY_LOCAL_BACKUP_EVENT_LOG_JSON] = encodeLocalBackupEventsJson(trimmed)
+        return nextSeq
+    }
+
     open suspend fun saveBarAutonomySimulations(records: List<BarAutonomySimulationRecord>) {
         val encoded = BarAutonomyCalibrationEngine.encodeRecordsToJson(records)
         context.dataStore.edit { preferences ->
+            val previous = preferences[KEY_BAR_SIMULATOR_HISTORY_JSON]
             preferences[KEY_BAR_SIMULATOR_HISTORY_JSON] = encoded
+            if (previous != encoded) {
+                val op = when {
+                    previous.isNullOrBlank() && records.isNotEmpty() -> BackupSourceCatalog.OP_CREATE
+                    records.isEmpty() -> BackupSourceCatalog.OP_DELETE
+                    else -> BackupSourceCatalog.OP_UPDATE
+                }
+                preferences.appendLocalBackupChangeLocked(
+                    source = BackupSourceCatalog.SOURCE_BAR_SIMULATOR_CALIBRATION,
+                    operation = op
+                )
+            }
         }
     }
 
@@ -217,28 +375,54 @@ open class PreferencesManager(private val context: Context) {
         val safeBars = bars.coerceIn(0, BarAutonomyCalibrationEngine.TOTAL_BARS)
         val safeFuel = fuelName.trim()
         context.dataStore.edit { preferences ->
+            val prevBars = preferences[KEY_BAR_SIMULATOR_LAST_BARS]
+            val prevFuel = preferences[KEY_BAR_SIMULATOR_LAST_FUEL]
             preferences[KEY_BAR_SIMULATOR_LAST_BARS] = safeBars
             if (safeFuel.isNotEmpty()) {
                 preferences[KEY_BAR_SIMULATOR_LAST_FUEL] = safeFuel
+            }
+            val changed = prevBars != safeBars || (safeFuel.isNotEmpty() && prevFuel != safeFuel)
+            if (changed) {
+                preferences.appendLocalBackupChangeLocked(
+                    source = BackupSourceCatalog.SOURCE_BAR_SIMULATOR_CALIBRATION,
+                    operation = BackupSourceCatalog.OP_UPDATE
+                )
             }
         }
     }
 
     open suspend fun clearBarAutonomyLastSelection() {
         context.dataStore.edit { preferences ->
+            val hadSelection = preferences[KEY_BAR_SIMULATOR_LAST_BARS] != null ||
+                preferences[KEY_BAR_SIMULATOR_LAST_FUEL] != null
             preferences.remove(KEY_BAR_SIMULATOR_LAST_BARS)
             preferences.remove(KEY_BAR_SIMULATOR_LAST_FUEL)
+            if (hadSelection) {
+                preferences.appendLocalBackupChangeLocked(
+                    source = BackupSourceCatalog.SOURCE_BAR_SIMULATOR_CALIBRATION,
+                    operation = BackupSourceCatalog.OP_DELETE
+                )
+            }
         }
     }
 
     open suspend fun saveBarAutonomyLastFuelOnly(fuelName: String) {
         val safeFuel = fuelName.trim()
         context.dataStore.edit { preferences ->
+            val prevBars = preferences[KEY_BAR_SIMULATOR_LAST_BARS]
+            val prevFuel = preferences[KEY_BAR_SIMULATOR_LAST_FUEL]
             preferences.remove(KEY_BAR_SIMULATOR_LAST_BARS)
             if (safeFuel.isNotEmpty()) {
                 preferences[KEY_BAR_SIMULATOR_LAST_FUEL] = safeFuel
             } else {
                 preferences.remove(KEY_BAR_SIMULATOR_LAST_FUEL)
+            }
+            val newFuel = if (safeFuel.isNotEmpty()) safeFuel else null
+            if (prevBars != null || prevFuel != newFuel) {
+                preferences.appendLocalBackupChangeLocked(
+                    source = BackupSourceCatalog.SOURCE_BAR_SIMULATOR_CALIBRATION,
+                    operation = if (newFuel == null) BackupSourceCatalog.OP_DELETE else BackupSourceCatalog.OP_UPDATE
+                )
             }
         }
     }
@@ -274,10 +458,18 @@ open class PreferencesManager(private val context: Context) {
                 if (isManual) {
                     if (idStr !in current) {
                         preferences[KEY_MANUAL_TOLL_ASSIGNMENTS] = current + idStr
+                        preferences.appendLocalBackupChangeLocked(
+                            source = BackupSourceCatalog.SOURCE_EXPORTED_PREFERENCES,
+                            operation = BackupSourceCatalog.OP_CREATE
+                        )
                     }
                 } else {
                     if (idStr in current) {
                         preferences[KEY_MANUAL_TOLL_ASSIGNMENTS] = current - idStr
+                        preferences.appendLocalBackupChangeLocked(
+                            source = BackupSourceCatalog.SOURCE_EXPORTED_PREFERENCES,
+                            operation = BackupSourceCatalog.OP_DELETE
+                        )
                     }
                 }
             }
@@ -296,6 +488,10 @@ open class PreferencesManager(private val context: Context) {
                 val current = preferences[KEY_MANUAL_TOLL_ASSIGNMENTS] ?: emptySet()
                 if (current.any { it in idsToRemove }) {
                     preferences[KEY_MANUAL_TOLL_ASSIGNMENTS] = current - idsToRemove
+                    preferences.appendLocalBackupChangeLocked(
+                        source = BackupSourceCatalog.SOURCE_EXPORTED_PREFERENCES,
+                        operation = BackupSourceCatalog.OP_DELETE
+                    )
                 }
             }
             true
@@ -304,25 +500,45 @@ open class PreferencesManager(private val context: Context) {
         }
     }
 
-    suspend fun setHomeAddress(address: String) {
+    suspend fun setHomeAddress(address: String, recordChange: Boolean = true) {
+        val clean = address.trim()
         context.dataStore.edit { preferences ->
-            preferences[KEY_HOME_ADDRESS] = address.trim()
+            val previous = preferences[KEY_HOME_ADDRESS] ?: ""
+            preferences[KEY_HOME_ADDRESS] = clean
+            if (recordChange && previous != clean) {
+                preferences.appendLocalBackupChangeLocked(
+                    source = BackupSourceCatalog.SOURCE_EXPORTED_PREFERENCES,
+                    operation = if (clean.isEmpty()) BackupSourceCatalog.OP_DELETE else BackupSourceCatalog.OP_UPDATE
+                )
+            }
         }
     }
 
-    suspend fun markDayClosed(dateString: String) {
+    suspend fun markDayClosed(dateString: String, recordChange: Boolean = true) {
         context.dataStore.edit { preferences ->
             val current = (preferences[KEY_CLOSED_DAYS] ?: emptySet()).toMutableSet()
-            current.add(dateString)
+            val added = current.add(dateString)
             preferences[KEY_CLOSED_DAYS] = current
+            if (recordChange && added) {
+                preferences.appendLocalBackupChangeLocked(
+                    source = BackupSourceCatalog.SOURCE_EXPORTED_PREFERENCES,
+                    operation = BackupSourceCatalog.OP_CREATE
+                )
+            }
         }
     }
 
-    suspend fun unmarkDayClosed(dateString: String) {
+    suspend fun unmarkDayClosed(dateString: String, recordChange: Boolean = true) {
         context.dataStore.edit { preferences ->
             val current = (preferences[KEY_CLOSED_DAYS] ?: emptySet()).toMutableSet()
-            current.remove(dateString)
+            val removed = current.remove(dateString)
             preferences[KEY_CLOSED_DAYS] = current
+            if (recordChange && removed) {
+                preferences.appendLocalBackupChangeLocked(
+                    source = BackupSourceCatalog.SOURCE_EXPORTED_PREFERENCES,
+                    operation = BackupSourceCatalog.OP_DELETE
+                )
+            }
         }
     }
 
@@ -342,6 +558,20 @@ open class PreferencesManager(private val context: Context) {
         }
     }
 
+    open suspend fun restoreManualOdometerHistory(records: List<ManualOdometerChangeRecord>) {
+        val sanitized = records
+            .filter { it.id.isNotBlank() && it.timestamp > 0L && it.previousKm.isFinite() && it.newKm.isFinite() }
+            .sortedBy { it.timestamp }
+            .takeLast(100)
+        context.dataStore.edit { preferences ->
+            if (sanitized.isEmpty()) {
+                preferences.remove(KEY_ODOMETER_CHANGE_HISTORY_JSON)
+            } else {
+                preferences[KEY_ODOMETER_CHANGE_HISTORY_JSON] = encodeOdometerHistoryJson(sanitized)
+            }
+        }
+    }
+
     suspend fun setLastBackupTimestamp(timestamp: Long) {
         context.dataStore.edit { preferences ->
             preferences[KEY_LAST_BACKUP_TIMESTAMP] = timestamp
@@ -349,16 +579,48 @@ open class PreferencesManager(private val context: Context) {
     }
 
     /**
-     * Atualiza exclusivamente o marco de exportação portátil externa (PORTABLE_SAF)
-     * e a sequência de alterações do adx_tx_log capturada no momento da exportação.
+     * Atualiza exclusivamente o marco de exportação portátil externa (PORTABLE_SAF),
+     * a sequência de alterações do adx_tx_log e a sequência do rastreador local capturadas
+     * no momento da exportação.
      * Também sincroniza a chave legada para compatibilidade com leitores antigos.
      */
-    open suspend fun recordPortableExportSuccess(timestamp: Long, changeSeq: Long) {
+    open suspend fun recordPortableExportSuccess(
+        timestamp: Long,
+        changeSeq: Long,
+        localChangeSeq: Long? = null
+    ) {
         if (timestamp <= 0L || changeSeq < 0L) return
         context.dataStore.edit { preferences ->
+            val resolvedLocalSeq = (localChangeSeq ?: (preferences[KEY_LOCAL_BACKUP_CHANGE_SEQ] ?: 0L))
+                .coerceAtLeast(0L)
             preferences[KEY_LAST_PORTABLE_EXPORT_TS] = timestamp
             preferences[KEY_LAST_BACKUP_CHANGE_SEQ] = changeSeq
+            preferences[KEY_LAST_PORTABLE_LOCAL_CHANGE_SEQ] = resolvedLocalSeq
             preferences[KEY_LAST_BACKUP_TIMESTAMP] = timestamp
+            // Nova exportação portátil substitui qualquer linha de base ativa de restauração anterior
+            preferences.remove(KEY_LAST_RESTORE_ADX_SEQ)
+            preferences.remove(KEY_LAST_RESTORE_LOCAL_CHANGE_SEQ)
+        }
+    }
+
+    /**
+     * Registra a linha de base de uma restauração válida sem falsificar uma exportação portátil.
+     * Alinha o estado pós-reset de `adx_tx_log` e a sequência atual do rastreador local para
+     * que o monitoramento reconheça corretamente o novo estado restaurado sem acusar
+     * inconsistência de sequência nem alterações antigas como se fossem novas.
+     */
+    open suspend fun recordRestoreBaseline(
+        restoreTimestamp: Long,
+        adxChangeSeq: Long = 0L,
+        localChangeSeq: Long? = null
+    ) {
+        if (restoreTimestamp <= 0L || adxChangeSeq < 0L) return
+        context.dataStore.edit { preferences ->
+            val resolvedLocalSeq = (localChangeSeq ?: (preferences[KEY_LOCAL_BACKUP_CHANGE_SEQ] ?: 0L))
+                .coerceAtLeast(0L)
+            preferences[KEY_LAST_RESTORE_TIMESTAMP] = restoreTimestamp
+            preferences[KEY_LAST_RESTORE_ADX_SEQ] = adxChangeSeq
+            preferences[KEY_LAST_RESTORE_LOCAL_CHANGE_SEQ] = resolvedLocalSeq
         }
     }
 
@@ -379,32 +641,69 @@ open class PreferencesManager(private val context: Context) {
             preferences.remove(KEY_LAST_PORTABLE_EXPORT_TS)
             preferences.remove(KEY_LAST_AUTO_BACKUP_TS)
             preferences.remove(KEY_LAST_BACKUP_CHANGE_SEQ)
+            preferences.remove(KEY_LAST_PORTABLE_LOCAL_CHANGE_SEQ)
             preferences.remove(KEY_LAST_BACKUP_TIMESTAMP)
             preferences.remove(KEY_ODOMETER_CHANGE_HISTORY_JSON)
+            preferences.remove(KEY_LOCAL_BACKUP_CHANGE_SEQ)
+            preferences.remove(KEY_LOCAL_BACKUP_LAST_CHANGE_TS)
+            preferences.remove(KEY_LOCAL_BACKUP_LAST_SOURCE)
+            preferences.remove(KEY_LOCAL_BACKUP_LAST_OP)
+            preferences.remove(KEY_LOCAL_BACKUP_EVENT_LOG_JSON)
+            preferences.remove(KEY_LAST_RESTORE_TIMESTAMP)
+            preferences.remove(KEY_LAST_RESTORE_ADX_SEQ)
+            preferences.remove(KEY_LAST_RESTORE_LOCAL_CHANGE_SEQ)
         }
     }
 
-    suspend fun setAutoBackupEnabled(enabled: Boolean) {
+    suspend fun setAutoBackupEnabled(enabled: Boolean, recordChange: Boolean = true) {
         context.dataStore.edit { preferences ->
+            val previous = preferences[KEY_AUTO_BACKUP_ENABLED] ?: true
             preferences[KEY_AUTO_BACKUP_ENABLED] = enabled
+            if (recordChange && previous != enabled) {
+                preferences.appendLocalBackupChangeLocked(
+                    source = BackupSourceCatalog.SOURCE_EXPORTED_PREFERENCES,
+                    operation = BackupSourceCatalog.OP_UPDATE
+                )
+            }
         }
     }
 
-    suspend fun setMaintenanceAlertsEnabled(enabled: Boolean) {
+    suspend fun setMaintenanceAlertsEnabled(enabled: Boolean, recordChange: Boolean = true) {
         context.dataStore.edit { preferences ->
+            val previous = preferences[KEY_MAINTENANCE_ALERTS_ENABLED] ?: true
             preferences[KEY_MAINTENANCE_ALERTS_ENABLED] = enabled
+            if (recordChange && previous != enabled) {
+                preferences.appendLocalBackupChangeLocked(
+                    source = BackupSourceCatalog.SOURCE_EXPORTED_PREFERENCES,
+                    operation = BackupSourceCatalog.OP_UPDATE
+                )
+            }
         }
     }
 
-    suspend fun setConsumptionAlertsEnabled(enabled: Boolean) {
+    suspend fun setConsumptionAlertsEnabled(enabled: Boolean, recordChange: Boolean = true) {
         context.dataStore.edit { preferences ->
+            val previous = preferences[KEY_CONSUMPTION_ALERTS_ENABLED] ?: true
             preferences[KEY_CONSUMPTION_ALERTS_ENABLED] = enabled
+            if (recordChange && previous != enabled) {
+                preferences.appendLocalBackupChangeLocked(
+                    source = BackupSourceCatalog.SOURCE_EXPORTED_PREFERENCES,
+                    operation = BackupSourceCatalog.OP_UPDATE
+                )
+            }
         }
     }
 
-    suspend fun setCostAlertsEnabled(enabled: Boolean) {
+    suspend fun setCostAlertsEnabled(enabled: Boolean, recordChange: Boolean = true) {
         context.dataStore.edit { preferences ->
+            val previous = preferences[KEY_COST_ALERTS_ENABLED] ?: true
             preferences[KEY_COST_ALERTS_ENABLED] = enabled
+            if (recordChange && previous != enabled) {
+                preferences.appendLocalBackupChangeLocked(
+                    source = BackupSourceCatalog.SOURCE_EXPORTED_PREFERENCES,
+                    operation = BackupSourceCatalog.OP_UPDATE
+                )
+            }
         }
     }
 
@@ -482,30 +781,61 @@ open class PreferencesManager(private val context: Context) {
         }
     }
 
-    suspend fun saveComponentLimit(config: ComponentThresholdConfig) {
+    suspend fun saveComponentLimit(config: ComponentThresholdConfig, recordChange: Boolean = true) {
         context.dataStore.edit { preferences ->
-            val current = parseLimitsJson(preferences[KEY_TELEMETRY_LIMITS_JSON]).toMutableMap()
+            val previous = parseLimitsJson(preferences[KEY_TELEMETRY_LIMITS_JSON])
+            val current = previous.toMutableMap()
+            val existed = current.containsKey(config.componentId)
+            val op: String
             if (config.hasAnyLimit()) {
                 current[config.componentId] = config
+                op = if (existed) BackupSourceCatalog.OP_UPDATE else BackupSourceCatalog.OP_CREATE
             } else {
                 current.remove(config.componentId)
+                op = BackupSourceCatalog.OP_DELETE
             }
-            preferences[KEY_TELEMETRY_LIMITS_JSON] = encodeLimitsJson(current)
+            val newEncoded = encodeLimitsJson(current)
+            val oldEncoded = encodeLimitsJson(previous)
+            preferences[KEY_TELEMETRY_LIMITS_JSON] = newEncoded
+            if (recordChange && newEncoded != oldEncoded) {
+                preferences.appendLocalBackupChangeLocked(
+                    source = BackupSourceCatalog.SOURCE_TELEMETRY_LIMITS,
+                    operation = op
+                )
+            }
         }
     }
 
-    suspend fun clearComponentLimit(componentId: String) {
+    suspend fun clearComponentLimit(componentId: String, recordChange: Boolean = true) {
         context.dataStore.edit { preferences ->
             val current = parseLimitsJson(preferences[KEY_TELEMETRY_LIMITS_JSON]).toMutableMap()
-            current.remove(componentId)
+            val removed = current.remove(componentId) != null
             preferences[KEY_TELEMETRY_LIMITS_JSON] = encodeLimitsJson(current)
+            if (recordChange && removed) {
+                preferences.appendLocalBackupChangeLocked(
+                    source = BackupSourceCatalog.SOURCE_TELEMETRY_LIMITS,
+                    operation = BackupSourceCatalog.OP_DELETE
+                )
+            }
         }
     }
 
-    suspend fun saveAllLimits(limits: Map<String, ComponentThresholdConfig>) {
+    suspend fun saveAllLimits(
+        limits: Map<String, ComponentThresholdConfig>,
+        recordChange: Boolean = true
+    ) {
         context.dataStore.edit { preferences ->
+            val previous = parseLimitsJson(preferences[KEY_TELEMETRY_LIMITS_JSON])
             val filtered = limits.filterValues { it.hasAnyLimit() }
-            preferences[KEY_TELEMETRY_LIMITS_JSON] = encodeLimitsJson(filtered)
+            val oldEncoded = encodeLimitsJson(previous)
+            val newEncoded = encodeLimitsJson(filtered)
+            preferences[KEY_TELEMETRY_LIMITS_JSON] = newEncoded
+            if (recordChange && oldEncoded != newEncoded) {
+                preferences.appendLocalBackupChangeLocked(
+                    source = BackupSourceCatalog.SOURCE_TELEMETRY_LIMITS,
+                    operation = if (filtered.isEmpty()) BackupSourceCatalog.OP_DELETE else BackupSourceCatalog.OP_UPDATE
+                )
+            }
         }
     }
 
@@ -598,29 +928,86 @@ open class PreferencesManager(private val context: Context) {
             current.add(entry)
             val trimmed = if (current.size > 100) current.takeLast(100) else current
             preferences[KEY_ODOMETER_CHANGE_HISTORY_JSON] = encodeOdometerHistoryJson(trimmed)
+            preferences.appendLocalBackupChangeLocked(
+                source = BackupSourceCatalog.SOURCE_MANUAL_ODOMETER_HISTORY,
+                operation = BackupSourceCatalog.OP_CREATE,
+                timestampMs = timestamp
+            )
         }
+    }
+
+    fun exportOdometerHistoryToJsonArray(records: List<ManualOdometerChangeRecord>): JSONArray {
+        val arr = JSONArray()
+        records.forEach { rec ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", rec.id)
+                    put("timestamp", rec.timestamp)
+                    put("previousKm", rec.previousKm)
+                    put("newKm", rec.newKm)
+                    put("source", rec.source)
+                }
+            )
+        }
+        return arr
+    }
+
+    fun parseOdometerHistoryFromJsonArray(arr: JSONArray?): List<ManualOdometerChangeRecord> {
+        if (arr == null) return emptyList()
+        val list = ArrayList<ManualOdometerChangeRecord>(arr.length())
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val id = obj.optString("id", "")
+            val ts = obj.optLong("timestamp", 0L)
+            val prevKm = obj.optDouble("previousKm", Double.NaN)
+            val newKm = obj.optDouble("newKm", Double.NaN)
+            val source = obj.optString("source", "COCKPIT")
+            if (id.isNotBlank() && ts > 0L && prevKm.isFinite() && newKm.isFinite()) {
+                list.add(
+                    ManualOdometerChangeRecord(
+                        id = id,
+                        timestamp = ts,
+                        previousKm = prevKm,
+                        newKm = newKm,
+                        source = source
+                    )
+                )
+            }
+        }
+        return list
     }
 
     private fun parseOdometerHistoryJson(raw: String?): List<ManualOdometerChangeRecord> {
         if (raw.isNullOrBlank()) return emptyList()
         return try {
+            parseOdometerHistoryFromJsonArray(JSONArray(raw))
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun encodeOdometerHistoryJson(records: List<ManualOdometerChangeRecord>): String {
+        return exportOdometerHistoryToJsonArray(records).toString()
+    }
+
+    private fun parseLocalBackupEventsJson(raw: String?): List<LocalBackupChangeRecord> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return try {
             val arr = JSONArray(raw)
-            val list = ArrayList<ManualOdometerChangeRecord>(arr.length())
+            val list = ArrayList<LocalBackupChangeRecord>(arr.length())
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
-                val id = obj.optString("id", "")
-                val ts = obj.optLong("timestamp", 0L)
-                val prevKm = obj.optDouble("previousKm", Double.NaN)
-                val newKm = obj.optDouble("newKm", Double.NaN)
-                val source = obj.optString("source", "COCKPIT")
-                if (id.isNotBlank() && ts > 0L && prevKm.isFinite() && newKm.isFinite()) {
+                val seq = obj.optLong("seq", 0L)
+                val src = obj.optString("source", "")
+                val op = obj.optString("operation", "")
+                val ts = obj.optLong("timestampMs", 0L)
+                if (seq > 0L && src.isNotBlank() && op.isNotBlank() && ts > 0L) {
                     list.add(
-                        ManualOdometerChangeRecord(
-                            id = id,
-                            timestamp = ts,
-                            previousKm = prevKm,
-                            newKm = newKm,
-                            source = source
+                        LocalBackupChangeRecord(
+                            seq = seq,
+                            source = src,
+                            operation = op,
+                            timestampMs = ts
                         )
                     )
                 }
@@ -631,16 +1018,15 @@ open class PreferencesManager(private val context: Context) {
         }
     }
 
-    private fun encodeOdometerHistoryJson(records: List<ManualOdometerChangeRecord>): String {
+    private fun encodeLocalBackupEventsJson(records: List<LocalBackupChangeRecord>): String {
         val arr = JSONArray()
         records.forEach { rec ->
             arr.put(
                 JSONObject().apply {
-                    put("id", rec.id)
-                    put("timestamp", rec.timestamp)
-                    put("previousKm", rec.previousKm)
-                    put("newKm", rec.newKm)
+                    put("seq", rec.seq)
                     put("source", rec.source)
+                    put("operation", rec.operation)
+                    put("timestampMs", rec.timestampMs)
                 }
             )
         }

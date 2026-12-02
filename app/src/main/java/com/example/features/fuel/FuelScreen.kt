@@ -78,7 +78,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -116,9 +115,11 @@ import com.example.ui.components.drawPremiumIndustrialButton3D
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.components.opticalLiquidGlassSurface
 import com.example.ui.theme.AnimatedFuelVisualTheme
+import com.example.ui.theme.AutovexNumericTypography
 import com.example.ui.theme.FuelVisualTheme
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -407,9 +408,11 @@ fun FuelScreen(
                                         Column {
                                             Text(
                                                 text = "LINHA DO TEMPO INTELIGENTE",
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontFamily = FontFamily.Monospace,
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    fontFamily = RajdhaniFontFamily,
                                                     fontWeight = FontWeight.Bold,
+                                                    fontSize = 12.sp,
+                                                    letterSpacing = 0.5.sp,
                                                     color = TextPrimary
                                                 ),
                                                 maxLines = 1,
@@ -427,11 +430,12 @@ fun FuelScreen(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = "ABRIR ➔",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFamily = RajdhaniFontFamily,
                                             fontWeight = FontWeight.Bold,
                                             color = TextPrimary,
-                                            fontSize = 10.sp
+                                            fontSize = 10.5.sp,
+                                            letterSpacing = 0.4.sp
                                         ),
                                         maxLines = 1,
                                         softWrap = false
@@ -781,11 +785,11 @@ private fun FuelModeTabButton(
             modifier = Modifier.graphicsLayer {
                 translationY = autovexPremiumCapTranslationYPx(0f, this)
             },
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontFamily = FontFamily.Default,
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                fontSize = 11.sp,
-                letterSpacing = 0.3.sp,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontFamily = RajdhaniFontFamily,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                fontSize = 11.5.sp,
+                letterSpacing = 0.5.sp,
                 color = if (isSelected) TextPrimary else TextSecondary
             ),
             maxLines = 1,
@@ -836,9 +840,10 @@ private fun FuelFormCard(
             ) {
                 Text(
                     text = "EDITANDO ABASTECIMENTO",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp,
                         color = TextPrimary
                     )
                 )
@@ -885,8 +890,7 @@ private fun FuelFormCard(
                         )
                         Text(
                             text = dateOnlyStr,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = FontFamily.Default,
+                            style = AutovexNumericTypography.tabularAmount.copy(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.5.sp,
                                 color = TextPrimary
@@ -931,8 +935,7 @@ private fun FuelFormCard(
                         )
                         Text(
                             text = timeOnlyStr,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = FontFamily.Default,
+                            style = AutovexNumericTypography.tabularAmount.copy(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.5.sp,
                                 color = TextPrimary
@@ -949,9 +952,9 @@ private fun FuelFormCard(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = "COMBUSTÍVEL",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.SansSerif,
-                    fontSize = 11.5.sp,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.6.sp,
                     color = TextPrimary
@@ -1074,10 +1077,10 @@ private fun FuelFormCard(
                     ) {
                         Text(
                             text = "TIPO DE ABASTECIMENTO",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.SansSerif,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                                 letterSpacing = 0.5.sp,
                                 color = TextPrimary
                             )
@@ -1249,16 +1252,19 @@ private fun FuelConsumptionCyclesPanel(
             ) {
                 Text(
                     text = "MEDIÇÃO AUTOMÁTICA & CICLOS REAIS",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        letterSpacing = 0.4.sp,
                         color = TextPrimary
                     )
                 )
                 Text(
                     text = "${completedCycles.size} concluído(s)",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = AutovexNumericTypography.tabularAmount.copy(
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Medium,
                         color = TextSecondary
                     )
                 )
@@ -1281,17 +1287,20 @@ private fun FuelConsumptionCyclesPanel(
                     ) {
                         Text(
                             text = automaticMeasurement.statusBadgeText,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp,
+                                letterSpacing = 0.5.sp,
                                 color = TextPrimary
                             )
                         )
                         if (automaticMeasurement.isActive && activeCycle != null) {
                             Text(
                                 text = "${activeCycle.partialEntries.size} parcial(is)",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                style = AutovexNumericTypography.tabularAmount.copy(
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Medium,
                                     color = TextSecondary
                                 )
                             )
@@ -1305,8 +1314,7 @@ private fun FuelConsumptionCyclesPanel(
                         val fuelLabel = automaticMeasurement.activeFuelType ?: activeCycle.referenceFullTank.fuelType
                         Text(
                             text = "Combustível em medição: $fuelLabel",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
                                 fontSize = 11.sp
@@ -1315,10 +1323,10 @@ private fun FuelConsumptionCyclesPanel(
                         )
                         Text(
                             text = "Início do ciclo: $refDateStr • Ref.: ${Formatters.formatNumber(activeCycle.referenceFullTank.odometer, 0)} km • Distância atual: ${Formatters.formatNumber(automaticMeasurement.currentCalculableDistanceKm, 0)} km",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                            style = AutovexNumericTypography.tabularAmount.copy(
                                 color = TextSecondary,
-                                fontSize = 11.sp
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Normal
                             )
                         )
                     }
@@ -1354,9 +1362,9 @@ private fun FuelConsumptionCyclesPanel(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = "CICLO ATIVO • $fuelLabel • Ref. ${Formatters.formatNumber(activeCycle.referenceFullTank.odometer, 0)} km",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                            style = AutovexNumericTypography.tabularAmount.copy(
                                 fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
                                 color = TextPrimary
                             )
                         )
@@ -1399,9 +1407,9 @@ private fun FuelConsumptionCyclesPanel(
                             ) {
                                 Text(
                                     text = "CICLO #${cycle.cycleNumber} • $startDate → $endDate",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                    style = AutovexNumericTypography.tabularAmount.copy(
                                         fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
                                         color = TextPrimary
                                     ),
                                     modifier = Modifier.weight(1f),
@@ -1411,9 +1419,8 @@ private fun FuelConsumptionCyclesPanel(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "${Formatters.formatNumber(cycle.kmPerLiter, 2)} km/L",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Black,
+                                    style = AutovexNumericTypography.kpiValue.copy(
+                                        fontSize = 12.5.sp,
                                         color = TextPrimary
                                     ),
                                     maxLines = 1,
@@ -1422,9 +1429,10 @@ private fun FuelConsumptionCyclesPanel(
                             }
                             Text(
                                 text = "${Formatters.formatNumber(cycle.distanceKm, 0)} km rodados • ${Formatters.formatNumber(cycle.totalLiters, 2)} L • ${Formatters.formatCurrency(cycle.totalCost)} (${Formatters.formatCurrency(cycle.costPerKm)}/km)",
-                                style = MaterialTheme.typography.bodySmall.copy(
+                                style = AutovexNumericTypography.tabularAmount.copy(
                                     color = TextSecondary,
-                                    fontSize = 11.sp
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Normal
                                 )
                             )
                         }
@@ -1492,7 +1500,6 @@ private fun FuelLiquidGlassCapsule(
                 translationY = autovexPremiumCapTranslationYPx(pressProgress, this)
             },
             style = MaterialTheme.typography.labelMedium.copy(
-                fontFamily = FontFamily.SansSerif,
                 fontSize = 12.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 letterSpacing = 0.2.sp,
@@ -1571,9 +1578,11 @@ private fun FuelFilterBar(
                         } else {
                             "FILTRAR HISTÓRICO"
                         },
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            letterSpacing = 0.5.sp,
                             color = TextPrimary
                         ),
                         maxLines = 1,
@@ -1615,9 +1624,9 @@ private fun FuelFilterBar(
             if (!customPeriodLabel.isNullOrBlank()) {
                 Text(
                     text = "Período preservado dos gráficos: $customPeriodLabel",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = AutovexNumericTypography.tabularAmount.copy(
                         fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Medium,
                         color = fuelTheme.highlight
                     ),
                     modifier = Modifier.testTag("fuel_filter_custom_period_badge")
@@ -1729,10 +1738,10 @@ private fun FuelHistoryItemCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = dateStr,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                        style = AutovexNumericTypography.tabularAmount.copy(
                             color = TextSecondary,
-                            fontSize = 11.sp
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium
                         )
                     )
                     if (entry.gasStation.isNotBlank()) {
@@ -1812,8 +1821,9 @@ private fun FuelHistoryItemCard(
                         )
                         Text(
                             text = "${Formatters.formatCurrency(entry.pricePerLiter)}/L • ${Formatters.formatNumber(entry.odometer, 0)} km",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                            style = AutovexNumericTypography.tabularAmount.copy(
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
                                 color = TextSecondary
                             ),
                             maxLines = 1,
@@ -1823,9 +1833,8 @@ private fun FuelHistoryItemCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = Formatters.formatCurrency(entry.totalPrice),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                        style = AutovexNumericTypography.kpiValue.copy(
+                            fontSize = 15.sp,
                             color = TextPrimary
                         ),
                         maxLines = 1,
@@ -1925,7 +1934,7 @@ private fun DeleteConfirmationDialog(
             Text(
                 text = "EXCLUIR ABASTECIMENTO",
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -1985,8 +1994,10 @@ private fun FuelDetailModal(
                 Text(
                     text = "DETALHES DO ABASTECIMENTO",
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        letterSpacing = 0.4.sp,
                         color = TextPrimary
                     )
                 )
@@ -2036,8 +2047,8 @@ private fun DetailRow(label: String, value: String) {
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
+            style = AutovexNumericTypography.tabularAmount.copy(
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary
             )

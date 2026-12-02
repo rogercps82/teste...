@@ -70,6 +70,8 @@ data class BackupPreviewSummary(
     val barSimulatorPendingCount: Int = 0,
     val barSimulatorLastBars: Int? = null,
     val barSimulatorLastFuel: String? = null,
+    val measurementsCount: Int = 0,
+    val odometerHistoryCount: Int = 0,
     val integrityVerified: Boolean = false,
     val unknownTopLevelFields: List<String> = emptyList()
 )
@@ -424,14 +426,16 @@ class BackupManager(
         try {
             val timestamp = System.currentTimeMillis()
             val maxChangeSeqAtSnapshot = database.adxDao().getMaxChangeSeqSync() ?: 0L
+            val localChangeSeqAtSnapshot = preferencesManager.getCurrentLocalBackupChangeSeqSync()
             val json = buildBackupJsonObject(backupType = "PORTABLE_SAF", timestamp = timestamp)
                 .getOrElse { return@withContext Result.failure(it) }
             outputStream.write(json.toString(2).toByteArray(Charsets.UTF_8))
             outputStream.flush()
-            // Atualiza exclusivamente o marco de exportação portátil e changeSeq somente após escrita e flush bem-sucedidos
+            // Atualiza exclusivamente o marco de exportação portátil, changeSeq ADX e sequência local somente após escrita e flush bem-sucedidos
             preferencesManager.recordPortableExportSuccess(
                 timestamp = timestamp,
-                changeSeq = maxChangeSeqAtSnapshot
+                changeSeq = maxChangeSeqAtSnapshot,
+                localChangeSeq = localChangeSeqAtSnapshot
             )
             Result.success(Unit)
         } catch (e: Exception) {
@@ -546,6 +550,7 @@ class BackupManager(
         val homeAddress = preferencesManager.homeAddress.first()
         val closedDays = preferencesManager.closedDays.first()
         val manualTollAssignments = preferencesManager.getManuallyAssignedTollIdsSync()
+        val odometerHistory = preferencesManager.manualOdometerHistory.first()
         val barSimulatorSnapshot = preferencesManager.readBarAutonomySnapshotStrict()
         val barSimulatorHistoryJson = BarAutonomyCalibrationEngine.encodeRecordsToJson(barSimulatorSnapshot.records)
         val barSimulatorAssociatedCount = barSimulatorSnapshot.records.count {
@@ -923,14 +928,14 @@ class BackupManager(
                 put("home_address", homeAddress)
                 put("closed_days", JSONArray(closedDays.sorted()))
                 put("manual_toll_assignments", JSONArray(manualTollAssignments.sorted()))
+                put("odometer_change_history_json", preferencesManager.exportOdometerHistoryToJsonArray(odometerHistory))
                 put("bar_simulator_history_json", JSONArray(barSimulatorHistoryJson))
                 barSimulatorSnapshot.lastBars?.let { put("bar_simulator_last_bars", it) }
                 barSimulatorSnapshot.lastFuel?.let { put("bar_simulator_last_fuel", it) }
             })
 
-            if (telemetryLimits.isNotEmpty()) {
-                put("telemetry_limits", preferencesManager.exportLimitsToJsonObject(telemetryLimits))
-            }
+            // Emite telemetry_limits sempre (inclusive objeto vazio {}) para permitir limpeza explícita na restauração
+            put("telemetry_limits", preferencesManager.exportLimitsToJsonObject(telemetryLimits))
 
             // 9. Contagem declarada de registros e SHA-256 canônico (V10)
             put("record_counts", JSONObject().apply {
@@ -948,6 +953,7 @@ class BackupManager(
                 put("revenue_entries", revenueEntries.size)
                 put("revenue_payments", revenuePayments.size)
                 put("km_rate_configs", kmRateConfigs.size)
+                put("odometer_history_records", odometerHistory.size)
                 put("bar_simulator_records", barSimulatorSnapshot.records.size)
                 put("bar_simulator_associated", barSimulatorAssociatedCount)
                 put("bar_simulator_pending", barSimulatorPendingCount)
@@ -1107,6 +1113,7 @@ class BackupManager(
             )
         }
         if (recordCountsObj != null) {
+            val odometerHistoryCount = extractOdometerHistoryCount(json)
             val countChecks = mapOf(
                 "vehicles" to 1,
                 "fuel_entries" to (json.optJSONArray("fuel_entries")?.length() ?: 0),
@@ -1122,6 +1129,7 @@ class BackupManager(
                 "revenue_entries" to (json.optJSONArray("revenue_entries")?.length() ?: 0),
                 "revenue_payments" to (json.optJSONArray("revenue_payments")?.length() ?: 0),
                 "km_rate_configs" to (json.optJSONArray("km_rate_configs")?.length() ?: 0),
+                "odometer_history_records" to odometerHistoryCount,
                 "bar_simulator_records" to barSimulatorData.records.size,
                 "bar_simulator_associated" to barSimulatorData.associatedCount,
                 "bar_simulator_pending" to barSimulatorData.pendingCount
@@ -1172,6 +1180,20 @@ class BackupManager(
     internal fun computePayloadIntegritySha256(json: JSONObject): String =
         Companion.computePayloadIntegritySha256(json)
 
+    private fun extractOdometerHistoryCount(json: JSONObject): Int {
+        val prefsObj = json.optJSONObject("preferences") ?: return 0
+        if (!prefsObj.has("odometer_change_history_json") || prefsObj.isNull("odometer_change_history_json")) {
+            return 0
+        }
+        val raw = prefsObj.opt("odometer_change_history_json")
+        val arr = when (raw) {
+            is JSONArray -> raw
+            is String -> runCatching { JSONArray(raw) }.getOrNull()
+            else -> null
+        }
+        return preferencesManager.parseOdometerHistoryFromJsonArray(arr).size
+    }
+
     private fun parseSummaryFromJsonString(rawJson: String): Result<BackupPreviewSummary> {
         val validated = validateAndParseHeader(rawJson).getOrElse { return Result.failure(it) }
         val json = validated.json
@@ -1207,6 +1229,8 @@ class BackupManager(
                 barSimulatorPendingCount = barData.pendingCount,
                 barSimulatorLastBars = barData.lastBars,
                 barSimulatorLastFuel = barData.lastFuel,
+                measurementsCount = json.optJSONArray("measurement_entries")?.length() ?: 0,
+                odometerHistoryCount = extractOdometerHistoryCount(json),
                 integrityVerified = validated.integrityVerified,
                 unknownTopLevelFields = validated.unknownTopLevelFields
             )
@@ -1991,158 +2015,204 @@ class BackupManager(
                     )
                 }
 
-                val restoredLimitsObj = json.optJSONObject("telemetry_limits")
-                if (restoredLimitsObj != null) {
-                    val restoredLimits = preferencesManager.parseLimitsFromJsonObject(restoredLimitsObj)
-                    preferencesManager.saveAllLimits(restoredLimits)
-                }
+                val schemaVersion = json.optInt("schema_version", 1)
 
-                val prefsObj = json.optJSONObject("preferences")
-                if (prefsObj != null) {
-                    if (prefsObj.has("auto_backup_enabled")) {
-                        preferencesManager.setAutoBackupEnabled(prefsObj.optBoolean("auto_backup_enabled", true))
+                // Restaura preferências e calibração com o rastreador local suprimido para não marcar
+                // a própria restauração como alteração posterior do usuário.
+                val barRestoreFailure: Exception? = preferencesManager.withLocalTrackingSuppressed {
+                    val restoredLimitsObj = json.optJSONObject("telemetry_limits")
+                    if (restoredLimitsObj != null) {
+                        val restoredLimits = preferencesManager.parseLimitsFromJsonObject(restoredLimitsObj)
+                        preferencesManager.saveAllLimits(restoredLimits, recordChange = false)
+                    } else if (schemaVersion >= 4) {
+                        // Backups v4+ sem telemetry_limits representam ausência de limites personalizados;
+                        // limpa eventuais limites antigos para evitar contaminação local pós-restauração.
+                        preferencesManager.saveAllLimits(emptyMap(), recordChange = false)
                     }
-                    if (prefsObj.has("maintenance_alerts_enabled")) {
-                        preferencesManager.setMaintenanceAlertsEnabled(prefsObj.optBoolean("maintenance_alerts_enabled", true))
-                    }
-                    if (prefsObj.has("consumption_alerts_enabled")) {
-                        preferencesManager.setConsumptionAlertsEnabled(prefsObj.optBoolean("consumption_alerts_enabled", true))
-                    }
-                    if (prefsObj.has("cost_alerts_enabled")) {
-                        preferencesManager.setCostAlertsEnabled(prefsObj.optBoolean("cost_alerts_enabled", true))
-                    }
-                    val restoredHome = prefsObj.optString("home_address", "")
-                    val closedSet = mutableSetOf<String>()
-                    prefsObj.optJSONArray("closed_days")?.let { arr ->
-                        for (i in 0 until arr.length()) {
-                            arr.optString(i).takeIf { it.isNotBlank() }?.let { closedSet.add(it) }
+
+                    val prefsObj = json.optJSONObject("preferences")
+                    if (prefsObj != null) {
+                        if (prefsObj.has("auto_backup_enabled")) {
+                            preferencesManager.setAutoBackupEnabled(
+                                enabled = prefsObj.optBoolean("auto_backup_enabled", true),
+                                recordChange = false
+                            )
                         }
-                    }
-                    preferencesManager.restoreTripPreferences(restoredHome, closedSet)
-
-                    val manualTollIds = mutableSetOf<Long>()
-                    prefsObj.optJSONArray("manual_toll_assignments")?.let { arr ->
-                        for (i in 0 until arr.length()) {
-                            val parsedId = arr.optLong(i, 0L)
-                            if (parsedId > 0L) {
-                                manualTollIds.add(parsedId)
+                        if (prefsObj.has("maintenance_alerts_enabled")) {
+                            preferencesManager.setMaintenanceAlertsEnabled(
+                                enabled = prefsObj.optBoolean("maintenance_alerts_enabled", true),
+                                recordChange = false
+                            )
+                        }
+                        if (prefsObj.has("consumption_alerts_enabled")) {
+                            preferencesManager.setConsumptionAlertsEnabled(
+                                enabled = prefsObj.optBoolean("consumption_alerts_enabled", true),
+                                recordChange = false
+                            )
+                        }
+                        if (prefsObj.has("cost_alerts_enabled")) {
+                            preferencesManager.setCostAlertsEnabled(
+                                enabled = prefsObj.optBoolean("cost_alerts_enabled", true),
+                                recordChange = false
+                            )
+                        }
+                        val restoredHome = prefsObj.optString("home_address", "")
+                        val closedSet = mutableSetOf<String>()
+                        prefsObj.optJSONArray("closed_days")?.let { arr ->
+                            for (i in 0 until arr.length()) {
+                                arr.optString(i).takeIf { it.isNotBlank() }?.let { closedSet.add(it) }
                             }
                         }
-                    }
-                    preferencesManager.restoreManualTollAssignments(manualTollIds)
-                } else {
-                    preferencesManager.restoreManualTollAssignments(emptySet())
-                }
+                        preferencesManager.restoreTripPreferences(restoredHome, closedSet)
 
-                // Etapas 5 a 10: Restauração coordenada do Simulador de 9 Barras no DataStore
-                // com reconciliação via syncUuid pós-Room e validação estrita de leitura/gravação.
-                try {
-                    val barData = validated.barSimulatorData
-                    val initialRecordsToRestore = if (barData.hasHistorySection) {
-                        barData.records
-                    } else {
-                        // Backup legado sem calibração: inicia limpo sem contaminar com dados anteriores do aparelho
-                        emptyList()
-                    }
-
-                    // Etapa 5: Restaurar histórico completo no DataStore
-                    preferencesManager.saveBarAutonomySimulations(initialRecordsToRestore)
-
-                    // Etapas 6 e 7: Restaurar último nível selecionado e último combustível selecionado
-                    val targetLastBars = barData.lastBars
-                    val targetLastFuel = barData.lastFuel
-                    when {
-                        targetLastBars != null && targetLastFuel != null -> {
-                            preferencesManager.saveBarAutonomyLastSelection(targetLastBars, targetLastFuel)
-                        }
-                        targetLastBars != null -> {
-                            preferencesManager.clearBarAutonomyLastSelection()
-                            preferencesManager.saveBarAutonomyLastSelection(targetLastBars, "")
-                        }
-                        targetLastFuel != null -> {
-                            preferencesManager.saveBarAutonomyLastFuelOnly(targetLastFuel)
-                        }
-                        else -> {
-                            preferencesManager.clearBarAutonomyLastSelection()
-                        }
-                    }
-
-                    // Etapa 8: Executar reconciliação das associações utilizando syncUuid com fuel_entries já no Room
-                    val restoredFuelEntries = database.fuelDao().getAllEntriesListSync()
-                    val restoredVehicle = database.vehicleDao().getVehicle()
-                    val tankCapacity = restoredVehicle?.tankCapacityLiters ?: vehicleEntity.tankCapacityLiters
-                    val reconciled = BarAutonomyCalibrationEngine.reconcileAutoAssociations(
-                        savedRecords = initialRecordsToRestore,
-                        fuelEntries = restoredFuelEntries,
-                        currentTankCapacityLiters = tankCapacity
-                    )
-
-                    // Etapa 9: Recalcular estados de calibração por combustível e persistir histórico consolidado
-                    val finalizedRecords = BarAutonomyCalibrationEngine.applyCalibrationStatuses(
-                        records = reconciled.updatedRecords,
-                        currentTankCapacityLiters = tankCapacity
-                    )
-                    finalizedRecords.map { it.fuelKey }.distinct().forEach { fuelKey ->
-                        val sampleFuel = finalizedRecords.first { it.fuelKey == fuelKey }.fuelName
-                        BarAutonomyCalibrationEngine.buildFuelCalibrationSummary(
-                            fuelName = sampleFuel,
-                            fuelKey = fuelKey,
-                            tankCapacityLiters = tankCapacity,
-                            savedRecords = finalizedRecords,
-                            fuelEntries = restoredFuelEntries
-                        )
-                    }
-                    preferencesManager.saveBarAutonomySimulations(finalizedRecords)
-
-                    // Etapa 10: Confirmar integridade final no DataStore (leitura estrita pós-gravação)
-                    val verifiedSnapshot = preferencesManager.readBarAutonomySnapshotStrict()
-                    val expectedStoredRecords = finalizedRecords
-                        .sortedByDescending { it.timestampMs }
-                        .take(BarAutonomyCalibrationEngine.MAX_STORED_SIMULATIONS)
-                    if (verifiedSnapshot.records.size != expectedStoredRecords.size ||
-                        verifiedSnapshot.records.map { it.id } != expectedStoredRecords.map { it.id }
-                    ) {
-                        throw IllegalStateException(
-                            "Divergência na confirmação pós-gravação do histórico das 9 barras " +
-                                "(esperado=${expectedStoredRecords.size}, persistido=${verifiedSnapshot.records.size})."
-                        )
-                    }
-                    if (verifiedSnapshot.lastBars != targetLastBars || verifiedSnapshot.lastFuel != targetLastFuel) {
-                        throw IllegalStateException(
-                            "Divergência na confirmação da última seleção do simulador de 9 barras " +
-                                "(esperado=${targetLastBars}/${targetLastFuel}, persistido=${verifiedSnapshot.lastBars}/${verifiedSnapshot.lastFuel})."
-                        )
-                    }
-                } catch (barError: Exception) {
-                    // Em caso de falha de leitura/gravação do DataStore, tenta preservar o estado anterior e reporta erro
-                    if (previousBarSnapshot != null) {
-                        runCatching {
-                            preferencesManager.saveBarAutonomySimulations(previousBarSnapshot.records)
-                            val prevBars = previousBarSnapshot.lastBars
-                            val prevFuel = previousBarSnapshot.lastFuel
-                            when {
-                                prevBars != null && prevFuel != null ->
-                                    preferencesManager.saveBarAutonomyLastSelection(prevBars, prevFuel)
-                                prevBars != null -> {
-                                    preferencesManager.clearBarAutonomyLastSelection()
-                                    preferencesManager.saveBarAutonomyLastSelection(prevBars, "")
+                        val manualTollIds = mutableSetOf<Long>()
+                        prefsObj.optJSONArray("manual_toll_assignments")?.let { arr ->
+                            for (i in 0 until arr.length()) {
+                                val parsedId = arr.optLong(i, 0L)
+                                if (parsedId > 0L) {
+                                    manualTollIds.add(parsedId)
                                 }
-                                prevFuel != null ->
-                                    preferencesManager.saveBarAutonomyLastFuelOnly(prevFuel)
-                                else ->
-                                    preferencesManager.clearBarAutonomyLastSelection()
                             }
                         }
+                        preferencesManager.restoreManualTollAssignments(manualTollIds)
+
+                        if (prefsObj.has("odometer_change_history_json") && !prefsObj.isNull("odometer_change_history_json")) {
+                            val rawOdo = prefsObj.opt("odometer_change_history_json")
+                            val odoArr = when (rawOdo) {
+                                is JSONArray -> rawOdo
+                                is String -> runCatching { JSONArray(rawOdo) }.getOrNull()
+                                else -> null
+                            }
+                            val restoredOdoHistory = preferencesManager.parseOdometerHistoryFromJsonArray(odoArr)
+                            preferencesManager.restoreManualOdometerHistory(restoredOdoHistory)
+                        }
+                    } else {
+                        preferencesManager.restoreManualTollAssignments(emptySet())
                     }
+
+                    // Etapas 5 a 10: Restauração coordenada do Simulador de 9 Barras no DataStore
+                    // com reconciliação via syncUuid pós-Room e validação estrita de leitura/gravação.
+                    try {
+                        val barData = validated.barSimulatorData
+                        val initialRecordsToRestore = if (barData.hasHistorySection) {
+                            barData.records
+                        } else {
+                            // Backup legado sem calibração: inicia limpo sem contaminar com dados anteriores do aparelho
+                            emptyList()
+                        }
+
+                        // Etapa 5: Restaurar histórico completo no DataStore
+                        preferencesManager.saveBarAutonomySimulations(initialRecordsToRestore)
+
+                        // Etapas 6 e 7: Restaurar último nível selecionado e último combustível selecionado
+                        val targetLastBars = barData.lastBars
+                        val targetLastFuel = barData.lastFuel
+                        when {
+                            targetLastBars != null && targetLastFuel != null -> {
+                                preferencesManager.saveBarAutonomyLastSelection(targetLastBars, targetLastFuel)
+                            }
+                            targetLastBars != null -> {
+                                preferencesManager.clearBarAutonomyLastSelection()
+                                preferencesManager.saveBarAutonomyLastSelection(targetLastBars, "")
+                            }
+                            targetLastFuel != null -> {
+                                preferencesManager.saveBarAutonomyLastFuelOnly(targetLastFuel)
+                            }
+                            else -> {
+                                preferencesManager.clearBarAutonomyLastSelection()
+                            }
+                        }
+
+                        // Etapa 8: Executar reconciliação das associações utilizando syncUuid com fuel_entries já no Room
+                        val restoredFuelEntries = database.fuelDao().getAllEntriesListSync()
+                        val restoredVehicle = database.vehicleDao().getVehicle()
+                        val tankCapacity = restoredVehicle?.tankCapacityLiters ?: vehicleEntity.tankCapacityLiters
+                        val reconciled = BarAutonomyCalibrationEngine.reconcileAutoAssociations(
+                            savedRecords = initialRecordsToRestore,
+                            fuelEntries = restoredFuelEntries,
+                            currentTankCapacityLiters = tankCapacity
+                        )
+
+                        // Etapa 9: Recalcular estados de calibração por combustível e persistir histórico consolidado
+                        val finalizedRecords = BarAutonomyCalibrationEngine.applyCalibrationStatuses(
+                            records = reconciled.updatedRecords,
+                            currentTankCapacityLiters = tankCapacity
+                        )
+                        finalizedRecords.map { it.fuelKey }.distinct().forEach { fuelKey ->
+                            val sampleFuel = finalizedRecords.first { it.fuelKey == fuelKey }.fuelName
+                            BarAutonomyCalibrationEngine.buildFuelCalibrationSummary(
+                                fuelName = sampleFuel,
+                                fuelKey = fuelKey,
+                                tankCapacityLiters = tankCapacity,
+                                savedRecords = finalizedRecords,
+                                fuelEntries = restoredFuelEntries
+                            )
+                        }
+                        preferencesManager.saveBarAutonomySimulations(finalizedRecords)
+
+                        // Etapa 10: Confirmar integridade final no DataStore (leitura estrita pós-gravação)
+                        val verifiedSnapshot = preferencesManager.readBarAutonomySnapshotStrict()
+                        val expectedStoredRecords = finalizedRecords
+                            .sortedByDescending { it.timestampMs }
+                            .take(BarAutonomyCalibrationEngine.MAX_STORED_SIMULATIONS)
+                        if (verifiedSnapshot.records.size != expectedStoredRecords.size ||
+                            verifiedSnapshot.records.map { it.id } != expectedStoredRecords.map { it.id }
+                        ) {
+                            throw IllegalStateException(
+                                "Divergência na confirmação pós-gravação do histórico das 9 barras " +
+                                    "(esperado=${expectedStoredRecords.size}, persistido=${verifiedSnapshot.records.size})."
+                            )
+                        }
+                        if (verifiedSnapshot.lastBars != targetLastBars || verifiedSnapshot.lastFuel != targetLastFuel) {
+                            throw IllegalStateException(
+                                "Divergência na confirmação da última seleção do simulador de 9 barras " +
+                                    "(esperado=${targetLastBars}/${targetLastFuel}, persistido=${verifiedSnapshot.lastBars}/${verifiedSnapshot.lastFuel})."
+                            )
+                        }
+                        null
+                    } catch (barError: Exception) {
+                        // Em caso de falha de leitura/gravação do DataStore, tenta preservar o estado anterior e reporta erro
+                        if (previousBarSnapshot != null) {
+                            runCatching {
+                                preferencesManager.saveBarAutonomySimulations(previousBarSnapshot.records)
+                                val prevBars = previousBarSnapshot.lastBars
+                                val prevFuel = previousBarSnapshot.lastFuel
+                                when {
+                                    prevBars != null && prevFuel != null ->
+                                        preferencesManager.saveBarAutonomyLastSelection(prevBars, prevFuel)
+                                    prevBars != null -> {
+                                        preferencesManager.clearBarAutonomyLastSelection()
+                                        preferencesManager.saveBarAutonomyLastSelection(prevBars, "")
+                                    }
+                                    prevFuel != null ->
+                                        preferencesManager.saveBarAutonomyLastFuelOnly(prevFuel)
+                                    else ->
+                                        preferencesManager.clearBarAutonomyLastSelection()
+                                }
+                            }
+                        }
+                        barError
+                    }
+                }
+
+                if (barRestoreFailure != null) {
                     return@withContext Result.failure(
                         IllegalStateException(
-                            "Falha ao restaurar ou validar a calibração das 9 barras no DataStore: ${barError.message}",
-                            barError
+                            "Falha ao restaurar ou validar a calibração das 9 barras no DataStore: ${barRestoreFailure.message}",
+                            barRestoreFailure
                         )
                     )
                 }
 
-                // Importação/restauração NUNCA deve ser registrada falsamente como exportação portátil realizada.
+                // Importação/restauração NUNCA falsifica KEY_LAST_PORTABLE_EXPORT_TS;
+                // apenas alinha a linha de base de monitoramento pós-reset do adx_tx_log e do rastreador local.
+                val postRestoreLocalSeq = preferencesManager.getCurrentLocalBackupChangeSeqSync()
+                preferencesManager.recordRestoreBaseline(
+                    restoreTimestamp = System.currentTimeMillis(),
+                    adxChangeSeq = 0L,
+                    localChangeSeq = postRestoreLocalSeq
+                )
+
                 Result.success(Unit)
             } finally {
                 endRestoreOperation()

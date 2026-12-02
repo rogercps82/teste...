@@ -41,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,7 +63,9 @@ import com.example.ui.components.AutovexRaisedButton
 import androidx.compose.runtime.CompositionLocalProvider
 import com.example.ui.theme.AutovexFuelPalette
 import com.example.ui.theme.FuelVisualTheme
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
@@ -133,9 +134,9 @@ fun GeneralPerformanceReportScreen(
                         Text(
                             text = "RELATÓRIO GERAL DE DESEMPENHO",
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 14.5.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                                fontSize = 15.5.sp,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             ),
                             maxLines = 1,
@@ -189,10 +190,10 @@ fun GeneralPerformanceReportScreen(
                                 Text(
                                     text = "PERÍODO ANALISADO",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary,
-                                        fontSize = 10.sp
+                                        fontSize = 11.sp
                                     )
                                 )
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -228,9 +229,10 @@ fun GeneralPerformanceReportScreen(
                                     Text(
                                         text = "FILTRO DE COMBUSTÍVEL (SEPARAÇÃO ISOLADA)",
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = RajdhaniFontFamily,
+                                            fontWeight = FontWeight.Bold,
                                             color = TextMuted,
-                                            fontSize = 9.5.sp
+                                            fontSize = 10.5.sp
                                         )
                                     )
                                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -465,7 +467,8 @@ private fun ReportDateButton(
                 Text(
                     text = dateText,
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     ),

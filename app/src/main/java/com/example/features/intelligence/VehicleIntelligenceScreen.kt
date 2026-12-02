@@ -40,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +58,7 @@ import com.example.ui.components.AutovexLoadingState
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.AutovexRaisedButton
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
@@ -124,7 +124,7 @@ fun VehicleIntelligenceScreen(
                             text = "INTELIGÊNCIA VEICULAR",
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontSize = 15.sp,
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Black,
                                 color = TextPrimary
                             )
@@ -178,7 +178,7 @@ fun VehicleIntelligenceScreen(
                             Text(
                                 text = tab.label,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontSize = 9.5.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (selected) TextPrimary else TextSecondary

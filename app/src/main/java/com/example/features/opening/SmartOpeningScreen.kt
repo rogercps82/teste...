@@ -125,8 +125,11 @@ import com.example.ui.components.drawMachinedRecessedCavity
 import com.example.ui.components.opticalLiquidGlassSurface
 import com.example.ui.theme.AnimatedFuelVisualTheme
 import com.example.ui.theme.FuelVisualTheme
+import com.example.ui.theme.AutovexNumericTypography
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.SteelHighlight
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -391,9 +394,9 @@ private fun OpeningHeaderRow(
                 Text(
                     text = "AUTOVEX 2.0",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.6.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        letterSpacing = 1.5.sp,
                         color = TextPrimary
                     ),
                     modifier = Modifier.semantics { heading() }
@@ -401,7 +404,7 @@ private fun OpeningHeaderRow(
                 Text(
                     text = telemetry.vehicleDisplayName ?: "TELEMETRIA VEICULAR OFFLINE",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 10.sp,
                         color = TextSecondary
                     ),
@@ -476,9 +479,10 @@ private fun StatusTelemetryBadge(
             Text(
                 text = statusLabel,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 9.5.sp,
+                    fontSize = 10.sp,
+                    letterSpacing = 0.45.sp,
                     color = TextPrimary
                 ),
                 maxLines = 1
@@ -611,11 +615,11 @@ private fun TelemetryMetricTile(
             ) {
                 Text(
                     text = label.uppercase(java.util.Locale("pt", "BR")),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.SansSerif,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp,
-                        letterSpacing = 0.45.sp,
+                        fontSize = 10.5.sp,
+                        letterSpacing = 0.5.sp,
                         color = TextPrimary
                     ),
                     maxLines = 1,
@@ -644,11 +648,11 @@ private fun TelemetryMetricTile(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = value,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                        style = AutovexNumericTypography.kpiValue.copy(
+                            fontWeight = FontWeight.Bold,
                             fontSize = valueFontSize,
-                            color = TextPrimary
+                            color = TextPrimary,
+                            shadow = null
                         ),
                         maxLines = 1,
                         softWrap = false,
@@ -704,11 +708,11 @@ private fun FinalOdometerEstimateCard(
             ) {
                 Text(
                     text = "ESTIMATIVA DE QUILOMETRAGEM FINAL",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 11.sp,
-                        letterSpacing = 0.7.sp,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        letterSpacing = 0.65.sp,
                         color = TextPrimary
                     ),
                     maxLines = 1,
@@ -737,9 +741,10 @@ private fun FinalOdometerEstimateCard(
                             Text(
                                 text = "PROJEÇÃO",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 9.sp,
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 9.5.sp,
+                                    letterSpacing = 0.4.sp,
                                     color = fuelTheme.highlight
                                 ),
                                 maxLines = 1,
@@ -769,9 +774,10 @@ private fun FinalOdometerEstimateCard(
                             Text(
                                 text = cyclesLabel,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 9.5.sp,
+                                    letterSpacing = 0.35.sp,
                                     color = fuelTheme.highlight
                                 ),
                                 maxLines = 1,
@@ -814,9 +820,7 @@ private fun FinalOdometerEstimateCard(
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 text = animatedFinalOdometer,
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
+                                style = AutovexNumericTypography.odometerHero.copy(
                                     fontSize = 25.sp,
                                     color = fuelTheme.highlight
                                 ),
@@ -827,9 +831,8 @@ private fun FinalOdometerEstimateCard(
                             )
                             Text(
                                 text = "Distância projetada: $animatedRemainingDist",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
+                                style = AutovexNumericTypography.tabularAmount.copy(
+                                    fontWeight = FontWeight.SemiBold,
                                     color = TextPrimary,
                                     fontSize = 11.5.sp
                                 )
@@ -1063,11 +1066,11 @@ private fun ConsumptionEvaluationSection(
                     )
                     Text(
                         text = "AVALIAÇÃO DE CONSUMO",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 11.5.sp,
-                            letterSpacing = 0.9.sp,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp,
+                            letterSpacing = 0.75.sp,
                             color = TextPrimary
                         )
                     )
@@ -1089,9 +1092,10 @@ private fun ConsumptionEvaluationSection(
                         Text(
                             text = evaluation.classification.label.uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 9.5.sp,
+                                fontSize = 10.sp,
+                                letterSpacing = 0.4.sp,
                                 color = fuelTheme.highlight
                             ),
                             modifier = Modifier
@@ -1128,9 +1132,8 @@ private fun ConsumptionEvaluationSection(
                                 )
                                 Text(
                                     text = "${Formatters.formatNumber(evaluation.historicalAvgKmPerLiter, 2)} km/L",
-                                    style = MaterialTheme.typography.titleLarge.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Black,
+                                    style = AutovexNumericTypography.kpiValue.copy(
+                                        fontWeight = FontWeight.ExtraBold,
                                         color = fuelTheme.highlight,
                                         fontSize = 19.sp
                                     ),
@@ -1155,8 +1158,7 @@ private fun ConsumptionEvaluationSection(
                                         (evaluation.evolutionDeltaPercent?.let {
                                             " (${Formatters.formatSignedPercent(it)})"
                                         } ?: ""),
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                    style = AutovexNumericTypography.tabularAmount.copy(
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary,
                                         fontSize = 11.5.sp
@@ -1180,7 +1182,7 @@ private fun ConsumptionEvaluationSection(
                                 Text(
                                     text = "Tendência: ${evaluation.trendSummary}",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = fuelTheme.highlight,
                                         fontSize = 10.5.sp
                                     ),
@@ -1212,11 +1214,10 @@ private fun ConsumptionEvaluationSection(
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 text = evaluation.message,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.titleSmall.copy(
                                     fontWeight = FontWeight.Bold,
                                     color = fuelTheme.highlight,
-                                    fontSize = 11.5.sp
+                                    fontSize = 12.5.sp
                                 ),
                                 modifier = Modifier.testTag("smart_opening_consumption_eval_unavailable")
                             )

@@ -49,7 +49,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,8 +68,10 @@ import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.blendDarkCrystalTint
+import com.example.ui.theme.AutovexNumericTypography
 import com.example.ui.theme.FuelVisualTheme
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -137,9 +138,11 @@ fun RefuelTemporalFrequencySection(
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
                             text = "FREQUÊNCIA & INTERVALOS TEMPORAIS",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp,
+                                letterSpacing = 0.4.sp,
                                 color = TextPrimary
                             ),
                             maxLines = 1,
@@ -171,9 +174,11 @@ fun RefuelTemporalFrequencySection(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = "INTERVALOS INSUFICIENTES NO PERÍODO",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp,
+                                letterSpacing = 0.4.sp,
                                 color = TextPrimary
                             )
                         )
@@ -277,11 +282,12 @@ fun RefuelTemporalFrequencySection(
                 if (activeFamilies.isNotEmpty()) {
                     Text(
                         text = "COMPARATIVO POR FAMÍLIA DE COMBUSTÍVEL (TOQUE PARA INTERVALOS)",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextSecondary,
-                            fontSize = 9.sp
+                            fontSize = 10.sp,
+                            letterSpacing = 0.4.sp
                         )
                     )
 
@@ -348,11 +354,12 @@ fun RefuelTemporalFrequencySection(
                                 } else {
                                     "VER TODOS OS INTERVALOS (${report.intervals.size})"
                                 },
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
-                                    fontSize = 10.sp
+                                    fontSize = 11.sp,
+                                    letterSpacing = 0.4.sp
                                 )
                             )
                             Text(
@@ -424,8 +431,10 @@ private fun TemporalMetricTile(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 8.5.sp,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.5.sp,
+                    letterSpacing = 0.4.sp,
                     color = TextMuted
                 ),
                 maxLines = 1,
@@ -433,9 +442,8 @@ private fun TemporalMetricTile(
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                style = AutovexNumericTypography.kpiValue.copy(
+                    fontSize = 14.sp,
                     color = TextPrimary
                 ),
                 maxLines = 1,
@@ -496,9 +504,11 @@ private fun NextProbableWindowCard(
                     )
                     Text(
                         text = "PRÓXIMA JANELA PROVÁVEL",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
+                            letterSpacing = 0.4.sp,
                             color = TextPrimary
                         ),
                         maxLines = 1,
@@ -515,9 +525,10 @@ private fun NextProbableWindowCard(
                     Text(
                         text = "CONFIANÇA: ${forecast.confidence.label.uppercase()} (${forecast.intervalsUsedCount} obs.)",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 8.5.sp,
+                            fontSize = 9.sp,
+                            letterSpacing = 0.3.sp,
                             color = confidenceColor
                         ),
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -615,8 +626,10 @@ private fun ForecastDatePill(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 7.5.sp,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 8.5.sp,
+                    letterSpacing = 0.3.sp,
                     color = TextSecondary
                 ),
                 maxLines = 1,
@@ -624,9 +637,9 @@ private fun ForecastDatePill(
             )
             Text(
                 text = dateText,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                style = AutovexNumericTypography.tabularAmount.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.5.sp,
                     color = TextPrimary
                 ),
                 maxLines = 1
@@ -668,11 +681,12 @@ private fun DistanceBetweenRefuelsCard(
                     )
                     Text(
                         text = "KM PERCORRIDOS ENTRE ABASTECIMENTOS",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary,
-                            fontSize = 9.5.sp
+                            fontSize = 10.5.sp,
+                            letterSpacing = 0.4.sp
                         )
                     )
                 }
@@ -689,8 +703,7 @@ private fun DistanceBetweenRefuelsCard(
             } else {
                 Text(
                     text = "Média: ${Formatters.formatNumber(dist.averageDistanceKm ?: 0.0, 0)} km • Mediana: ${Formatters.formatNumber(dist.medianDistanceKm ?: 0.0, 0)} km • Faixa: ${Formatters.formatNumber(dist.minDistanceKm ?: 0.0, 0)}–${Formatters.formatNumber(dist.maxDistanceKm ?: 0.0, 0)} km",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = AutovexNumericTypography.tabularAmount.copy(
                         fontWeight = FontWeight.SemiBold,
                         color = TextPrimary,
                         fontSize = 10.sp
@@ -751,20 +764,21 @@ private fun MonthlyFrequencyInteractivePanel(
                     )
                     Text(
                         text = "FREQUÊNCIA MENSAL (TOQUE NO MÊS)",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary,
-                            fontSize = 9.5.sp
+                            fontSize = 10.5.sp,
+                            letterSpacing = 0.4.sp
                         )
                     )
                 }
                 Text(
                     text = "${months.size} mês(es)",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = AutovexNumericTypography.tabularAmount.copy(
                         color = TextSecondary,
-                        fontSize = 9.sp
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Medium
                     )
                 )
             }
@@ -800,11 +814,9 @@ private fun MonthlyFrequencyInteractivePanel(
                     ) {
                         Text(
                             text = "${month.refuelCount}",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                            style = AutovexNumericTypography.kpiValue.copy(
                                 color = if (isSelected) accent else TextPrimary,
-                                fontSize = 10.sp
+                                fontSize = 11.sp
                             )
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -834,9 +846,8 @@ private fun MonthlyFrequencyInteractivePanel(
                         Text(
                             text = month.monthLabel,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 8.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                fontSize = 9.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (isSelected) TextPrimary else TextSecondary
                             ),
                             maxLines = 1,
@@ -878,9 +889,11 @@ private fun SelectedMonthDetailPanel(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "DETALHE DO MÊS • ${month.monthLabel.uppercase()}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
+                            letterSpacing = 0.4.sp,
                             color = TextPrimary
                         )
                     )
@@ -907,10 +920,10 @@ private fun SelectedMonthDetailPanel(
 
             Text(
                 text = "${month.refuelCount} abastecimento(s) (${month.fullTankCount} cheio • ${month.partialCount} parcial) • ${Formatters.formatNumber(month.totalLiters, 2)} L • ${Formatters.formatCurrency(month.totalSpent)}",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                style = AutovexNumericTypography.tabularAmount.copy(
                     color = TextPrimary,
-                    fontSize = 10.sp
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium
                 )
             )
             month.averageDaysBetweenInMonth?.let { avg ->
@@ -995,9 +1008,11 @@ private fun FamilyIntervalSummaryCard(
                     Column {
                         Text(
                             text = stats.displayName.uppercase(),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                letterSpacing = 0.4.sp,
                                 color = TextPrimary
                             )
                         )
@@ -1014,18 +1029,17 @@ private fun FamilyIntervalSummaryCard(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = "Méd ${formatDaysCompact(stats.averageDays)}",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                        style = AutovexNumericTypography.kpiValue.copy(
+                            fontSize = 12.5.sp,
                             color = TextPrimary
                         )
                     )
                     Text(
                         text = "Mediana ${formatDaysCompact(stats.medianDays)}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                        style = AutovexNumericTypography.tabularAmount.copy(
+                            fontWeight = FontWeight.Medium,
                             color = accent,
-                            fontSize = 9.sp
+                            fontSize = 9.5.sp
                         )
                     )
                 }
@@ -1048,11 +1062,12 @@ private fun FamilyIntervalSummaryCard(
                 )
                 Text(
                     text = if (isSelected) "FECHAR ▲" else "INTERVALOS ▼",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = if (isSelected) accent else TextMuted,
-                        fontSize = 8.5.sp
+                        fontSize = 9.5.sp,
+                        letterSpacing = 0.3.sp
                     )
                 )
             }
@@ -1083,11 +1098,12 @@ private fun FamilyIntervalsExpansionPanel(
         ) {
             Text(
                 text = "INTERVALOS DE ${stats.displayName.uppercase()} • $periodLabel",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = accent,
-                    fontSize = 9.5.sp
+                    fontSize = 10.5.sp,
+                    letterSpacing = 0.4.sp
                 )
             )
 
@@ -1153,8 +1169,7 @@ private fun IntervalListItemRow(
             ) {
                 Text(
                     text = "$prevDate → $nextDate",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = AutovexNumericTypography.tabularAmount.copy(
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
                         fontSize = 10.5.sp
@@ -1176,16 +1191,15 @@ private fun IntervalListItemRow(
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = formatDaysCompact(interval.daysBetween),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                    style = AutovexNumericTypography.kpiValue.copy(
+                        fontSize = 12.5.sp,
                         color = accent
                     )
                 )
                 Text(
                     text = interval.distanceKm?.let { "${Formatters.formatNumber(it, 0)} km" } ?: "km n/d",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = AutovexNumericTypography.tabularAmount.copy(
+                        fontWeight = FontWeight.Medium,
                         color = TextMuted,
                         fontSize = 9.sp
                     )
@@ -1223,9 +1237,9 @@ private fun RefuelIntervalDetailDialog(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = "DETALHE DO INTERVALO",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     ),
                     modifier = Modifier.testTag("refuel_interval_detail_title")
@@ -1257,11 +1271,12 @@ private fun RefuelIntervalDetailDialog(
                     ) {
                         Text(
                             text = "ABASTECIMENTO ANTERIOR (#${interval.previousEntryId})",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = fuelTheme.primary,
-                                fontSize = 9.5.sp
+                                fontSize = 10.5.sp,
+                                letterSpacing = 0.4.sp
                             )
                         )
                         Text(
@@ -1298,11 +1313,12 @@ private fun RefuelIntervalDetailDialog(
                     ) {
                         Text(
                             text = "ABASTECIMENTO SEGUINTE (#${interval.nextEntryId})",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = fuelTheme.highlight,
-                                fontSize = 9.5.sp
+                                fontSize = 10.5.sp,
+                                letterSpacing = 0.4.sp
                             )
                         )
                         Text(
@@ -1334,10 +1350,10 @@ private fun RefuelIntervalDetailDialog(
                 // Quilometragem entre registros
                 Text(
                     text = "Distância entre registros: $odometerSummary",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = AutovexNumericTypography.tabularAmount.copy(
                         color = TextPrimary,
-                        fontSize = 10.sp
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium
                     )
                 )
             }

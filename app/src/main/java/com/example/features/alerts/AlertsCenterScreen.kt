@@ -57,7 +57,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,7 +75,10 @@ import com.example.ui.components.AutovexLoadingState
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -154,8 +156,8 @@ fun AlertsCenterScreen(
                             Text(
                                 text = "CENTRAL DE ALERTAS",
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.sp,
                                     color = TextPrimary
                                 )
@@ -224,7 +226,7 @@ fun AlertsCenterScreen(
                                             Text(
                                                 text = "NOTIFICAÇÕES LOCAIS",
                                                 style = MaterialTheme.typography.labelMedium.copy(
-                                                    fontFamily = FontFamily.Monospace,
+                                                    fontFamily = RajdhaniFontFamily,
                                                     fontWeight = FontWeight.Bold,
                                                     color = TextPrimary
                                                 ),
@@ -244,9 +246,9 @@ fun AlertsCenterScreen(
                                             Text(
                                                 text = "PENDENTE",
                                                 style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontFamily = FontFamily.Monospace,
+                                                    fontFamily = RajdhaniFontFamily,
                                                     fontWeight = FontWeight.Bold,
-                                                    fontSize = 9.sp,
+                                                    fontSize = 9.5.sp,
                                                     color = TextPrimary
                                                 ),
                                                 maxLines = 1,
@@ -295,7 +297,7 @@ fun AlertsCenterScreen(
                                 Text(
                                     text = "NOTIFICAÇÕES OFFLINE (WORKMANAGER)",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary
                                     )
@@ -570,7 +572,7 @@ private fun AlertTabButton(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = RajdhaniFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 10.5.sp,
                 color = textColor
@@ -648,7 +650,8 @@ private fun AlertRecordCard(
                     text = Formatters.formatShortDate(alert.createdAt),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
                         color = TextMuted
                     )
                 )
@@ -708,7 +711,8 @@ private fun AlertRecordCard(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = TextPrimary,
                                 fontSize = 10.5.sp,
-                                fontFamily = FontFamily.Monospace
+                                fontFamily = OrbitronFontFamily,
+                                fontFeatureSettings = "tnum"
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -723,7 +727,8 @@ private fun AlertRecordCard(
                                     color = TextPrimary,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 10.5.sp,
-                                    fontFamily = FontFamily.Monospace
+                                    fontFamily = OxaniumFontFamily,
+                                    fontFeatureSettings = "tnum"
                                 ),
                                 maxLines = 1,
                                 softWrap = false
@@ -878,7 +883,8 @@ private fun AlertDetailDialog(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 11.sp,
                             color = TextMuted,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum"
                         )
                     )
                 }
@@ -994,9 +1000,9 @@ private fun DetailSectionBox(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
+                    fontSize = 10.5.sp,
                     color = TextPrimary
                 )
             )
@@ -1028,7 +1034,8 @@ private fun MetricParamRow(
             style = MaterialTheme.typography.labelSmall.copy(
                 color = valueColor,
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = OrbitronFontFamily,
+                fontFeatureSettings = "tnum",
                 fontSize = 11.5.sp
             )
         )

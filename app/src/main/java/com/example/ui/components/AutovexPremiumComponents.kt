@@ -70,6 +70,7 @@ import com.example.ui.theme.LiquidCyan
 import com.example.ui.theme.LiquidViolet
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.RajdhaniFontFamily
 
 /**
  * Cabeçalho padrão Ultimate Liquid Glass 3D reutilizável com suporte a navegação de retorno,
@@ -112,9 +113,9 @@ fun AutovexScreenHeader(
                 Text(
                     text = title.uppercase(),
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 15.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.45.sp,
                         color = AutovexColors.TextPrimary
                     ),
                     maxLines = 1,
@@ -287,9 +288,9 @@ fun AutovexStatusBadge(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 9.5.sp,
+                    letterSpacing = 0.35.sp,
                     color = Color.White
                 ),
                 maxLines = 1
@@ -342,9 +343,10 @@ fun AutovexCorrectiveBadge(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 9.5.sp,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp,
+                    letterSpacing = 0.5.sp,
                     color = AutovexColors.CorrectiveText,
                     shadow = null
                 ),
@@ -406,8 +408,7 @@ fun AutovexEmptyState(
             Text(
                 text = title.uppercase(),
                 style = MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontWeight = FontWeight.Bold,
                     color = AutovexColors.TextPrimary
                 )
             )

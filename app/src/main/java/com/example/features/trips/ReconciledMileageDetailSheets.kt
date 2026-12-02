@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,7 +69,10 @@ import com.example.ui.animations.autovexPressScale
 import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.blendDarkCrystalTint
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -434,8 +436,8 @@ private fun SheetHeaderRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
                     color = accent
                 ),
                 maxLines = 2,
@@ -633,8 +635,8 @@ private fun PersonalReconciledSheetContent(
                         Text(
                             text = "COMPOSIÇÃO PESSOAL (SEM DUPLICAÇÃO)",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
                                 fontSize = 10.sp
                             )
@@ -650,7 +652,8 @@ private fun PersonalReconciledSheetContent(
                             Text(
                                 text = "${Formatters.formatNumber(autoResidualKm, 1)} km",
                                 style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = OrbitronFontFamily,
+                                    fontFeatureSettings = "tnum",
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
                                 ),
@@ -668,7 +671,8 @@ private fun PersonalReconciledSheetContent(
                             Text(
                                 text = "${Formatters.formatNumber(reconciliation.explicitPersonalTripsKm, 1)} km",
                                 style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = OrbitronFontFamily,
+                                    fontFeatureSettings = "tnum",
                                     fontWeight = FontWeight.Bold,
                                     color = personalColor
                                 ),
@@ -691,7 +695,7 @@ private fun PersonalReconciledSheetContent(
                 Text(
                     text = "ORIGEM POR INTERVALO (${reconciliation.intervals.size}) — TOQUE PARA DETALHAR",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextSecondary,
                         fontSize = 9.5.sp
@@ -827,7 +831,7 @@ private fun WorkReconciledSheetContent(
                 Text(
                     text = "SEGMENTOS E VIAGENS DE TRABALHO (${segmentModels.size})",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextSecondary,
                         fontSize = 9.5.sp
@@ -1005,8 +1009,8 @@ private fun IntervalReconciledSheetContent(
                         Text(
                             text = "MARCOS DE ODÔMETRO E ORIGEM",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
                                 fontSize = 10.sp
                             )
@@ -1045,7 +1049,7 @@ private fun IntervalReconciledSheetContent(
                         Text(
                             text = "COMPOSIÇÃO PESSOAL DO INTERVALO",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextSecondary,
                                 fontSize = 9.5.sp
@@ -1075,7 +1079,7 @@ private fun IntervalReconciledSheetContent(
                         Text(
                             text = "RECORTE TEMPORAL / ODOMÉTRICO",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextSecondary,
                                 fontSize = 9.5.sp
@@ -1108,7 +1112,7 @@ private fun IntervalReconciledSheetContent(
                 Text(
                     text = "VIAGENS DE TRABALHO ASSOCIADAS (${segmentModels.size} segmento(s))",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextSecondary,
                         fontSize = 9.5.sp
@@ -1151,7 +1155,7 @@ private fun IntervalReconciledSheetContent(
                         Text(
                             text = "ANOMALIAS RELACIONADAS (${intervalAnomalies.size})",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = if (intervalAnomalies.isNotEmpty()) Color(0xFFFFB300) else TextSecondary,
                                 fontSize = 9.5.sp
@@ -1211,7 +1215,7 @@ private fun CheckpointDetailBlock(
         Text(
             text = roleLabel,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = RajdhaniFontFamily,
                 fontWeight = FontWeight.Bold,
                 color = TextMuted,
                 fontSize = 9.sp
@@ -1225,8 +1229,9 @@ private fun CheckpointDetailBlock(
             Text(
                 text = ReconciledMileageDetailHelper.formatOdometerOrUnavailable(odometerKm),
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = OrbitronFontFamily,
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 ),
                 modifier = Modifier.testTag(odoTag)
@@ -1293,8 +1298,8 @@ private fun IntervalOriginCard(
                     Text(
                         text = "Intervalo #${interval.index}",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
                     )
@@ -1305,7 +1310,8 @@ private fun IntervalOriginCard(
                 Text(
                     text = primaryHighlight,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
                         fontWeight = FontWeight.Bold,
                         color = accent
                     )
@@ -1375,8 +1381,9 @@ private fun WorkSegmentDetailCard(
                 Text(
                     text = "${Formatters.formatNumber(seg.clippedKm, 1)} km",
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
+                        fontWeight = FontWeight.Bold,
                         color = accent
                     )
                 )
@@ -1507,7 +1514,7 @@ private fun SheetMetricTile(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontSize = 8.5.sp,
                     color = TextMuted
                 ),
@@ -1517,8 +1524,8 @@ private fun SheetMetricTile(
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = OxaniumFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
                     color = accent
                 ),
                 maxLines = 1,
@@ -1552,7 +1559,7 @@ private fun StatusChipBadge(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = RajdhaniFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 8.5.sp,
                 color = color

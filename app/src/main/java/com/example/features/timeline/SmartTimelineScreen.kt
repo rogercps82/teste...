@@ -59,7 +59,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -85,7 +84,9 @@ import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.AutovexFuelPalette
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -159,7 +160,7 @@ fun SmartTimelineScreen(
                             text = "LINHA DO TEMPO INTELIGENTE",
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontSize = 15.sp,
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Black,
                                 color = TextPrimary
                             ),
@@ -386,7 +387,7 @@ private fun TimelineFilterControlsPanel(
                             Text(
                                 text = uiState.sortOrder.label,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
                                     fontSize = 10.5.sp
@@ -427,7 +428,7 @@ private fun TimelineFilterControlsPanel(
                     Text(
                         text = "FILTROS",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary,
                             fontSize = 10.5.sp
@@ -470,7 +471,7 @@ private fun TimelineFilterControlsPanel(
                     Text(
                         text = "PERÍODO (${uiState.report.periodLabel})",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontSize = 9.5.sp,
                             color = TextMuted
                         )
@@ -512,7 +513,7 @@ private fun TimelineFilterControlsPanel(
                         Text(
                             text = "COMBUSTÍVEL",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontSize = 9.5.sp,
                                 color = TextMuted
                             )
@@ -542,7 +543,7 @@ private fun TimelineFilterControlsPanel(
                         Text(
                             text = "CATEGORIA FINANCEIRA",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontSize = 9.5.sp,
                                 color = TextMuted
                             )
@@ -578,7 +579,8 @@ private fun TimelineFilterControlsPanel(
                 Text(
                     text = "Exibindo ${uiState.visibleEvents.size} de ${uiState.report.filteredEvents.size} evento(s)",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
                         fontSize = 10.sp,
                         color = TextSecondary
                     )
@@ -587,7 +589,7 @@ private fun TimelineFilterControlsPanel(
                     Text(
                         text = "Limpar filtros",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.5.sp,
                             color = TextPrimary
@@ -634,7 +636,8 @@ private fun TimelineDateChip(
                 Text(
                     text = dateText,
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -710,7 +713,8 @@ private fun TimelineEventRowCard(
                     Text(
                         text = event.displayDateText,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
                             fontSize = 9.5.sp,
                             color = TextSecondary
                         )
@@ -726,7 +730,7 @@ private fun TimelineEventRowCard(
                             Text(
                                 text = event.badgeText,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontSize = 8.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White
@@ -765,7 +769,8 @@ private fun TimelineEventRowCard(
                 Text(
                     text = event.metricValue,
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
                         fontWeight = FontWeight.Black,
                         fontSize = 12.sp,
                         color = TextPrimary
@@ -775,7 +780,8 @@ private fun TimelineEventRowCard(
                     Text(
                         text = sec,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
                             fontSize = 9.5.sp,
                             color = TextMuted
                         )
@@ -808,7 +814,7 @@ private fun TimelineEmptyPanel(
                     else -> "Nenhum evento operacional registrado"
                 },
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -858,7 +864,7 @@ private fun TimelineEventDetailDialog(
                     Text(
                         text = event.badgeText,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextSecondary
                         )
@@ -890,7 +896,7 @@ private fun TimelineEventDetailDialog(
                             Text(
                                 text = row.label.uppercase(),
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontSize = 9.sp,
                                     color = TextMuted
                                 )

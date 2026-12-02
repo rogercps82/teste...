@@ -129,13 +129,17 @@ class BackupFreshnessIntegrationTest {
         assertTrue(portableTs > 0L)
         assertEquals(1L, savedSeq)
 
-        // Sem alterações posteriores e com fontes não cobertas reais no app -> UNKNOWN (cobertura parcial)
+        // Sem alterações posteriores e com cobertura integral via catálogo único (ADX + rastreador local) -> UP_TO_DATE
         val rightAfterExport = BackupFreshnessDataLoader.observe(
             preferencesManager = preferencesManager,
             adxDao = database.adxDao(),
             dispatcher = Dispatchers.Unconfined
         ).first()
-        assertEquals(BackupFreshnessStatus.UNKNOWN, rightAfterExport.status)
+        assertEquals(BackupFreshnessStatus.UP_TO_DATE, rightAfterExport.status)
+        assertTrue(rightAfterExport.hasCompleteMonitoringCoverage)
+        assertTrue(rightAfterExport.uncoveredSources.isEmpty())
+        assertEquals(12, rightAfterExport.adxMonitoredCount)
+        assertEquals(7, rightAfterExport.localTrackerMonitoredCount)
 
         // Nova alteração real registrada no adx_tx_log após a exportação
         database.adxDao().insertTxLog(
@@ -276,8 +280,8 @@ class BackupFreshnessIntegrationTest {
         assertEquals(portableTsBeforeRestore, preferencesManager.lastPortableExportTimestamp.first())
         assertEquals(changeSeqBeforeRestore, preferencesManager.lastBackupChangeSeq.first())
 
-        // Como a restauração limpa adx_tx_log (maxChangeSeq agora é null/0 < 2),
-        // o avaliador deve classificar como UNKNOWN por inconsistência de sequência pós-restauração
+        // Após a restauração válida, a linha de base de monitoramento é alinhada automaticamente
+        // sem falsificar exportação portátil -> UP_TO_DATE alinhado à restauração (sem falso UNKNOWN)
         val reportAfterRestore = BackupFreshnessDataLoader.observe(
             preferencesManager = preferencesManager,
             adxDao = database.adxDao(),
@@ -285,7 +289,27 @@ class BackupFreshnessIntegrationTest {
         ).first()
 
         assertNotNull(reportAfterRestore)
-        assertEquals(BackupFreshnessStatus.UNKNOWN, reportAfterRestore.status)
+        assertEquals(BackupFreshnessStatus.UP_TO_DATE, reportAfterRestore.status)
+        assertTrue(reportAfterRestore.isAlignedFromRestore)
+        assertEquals(portableTsBeforeRestore, reportAfterRestore.lastPortableExportTimestampMs)
+        assertNotNull(reportAfterRestore.lastRestoreTimestampMs)
         assertTrue(reportAfterRestore.reason.contains("restauração", ignoreCase = true))
+
+        // E qualquer alteração posterior após a restauração volta a marcar OUTDATED_BY_CHANGES
+        database.adxDao().insertTxLog(
+            AdxTxLogEntity(
+                txOrigin = "POST_RESTORE_FUEL_ADD",
+                createdAt = System.currentTimeMillis() + 5_000L,
+                txStatus = "COMMITTED"
+            )
+        )
+        val reportAfterPostRestoreMutation = BackupFreshnessDataLoader.observe(
+            preferencesManager = preferencesManager,
+            adxDao = database.adxDao(),
+            dispatcher = Dispatchers.Unconfined,
+            nowProvider = { System.currentTimeMillis() + 10_000L }
+        ).first()
+        assertEquals(BackupFreshnessStatus.OUTDATED_BY_CHANGES, reportAfterPostRestoreMutation.status)
+        assertEquals(1, reportAfterPostRestoreMutation.adxChangesAfterExportCount)
     }
 }

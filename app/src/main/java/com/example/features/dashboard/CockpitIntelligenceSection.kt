@@ -92,6 +92,8 @@ import com.example.ui.components.drawMachinedRecessedCavity
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.AnimatedFuelVisualTheme
 import com.example.ui.theme.AutovexColors
+import com.example.ui.theme.AutovexNumericTypography
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -145,10 +147,9 @@ fun CockpitIntelligenceSection(
                         Text(
                             text = "INTELLIGENCE ANALYTICS",
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = FontFamily.SansSerif,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 14.5.sp,
-                                letterSpacing = 0.7.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                letterSpacing = 0.75.sp,
                                 color = TextPrimary
                             ),
                             maxLines = 1,
@@ -264,7 +265,6 @@ private fun IntelligenceFilterChip(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.SansSerif,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     fontSize = 10.5.sp,
                     color = if (selected) Color.White else TextSecondary
@@ -308,12 +308,12 @@ private fun MonthlySpendProjectionCard(
                     Column {
                         Text(
                             text = "PROJEÇÃO DE GASTOS MENSAIS",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 11.5.sp,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
                                 color = TextPrimary,
-                                letterSpacing = 0.5.sp
+                                letterSpacing = 0.55.sp
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -345,9 +345,10 @@ private fun MonthlySpendProjectionCard(
                     Text(
                         text = if (projection.status == SpendProjectionStatus.AVAILABLE) "ESTIMATIVA" else "PARCIAL",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 8.5.sp,
+                            fontSize = 9.sp,
+                            letterSpacing = 0.4.sp,
                             color = Color.White
                         ),
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -398,8 +399,7 @@ private fun MonthlySpendProjectionCard(
                         )
                         Text(
                             text = "${Formatters.formatNumber(projection.spendToProjectedFraction * 100.0, 0)}% do projetado",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                            style = AutovexNumericTypography.tabularAmount.copy(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.5.sp,
                                 color = fuelTheme.highlight
@@ -456,8 +456,7 @@ private fun MonthlySpendProjectionCard(
                         if (projection.spentSoFar > 0.0) {
                             Text(
                                 text = "Gasto registrado até agora: ${Formatters.formatCurrency(projection.spentSoFar)}",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                style = AutovexNumericTypography.tabularAmount.copy(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 11.sp,
                                     color = TextPrimary
@@ -506,11 +505,11 @@ private fun ProjectionKpiBox(
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                style = AutovexNumericTypography.kpiValue.copy(
+                    fontWeight = FontWeight.Bold,
                     fontSize = 11.5.sp,
-                    color = TextPrimary
+                    color = TextPrimary,
+                    shadow = null
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -565,12 +564,12 @@ private fun EfficiencyTrendCard(
                     Column {
                         Text(
                             text = "TENDÊNCIA DE EFICIÊNCIA",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 11.5.sp,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
                                 color = TextPrimary,
-                                letterSpacing = 0.5.sp
+                                letterSpacing = 0.55.sp
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -615,8 +614,7 @@ private fun EfficiencyTrendCard(
                     } ?: "SEM BASE"
                     Text(
                         text = deltaText,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                        style = AutovexNumericTypography.tabularAmount.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = 9.5.sp,
                             color = Color.White
@@ -742,12 +740,12 @@ private fun EquivalentPeriodComparisonCard(
                     Column {
                         Text(
                             text = "COMPARATIVO ENTRE PERÍODOS",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 11.5.sp,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
                                 color = TextPrimary,
-                                letterSpacing = 0.5.sp
+                                letterSpacing = 0.55.sp
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -902,12 +900,12 @@ private fun MonthlyUsageCalendarCard(
                     Column {
                         Text(
                             text = "CALENDÁRIO DE UTILIZAÇÃO",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 11.5.sp,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
                                 color = TextPrimary,
-                                letterSpacing = 0.5.sp
+                                letterSpacing = 0.55.sp
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -935,9 +933,9 @@ private fun MonthlyUsageCalendarCard(
                     Text(
                         text = dayLetter,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             color = TextMuted
                         ),
                         textAlign = TextAlign.Center,
@@ -1095,8 +1093,7 @@ private fun MonthlyUsageCalendarCard(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = rec.valueText,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                    style = AutovexNumericTypography.tabularAmount.copy(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 10.sp,
                                         color = fuelTheme.highlight
@@ -1174,8 +1171,7 @@ private fun UsageCalendarDayTile(
         ) {
             Text(
                 text = "${cell.dayOfMonth}",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                style = AutovexNumericTypography.tabularAmount.copy(
                     fontWeight = if (cell.isToday || cell.activityType != CalendarDayActivityType.NONE) {
                         FontWeight.Bold
                     } else {
@@ -1277,12 +1273,12 @@ private fun UnusualVariationsCard(
                     Column {
                         Text(
                             text = "DETECÇÃO DE VARIAÇÕES INCOMUNS",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 11.5.sp,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
                                 color = TextPrimary,
-                                letterSpacing = 0.5.sp
+                                letterSpacing = 0.55.sp
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1452,9 +1448,8 @@ private fun UnusualVariationAlertItem(
                     ) {
                         Text(
                             text = alert.deltaBadge,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                            style = AutovexNumericTypography.tabularAmount.copy(
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 9.5.sp,
                                 color = Color.White
                             ),
@@ -1483,9 +1478,10 @@ private fun UnusualVariationAlertItem(
                     Text(
                         text = "DADOS QUE JUSTIFICAM O INDICADOR:",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 8.8.sp,
+                            fontSize = 9.5.sp,
+                            letterSpacing = 0.45.sp,
                             color = badgeColor
                         )
                     )

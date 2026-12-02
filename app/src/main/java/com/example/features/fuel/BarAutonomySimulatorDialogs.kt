@@ -35,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,6 +49,8 @@ import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexRaisedButton
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.theme.AutovexFuelPalette
+import com.example.ui.theme.AutovexNumericTypography
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
@@ -90,10 +91,11 @@ internal fun BarSimulationDetailAndReviewDialog(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = "SIMULAÇÃO ${record.selectedBars}/9 • ${record.fuelName.uppercase(Locale("pt", "BR"))}",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 13.sp,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        letterSpacing = 0.4.sp,
                         color = TextPrimary
                     )
                 )
@@ -200,9 +202,11 @@ internal fun BarSimulationDetailAndReviewDialog(
                                 Spacer(modifier = Modifier.size(6.dp))
                                 Text(
                                     text = "DESVINCULAR / REVISAR CALIBRAÇÃO",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
+                                        fontSize = 11.5.sp,
+                                        letterSpacing = 0.5.sp,
                                         color = TextPrimary
                                     )
                                 )
@@ -270,10 +274,11 @@ internal fun BarSimulationDetailAndReviewDialog(
                     )
                     Text(
                         text = "ASSOCIAÇÃO MANUAL A ABASTECIMENTO REAL",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 10.5.sp,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
+                            letterSpacing = 0.4.sp,
                             color = TextPrimary
                         )
                     )
@@ -321,9 +326,9 @@ internal fun BarSimulationDetailAndReviewDialog(
                                 }
                                 Text(
                                     text = "Abast.: ${Formatters.formatNumber(candidate.fuelEntry.liters, 1)} L • Obs. restante: ${formatCleanLiters(candidate.observedRemainingLiters)} L (+${Formatters.formatNumber(candidate.elapsedHours, 1)}h)",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                    style = AutovexNumericTypography.tabularAmount.copy(
                                         fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium,
                                         color = TextSecondary
                                     )
                                 )
@@ -385,10 +390,11 @@ internal fun BarSimulationDetailAndReviewDialog(
                         )
                         Text(
                             text = "HISTÓRICO DE REVISÕES (${record.revisionHistory.size})",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
+                                letterSpacing = 0.4.sp,
                                 color = TextSecondary
                             )
                         )
@@ -412,8 +418,8 @@ internal fun BarSimulationDetailAndReviewDialog(
             ) {
                 Text(
                     text = "FECHAR",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -443,8 +449,7 @@ private fun ReviewMetricLine(
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
+            style = AutovexNumericTypography.tabularAmount.copy(
                 fontWeight = FontWeight.Bold,
                 fontSize = 10.5.sp,
                 color = valueColor
@@ -479,9 +484,9 @@ internal fun BarSimulationDeleteConfirmationDialog(
         title = {
             Text(
                 text = "EXCLUIR SIMULAÇÃO ${item.record.selectedBars}/9?",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
             )

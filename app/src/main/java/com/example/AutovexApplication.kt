@@ -43,6 +43,9 @@ class AutovexApplication : Application() {
     lateinit var revenueRepository: com.example.domain.repository.RevenueRepository
         private set
 
+    lateinit var kmRateConfigRepository: com.example.domain.repository.KmRateConfigRepository
+        private set
+
     val tripOperationalCoordinator: com.example.features.trips.TripOperationalCoordinator by lazy {
         com.example.features.trips.TripOperationalCoordinator()
     }
@@ -83,12 +86,13 @@ class AutovexApplication : Application() {
         preferencesManager = PreferencesManager(this)
         vehicleRepository = VehicleRepositoryImpl(database, preferencesManager)
         fuelRepository = com.example.data.repository.FuelRepositoryImpl(database, preferencesManager)
-        measurementRepository = com.example.data.repository.MeasurementRepositoryImpl(database)
-        maintenanceRepository = com.example.data.repository.MaintenanceRepositoryImpl(database)
+        measurementRepository = com.example.data.repository.MeasurementRepositoryImpl(database, preferencesManager)
+        maintenanceRepository = com.example.data.repository.MaintenanceRepositoryImpl(database, preferencesManager)
         financialRepository = com.example.data.repository.FinancialRepositoryImpl(database)
         tollRepository = com.example.data.repository.TollRepositoryImpl(this, database, preferencesManager)
         tripRepository = com.example.data.repository.TripRepositoryImpl(database, preferencesManager)
         revenueRepository = com.example.data.repository.RevenueRepositoryImpl(database)
+        kmRateConfigRepository = com.example.data.repository.KmRateConfigRepositoryImpl(database)
 
         val appScope = CoroutineScope(Dispatchers.IO)
         appScope.launch {

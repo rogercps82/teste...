@@ -35,7 +35,9 @@ import com.example.ui.animations.rememberAutovexAnimatedDouble
 import com.example.ui.charts.CrystalBarChart
 import com.example.ui.charts.CrystalTrendGraph
 import com.example.ui.theme.AutovexColors
+import com.example.ui.theme.AutovexNumericTypography
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.RajdhaniFontFamily
 
 enum class TelemetryChartType {
     ORANGE_SPARKLINE,
@@ -98,11 +100,11 @@ fun AutovexTelemetryCard(
             ) {
                 Text(
                     text = title.uppercase(java.util.Locale("pt", "BR")),
-                    style = MaterialTheme.typography.labelSmall.copy(
+                    style = MaterialTheme.typography.titleSmall.copy(
                         fontSize = titleFontSize,
-                        fontFamily = FontFamily.SansSerif,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp,
+                        letterSpacing = 0.55.sp,
                         color = AutovexColors.TextPrimary
                     ),
                     maxLines = 1,
@@ -156,12 +158,10 @@ fun AutovexTelemetryCard(
                 ) {
                     Text(
                         text = resolvedValueText,
-                        style = MaterialTheme.typography.titleLarge.copy(
+                        style = AutovexNumericTypography.kpiValue.copy(
                             fontSize = valueFontSize,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
-                            color = AutovexColors.TextPrimary,
-                            shadow = com.example.ui.theme.OpticalTextShadow
+                            fontWeight = FontWeight.Bold,
+                            color = AutovexColors.TextPrimary
                         ),
                         maxLines = 1,
                         softWrap = false,
@@ -173,9 +173,8 @@ fun AutovexTelemetryCard(
                         Text(
                             text = unit,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 color = AutovexColors.TextSecondary
                             ),
                             maxLines = 1,
@@ -202,7 +201,7 @@ fun AutovexTelemetryCard(
                     Text(
                         text = "Dados insuficientes para gerar tendência",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             color = AutovexColors.TextMuted
                         ),
                         maxLines = 1,

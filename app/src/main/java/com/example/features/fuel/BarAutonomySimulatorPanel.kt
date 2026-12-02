@@ -41,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,6 +60,8 @@ import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.SanderoGaugeColors
 import com.example.ui.components.SanderoNineBarFuelGauge
 import com.example.ui.theme.AutovexFuelPalette
+import com.example.ui.theme.AutovexNumericTypography
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
@@ -108,10 +109,11 @@ internal fun FuelSimulatorSubTabSelector(
             ) {
                 Text(
                     text = subTab.label,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = if (isSelected) FontWeight.Black else FontWeight.SemiBold,
-                        fontSize = 10.5.sp,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        fontSize = 11.sp,
+                        letterSpacing = 0.6.sp,
                         color = if (isSelected) TextPrimary else TextSecondary
                     ),
                     maxLines = 1,
@@ -207,9 +209,10 @@ fun BarAutonomySimulatorPanel(
                             Text(
                                 text = "AUTONOMIA POR BARRAS",
                                 style = MaterialTheme.typography.titleSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 13.sp,
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    letterSpacing = 0.5.sp,
                                     color = TextPrimary
                                 )
                             )
@@ -239,9 +242,10 @@ fun BarAutonomySimulatorPanel(
                                 "TANQUE N/D"
                             },
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
+                                fontSize = 10.5.sp,
+                                letterSpacing = 0.4.sp,
                                 color = if (calc.isTankCapacityValid) fuelSpec.glow else StatusAmber
                             )
                         )
@@ -269,10 +273,11 @@ fun BarAutonomySimulatorPanel(
                         ) {
                             Text(
                                 text = fuelName,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = if (isSelected) FontWeight.Black else FontWeight.Medium,
-                                    fontSize = 10.5.sp,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                    fontSize = 11.5.sp,
+                                    letterSpacing = 0.4.sp,
                                     color = if (isSelected) TextPrimary else TextSecondary
                                 ),
                                 maxLines = 1,
@@ -349,9 +354,10 @@ fun BarAutonomySimulatorPanel(
                         Text(
                             text = "AUTONOMIA ESTIMADA • ${calc.fuelName.uppercase(Locale("pt", "BR"))}",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
+                                fontSize = 10.5.sp,
+                                letterSpacing = 0.6.sp,
                                 color = TextSecondary
                             )
                         )
@@ -361,19 +367,26 @@ fun BarAutonomySimulatorPanel(
                             calc.estimatedAutonomyKm != null -> "~${Formatters.formatNumber(calc.estimatedAutonomyKm, 0)} km"
                             else -> "MÉDIA INDISPONÍVEL"
                         }
+                        val isNumericAutonomy = calc.estimatedAutonomyKm != null || calc.selectedBars == 0
                         Text(
                             text = autonomyDisplay,
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                fontSize = if (calc.estimatedAutonomyKm != null || calc.selectedBars == 0) 28.sp else 17.sp,
-                                color = when {
-                                    calc.isReserveAlert -> SanderoGaugeColors.ReserveRedHighlight
-                                    calc.estimatedAutonomyKm != null -> effectiveHighlight
-                                    calc.selectedBars == 0 -> TextSecondary
-                                    else -> StatusAmber
-                                }
-                            ),
+                            style = if (isNumericAutonomy) {
+                                AutovexNumericTypography.autonomyValue.copy(
+                                    fontSize = 28.sp,
+                                    color = when {
+                                        calc.isReserveAlert -> SanderoGaugeColors.ReserveRedHighlight
+                                        calc.estimatedAutonomyKm != null -> effectiveHighlight
+                                        else -> TextSecondary
+                                    }
+                                )
+                            } else {
+                                MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 17.sp,
+                                    color = StatusAmber
+                                )
+                            },
                             modifier = Modifier.testTag("txt_bar_estimated_autonomy")
                         )
                         Text(
@@ -537,9 +550,10 @@ fun BarAutonomySimulatorPanel(
                             Text(
                                 text = "HISTÓRICO • ${calc.fuelName.uppercase(Locale("pt", "BR"))}",
                                 style = MaterialTheme.typography.titleSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 12.sp,
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    letterSpacing = 0.5.sp,
                                     color = TextPrimary
                                 )
                             )
@@ -636,18 +650,18 @@ private fun BarMetricTile(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 9.sp,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.5.sp,
+                    letterSpacing = 0.4.sp,
                     color = TextMuted
                 ),
                 maxLines = 1
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 12.sp,
+                style = AutovexNumericTypography.kpiValue.copy(
+                    fontSize = 12.5.sp,
                     color = valueColor
                 ),
                 maxLines = 1,
@@ -657,7 +671,7 @@ private fun BarMetricTile(
             Text(
                 text = subValue,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 8.5.sp,
+                    fontSize = 9.sp,
                     color = TextSecondary
                 ),
                 maxLines = 1,
@@ -715,9 +729,8 @@ private fun BarSimulationHistoryCard(
                     )
                     Text(
                         text = "${record.selectedBars}/9 • ${HistoryDateFormat.format(Date(record.timestampMs))}",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                        style = AutovexNumericTypography.tabularAmount.copy(
+                            fontWeight = FontWeight.Bold,
                             fontSize = 11.5.sp,
                             color = TextPrimary
                         ),
@@ -741,9 +754,10 @@ private fun BarSimulationHistoryCard(
                         Text(
                             text = item.effectiveStatus.label,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 8.5.sp,
+                                fontSize = 9.sp,
+                                letterSpacing = 0.4.sp,
                                 color = statusColor
                             ),
                             maxLines = 1
@@ -787,9 +801,9 @@ private fun BarSimulationHistoryCard(
             ) {
                 Text(
                     text = "Inicial: ${formatCleanLiters(record.initialEstimatedLiters)} L",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = AutovexNumericTypography.tabularAmount.copy(
                         fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
                         color = TextSecondary
                     )
                 )
@@ -799,8 +813,7 @@ private fun BarSimulationHistoryCard(
                     } else {
                         "AGUARDANDO CALIBRAÇÃO"
                     },
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = AutovexNumericTypography.tabularAmount.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 10.sp,
                         color = if (item.observedLiters != null) StatusGreen else StatusAmber
@@ -827,9 +840,9 @@ private fun BarSimulationHistoryCard(
 
                 Text(
                     text = deltaAndEvo,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = AutovexNumericTypography.tabularAmount.copy(
                         fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Normal,
                         color = TextMuted
                     ),
                     maxLines = 1,
@@ -842,8 +855,7 @@ private fun BarSimulationHistoryCard(
                 Text(
                     text = record.estimatedAutonomyKm?.let { "~${Formatters.formatNumber(it, 0)} km" }
                         ?: "Média N/D",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = AutovexNumericTypography.tabularAmount.copy(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 9.5.sp,
                         color = highlightColor

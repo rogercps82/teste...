@@ -45,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,8 +66,10 @@ import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.AutovexRaisedButton
 import com.example.ui.components.blendDarkCrystalTint
 import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.AutovexNumericTypography
 import com.example.ui.theme.FuelVisualTheme
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.SteelHighlight
@@ -146,10 +147,11 @@ fun FuelSmartSimulatorPanel(
                             Text(
                                 text = "SIMULADOR INTELIGENTE DE ABASTECIMENTO",
                                 style = MaterialTheme.typography.titleSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
-                                    fontSize = 13.sp
+                                    fontSize = 14.sp,
+                                    letterSpacing = 0.4.sp
                                 )
                             )
                             Text(
@@ -175,9 +177,10 @@ fun FuelSmartSimulatorPanel(
 
                 Text(
                     text = "PREÇOS ATUAIS NO POSTO (R$/L ou m³)",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
                         color = TextSecondary,
                         letterSpacing = 0.7.sp
                     )
@@ -298,11 +301,12 @@ fun FuelSmartSimulatorPanel(
 
                 Text(
                     text = "COMBUSTÍVEL PRETENDIDO (BASE DE ORÇAMENTO)",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextSecondary,
-                        fontSize = 10.sp
+                        fontSize = 11.sp,
+                        letterSpacing = 0.5.sp
                     )
                 )
                 LazyRow(
@@ -391,9 +395,11 @@ fun FuelSmartSimulatorPanel(
                     )
                     Text(
                         text = "CRITÉRIOS DO SIMULADOR",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
+                            letterSpacing = 0.5.sp,
                             color = TextPrimary
                         )
                     )
@@ -514,9 +520,11 @@ private fun SimulatorBestOptionBanner(
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = "MELHOR RELAÇÃO CUSTO/KM: ${bestFuelName.uppercase()}",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        letterSpacing = 0.4.sp,
                         color = TextPrimary
                     )
                 )
@@ -558,9 +566,11 @@ private fun SimulatorCostPerKmBarsCard(
                 )
                 Text(
                     text = "COMPARATIVO VISUAL (CUSTO POR KM)",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp,
+                        letterSpacing = 0.4.sp,
                         color = TextPrimary
                     )
                 )
@@ -595,9 +605,9 @@ private fun SimulatorCostPerKmBarsCard(
                                     val distStr = distanceKm?.let { Formatters.formatNumber(it, 0) } ?: "100"
                                     " • ${Formatters.formatCurrency(distCost)}/$distStr km"
                                 } ?: ""),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                            style = AutovexNumericTypography.tabularAmount.copy(
                                 fontWeight = FontWeight.Bold,
+                                fontSize = 10.5.sp,
                                 color = TextPrimary
                             )
                         )
@@ -648,8 +658,10 @@ private fun SimulatorFuelResultCard(
                     Text(
                         text = result.fuelName.uppercase(),
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.5.sp,
+                            letterSpacing = 0.4.sp,
                             color = TextPrimary
                         )
                     )
@@ -802,9 +814,11 @@ private fun SimulatorBreakEvenSection(insights: List<BreakEvenPairInsight>) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = "PONTO DE EQUILÍBRIO REAL (SEM REGRA DOS 70%)",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.5.sp,
+                    letterSpacing = 0.4.sp,
                     color = TextPrimary
                 )
             )
@@ -834,9 +848,9 @@ private fun SimulatorBreakEvenSection(insights: List<BreakEvenPairInsight>) {
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Teto: ${Formatters.formatCurrency(insight.breakEvenPricePerLiter)}/L (${Formatters.formatNumber(insight.actualRatioPercent, 1)}%)",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                style = AutovexNumericTypography.tabularAmount.copy(
                                     fontWeight = FontWeight.Bold,
+                                    fontSize = 10.5.sp,
                                     color = TextPrimary
                                 ),
                                 maxLines = 1,
@@ -868,9 +882,10 @@ private fun SimBadge(text: String, color: Color) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = RajdhaniFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 9.sp,
+                fontSize = 9.5.sp,
+                letterSpacing = 0.4.sp,
                 color = TextPrimary
             ),
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -910,9 +925,7 @@ private fun SimMetricTile(
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                style = AutovexNumericTypography.kpiValue.copy(
                     color = TextPrimary,
                     fontSize = valueFontSize
                 ),

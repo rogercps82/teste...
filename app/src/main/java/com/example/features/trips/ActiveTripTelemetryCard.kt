@@ -60,7 +60,6 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,6 +74,8 @@ import com.example.ui.components.blendDarkCrystalTint
 import com.example.ui.components.opticalLiquidGlassSurface
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
@@ -228,8 +229,8 @@ fun ActiveTripTelemetryCard(
                         Text(
                             text = "DESLOCAMENTO EM ANDAMENTO",
                             style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp,
                                 letterSpacing = 0.8.sp,
                                 color = TextPrimary
@@ -267,8 +268,8 @@ fun ActiveTripTelemetryCard(
                             Text(
                                 text = "AO VIVO",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
                                     fontSize = 9.sp,
                                     color = TextPrimary
                                 )
@@ -638,8 +639,8 @@ private fun OperationalStateCardFrame(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
                             color = TextPrimary
                         )
@@ -845,8 +846,8 @@ private fun TelemetryMetricBox(
             Text(
                 text = value,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = OxaniumFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
                     fontSize = valueFontSize,
                     color = TextPrimary
                 ),

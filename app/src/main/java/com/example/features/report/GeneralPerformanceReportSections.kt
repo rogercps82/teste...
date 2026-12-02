@@ -45,7 +45,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,7 +76,10 @@ import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.opticalLiquidGlassInset
 import com.example.ui.components.opticalLiquidGlassSurface
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
@@ -114,10 +116,10 @@ internal fun ReportSectionHeader(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
                         color = TextPrimary,
-                        fontSize = 12.sp
+                        fontSize = 13.sp
                     ),
                     maxLines = 1,
                     softWrap = false,
@@ -279,8 +281,8 @@ private fun FuelSummaryBlock(summary: GeneralReportFuelSummary) {
             Text(
                 text = summary.fuelName,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 ),
                 maxLines = 1,
@@ -516,7 +518,8 @@ private fun CategoryShareRow(
             Text(
                 text = "$amountText (${Formatters.formatNumber(percent, 1)}%)",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = OrbitronFontFamily,
+                    fontFeatureSettings = "tnum",
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary,
                     fontSize = 10.5.sp
@@ -564,10 +567,10 @@ private fun MonthlyStackedCostChart(points: List<MonthlyCostEvolutionPoint>) {
         Text(
             text = "EVOLUÇÃO MENSAL DE GASTOS OPERACIONAIS",
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = RajdhaniFontFamily,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary,
-                fontSize = 10.5.sp
+                fontSize = 11.5.sp
             )
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -726,7 +729,8 @@ internal fun ReportMaintenanceSectionCard(
                             Text(
                                 text = if (item.isCompleted) Formatters.formatCurrency(item.cost) else "Pendente",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = OrbitronFontFamily,
+                                    fontFeatureSettings = "tnum",
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
                                 ),
@@ -818,10 +822,10 @@ internal fun ReportTollSectionCard(
                         Text(
                             text = "ÍNDICE DE RECUPERAÇÃO",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
-                                fontSize = 10.sp
+                                fontSize = 11.sp
                             )
                         )
                         Text(
@@ -858,7 +862,8 @@ internal fun ReportTollSectionCard(
                                 Text(
                                     text = "${Formatters.formatCurrency(row.spentAmount)} • Reemb. ${Formatters.formatNumber(row.reimbursedPercentByValue, 0)}%",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = OrbitronFontFamily,
+                                        fontFeatureSettings = "tnum",
                                         color = TextPrimary,
                                         fontSize = 10.sp
                                     ),
@@ -924,8 +929,9 @@ internal fun ReportComparisonSectionCard(
                 Text(
                     text = "PERÍODO B DE REFERÊNCIA",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 9.5.sp,
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.5.sp,
                         color = TextMuted
                     )
                 )
@@ -1017,7 +1023,8 @@ internal fun ReportComparisonSectionCard(
                                     Text(
                                         text = metric.deltaText,
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = OrbitronFontFamily,
+                                            fontFeatureSettings = "tnum",
                                             fontWeight = FontWeight.Bold,
                                             color = TextPrimary
                                         ),
@@ -1029,7 +1036,8 @@ internal fun ReportComparisonSectionCard(
                                     Text(
                                         text = pct,
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = OxaniumFontFamily,
+                                            fontWeight = FontWeight.Bold,
                                             fontSize = 9.5.sp,
                                             color = deltaColor
                                         ),
@@ -1047,8 +1055,9 @@ internal fun ReportComparisonSectionCard(
                     Text(
                         text = "RENDIMENTO POR MESMO COMBUSTÍVEL (MÍN. 3 CICLOS EM AMBOS)",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 9.5.sp,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.5.sp,
                             color = TextMuted
                         )
                     )
@@ -1066,7 +1075,9 @@ internal fun ReportComparisonSectionCard(
                                     Text(
                                         text = fd.deltaPercent?.let { Formatters.formatSignedPercent(it) } ?: "Amostra parcial",
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = OrbitronFontFamily,
+                                            fontFeatureSettings = "tnum",
+                                            fontWeight = FontWeight.SemiBold,
                                             color = TextPrimary
                                         ),
                                         maxLines = 1,

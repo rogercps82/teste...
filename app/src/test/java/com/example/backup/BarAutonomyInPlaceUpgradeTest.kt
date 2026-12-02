@@ -3,6 +3,9 @@ package com.example.backup
 import android.app.Application
 import android.content.Context
 import android.os.Looper
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.BuildConfig
@@ -16,6 +19,7 @@ import com.example.database.entity.FuelEntryEntity
 import com.example.database.entity.VehicleEntity
 import com.example.domain.model.BarAutonomyCalibrationEngine
 import com.example.domain.model.CalibrationConfidenceStatus
+import com.example.domain.model.ChartsAdvancedAnalytics
 import com.example.domain.model.FuelTypeCatalog
 import com.example.domain.model.SaveMeasurementStatus
 import com.example.domain.model.SimulationCalibrationStatus
@@ -89,15 +93,29 @@ class BarAutonomyInPlaceUpgradeTest {
     private suspend fun awaitFuelState(
         vm: FuelViewModel,
         predicate: (FuelUiState) -> Boolean
-    ): FuelUiState = withTimeout(5_000L) {
-        while (true) {
-            Shadows.shadowOf(Looper.getMainLooper()).idle()
-            val current = vm.uiState.value
-            if (predicate(current)) return@withTimeout current
-            delay(15L)
+    ): FuelUiState {
+        return try {
+            withTimeout(5_000L) {
+                while (true) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle()
+                    val current = vm.uiState.value
+                    if (predicate(current)) return@withTimeout current
+                    delay(15L)
+                }
+                @Suppress("UNREACHABLE_CODE")
+                vm.uiState.value
+            }
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            val s = vm.uiState.value
+            val bar = s.simulator.barAutonomy
+            throw AssertionError(
+                "awaitFuelState timeout: vehicle=${s.vehicle?.id}/${s.vehicle?.tankCapacityLiters}, " +
+                    "entries=${s.allEntries.size}, selectedBars=${bar.selectedBars}, " +
+                    "selectedFuel=${bar.selectedFuelName}, saved=${bar.allSavedSimulations.size}, " +
+                    "calibrated=${bar.calibrationSummary.calibratedLevelsCount}",
+                e
+            )
         }
-        @Suppress("UNREACHABLE_CODE")
-        vm.uiState.value
     }
 
     @Test
@@ -222,7 +240,7 @@ class BarAutonomyInPlaceUpgradeTest {
                     put("id", "prev-v2-gas-2")
                     put("timestampMs", baseTimeMs + 47 * hourMs)
                     put("fuelName", FuelTypeCatalog.GASOLINA_COMUM)
-                    put("fuelKey", "GASOLINA_COMUM")
+                    put("fuelKey", ChartsAdvancedAnalytics.fuelKey(FuelTypeCatalog.GASOLINA_COMUM))
                     put("selectedBars", 2)
                     put("tankCapacityLiters", 50.0)
                     put("initialEstimatedLiters", 11.1111)
@@ -254,7 +272,7 @@ class BarAutonomyInPlaceUpgradeTest {
                     put("id", "prev-v2-eth-5")
                     put("timestampMs", baseTimeMs + 71 * hourMs)
                     put("fuelName", FuelTypeCatalog.ETANOL)
-                    put("fuelKey", "ETANOL")
+                    put("fuelKey", ChartsAdvancedAnalytics.fuelKey(FuelTypeCatalog.ETANOL))
                     put("selectedBars", 5)
                     put("tankCapacityLiters", 50.0)
                     put("initialEstimatedLiters", 27.7777)
@@ -272,7 +290,7 @@ class BarAutonomyInPlaceUpgradeTest {
                     put("id", "prev-v2-gas-6-pending")
                     put("timestampMs", baseTimeMs + 96 * hourMs)
                     put("fuelName", FuelTypeCatalog.GASOLINA_COMUM)
-                    put("fuelKey", "GASOLINA_COMUM")
+                    put("fuelKey", ChartsAdvancedAnalytics.fuelKey(FuelTypeCatalog.GASOLINA_COMUM))
                     put("selectedBars", 6)
                     put("tankCapacityLiters", 50.0)
                     put("initialEstimatedLiters", 33.3333)
@@ -288,16 +306,25 @@ class BarAutonomyInPlaceUpgradeTest {
         // 2. Primeira abertura após atualização in-place (sem limpar DataStore nem Room)
         val fuelRepo = FuelRepositoryImpl(database, preferencesManager)
         val vehicleRepo = VehicleRepositoryImpl(database, preferencesManager)
-        val upgradedVm = FuelViewModel(
-            fuelRepository = fuelRepo,
-            vehicleRepository = vehicleRepo,
-            preferencesManager = preferencesManager,
-            computationDispatcher = Dispatchers.Unconfined
-        )
+        val vmStore1 = ViewModelStore()
+        val upgradedVm = ViewModelProvider(
+            vmStore1,
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = FuelViewModel(
+                    fuelRepository = fuelRepo,
+                    vehicleRepository = vehicleRepo,
+                    preferencesManager = preferencesManager,
+                    computationDispatcher = Dispatchers.Unconfined
+                ) as T
+            }
+        )[FuelViewModel::class.java]
         val job1 = launch(Dispatchers.Unconfined) { upgradedVm.uiState.collect {} }
+        try {
 
         val stateAfterUpgrade = awaitFuelState(upgradedVm) {
-            it.simulator.barAutonomy.allSavedSimulations.size == 4 &&
+            it.vehicle != null &&
+                it.simulator.barAutonomy.allSavedSimulations.size == 4 &&
                 it.simulator.barAutonomy.calibrationSummary.calibratedLevelsCount == 2 &&
                 it.simulator.barAutonomy.selectedBars == 4 &&
                 it.simulator.barAutonomy.selectedFuelName == FuelTypeCatalog.GASOLINA_COMUM
@@ -364,19 +391,32 @@ class BarAutonomyInPlaceUpgradeTest {
                 delay(15L)
             }
         }
-        job1.cancel()
+        } finally {
+            job1.cancel()
+            vmStore1.clear()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+        }
 
         // 3. Simula REINICIALIZAÇÃO do aplicativo (novo FuelViewModel lendo DataStore + Room persistidos)
-        val restartedVm = FuelViewModel(
-            fuelRepository = fuelRepo,
-            vehicleRepository = vehicleRepo,
-            preferencesManager = preferencesManager,
-            computationDispatcher = Dispatchers.Unconfined
-        )
+        val vmStore2 = ViewModelStore()
+        val restartedVm = ViewModelProvider(
+            vmStore2,
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = FuelViewModel(
+                    fuelRepository = fuelRepo,
+                    vehicleRepository = vehicleRepo,
+                    preferencesManager = preferencesManager,
+                    computationDispatcher = Dispatchers.Unconfined
+                ) as T
+            }
+        )[FuelViewModel::class.java]
         val job2 = launch(Dispatchers.Unconfined) { restartedVm.uiState.collect {} }
+        try {
 
         val stateAfterRestart = awaitFuelState(restartedVm) {
-            it.simulator.barAutonomy.allSavedSimulations.size == 5 &&
+            it.vehicle != null &&
+                it.simulator.barAutonomy.allSavedSimulations.size == 5 &&
                 it.simulator.barAutonomy.selectedBars == 3 &&
                 it.simulator.barAutonomy.calibrationSummary.calibratedLevelsCount == 2
         }
@@ -394,7 +434,17 @@ class BarAutonomyInPlaceUpgradeTest {
         }
         assertEquals(1, ethStateAfterRestart.simulator.barAutonomy.calibrationSummary.calibratedLevelsCount)
         assertTrue(ethStateAfterRestart.simulator.barAutonomy.calibrationSummary.levels.first { it.barLevel == 5 }.isCalibrated)
-        job2.cancel()
+        withTimeout(5_000L) {
+            while (preferencesManager.barAutonomyLastSelection.first().second != FuelTypeCatalog.ETANOL) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                delay(15L)
+            }
+        }
+        } finally {
+            job2.cancel()
+            vmStore2.clear()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+        }
 
         // 4. Novo backup (PORTABLE_SAF) exporta e restaura em instalação limpa todos os 5 registros preservados
         val safOut = ByteArrayOutputStream()

@@ -36,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,6 +53,8 @@ import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.theme.AutovexFuelPalette
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
 import com.example.ui.theme.TextMuted
@@ -95,10 +96,10 @@ fun VehicleEfficiencySection(
                         Text(
                             text = "ÍNDICE DE EFICIÊNCIA",
                             style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
-                                fontSize = 13.5.sp
+                                fontSize = 14.5.sp
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -233,8 +234,8 @@ private fun FuelEfficiencyEvaluationCard(
                             Text(
                                 text = evaluation.fuelName.uppercase(),
                                 style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
                                     color = TextPrimary
                                 ),
                                 maxLines = 1,
@@ -264,9 +265,9 @@ private fun FuelEfficiencyEvaluationCard(
                     Text(
                         text = evaluation.classification.label.uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             color = TextPrimary
                         ),
                         maxLines = 1,
@@ -294,9 +295,10 @@ private fun FuelEfficiencyEvaluationCard(
                         Text(
                             text = "ÍNDICE NUMÉRICO (0–100)",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
                                 color = TextSecondary,
-                                fontSize = 10.sp
+                                fontSize = 10.5.sp
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -307,10 +309,10 @@ private fun FuelEfficiencyEvaluationCard(
                         Text(
                             text = "$animatedScore/100",
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                                fontFamily = OxaniumFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
                                 color = TextPrimary,
-                                fontSize = 16.sp
+                                fontSize = 16.5.sp
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -438,8 +440,8 @@ private fun EfficiencyMiniMetric(
             Text(
                 text = value,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = OxaniumFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
                     color = TextPrimary,
                     fontSize = valueFontSize
                 ),

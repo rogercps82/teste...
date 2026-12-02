@@ -102,7 +102,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -138,9 +137,11 @@ import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.AnimatedFuelVisualTheme
 import com.example.ui.theme.AutovexColors
 import com.example.ui.theme.AutovexFuelPalette
+import com.example.ui.theme.AutovexNumericTypography
 import com.example.ui.theme.FuelVisualTheme
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -406,12 +407,12 @@ private fun AutomaticMeasurementPanel(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "MEDIÇÃO AUTOMÁTICA",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 11.sp,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp,
                             color = TextPrimary,
-                            letterSpacing = 0.15.sp
+                            letterSpacing = 0.4.sp
                         ),
                         maxLines = 1,
                         softWrap = false,
@@ -452,9 +453,10 @@ private fun AutomaticMeasurementPanel(
                             Text(
                                 text = badgeText,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 8.5.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
+                                    fontSize = 9.sp,
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.4.sp,
                                     color = TextPrimary
                                 ),
                                 maxLines = 1,
@@ -507,10 +509,11 @@ private fun AutomaticMeasurementPanel(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = measurement.activeFuelType.uppercase(),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 10.5.sp,
+                                fontSize = 11.sp,
+                                letterSpacing = 0.4.sp,
                                 color = fuelTheme.highlight
                             ),
                             maxLines = 1,
@@ -559,10 +562,8 @@ private fun AutomaticMeasurementPanel(
 
                         Text(
                             text = kmValueStr,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = if (kmValueStr.length >= 10) 11.sp else 12.5.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                            style = AutovexNumericTypography.kpiValue.copy(
+                                fontSize = if (kmValueStr.length >= 10) 11.5.sp else 13.sp,
                                 color = TextPrimary
                             ),
                             maxLines = 1,
@@ -623,10 +624,8 @@ private fun AutomaticMeasurementPanel(
                         }
                         Text(
                             text = partialStr,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = if (partialStr.length >= 14) 9.5.sp else 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                            style = AutovexNumericTypography.kpiValue.copy(
+                                fontSize = if (partialStr.length >= 14) 10.sp else 11.5.sp,
                                 color = TextPrimary
                             ),
                             maxLines = 1,
@@ -686,9 +685,8 @@ private fun AutomaticMeasurementPanel(
                             } else {
                                 "--/--/----"
                             },
-                            style = MaterialTheme.typography.labelSmall.copy(
+                            style = AutovexNumericTypography.tabularAmount.copy(
                                 fontSize = 9.5.sp,
-                                fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             ),
@@ -788,10 +786,11 @@ private fun CockpitMaintenancePanel(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "MANUTENÇÃO PREVENTIVA",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 12.sp,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            letterSpacing = 0.4.sp,
                             color = TextPrimary
                         ),
                         maxLines = 1,
@@ -829,9 +828,10 @@ private fun CockpitMaintenancePanel(
                     Text(
                         text = badgeText,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.sp,
-                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.5.sp,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.4.sp,
                             color = TextPrimary
                         )
                     )
@@ -863,9 +863,11 @@ private fun CockpitMaintenancePanel(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = "PRÓXIMA: ${plan.name}",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp,
+                                letterSpacing = 0.3.sp,
                                 color = TextPrimary
                             ),
                             maxLines = 1,
@@ -997,10 +999,11 @@ private fun CockpitShortcutsPanel(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "CENTRAL ANALÍTICA & GESTÃO",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 12.sp,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        letterSpacing = 0.4.sp,
                         color = TextPrimary
                     )
                 )
@@ -1117,11 +1120,11 @@ private fun CockpitShortcutsPanel(
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = "GESTÃO DE PEDÁGIOS",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = FontFamily.SansSerif,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = RajdhaniFontFamily,
                                     color = TextPrimary,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.5.sp,
                                     letterSpacing = 0.5.sp
                                 ),
                                 maxLines = 1,
@@ -1131,7 +1134,6 @@ private fun CockpitShortcutsPanel(
                             Text(
                                 text = "Extratos Veloe PDF • Histórico & Reembolsáveis",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.SansSerif,
                                     color = TextSecondary,
                                     fontSize = 10.sp
                                 ),
@@ -1144,11 +1146,11 @@ private fun CockpitShortcutsPanel(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "ABRIR ➔",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.SansSerif,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
                             color = fuelTheme.highlight,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
+                            fontSize = 10.5.sp,
                             letterSpacing = 0.4.sp
                         ),
                         maxLines = 1,
@@ -1184,11 +1186,11 @@ private fun CockpitShortcutsPanel(
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = "MÓDULO VIAGENS & DESLOCAMENTOS",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = FontFamily.SansSerif,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = RajdhaniFontFamily,
                                     color = TextPrimary,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.5.sp,
                                     letterSpacing = 0.5.sp
                                 ),
                                 maxLines = 1,
@@ -1198,7 +1200,6 @@ private fun CockpitShortcutsPanel(
                             Text(
                                 text = "Pessoal / Trabalho • Reembolsos • Odômetro",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.SansSerif,
                                     color = TextSecondary,
                                     fontSize = 10.sp
                                 ),
@@ -1211,11 +1212,11 @@ private fun CockpitShortcutsPanel(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "ABRIR ➔",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.SansSerif,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
                             color = fuelTheme.highlight,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
+                            fontSize = 10.5.sp,
                             letterSpacing = 0.4.sp
                         ),
                         maxLines = 1,
@@ -1251,11 +1252,11 @@ private fun CockpitShortcutsPanel(
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = "MÓDULO RECEITAS & REEMBOLSOS",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = FontFamily.SansSerif,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = RajdhaniFontFamily,
                                     color = TextPrimary,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.5.sp,
                                     letterSpacing = 0.5.sp
                                 ),
                                 maxLines = 1,
@@ -1265,7 +1266,6 @@ private fun CockpitShortcutsPanel(
                             Text(
                                 text = "Ganhos • Pagamentos Parciais • Entradas",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.SansSerif,
                                     color = TextSecondary,
                                     fontSize = 10.sp
                                 ),
@@ -1278,11 +1278,11 @@ private fun CockpitShortcutsPanel(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "ABRIR ➔",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.SansSerif,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
                             color = fuelTheme.highlight,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
+                            fontSize = 10.5.sp,
                             letterSpacing = 0.4.sp
                         ),
                         maxLines = 1,
@@ -1317,11 +1317,11 @@ private fun CockpitShortcutsPanel(
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = "EXPORTAR & RESTAURAR DADOS (JSON / SAF)",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.SansSerif,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = RajdhaniFontFamily,
                                 color = TextPrimary,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 letterSpacing = 0.45.sp
                             ),
                             maxLines = 1,
@@ -1332,11 +1332,11 @@ private fun CockpitShortcutsPanel(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "ABRIR ➔",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.SansSerif,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
                             color = fuelTheme.highlight,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
+                            fontSize = 10.5.sp,
                             letterSpacing = 0.4.sp
                         ),
                         maxLines = 1,
@@ -1389,11 +1389,11 @@ private fun CockpitShortcutTile(
                 ) {
                     Text(
                         text = title.uppercase(Locale("pt", "BR")),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.SansSerif,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.6.sp,
-                            letterSpacing = 0.15.sp,
+                            fontSize = 11.5.sp,
+                            letterSpacing = 0.25.sp,
                             color = TextPrimary
                         ),
                         maxLines = 1,
@@ -1403,7 +1403,6 @@ private fun CockpitShortcutTile(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.SansSerif,
                             fontSize = 9.5.sp,
                             color = TextSecondary
                         ),
@@ -1511,9 +1510,9 @@ private fun MonthSummarySection(
                 Text(
                     text = "RESUMO DO MÊS",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.SansSerif,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
+                        fontSize = 16.sp,
                         letterSpacing = 0.6.sp,
                         color = TextPrimary
                     )
@@ -1773,9 +1772,8 @@ private fun LastFuelEntryPanel(
                         )
                         Text(
                             text = dateDisplay,
-                            style = MaterialTheme.typography.bodyMedium.copy(
+                            style = AutovexNumericTypography.tabularAmount.copy(
                                 fontSize = 11.5.sp,
-                                fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             ),
@@ -1800,7 +1798,8 @@ private fun LastFuelEntryPanel(
                                 Text(
                                     text = fuelType,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 9.sp,
+                                        fontFamily = RajdhaniFontFamily,
+                                        fontSize = 9.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary
                                     ),
@@ -1815,9 +1814,8 @@ private fun LastFuelEntryPanel(
 
                             Text(
                                 text = priceL,
-                                style = MaterialTheme.typography.labelSmall.copy(
+                                style = AutovexNumericTypography.tabularAmount.copy(
                                     fontSize = 10.5.sp,
-                                    fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
                                 ),
@@ -1831,16 +1829,15 @@ private fun LastFuelEntryPanel(
                             Column(modifier = Modifier.weight(1f, fill = false)) {
                                 Text(
                                     text = "Quilometragem",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, color = TextSecondary),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary),
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = kmDisplay,
-                                    style = MaterialTheme.typography.labelSmall.copy(
+                                    style = AutovexNumericTypography.tabularAmount.copy(
                                         fontSize = 10.sp,
-                                        fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary
                                     ),
@@ -1857,9 +1854,9 @@ private fun LastFuelEntryPanel(
             Spacer(modifier = Modifier.width(8.dp))
 
             val totalFontSize = when {
-                totalDisplay.length >= 11 -> 8.sp
-                totalDisplay.length >= 9 -> 8.5.sp
-                else -> 9.5.sp
+                totalDisplay.length >= 11 -> 9.sp
+                totalDisplay.length >= 9 -> 9.5.sp
+                else -> 10.5.sp
             }
             Box(
                 modifier = Modifier
@@ -1887,17 +1884,15 @@ private fun LastFuelEntryPanel(
                     )
                     Text(
                         text = "Valor Total",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 7.5.sp, color = TextSecondary),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextSecondary),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = totalDisplay,
-                        style = MaterialTheme.typography.labelSmall.copy(
+                        style = AutovexNumericTypography.kpiValue.copy(
                             fontSize = totalFontSize,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
                             color = TextPrimary
                         ),
                         maxLines = 1,
@@ -1934,7 +1929,7 @@ private fun OdometerUpdateDialog(
             Text(
                 text = "ATUALIZAR ODÔMETRO",
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -2053,7 +2048,7 @@ internal fun QuickFuelDialog(
                     Text(
                         text = "+ REGISTRAR ABASTECIMENTO",
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
@@ -2086,9 +2081,9 @@ internal fun QuickFuelDialog(
                             Text(
                                 text = dialogFuelTheme.source.badgeLabel.uppercase(Locale("pt", "BR")),
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 9.sp,
+                                    fontSize = 9.5.sp,
                                     letterSpacing = 0.5.sp,
                                     color = TextPrimary
                                 ),
@@ -2107,9 +2102,10 @@ internal fun QuickFuelDialog(
                 ) {
                     Text(
                         text = "TIPO DE COMBUSTÍVEL",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.SansSerif,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
                             letterSpacing = 0.5.sp,
                             color = dialogFuelTheme.highlight
                         )
@@ -2147,7 +2143,6 @@ internal fun QuickFuelDialog(
                                 Text(
                                     text = fuel,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.SansSerif,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (isSelected) TextPrimary else Color(0xEBFFFFFF)
                                     ),
@@ -2227,9 +2222,9 @@ internal fun QuickFuelDialog(
                         ) {
                             Text(
                                 text = "Valor Total Estimado: ${Formatters.formatCurrency(previewTotal)}",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                style = AutovexNumericTypography.tabularAmount.copy(
                                     fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
                                     color = dialogFuelTheme.highlight
                                 )
                             )
@@ -2368,7 +2363,7 @@ private fun CockpitMaintenanceConfirmDialog(
             Text(
                 text = "CONFIRMAR MANUTENÇÃO",
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )

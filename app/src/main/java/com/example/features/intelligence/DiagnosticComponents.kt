@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,7 +64,10 @@ import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.theme.AutovexFuelPalette
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -118,7 +120,7 @@ internal fun LazyListScope.diagnosticTabItems(
                 Text(
                     text = "COMBUSTÍVEL (ANÁLISE ISOLADA)",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontSize = 9.5.sp,
                         color = TextMuted
                     )
@@ -144,7 +146,7 @@ internal fun LazyListScope.diagnosticTabItems(
                 Text(
                     text = "PERÍODO CONSIDERADO",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontSize = 9.5.sp,
                         color = TextMuted
                     )
@@ -172,7 +174,7 @@ internal fun LazyListScope.diagnosticTabItems(
                         Text(
                             text = diag.summaryTitle.uppercase(),
                             style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Black,
                                 color = TextPrimary
                             )
@@ -197,7 +199,7 @@ internal fun LazyListScope.diagnosticTabItems(
                             Text(
                                 text = sevBadgeLabel.uppercase(),
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
                                     fontSize = 9.sp
@@ -208,7 +210,8 @@ internal fun LazyListScope.diagnosticTabItems(
                         Text(
                             text = "${diag.analyzedCyclesCount} ciclo(s) fechado(s)",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = OrbitronFontFamily,
+                                fontFeatureSettings = "tnum",
                                 color = TextSecondary,
                                 fontSize = 9.5.sp
                             )
@@ -320,7 +323,7 @@ internal fun LazyListScope.diagnosticTabItems(
             Text(
                 text = "AVALIAÇÃO ISOLADA POR COMBUSTÍVEL",
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Black,
                     color = TextPrimary
                 ),
@@ -340,7 +343,7 @@ internal fun LazyListScope.diagnosticTabItems(
             Text(
                 text = "DIAGNÓSTICOS & INTERPRETAÇÕES (${diag.findings.size})",
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Black,
                     color = TextPrimary
                 ),
@@ -403,7 +406,7 @@ private fun DiagnosticTrendBanner(
                 Text(
                     text = "TENDÊNCIA: ${trendType.label.uppercase()}",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
                         fontSize = 10.sp
@@ -452,7 +455,7 @@ private fun PerFuelDiagnosticCard(
                 Text(
                     text = report.selectedFuelFilter.uppercase(),
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Black,
                         color = TextPrimary
                     )
@@ -573,7 +576,7 @@ private fun DiagnosticFindingCard(
                     Text(
                         text = Formatters.formatSignedPercent(diff),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OxaniumFontFamily,
                             fontWeight = FontWeight.Black,
                             color = TextPrimary
                         )
@@ -651,7 +654,7 @@ private fun DiagnosticFindingCard(
                 Text(
                     text = "VER BASE DE DADOS ›",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 9.5.sp,
                         color = TextPrimary
@@ -690,7 +693,7 @@ private fun DiagnosticHistoryAndAlertsPanel(
                     Text(
                         text = "HISTÓRICO & SITUAÇÕES NORMALIZADAS",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Black,
                             color = TextPrimary
                         )
@@ -708,7 +711,7 @@ private fun DiagnosticHistoryAndAlertsPanel(
                     Text(
                         text = "ALERTAS DE CONSUMO ATIVOS (${activeAlerts.size})",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary,
                             fontSize = 10.sp
@@ -722,7 +725,7 @@ private fun DiagnosticHistoryAndAlertsPanel(
                     Text(
                         text = "SITUAÇÕES NORMALIZADAS / RESOLVIDAS (${normalizedAlerts.size})",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary,
                             fontSize = 10.sp
@@ -808,7 +811,7 @@ internal fun DiagnosticFindingDetailDialog(
                 Text(
                     text = resolveDiagnosticVisualLabel(finding.severity, finding.isPositive).uppercase(),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextSecondary
                     )
@@ -850,7 +853,7 @@ internal fun DiagnosticFindingDetailDialog(
                         Text(
                             text = "BASE REAL DE CICLOS UTILIZADA (${finding.dataBasisCycles.size})",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
@@ -880,7 +883,7 @@ private fun DetailItemRow(label: String, value: String) {
         Text(
             text = label.uppercase(),
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = RajdhaniFontFamily,
                 fontSize = 9.sp,
                 color = TextMuted
             )
@@ -917,7 +920,8 @@ private fun CycleSnapshotRow(snap: DiagnosticCycleSnapshot) {
                 Text(
                     text = "Ciclo #${snap.cycleNumber} • ${Formatters.formatShortDate(snap.endTimestamp)} • $windowLabel",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
                         fontSize = 9.5.sp
@@ -932,7 +936,7 @@ private fun CycleSnapshotRow(snap: DiagnosticCycleSnapshot) {
                 Text(
                     text = "${Formatters.formatNumber(snap.kmPerLiter, 2)} km/L",
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OxaniumFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     ),

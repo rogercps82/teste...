@@ -52,7 +52,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,7 +70,10 @@ import com.example.domain.model.TollWeeklySummary
 import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
@@ -116,7 +118,7 @@ internal fun TollSmartReimbursementDashboardPanel(
                         Text(
                             text = "PAINEL INTELIGENTE DE REEMBOLSOS",
                             style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Black,
                                 color = TextPrimary
                             )
@@ -142,7 +144,7 @@ internal fun TollSmartReimbursementDashboardPanel(
                     Text(
                         text = "${Formatters.formatNumber(dashboard.reimbursedPercentByValue, 1)}%",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OxaniumFontFamily,
                             fontWeight = FontWeight.Black,
                             color = TextPrimary
                         ),
@@ -211,7 +213,8 @@ internal fun TollSmartReimbursementDashboardPanel(
                         Text(
                             text = "Relatórios: ${dashboard.totalReportsCount}",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = OrbitronFontFamily,
+                                fontFeatureSettings = "tnum",
                                 color = TextPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp
@@ -261,7 +264,7 @@ private fun ReportCountPill(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = RajdhaniFontFamily,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary
@@ -308,7 +311,7 @@ internal fun TollBatchAuditBanner(
                     Text(
                         text = "CONFERÊNCIA FINANCEIRA",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Black,
                             color = TextPrimary,
                             fontSize = 10.sp
@@ -322,7 +325,7 @@ internal fun TollBatchAuditBanner(
                         else -> "CONFERIDO OK"
                     },
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
                         fontSize = 9.5.sp
@@ -335,7 +338,8 @@ internal fun TollBatchAuditBanner(
                 Text(
                     text = "PDF: ${Formatters.formatCurrency(pdfTotal)} • Soma: ${Formatters.formatCurrency(audit.calculatedTotalAmount)} • Dif.: ${Formatters.formatCurrency(audit.differenceAmount)}",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
                         color = TextPrimary,
                         fontSize = 10.sp
                     )
@@ -389,7 +393,7 @@ internal fun TollAuditOverviewPanel(
                         Text(
                             text = "AUDITORIA E CONFERÊNCIA DE RELATÓRIOS",
                             style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Black,
                                 color = TextPrimary
                             )
@@ -458,7 +462,8 @@ internal fun TollAuditOverviewPanel(
                                                 "N/D"
                                             },
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = OrbitronFontFamily,
+                                                fontFeatureSettings = "tnum",
                                                 fontWeight = FontWeight.Black,
                                                 color = TextPrimary,
                                                 fontSize = 10.sp
@@ -511,7 +516,7 @@ internal fun TollMonthlyComparisonPanel(
                     Text(
                         text = "COMPARATIVO MENSAL DE PEDÁGIOS",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Black,
                             color = TextPrimary
                         )
@@ -549,7 +554,7 @@ internal fun TollMonthlyComparisonPanel(
                                 Text(
                                     text = "${row.monthLabel} (${row.passageCount} pass.)",
                                     style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary
                                     ),
@@ -562,7 +567,8 @@ internal fun TollMonthlyComparisonPanel(
                                 Text(
                                     text = Formatters.formatCurrency(row.spentAmount),
                                     style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = OrbitronFontFamily,
+                                        fontFeatureSettings = "tnum",
                                         fontWeight = FontWeight.Black,
                                         color = TextPrimary
                                     ),
@@ -619,7 +625,8 @@ internal fun TollMonthlyComparisonPanel(
                                 Text(
                                     text = "Vs mês anterior: ${Formatters.formatCurrency(delta)}$pctText",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = OrbitronFontFamily,
+                                        fontFeatureSettings = "tnum",
                                         color = TextSecondary,
                                         fontSize = 9.5.sp
                                     )
@@ -643,7 +650,7 @@ internal fun TollMonthlyComparisonPanel(
                             Text(
                                 text = "COMPARAÇÃO DIRETA ENTRE MESES",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
                                     fontSize = 10.sp
@@ -679,7 +686,8 @@ internal fun TollMonthlyComparisonPanel(
                             Text(
                                 text = "Diferença: ${Formatters.formatCurrency(twoMonthsComparison.spentDeltaAmount)}$pctText • ${twoMonthsComparison.passageCountDelta} passagens",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = OrbitronFontFamily,
+                                    fontFeatureSettings = "tnum",
                                     fontWeight = FontWeight.Black,
                                     color = TextPrimary,
                                     fontSize = 10.sp
@@ -721,7 +729,7 @@ internal fun TollReimbursementHistoryPanel(
                         Text(
                             text = "HISTÓRICO DE ALTERAÇÕES DE REEMBOLSO",
                             style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Black,
                                 color = TextPrimary
                             )
@@ -781,7 +789,7 @@ internal fun TollReimbursementHistoryPanel(
                                         Text(
                                             text = opLabel,
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = RajdhaniFontFamily,
                                                 fontWeight = FontWeight.Bold,
                                                 color = TextSecondary,
                                                 fontSize = 9.sp
@@ -829,7 +837,7 @@ internal fun TollPassageOriginDialog(
                 Text(
                     text = "ORIGEM DA PASSAGEM",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -927,7 +935,7 @@ internal fun TollDuplicatePdfDialog(
                 Text(
                     text = "PDF POSSIVELMENTE DUPLICADO",
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Black,
                         color = TextPrimary
                     )
@@ -998,7 +1006,7 @@ internal fun TollDeleteBatchConfirmDialog(
             Text(
                 "EXCLUIR RELATÓRIO DE PEDÁGIOS",
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Black,
                     color = TextPrimary
                 )

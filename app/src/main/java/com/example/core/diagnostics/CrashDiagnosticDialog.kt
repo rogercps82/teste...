@@ -52,6 +52,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.OrbitronFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -100,9 +102,9 @@ fun CrashDiagnosticAvailableBanner(
                     Text(
                         text = "DIAGNÓSTICO DE CRASH CAPTURADO",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
+                            fontSize = 10.5.sp,
                             color = TextPrimary
                         ),
                         maxLines = 1,
@@ -173,8 +175,9 @@ fun CrashDiagnosticDiscreetFooterAction(
                     "Diagnóstico interno de crash (temporário)"
                 },
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.5.sp,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.sp,
                     color = if (hasReport) TextPrimary else TextMuted
                 )
             )
@@ -230,7 +233,7 @@ fun CrashDiagnosticDialog(
                 Text(
                     text = "Diagnóstico Interno de Crash",
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -260,7 +263,8 @@ fun CrashDiagnosticDialog(
                         Text(
                             text = "Última captura: $dateFormatted (${metadata!!.sizeBytes} bytes)",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = OrbitronFontFamily,
+                                fontFeatureSettings = "tnum",
                                 color = accentColor,
                                 fontSize = 10.5.sp
                             )

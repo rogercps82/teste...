@@ -77,7 +77,9 @@ import com.example.ui.theme.LiquidViolet
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
 import com.example.ui.theme.LocalVehicleThemeColor
+import com.example.ui.theme.AutovexNumericTypography
 import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
@@ -150,10 +152,10 @@ fun AutovexVehicleHero(
                         Text(
                             text = "AUTO",
                             style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 21.sp,
-                                letterSpacing = 1.6.sp,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 23.sp,
+                                letterSpacing = 1.8.sp,
                                 color = TextPrimary
                             ),
                             maxLines = 1,
@@ -162,10 +164,10 @@ fun AutovexVehicleHero(
                         Text(
                             text = "VE",
                             style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 21.sp,
-                                letterSpacing = 1.6.sp,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 23.sp,
+                                letterSpacing = 1.8.sp,
                                 color = fuelTheme.highlight
                             ),
                             maxLines = 1,
@@ -174,10 +176,10 @@ fun AutovexVehicleHero(
                         Text(
                             text = "X",
                             style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 23.sp,
-                                letterSpacing = 1.6.sp,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 25.sp,
+                                letterSpacing = 1.8.sp,
                                 color = Color.White
                             ),
                             maxLines = 1,
@@ -188,12 +190,11 @@ fun AutovexVehicleHero(
                     Text(
                         text = "CONTROLE INTELIGENTE. DESEMPENHO ABSOLUTO.",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 7.5.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            color = TextSecondary.copy(alpha = 0.88f),
-                            letterSpacing = 0.35.sp,
-                            lineHeight = 9.5.sp
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextSecondary.copy(alpha = 0.90f),
+                            letterSpacing = 0.1.sp,
+                            lineHeight = 11.sp
                         ),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -221,9 +222,10 @@ fun AutovexVehicleHero(
                             Text(
                                 text = "MONITORAMENTO",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 6.8.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.1.sp,
+                                    lineHeight = 9.5.sp,
                                     color = Color.White
                                 ),
                                 maxLines = 1,
@@ -232,9 +234,10 @@ fun AutovexVehicleHero(
                             Text(
                                 text = "EM TEMPO REAL",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 6.8.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.1.sp,
+                                    lineHeight = 9.5.sp,
                                     color = Color(0xDBFFFFFF)
                                 ),
                                 maxLines = 1,
@@ -291,9 +294,9 @@ fun AutovexVehicleHero(
                     Text(
                         text = "100% OFFLINE",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 6.8.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.15.sp,
                             color = Color.White
                         ),
                         maxLines = 1,
@@ -379,9 +382,9 @@ fun AutovexVehicleHero(
                     Text(
                         text = fuelTheme.source.badgeLabel.uppercase(Locale("pt", "BR")),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.SansSerif,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             letterSpacing = 0.6.sp,
                             color = TextPrimary
                         ),
@@ -437,13 +440,14 @@ fun AutovexVehicleHero(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (vehicle != null) "${vehicle.brand} ${vehicle.model}".uppercase() else "MEU VEÍCULO",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontSize = 15.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 1.2.sp,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.1.sp,
                                 color = TextPrimary
-                            )
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
 
                         Spacer(modifier = Modifier.height(6.dp))
@@ -483,11 +487,9 @@ fun AutovexVehicleHero(
                                     Spacer(modifier = Modifier.width(5.dp))
                                     Text(
                                         text = plateText.uppercase(),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 10.5.sp,
-                                            letterSpacing = 1.sp,
+                                        style = AutovexNumericTypography.plateCode.copy(
+                                            fontSize = 11.sp,
+                                            letterSpacing = 1.2.sp,
                                             color = Color.White
                                         )
                                     )
@@ -504,9 +506,11 @@ fun AutovexVehicleHero(
                                 text = infoSnippet,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 10.5.sp,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFeatureSettings = "tnum",
                                     color = TextSecondary
-                                )
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }

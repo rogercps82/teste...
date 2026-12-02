@@ -39,7 +39,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +52,9 @@ import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.AutovexRaisedButton
 import com.example.ui.theme.AutovexFuelPalette
+import com.example.ui.theme.OrbitronFontFamily
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -123,9 +125,9 @@ fun CalibrationEvolutionChartPanel(
                         Text(
                             text = "EVOLUÇÃO DA CALIBRAÇÃO",
                             style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 12.5.sp,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
                                 color = TextPrimary
                             )
                         )
@@ -161,9 +163,9 @@ fun CalibrationEvolutionChartPanel(
                         Text(
                             text = fuelName,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 10.5.sp,
+                                fontSize = 11.sp,
                                 color = if (isSelected) TextPrimary else TextSecondary
                             ),
                             maxLines = 1,
@@ -245,7 +247,8 @@ fun CalibrationEvolutionChartPanel(
                     Text(
                         text = "${maxLiters.roundToInt()}L",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
                             fontSize = 9.sp,
                             color = TextSecondary
                         )
@@ -253,7 +256,8 @@ fun CalibrationEvolutionChartPanel(
                     Text(
                         text = "${(maxLiters / 2.0).roundToInt()}L",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
                             fontSize = 9.sp,
                             color = TextMuted
                         )
@@ -261,7 +265,8 @@ fun CalibrationEvolutionChartPanel(
                     Text(
                         text = "0L",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
                             fontSize = 9.sp,
                             color = TextMuted
                         )
@@ -462,8 +467,8 @@ fun CalibrationEvolutionChartPanel(
                         Text(
                             text = "${lvl.barLevel}",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = if (isSelected || hasObs) FontWeight.Black else FontWeight.Medium,
+                                fontFamily = OxaniumFontFamily,
+                                fontWeight = if (isSelected || hasObs) FontWeight.ExtraBold else FontWeight.Medium,
                                 fontSize = 10.sp,
                                 color = when {
                                     isSelected -> highlightColor
@@ -475,8 +480,9 @@ fun CalibrationEvolutionChartPanel(
                         Text(
                             text = if (hasObs) "n=${lvl.validObservationsCount}" else "—",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 8.sp,
+                                fontFamily = OrbitronFontFamily,
+                                fontFeatureSettings = "tnum",
+                                fontSize = 8.5.sp,
                                 color = if (hasObs) accentColor else TextMuted
                             ),
                             maxLines = 1
@@ -531,9 +537,9 @@ private fun CalibrationLevelInspectorRow(
             Text(
                 text = "NÍVEL ${level.barLevel}/9 BARRAS",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 10.5.sp,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
                     color = TextPrimary
                 )
             )
@@ -544,8 +550,9 @@ private fun CalibrationLevelInspectorRow(
                     "Não calibrado"
                 },
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = OrbitronFontFamily,
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 10.sp,
                     color = if (level.validObservationsCount > 0) accentColor else TextMuted
                 )
@@ -558,7 +565,8 @@ private fun CalibrationLevelInspectorRow(
             Text(
                 text = "Inicial: ${Formatters.formatNumber(level.initialEstimatedLiters, 1)} L • Calibrado: ${Formatters.formatNumber(level.learnedLiters, 1)} L • Dif.: $sign${Formatters.formatNumber(abs(delta), 1)} L",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = OrbitronFontFamily,
+                    fontFeatureSettings = "tnum",
                     fontSize = 10.sp,
                     color = TextSecondary
                 )

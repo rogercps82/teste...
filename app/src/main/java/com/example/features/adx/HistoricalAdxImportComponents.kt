@@ -34,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,7 +44,10 @@ import com.example.adx.HistoricalImportPhase
 import com.example.ui.components.AutovexButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.blendDarkCrystalTint
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -98,7 +100,7 @@ internal fun HistoricalAdxImportDialog(
                         Text(
                             text = "IMPORTAR BACKUP HISTÓRICO",
                             style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
@@ -112,7 +114,7 @@ internal fun HistoricalAdxImportDialog(
                 Text(
                     text = "Estado: ${state.phase.label}",
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = phaseAccent
                     ),
@@ -159,15 +161,17 @@ internal fun HistoricalAdxImportDialog(
                             Text(
                                 text = "ARQUIVO SELECIONADO (SOMENTE LEITURA)",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 9.sp,
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 9.5.sp,
                                     color = TextMuted
                                 )
                             )
                             Text(
                                 text = state.selectedFileName,
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = OrbitronFontFamily,
+                                    fontFeatureSettings = "tnum",
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
                                 ),
@@ -302,7 +306,7 @@ private fun HistoricalDryRunSummarySection(report: HistoricalImportDryRunReport)
                 Text(
                     text = "SIMULAÇÃO DRY-RUN • ${report.sourceBackupType} v${report.sourceSchemaVersion}",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -342,7 +346,8 @@ private fun HistoricalDryRunSummarySection(report: HistoricalImportDryRunReport)
                 Text(
                     text = "Viagens: ${report.workTripsCount} Trabalho / ${report.personalTripsCount} Pessoal • Receitas PENDENTE: ${report.pendingRevenuesCount} • Pedágios: ${report.tollBatchesCount} lotes / ${report.tollEntriesCount} passagens / ${report.tollHistoryCount} histórico • Espelhos manutenção: ${report.maintenanceMirrorsCount}",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
                         fontSize = 10.sp,
                         color = TextSecondary
                     )
@@ -384,7 +389,7 @@ private fun HistoricalDryRunSummarySection(report: HistoricalImportDryRunReport)
                         Text(
                             text = "CONFLITOS BLOQUEANTES (${report.blockingReasons.size})",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = HistRed
                             )
@@ -422,7 +427,7 @@ private fun HistoricalDryRunSummarySection(report: HistoricalImportDryRunReport)
                         Text(
                             text = "DIAGNÓSTICO & COMPATIBILIDADE",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = HistAmber
                             )
@@ -465,7 +470,7 @@ private fun HistoricalCommitSuccessSection(commit: HistoricalImportCommitResult)
                 Text(
                     text = "COMMIT ROOM v12 CONCLUÍDO",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = StatusGreen
                     )
@@ -473,12 +478,18 @@ private fun HistoricalCommitSuccessSection(commit: HistoricalImportCommitResult)
             }
             Text(
                 text = "Inseridos: ${commit.insertedCount} • Reaproveitados: ${commit.reusedExistingCount} • Seeds atualizados: ${commit.updatedSeedCount}",
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = TextPrimary)
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = OrbitronFontFamily,
+                    fontFeatureSettings = "tnum",
+                    fontSize = 11.sp,
+                    color = TextPrimary
+                )
             )
             Text(
                 text = "UUIDs preservados: ${commit.preservedSyncUuidsCount} • Novos UUIDs v4: ${commit.assignedNewSyncUuidsCount} • Base FINANCIAL_CORE ativa: ${commit.totalActiveFinancialCoreInDb}",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = OrbitronFontFamily,
+                    fontFeatureSettings = "tnum",
                     fontSize = 10.sp,
                     color = TextSecondary
                 )
@@ -511,8 +522,9 @@ private fun DryRunMetricChip(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 8.5.sp,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.sp,
                     color = TextMuted
                 ),
                 maxLines = 1,
@@ -521,7 +533,8 @@ private fun DryRunMetricChip(
             Text(
                 text = value,
                 style = MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = OxaniumFontFamily,
+                    fontFeatureSettings = "tnum",
                     fontWeight = FontWeight.Bold,
                     color = accent
                 )

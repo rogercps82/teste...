@@ -69,6 +69,7 @@ import com.example.ui.components.blendDarkCrystalTint
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.BrushedMetalBorder
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 
@@ -164,7 +165,6 @@ fun VehicleProfileScreen(
                         Text(
                             text = "CADASTRO DO VEÍCULO ÚNICO",
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
@@ -196,10 +196,12 @@ fun VehicleProfileScreen(
                         Column {
                             Text(
                                 text = "IDENTIFICAÇÃO PRINCIPAL",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
                                     color = TextPrimary,
-                                    letterSpacing = 1.sp
+                                    letterSpacing = 0.9.sp
                                 )
                             )
                             Spacer(modifier = Modifier.height(10.dp))
@@ -281,10 +283,12 @@ fun VehicleProfileScreen(
                         Column {
                             Text(
                                 text = "PARÂMETROS TÉCNICOS & CAPACIDADE",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
                                     color = TextPrimary,
-                                    letterSpacing = 1.sp
+                                    letterSpacing = 0.9.sp
                                 )
                             )
                             Spacer(modifier = Modifier.height(10.dp))
@@ -414,10 +418,12 @@ fun VehicleProfileScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = "INTEGRIDADE & AUDITORIA",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
                                     color = TextPrimary,
-                                    letterSpacing = 1.sp
+                                    letterSpacing = 0.9.sp
                                 )
                             )
                             Text(
@@ -457,7 +463,6 @@ fun VehicleProfileScreen(
                 Text(
                     text = "CONFIRMAR ALTERAÇÃO DO ODÔMETRO?",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )

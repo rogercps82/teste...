@@ -50,7 +50,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +60,7 @@ import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexMetallicCard
 import com.example.ui.components.blendDarkCrystalTint
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -177,7 +177,7 @@ fun AdxSyncScreen(
                                 Text(
                                     text = "TRANSMISSOR ADX 1.0",
                                     style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary,
                                         letterSpacing = 1.sp
@@ -186,7 +186,8 @@ fun AdxSyncScreen(
                                 Text(
                                     text = "AUTOVEX → VEXFIN • FINANCIAL_CORE (12 ENTIDADES)",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = RajdhaniFontFamily,
+                                        fontWeight = FontWeight.SemiBold,
                                         fontSize = 10.sp,
                                         color = TextMuted
                                     )
@@ -212,8 +213,8 @@ fun AdxSyncScreen(
                                 Text(
                                     text = "OFFLINE",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 9.5.sp,
+                                        fontFamily = RajdhaniFontFamily,
+                                        fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = StatusGreen
                                     )
@@ -241,7 +242,7 @@ fun AdxSyncScreen(
                             Text(
                                 text = "GERAÇÃO DE PACOTES & RECIBOS",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     color = TextPrimary,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.sp
@@ -350,7 +351,8 @@ fun AdxSyncScreen(
                     Text(
                         text = "HISTÓRICO DE PACOTES GERADOS (${uiState.packages.size})",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
                             color = TextMuted,
                             letterSpacing = 1.sp
                         ),
@@ -401,7 +403,8 @@ fun AdxSyncScreen(
                     Text(
                         text = "RECIBOS CONSUMIDOS (${uiState.receipts.size})",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
                             color = TextMuted,
                             letterSpacing = 1.sp
                         ),
@@ -444,7 +447,7 @@ fun AdxSyncScreen(
                     Text(
                         text = "SUBSTITUIR CHAVE CONFIÁVEL DO VEXFIN?",
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
@@ -480,7 +483,7 @@ fun AdxSyncScreen(
                     Text(
                         text = "REVOGAR CHAVE DO VEXFIN?",
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )

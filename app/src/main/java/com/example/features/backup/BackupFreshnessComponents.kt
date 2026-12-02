@@ -50,7 +50,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,9 +59,11 @@ import com.example.domain.model.BackupFreshnessReport
 import com.example.domain.model.BackupFreshnessStatus
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.theme.GraphiteDark
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
 import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
@@ -139,9 +140,9 @@ fun BackupFreshnessDetailCard(
                     Text(
                         text = report.status.label.uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 10.sp,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.5.sp,
                             color = statusColor,
                             letterSpacing = 0.8.sp
                         ),
@@ -187,8 +188,9 @@ fun BackupFreshnessDetailCard(
                     Text(
                         text = "EXPORTAÇÃO PORTÁTIL",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 8.sp,
-                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.sp,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
                             color = TextMuted,
                             letterSpacing = 0.6.sp
                         ),
@@ -199,7 +201,8 @@ fun BackupFreshnessDetailCard(
                         text = report.lastPortableExportTimestampMs?.let { Formatters.formatDate(it) }
                             ?: "Nunca realizada",
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         ),
@@ -232,8 +235,9 @@ fun BackupFreshnessDetailCard(
                     Text(
                         text = "BACKUP AUTO / LOCAL",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 8.sp,
-                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.sp,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
                             color = TextMuted,
                             letterSpacing = 0.6.sp
                         ),
@@ -244,7 +248,8 @@ fun BackupFreshnessDetailCard(
                         text = report.lastAutoBackupTimestampMs?.let { Formatters.formatDate(it) }
                             ?: "Nenhum registro",
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         ),
@@ -283,15 +288,18 @@ fun BackupFreshnessDetailCard(
                     Text(
                         text = "ALTERAÇÕES POSTERIORES COMPROVADAS: $provenChanges",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
+                            fontSize = 10.5.sp,
                             color = TextPrimary
                         )
                     )
                     val breakdown = buildList {
                         if (report.adxChangesAfterExportCount > 0) {
                             add("${report.adxChangesAfterExportCount} no log transacional (adx_tx_log)")
+                        }
+                        if (report.localChangesAfterExportCount > 0) {
+                            add("${report.localChangesAfterExportCount} no rastreador local de backup")
                         }
                         if (report.manualOdometerChangesAfterExportCount > 0) {
                             add("${report.manualOdometerChangesAfterExportCount} ajuste(s) manual(is) de odômetro")
@@ -348,16 +356,21 @@ fun BackupFreshnessDetailCard(
                                 "COBERTURA DE MONITORAMENTO: PARCIAL"
                             },
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
+                                fontSize = 10.5.sp,
                                 color = TextSecondary
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        val coverageSummaryText = if (report.adxMonitoredCount > 0 || report.localTrackerMonitoredCount > 0) {
+                            "${report.adxMonitoredCount} ADX • ${report.localTrackerMonitoredCount} rastreador local • ${report.uncoveredSources.size} sem log"
+                        } else {
+                            "${report.monitoredSources.size} fontes monitoradas • ${report.uncoveredSources.size} sem log de alterações"
+                        }
                         Text(
-                            text = "${report.monitoredSources.size} grupos monitorados • ${report.uncoveredSources.size} sem log de alterações",
+                            text = coverageSummaryText,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.sp,
                                 color = TextSubtle
@@ -388,7 +401,7 @@ fun BackupFreshnessDetailCard(
                         HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
                         if (report.monitoredSources.isNotEmpty()) {
                             Text(
-                                text = "Fontes monitoradas:",
+                                text = "Fontes do backup monitoradas (${report.monitoredSources.size}):",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.Bold,
                                     color = StatusGreen
@@ -407,7 +420,7 @@ fun BackupFreshnessDetailCard(
                         if (report.uncoveredSources.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Fontes do backup sem cobertura de log:",
+                                text = "Fontes do backup sem cobertura de log (${report.uncoveredSources.size}):",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.Bold,
                                     color = StatusAmber
@@ -419,6 +432,25 @@ fun BackupFreshnessDetailCard(
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontSize = 11.sp,
                                         color = TextMuted
+                                    )
+                                )
+                            }
+                        }
+                        if (report.excludedFromBackupSources.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Itens fora do backup portátil (${report.excludedFromBackupSources.size}):",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextSubtle
+                                )
+                            )
+                            report.excludedFromBackupSources.forEach { source ->
+                                Text(
+                                    text = "• $source",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 11.sp,
+                                        color = TextSubtle
                                     )
                                 )
                             }
@@ -461,13 +493,17 @@ fun BackupFreshnessCompactBanner(
             "$days dia(s) desde a última exportação portátil"
         }
         BackupFreshnessStatus.UP_TO_DATE -> {
-            report.lastPortableExportTimestampMs?.let {
-                "Portátil atualizado (${Formatters.formatDate(it)})"
-            } ?: "Exportação portátil atualizada"
+            if (report.isAlignedFromRestore && report.lastRestoreTimestampMs != null) {
+                "Alinhado à restauração (${Formatters.formatDate(report.lastRestoreTimestampMs)})"
+            } else {
+                report.lastPortableExportTimestampMs?.let {
+                    "Portátil atualizado (${Formatters.formatDate(it)})"
+                } ?: "Exportação portátil atualizada"
+            }
         }
         BackupFreshnessStatus.UNKNOWN -> {
             report.lastPortableExportTimestampMs?.let {
-                "Portátil em ${Formatters.formatDate(it)} • cobertura parcial"
+                "Portátil em ${Formatters.formatDate(it)} • situação inconclusiva"
             } ?: "Situação da exportação portátil inconclusiva"
         }
     }
@@ -506,9 +542,9 @@ fun BackupFreshnessCompactBanner(
                 Text(
                     text = "BACKUP PORTÁTIL • ${report.status.label.uppercase()}",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 9.sp,
+                        fontSize = 9.5.sp,
                         color = statusColor,
                         letterSpacing = 0.5.sp
                     ),
@@ -532,9 +568,9 @@ fun BackupFreshnessCompactBanner(
                 Text(
                     text = "VER",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 9.sp,
+                        fontSize = 9.5.sp,
                         color = TextSecondary
                     )
                 )

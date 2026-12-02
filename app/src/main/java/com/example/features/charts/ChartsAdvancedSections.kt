@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,7 +55,10 @@ import com.example.ui.charts.MetricPolarity
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.theme.AutovexFuelPalette
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -260,8 +262,8 @@ private fun FuelComparisonDetailCard(metric: FuelComparisonMetrics) {
                 Text(
                     text = metric.fuelName.uppercase(),
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
                 )
@@ -269,10 +271,10 @@ private fun FuelComparisonDetailCard(metric: FuelComparisonMetrics) {
                     Text(
                         text = "MENOR R$/KM",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary,
-                            fontSize = 9.5.sp
+                            fontSize = 10.sp
                         ),
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
@@ -470,18 +472,18 @@ internal fun LazyListScope.individualFuelSectionItems(
                         Text(
                             text = "AVALIAÇÃO INTELIGENTE DO COMBUSTÍVEL",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 9.5.sp,
+                                fontSize = 10.5.sp,
                                 color = TextMuted
                             )
                         )
                         Text(
                             text = individual.evaluationHeadline.ifBlank { individual.trendStatus.label },
                             style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 12.5.sp,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp,
                                 color = TextPrimary
                             )
                         )
@@ -559,9 +561,9 @@ internal fun LazyListScope.individualFuelSectionItems(
                             Text(
                                 text = "VARIAÇÃO ENTRE CICLOS",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 10.5.sp,
                                     color = TextPrimary
                                 )
                             )
@@ -747,8 +749,9 @@ internal fun LazyListScope.stationPerformanceSectionItems(
                                 Text(
                                     text = "${ChartsAdvancedAnalytics.MIXED_STATIONS_LABEL} (${stationReport.mixedStationCycles.size})",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
+                                        fontSize = 11.5.sp,
                                         color = TextPrimary
                                     )
                                 )
@@ -870,15 +873,16 @@ private fun StationDetailCard(station: StationPerformanceMetrics) {
                 Text(
                     text = station.stationName,
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
                 )
                 Text(
                     text = "${station.refuelCount} abast.",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
                         color = TextSecondary
                     )
                 )
@@ -992,7 +996,11 @@ internal fun LazyListScope.periodComparisonSectionItems(
 
                 Text(
                     text = "PERÍODO A (PRINCIPAL)",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, color = TextPrimary)
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(ChartPeriodFilter.entries) { filter ->
@@ -1008,7 +1016,11 @@ internal fun LazyListScope.periodComparisonSectionItems(
 
                 Text(
                     text = "PERÍODO B (REFERÊNCIA)",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, color = TextPrimary)
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(ChartPeriodFilter.entries) { filter ->
@@ -1032,8 +1044,9 @@ internal fun LazyListScope.periodComparisonSectionItems(
                         Text(
                             text = "COMPARADOR INTELIGENTE: ${delta.periodALabel} vs ${delta.periodBLabel}",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp,
                                 color = TextPrimary
                             )
                         )
@@ -1128,8 +1141,8 @@ internal fun LazyListScope.periodComparisonSectionItems(
                     Text(
                         text = row.periodLabel.uppercase(),
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
                     )
@@ -1218,8 +1231,9 @@ internal fun LazyListScope.bestResultsRankingsSectionItems(uiState: ChartsUiStat
                     Text(
                         text = "TRANSPARÊNCIA DE CÁLCULO",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
                             color = TextPrimary
                         )
                     )
@@ -1252,8 +1266,9 @@ private fun RankingCardPanel(card: BestResultRankingCard) {
                 Text(
                     text = card.title.uppercase(),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
+                        fontSize = 11.5.sp,
                         color = TextPrimary
                     ),
                     modifier = Modifier.weight(1f)
@@ -1261,7 +1276,8 @@ private fun RankingCardPanel(card: BestResultRankingCard) {
                 Text(
                     text = "${card.sampleCount} ${card.sampleUnitLabel}",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
                         fontSize = 10.sp,
                         color = if (card.hasSufficientSample) TextPrimary else TextMuted
                     )
@@ -1285,8 +1301,8 @@ private fun RankingCardPanel(card: BestResultRankingCard) {
                             Text(
                                 text = card.winnerName,
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
                                     color = TextPrimary
                                 ),
                                 modifier = Modifier.weight(1f),
@@ -1297,8 +1313,8 @@ private fun RankingCardPanel(card: BestResultRankingCard) {
                             Text(
                                 text = card.primaryMetricText.orEmpty(),
                                 style = MaterialTheme.typography.titleSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
+                                    fontFamily = OxaniumFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
                                     color = TextPrimary
                                 ),
                                 maxLines = 1,
@@ -1323,7 +1339,7 @@ private fun RankingCardPanel(card: BestResultRankingCard) {
                         Text(
                             text = card.emptyOrInsufficientMessage,
                             style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )

@@ -41,7 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,8 +55,10 @@ import com.example.ui.animations.autovexPressScale
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.blendDarkCrystalTint
+import com.example.ui.theme.AutovexNumericTypography
 import com.example.ui.theme.FuelVisualTheme
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -115,9 +116,11 @@ fun FuelStatsByTypeSection(
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
                             text = "ABASTECIMENTOS POR COMBUSTÍVEL",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp,
+                                letterSpacing = 0.4.sp,
                                 color = TextPrimary
                             ),
                             maxLines = 1,
@@ -160,11 +163,12 @@ fun FuelStatsByTypeSection(
                             )
                             Text(
                                 text = "LIMPAR",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
-                                    fontSize = 9.5.sp
+                                    fontSize = 10.5.sp,
+                                    letterSpacing = 0.4.sp
                                 )
                             )
                         }
@@ -221,11 +225,12 @@ fun FuelStatsByTypeSection(
                 // Bloco 2: Cards por Família de Combustível
                 Text(
                     text = "POR FAMÍLIA DE COMBUSTÍVEL (${activeFamilies.size})",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextSecondary,
-                        fontSize = 9.5.sp
+                        fontSize = 10.5.sp,
+                        letterSpacing = 0.5.sp
                     )
                 )
 
@@ -271,11 +276,12 @@ fun FuelStatsByTypeSection(
                                     } else {
                                         "DETALHAR POR COMBUSTÍVEL ESPECÍFICO (${activeSubtypes.size})"
                                     },
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary,
-                                        fontSize = 10.sp
+                                        fontSize = 11.sp,
+                                        letterSpacing = 0.4.sp
                                     )
                                 )
                                 Text(
@@ -370,8 +376,10 @@ private fun ConsolidatedRefuelOverviewCard(
                     Text(
                         text = "ABASTECIMENTOS REGISTRADOS",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 8.5.sp,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.5.sp,
+                            letterSpacing = 0.5.sp,
                             color = TextMuted
                         )
                     )
@@ -381,9 +389,8 @@ private fun ConsolidatedRefuelOverviewCard(
                     ) {
                         Text(
                             text = "${report.totalRefuelsCount}",
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                            style = AutovexNumericTypography.kpiValue.copy(
+                                fontSize = 24.sp,
                                 color = TextPrimary
                             )
                         )
@@ -414,17 +421,17 @@ private fun ConsolidatedRefuelOverviewCard(
                 ) {
                     Text(
                         text = "${Formatters.formatNumber(report.totalLiters, 2)} L",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                        style = AutovexNumericTypography.tabularAmount.copy(
                             fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
                             color = TextPrimary
                         )
                     )
                     Text(
                         text = Formatters.formatCurrency(report.totalSpent),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                        style = AutovexNumericTypography.tabularAmount.copy(
                             fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp,
                             color = accent
                         )
                     )
@@ -466,8 +473,7 @@ private fun ConsolidatedRefuelOverviewCard(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = report.closedConsumptionCyclesCount?.let { "$it fechado(s)" } ?: "Indisponível",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = AutovexNumericTypography.tabularAmount.copy(
                         fontWeight = FontWeight.Bold,
                         color = if (report.closedConsumptionCyclesCount != null) TextPrimary else TextMuted,
                         fontSize = 10.5.sp
@@ -544,9 +550,11 @@ private fun FuelFamilyStatsCard(
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
                             text = stats.displayName.uppercase(),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp,
+                                letterSpacing = 0.4.sp,
                                 color = TextPrimary
                             ),
                             maxLines = 1,
@@ -568,17 +576,16 @@ private fun FuelFamilyStatsCard(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = "${stats.refuelCount} abast.",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                        style = AutovexNumericTypography.kpiValue.copy(
+                            fontSize = 13.5.sp,
                             color = TextPrimary
                         )
                     )
                     Text(
                         text = stats.closedConsumptionCyclesCount?.let { "$it ciclo(s) fechado(s)" }
                             ?: "Ciclos: indisponível",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                        style = AutovexNumericTypography.tabularAmount.copy(
+                            fontWeight = FontWeight.Medium,
                             color = TextSecondary,
                             fontSize = 9.sp
                         )
@@ -594,8 +601,7 @@ private fun FuelFamilyStatsCard(
             ) {
                 Text(
                     text = "${Formatters.formatNumber(stats.totalLiters, 2)} L • ${Formatters.formatCurrency(stats.totalSpent)}",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = AutovexNumericTypography.tabularAmount.copy(
                         fontWeight = FontWeight.SemiBold,
                         color = familyAccent,
                         fontSize = 10.5.sp
@@ -603,11 +609,12 @@ private fun FuelFamilyStatsCard(
                 )
                 Text(
                     text = if (isSelected) "FILTRADO" else "VER HISTÓRICO ➔",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = if (isSelected) familyAccent else TextMuted,
-                        fontSize = 9.sp
+                        fontSize = 9.5.sp,
+                        letterSpacing = 0.4.sp
                     )
                 )
             }
@@ -688,17 +695,17 @@ private fun FuelSubtypeStatsRowCard(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = "${stats.refuelCount} abast.",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                        style = AutovexNumericTypography.tabularAmount.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
                             color = TextPrimary
                         )
                     )
                     Text(
                         text = stats.closedConsumptionCyclesCount?.let { "$it ciclo(s) fechado(s)" }
                             ?: "Ciclos: indisponível",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                        style = AutovexNumericTypography.tabularAmount.copy(
+                            fontWeight = FontWeight.Medium,
                             color = TextSecondary,
                             fontSize = 9.sp
                         )
@@ -713,19 +720,20 @@ private fun FuelSubtypeStatsRowCard(
             ) {
                 Text(
                     text = "${Formatters.formatNumber(stats.totalLiters, 2)} L • ${Formatters.formatCurrency(stats.totalSpent)}",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = AutovexNumericTypography.tabularAmount.copy(
+                        fontWeight = FontWeight.Medium,
                         color = subtypeAccent,
                         fontSize = 10.sp
                     )
                 )
                 Text(
                     text = if (isSelected) "FILTRADO" else "FILTRAR ➔",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = if (isSelected) subtypeAccent else TextMuted,
-                        fontSize = 9.sp
+                        fontSize = 9.5.sp,
+                        letterSpacing = 0.4.sp
                     )
                 )
             }

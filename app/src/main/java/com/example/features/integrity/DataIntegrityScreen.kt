@@ -52,7 +52,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,7 +73,10 @@ import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.components.opticalLiquidGlassSurface
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
@@ -130,9 +132,9 @@ fun DataIntegrityScreen(
                         Text(
                             text = "CENTRAL DE INTEGRIDADE DOS DADOS",
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 14.5.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                                fontSize = 15.sp,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             ),
                             maxLines = 1,
@@ -188,7 +190,7 @@ fun DataIntegrityScreen(
                         Text(
                             text = "VERIFICAÇÕES POR CATEGORIA",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextSecondary,
                                 letterSpacing = 0.9.sp
@@ -221,7 +223,7 @@ fun DataIntegrityScreen(
                         Text(
                             text = "OCORRÊNCIAS E AUDITORIA (${uiState.filteredFindings.size})",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextSecondary,
                                 letterSpacing = 0.9.sp
@@ -301,8 +303,9 @@ private fun IntegritySummaryCard(report: DataIntegrityReport) {
                         Text(
                             text = "SITUAÇÃO GERAL DA BASE",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 9.5.sp,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
                                 color = TextMuted,
                                 letterSpacing = 0.8.sp
                             )
@@ -310,8 +313,8 @@ private fun IntegritySummaryCard(report: DataIntegrityReport) {
                         Text(
                             text = report.overallStatus.label.uppercase(),
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             ),
                             modifier = Modifier.testTag("data_integrity_overall_status")
@@ -327,7 +330,8 @@ private fun IntegritySummaryCard(report: DataIntegrityReport) {
                     Text(
                         text = Formatters.formatShortDate(report.evaluatedAtMs),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
                             color = TextPrimary,
                             fontSize = 10.sp
                         ),
@@ -419,8 +423,9 @@ private fun IntegrityStatCell(
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = OxaniumFontFamily,
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.ExtraBold,
                     color = TextPrimary,
                     fontSize = valueFontSize
                 ),
@@ -520,8 +525,8 @@ private fun IntegrityCategoryCard(
                     Text(
                         text = summary.category.label.uppercase(),
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
                     )
@@ -533,9 +538,9 @@ private fun IntegrityCategoryCard(
                         Text(
                             text = summary.status.label.uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 9.sp,
+                                fontSize = 9.5.sp,
                                 color = TextPrimary
                             ),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -578,7 +583,7 @@ private fun IntegrityFilterSection(
                 Text(
                     text = "FILTROS DE AUDITORIA",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextSecondary
                     )
@@ -701,7 +706,8 @@ private fun IntegrityFindingCard(
                     Text(
                         text = finding.category.label.uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
                             color = TextMuted,
                             fontSize = 10.sp
                         )
@@ -716,9 +722,9 @@ private fun IntegrityFindingCard(
                     Text(
                         text = finding.status.label.uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 9.sp,
+                            fontSize = 9.5.sp,
                             color = TextPrimary
                         ),
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -752,7 +758,8 @@ private fun IntegrityFindingCard(
                 Text(
                     text = finding.relatedRecordLabel ?: "Toque para orientação manual",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
                         color = TextPrimary,
                         fontSize = 10.sp
                     ),
@@ -860,7 +867,7 @@ private fun IntegrityFindingDetailDialog(
                     Text(
                         text = finding.status.label.uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextSecondary
                         )
@@ -899,10 +906,10 @@ private fun IntegrityFindingDetailDialog(
                             Text(
                                 text = "DADOS DO REGISTRO ANALISADO",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
-                                    fontSize = 10.sp
+                                    fontSize = 10.5.sp
                                 )
                             )
                             finding.recordSnapshotLines.forEach { line ->
@@ -930,10 +937,10 @@ private fun IntegrityFindingDetailDialog(
                         Text(
                             text = "ORIENTAÇÃO PARA REVISÃO MANUAL",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
-                                fontSize = 10.sp
+                                fontSize = 10.5.sp
                             )
                         )
                         Text(

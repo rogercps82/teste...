@@ -60,7 +60,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -95,7 +94,10 @@ import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.components.opticalLiquidGlassSurface
 import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
@@ -185,8 +187,8 @@ fun TripManagementScreen(
                                 Text(
                                     text = "MÓDULO VIAGENS",
                                     style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Black,
+                                        fontFamily = RajdhaniFontFamily,
+                                        fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.2.sp,
                                         color = TextPrimary
                                     )
@@ -310,7 +312,7 @@ fun TripManagementScreen(
                                 Text(
                                     text = "DESLOCAMENTOS RECENTES",
                                     style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.5.sp,
                                         color = TextPrimary
@@ -378,7 +380,7 @@ fun TripManagementScreen(
                                 Text(
                                     text = "HISTÓRICO COMPLETO (${uiState.filteredTrips.size})",
                                     style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary
                                     )
@@ -587,8 +589,8 @@ private fun TripModuleTabBar(
                 Text(
                     text = tab.label,
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 11.sp,
                         color = if (selected) TextPrimary else TextSecondary
                     ),
@@ -634,8 +636,8 @@ private fun OperationalPanelCard(
                                 "DESLOCAMENTO EM ANDAMENTO"
                             },
                             style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             ),
                             maxLines = 1,
@@ -705,7 +707,7 @@ private fun OperationalPanelCard(
                         Icon(Icons.Filled.Edit, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(10.dp))
                         Column {
-                            Text("MODO DE EDIÇÃO ATIVO", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = TextPrimary))
+                            Text("MODO DE EDIÇÃO ATIVO", style = MaterialTheme.typography.labelMedium.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary))
                             Text(editing?.let { "${it.origin} ➔ ${it.destination}" } ?: "Alterando registro selecionado", style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary))
                         }
                     }
@@ -751,7 +753,7 @@ private fun NoActiveTripCard(
                     Text(
                         text = "NENHUM DESLOCAMENTO ATIVO",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.5.sp,
                             color = TextPrimary
@@ -807,8 +809,8 @@ private fun DayClosedCard(
                     Text(
                         text = "DIA ENCERRADO",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 11.5.sp,
                             color = TextPrimary
                         )
@@ -867,7 +869,7 @@ private fun TripSummaryCard(
             Text(
                 text = "RESUMO GERAL DE DESLOCAMENTOS",
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.5.sp,
                     color = TextPrimary
@@ -1005,8 +1007,8 @@ private fun TripMetricBox(
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = OxaniumFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
                     fontSize = valueFontSize,
                     color = TextPrimary
                 ),
@@ -1135,7 +1137,7 @@ private fun TripItemCard(
                     }
                     Text(
                         text = "$timeText • ${Formatters.formatNumber(item.distanceKm, 1)} km",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, color = TextPrimary, fontSize = 10.sp)
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = OrbitronFontFamily, fontFeatureSettings = "tnum", color = TextPrimary, fontSize = 10.sp)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (item.associatedTolls.isNotEmpty()) {
@@ -1208,7 +1210,7 @@ private fun StartTripDialog(
         title = {
             Text(
                 text = "INICIAR NOVO DESLOCAMENTO",
-                style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = TextPrimary)
+                style = MaterialTheme.typography.titleSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary)
             )
         },
         text = {
@@ -1399,7 +1401,7 @@ private fun HomeAddressDialog(
         title = {
             Text(
                 text = "CONFIGURAR RESIDÊNCIA PADRÃO",
-                style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = TextPrimary)
+                style = MaterialTheme.typography.titleSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary)
             )
         },
         text = {
@@ -1474,7 +1476,7 @@ private fun DayClosedSummaryDialog(
         title = {
             Text(
                 text = "RESUMO INTELIGENTE DO DIA",
-                style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = TextPrimary)
+                style = MaterialTheme.typography.titleSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary)
             )
         },
         text = {

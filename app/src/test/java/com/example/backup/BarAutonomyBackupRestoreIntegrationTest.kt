@@ -3,6 +3,9 @@ package com.example.backup
 import android.app.Application
 import android.content.Context
 import android.os.Looper
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.adx.HistoricalAdxImportManager
@@ -319,51 +322,62 @@ class BarAutonomyBackupRestoreIntegrationTest {
             // Simula reinício do aplicativo abrindo FuelViewModel novo
             val fuelRepo = FuelRepositoryImpl(cleanDb, preferencesManager)
             val vehicleRepo = VehicleRepositoryImpl(cleanDb, preferencesManager)
-            val restartedVm = FuelViewModel(
-                fuelRepository = fuelRepo,
-                vehicleRepository = vehicleRepo,
-                preferencesManager = preferencesManager,
-                computationDispatcher = Dispatchers.Unconfined
-            )
+            val vmStore = ViewModelStore()
+            val restartedVm = ViewModelProvider(
+                vmStore,
+                object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T = FuelViewModel(
+                        fuelRepository = fuelRepo,
+                        vehicleRepository = vehicleRepo,
+                        preferencesManager = preferencesManager,
+                        computationDispatcher = Dispatchers.Unconfined
+                    ) as T
+                }
+            )[FuelViewModel::class.java]
             val collectJob = launch(Dispatchers.Unconfined) { restartedVm.uiState.collect {} }
+            try {
+                val uiState = awaitFuelState(restartedVm) {
+                    it.vehicle != null &&
+                        it.simulator.barAutonomy.allSavedSimulations.size == 3 &&
+                        it.simulator.barAutonomy.calibrationSummary.calibratedLevelsCount == 2 &&
+                        it.simulator.barAutonomy.selectedBars == 4
+                }
 
-            val uiState = awaitFuelState(restartedVm) {
-                it.simulator.barAutonomy.allSavedSimulations.size == 3 &&
-                    it.simulator.barAutonomy.calibrationSummary.calibratedLevelsCount == 2 &&
-                    it.simulator.barAutonomy.selectedBars == 4
+                val barState = uiState.simulator.barAutonomy
+                assertEquals(FuelTypeCatalog.GASOLINA_COMUM, barState.selectedFuelName)
+                assertEquals(4, barState.selectedBars)
+                assertEquals(2, barState.calibrationSummary.calibratedLevelsCount)
+                assertTrue(barState.calibrationSummary.levels.first { it.barLevel == 4 }.isCalibrated)
+                assertTrue(barState.calibrationSummary.levels.first { it.barLevel == 2 }.isCalibrated)
+                assertFalse(barState.calibrationSummary.levels.first { it.barLevel == 6 }.isCalibrated)
+
+                // Valores observados preservados (45 - 30 = 15L em 4/9; 45 - 36 = 9L em 2/9)
+                val restoredSim4 = barState.allSavedSimulations.first { it.id == "sim-4" }
+                val restoredSim2 = barState.allSavedSimulations.first { it.id == "sim-2" }
+                val restoredPending = barState.allSavedSimulations.first { it.id == "sim-6-pend" }
+                assertEquals(15.0, restoredSim4.observedLiters!!, 0.001)
+                assertEquals(9.0, restoredSim2.observedLiters!!, 0.001)
+                assertEquals(SimulationCalibrationStatus.AGUARDANDO, restoredPending.status)
+                assertNull(restoredPending.associatedRefuelId)
+
+                // Autonomia continua funcionando com média histórica real e volume calibrado
+                assertTrue(barState.calculation.isUsingCalibratedVolume)
+                assertEquals(15.0, barState.calculation.activeEstimatedLiters, 0.001)
+                assertNotNull(barState.calculation.historicalAvgKmPerLiter)
+                assertNotNull(barState.calculation.estimatedAutonomyKm)
+                assertTrue(barState.calculation.estimatedAutonomyKm!! > 0.0)
+
+                // Nível 4 já calibrado -> botão SALVAR MEDIÇÃO desabilitado; nível 6 pendente -> habilitado
+                assertFalse(barState.calculation.canSaveMeasurement)
+                restartedVm.onSelectBarLevel(6)
+                val stateLvl6 = awaitFuelState(restartedVm) { it.simulator.barAutonomy.selectedBars == 6 }
+                assertTrue(stateLvl6.simulator.barAutonomy.calculation.canSaveMeasurement)
+            } finally {
+                collectJob.cancel()
+                vmStore.clear()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
             }
-
-            val barState = uiState.simulator.barAutonomy
-            assertEquals(FuelTypeCatalog.GASOLINA_COMUM, barState.selectedFuelName)
-            assertEquals(4, barState.selectedBars)
-            assertEquals(2, barState.calibrationSummary.calibratedLevelsCount)
-            assertTrue(barState.calibrationSummary.levels.first { it.barLevel == 4 }.isCalibrated)
-            assertTrue(barState.calibrationSummary.levels.first { it.barLevel == 2 }.isCalibrated)
-            assertFalse(barState.calibrationSummary.levels.first { it.barLevel == 6 }.isCalibrated)
-
-            // Valores observados preservados (45 - 30 = 15L em 4/9; 45 - 36 = 9L em 2/9)
-            val restoredSim4 = barState.allSavedSimulations.first { it.id == "sim-4" }
-            val restoredSim2 = barState.allSavedSimulations.first { it.id == "sim-2" }
-            val restoredPending = barState.allSavedSimulations.first { it.id == "sim-6-pend" }
-            assertEquals(15.0, restoredSim4.observedLiters!!, 0.001)
-            assertEquals(9.0, restoredSim2.observedLiters!!, 0.001)
-            assertEquals(SimulationCalibrationStatus.AGUARDANDO, restoredPending.status)
-            assertNull(restoredPending.associatedRefuelId)
-
-            // Autonomia continua funcionando com média histórica real e volume calibrado
-            assertTrue(barState.calculation.isUsingCalibratedVolume)
-            assertEquals(15.0, barState.calculation.activeEstimatedLiters, 0.001)
-            assertNotNull(barState.calculation.historicalAvgKmPerLiter)
-            assertNotNull(barState.calculation.estimatedAutonomyKm)
-            assertTrue(barState.calculation.estimatedAutonomyKm!! > 0.0)
-
-            // Nível 4 já calibrado -> botão SALVAR MEDIÇÃO desabilitado; nível 6 pendente -> habilitado
-            assertFalse(barState.calculation.canSaveMeasurement)
-            restartedVm.onSelectBarLevel(6)
-            val stateLvl6 = awaitFuelState(restartedVm) { it.simulator.barAutonomy.selectedBars == 6 }
-            assertTrue(stateLvl6.simulator.barAutonomy.calculation.canSaveMeasurement)
-
-            collectJob.cancel()
         } finally {
             cleanDb.close()
         }
@@ -677,40 +691,51 @@ class BarAutonomyBackupRestoreIntegrationTest {
             val cleanBackupManager = BackupManager(context, cleanDb, preferencesManager)
             assertTrue(cleanBackupManager.restoreBackup(backupFile).isSuccess)
 
-            val vm = FuelViewModel(
-                fuelRepository = FuelRepositoryImpl(cleanDb, preferencesManager),
-                vehicleRepository = VehicleRepositoryImpl(cleanDb, preferencesManager),
-                preferencesManager = preferencesManager,
-                computationDispatcher = Dispatchers.Unconfined
-            )
+            val vmStore = ViewModelStore()
+            val vm = ViewModelProvider(
+                vmStore,
+                object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T = FuelViewModel(
+                        fuelRepository = FuelRepositoryImpl(cleanDb, preferencesManager),
+                        vehicleRepository = VehicleRepositoryImpl(cleanDb, preferencesManager),
+                        preferencesManager = preferencesManager,
+                        computationDispatcher = Dispatchers.Unconfined
+                    ) as T
+                }
+            )[FuelViewModel::class.java]
             val job = launch(Dispatchers.Unconfined) { vm.uiState.collect {} }
+            try {
+                // Gasolina deve estar 8/8 completa com SALVAR MEDIÇÃO desativado
+                val gasState = awaitFuelState(vm) {
+                    it.vehicle != null &&
+                        it.simulator.barAutonomy.selectedFuelName == FuelTypeCatalog.GASOLINA_COMUM &&
+                        it.simulator.barAutonomy.calibrationSummary.isCalibrationComplete
+                }
+                assertEquals(8, gasState.simulator.barAutonomy.calibrationSummary.calibratedLevelsCount)
+                assertEquals(CalibrationConfidenceStatus.CALIBRACAO_CONSOLIDADA, gasState.simulator.barAutonomy.calibrationSummary.confidenceStatus)
+                assertFalse(gasState.simulator.barAutonomy.calculation.canSaveMeasurement)
+                assertEquals(SaveMeasurementStatus.CALIBRATION_COMPLETE, gasState.simulator.barAutonomy.calculation.saveMeasurementStatus)
+                assertEquals(8, gasState.simulator.barAutonomy.historyForSelectedFuel.size)
+                assertEquals(8, gasState.simulator.barAutonomy.chartCalibrationSummary.levels.count { it.isCalibrated })
+                assertNotNull(gasState.simulator.barAutonomy.calculation.estimatedAutonomyKm)
 
-            // Gasolina deve estar 8/8 completa com SALVAR MEDIÇÃO desativado
-            val gasState = awaitFuelState(vm) {
-                it.simulator.barAutonomy.selectedFuelName == FuelTypeCatalog.GASOLINA_COMUM &&
-                    it.simulator.barAutonomy.calibrationSummary.isCalibrationComplete
+                // Etanol mantém estado independente (3/8) e botão habilitado no nível 4/9 pendente
+                vm.onSelectBarFuel(FuelTypeCatalog.ETANOL)
+                vm.onSelectBarLevel(4)
+                val ethState = awaitFuelState(vm) {
+                    it.simulator.barAutonomy.selectedFuelName == FuelTypeCatalog.ETANOL &&
+                        it.simulator.barAutonomy.selectedBars == 4
+                }
+                assertEquals(3, ethState.simulator.barAutonomy.calibrationSummary.calibratedLevelsCount)
+                assertFalse(ethState.simulator.barAutonomy.calibrationSummary.isCalibrationComplete)
+                assertTrue(ethState.simulator.barAutonomy.calculation.canSaveMeasurement)
+                assertEquals(3, ethState.simulator.barAutonomy.historyForSelectedFuel.size)
+            } finally {
+                job.cancel()
+                vmStore.clear()
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
             }
-            assertEquals(8, gasState.simulator.barAutonomy.calibrationSummary.calibratedLevelsCount)
-            assertEquals(CalibrationConfidenceStatus.CALIBRACAO_CONSOLIDADA, gasState.simulator.barAutonomy.calibrationSummary.confidenceStatus)
-            assertFalse(gasState.simulator.barAutonomy.calculation.canSaveMeasurement)
-            assertEquals(SaveMeasurementStatus.CALIBRATION_COMPLETE, gasState.simulator.barAutonomy.calculation.saveMeasurementStatus)
-            assertEquals(8, gasState.simulator.barAutonomy.historyForSelectedFuel.size)
-            assertEquals(8, gasState.simulator.barAutonomy.chartCalibrationSummary.levels.count { it.isCalibrated })
-            assertNotNull(gasState.simulator.barAutonomy.calculation.estimatedAutonomyKm)
-
-            // Etanol mantém estado independente (3/8) e botão habilitado no nível 4/9 pendente
-            vm.onSelectBarFuel(FuelTypeCatalog.ETANOL)
-            vm.onSelectBarLevel(4)
-            val ethState = awaitFuelState(vm) {
-                it.simulator.barAutonomy.selectedFuelName == FuelTypeCatalog.ETANOL &&
-                    it.simulator.barAutonomy.selectedBars == 4
-            }
-            assertEquals(3, ethState.simulator.barAutonomy.calibrationSummary.calibratedLevelsCount)
-            assertFalse(ethState.simulator.barAutonomy.calibrationSummary.isCalibrationComplete)
-            assertTrue(ethState.simulator.barAutonomy.calculation.canSaveMeasurement)
-            assertEquals(3, ethState.simulator.barAutonomy.historyForSelectedFuel.size)
-
-            job.cancel()
         } finally {
             cleanDb.close()
         }

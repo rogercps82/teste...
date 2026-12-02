@@ -48,7 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,7 +74,9 @@ import com.example.ui.components.DynamicFuelThemeStrip
 import com.example.ui.theme.AnimatedFuelVisualTheme
 import com.example.ui.theme.AutovexFuelPalette
 import com.example.ui.theme.FuelVisualTheme
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.rememberAnimatedFuelTheme
@@ -204,8 +205,9 @@ fun ChartsScreen(
                                         Text(
                                             text = "RELATÓRIO GERAL DE DESEMPENHO",
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = RajdhaniFontFamily,
                                                 fontWeight = FontWeight.Bold,
+                                                fontSize = 12.sp,
                                                 color = TextPrimary
                                             ),
                                             maxLines = 1,
@@ -226,10 +228,10 @@ fun ChartsScreen(
                                 Text(
                                     text = "ABRIR ➔",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary,
-                                        fontSize = 10.sp
+                                        fontSize = 11.sp
                                     ),
                                     maxLines = 1,
                                     softWrap = false
@@ -492,8 +494,9 @@ private fun ChartsCombinedFilterBar(
                 Text(
                     text = "FILTROS COMBINADOS",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
+                        fontSize = 11.5.sp,
                         color = TextPrimary
                     )
                 )
@@ -501,7 +504,8 @@ private fun ChartsCombinedFilterBar(
                     Text(
                         text = "${Formatters.formatShortDate(uiState.report.dateRange.startMs)} — ${Formatters.formatShortDate(uiState.report.dateRange.endMs)}",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
                             fontSize = 10.sp,
                             color = TextSecondary
                         )
@@ -578,8 +582,9 @@ private fun ChartsCombinedFilterBar(
             Text(
                 text = "COMBUSTÍVEL",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 9.5.sp,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.5.sp,
                     color = TextSecondary
                 )
             )
@@ -609,8 +614,9 @@ private fun ChartsCombinedFilterBar(
             Text(
                 text = "POSTO DE ABASTECIMENTO",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 9.5.sp,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.5.sp,
                     color = TextSecondary
                 )
             )
@@ -693,7 +699,8 @@ private fun DateRangeButton(
                 Text(
                     text = dateText,
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )

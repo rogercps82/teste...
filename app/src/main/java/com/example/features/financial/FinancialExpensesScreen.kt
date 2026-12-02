@@ -60,7 +60,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,7 +84,10 @@ import com.example.ui.components.AutovexRaisedButton
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.components.opticalLiquidGlassSurface
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -171,9 +173,9 @@ fun FinancialExpensesScreen(
                             Text(
                                 text = "FINANCEIRO & CUSTO REAL",
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = 15.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
+                                    fontSize = 16.sp,
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
                                     color = TextPrimary
                                 ),
                                 maxLines = 1,
@@ -490,7 +492,7 @@ fun FinancialExpensesScreen(
                 Text(
                     text = "EXCLUIR DESPESA",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -570,9 +572,9 @@ private fun FinancialTabButton(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
-                fontSize = 10.sp,
-                fontWeight = if (selected) FontWeight.Black else FontWeight.Medium,
+                fontFamily = RajdhaniFontFamily,
+                fontSize = 11.5.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                 color = if (selected) TextPrimary else TextSecondary
             ),
             maxLines = 1,
@@ -602,8 +604,9 @@ private fun FinancialFilterChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                fontFamily = RajdhaniFontFamily,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontSize = 11.5.sp,
                 color = if (selected) TextPrimary else TextSecondary
             )
         )
@@ -644,8 +647,8 @@ private fun ManualExpenseCard(
                         Text(
                             text = category.label.uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.sp,
-                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.5.sp,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             ),
@@ -672,8 +675,8 @@ private fun ManualExpenseCard(
                             Text(
                                 text = if (expense.isPaid) "PAGA" else "PENDENTE",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 9.sp,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 9.5.sp,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
                                 )
@@ -684,8 +687,9 @@ private fun ManualExpenseCard(
                 Text(
                     text = Formatters.formatCurrency(expense.amount),
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
+                        fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
                 )
@@ -794,7 +798,7 @@ private fun FinancialExpenseEditorDialog(
             Text(
                 text = if (initialEntry == null) "NOVA DESPESA DO VEÍCULO" else "EDITAR DESPESA",
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -810,7 +814,8 @@ private fun FinancialExpenseEditorDialog(
                 Text(
                     text = "CATEGORIA",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
                         color = TextMuted
                     )
                 )
@@ -1007,9 +1012,9 @@ private fun ReimbursableTollsOverviewPanel(
                     Text(
                         text = "PEDÁGIOS REEMBOLSÁVEIS",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 12.sp,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
                             color = TextPrimary
                         )
                     )
@@ -1022,8 +1027,8 @@ private fun ReimbursableTollsOverviewPanel(
                     Text(
                         text = "FORA DO R$/KM",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.sp,
-                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.5.sp,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         ),
@@ -1127,8 +1132,9 @@ private fun FinancialTollKpiBox(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.5.sp,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
                     color = TextMuted
                 ),
                 maxLines = 1,
@@ -1138,8 +1144,8 @@ private fun FinancialTollKpiBox(
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = OxaniumFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
                     fontSize = valueFontSize,
                     color = TextPrimary
                 ),
@@ -1194,8 +1200,8 @@ private fun FinancialTollEntryRow(
                         Text(
                             text = originBadgeLabel,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.sp,
-                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.5.sp,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             ),
@@ -1224,8 +1230,8 @@ private fun FinancialTollEntryRow(
                             Text(
                                 text = reimburseLabel,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 9.sp,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 9.5.sp,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
                                 )
@@ -1236,8 +1242,9 @@ private fun FinancialTollEntryRow(
                 Text(
                     text = Formatters.formatCurrency(entry.amount),
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
+                        fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
                 )

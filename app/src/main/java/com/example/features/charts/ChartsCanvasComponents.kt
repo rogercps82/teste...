@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,8 +66,11 @@ import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.drawMachinedRecessedCavity
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.AutovexMotionTokens
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
@@ -123,8 +125,9 @@ internal fun FilterChipButton(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                fontFamily = RajdhaniFontFamily,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                fontSize = 11.5.sp,
                 color = textColor
             ),
             maxLines = 1,
@@ -156,8 +159,9 @@ internal fun SummaryBadgeCard(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 8.5.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.sp,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
                     color = TextSecondary
                 ),
                 maxLines = 1,
@@ -169,8 +173,8 @@ internal fun SummaryBadgeCard(
                 text = value,
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontSize = valueFontSize,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = OxaniumFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
                     color = TextPrimary
                 ),
                 maxLines = 1,
@@ -233,7 +237,8 @@ internal fun LineChartPanel(
                     Text(
                         text = "Atual: $latestText",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
@@ -318,7 +323,8 @@ internal fun BarSeriesChartPanel(
                     Text(
                         text = "Total: $totalText",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
@@ -561,8 +567,9 @@ internal fun HorizontalComparisonBarsPanel(
                                 Text(
                                     text = item.label,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = if (item.isHighlighted || isSelected) FontWeight.Black else FontWeight.SemiBold,
+                                        fontFamily = RajdhaniFontFamily,
+                                        fontWeight = if (item.isHighlighted || isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                        fontSize = 11.5.sp,
                                         color = TextPrimary
                                     ),
                                     modifier = Modifier.weight(1f),
@@ -573,7 +580,8 @@ internal fun HorizontalComparisonBarsPanel(
                                 Text(
                                     text = item.formattedValue,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = OrbitronFontFamily,
+                                        fontFeatureSettings = "tnum",
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary
                                     )
@@ -626,9 +634,9 @@ internal fun ChartHeader(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 12.sp,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
                     color = TextPrimary
                 )
             )
@@ -729,7 +737,8 @@ internal fun InsufficientChartBox(
 @Composable
 internal fun axisTextStyle() = MaterialTheme.typography.labelSmall.copy(
     fontSize = 9.5.sp,
-    fontFamily = FontFamily.Monospace,
+    fontFamily = OrbitronFontFamily,
+    fontFeatureSettings = "tnum",
     fontWeight = FontWeight.Medium,
     color = Color(0xFFC4D0DD)
 )

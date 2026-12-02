@@ -81,6 +81,9 @@ import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonCyanDim
+import com.example.ui.theme.AutovexNumericTypography
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -353,11 +356,11 @@ fun AutovexGauge(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = displayValue,
-                style = MaterialTheme.typography.labelLarge.copy(
+                style = AutovexNumericTypography.kpiValue.copy(
                     fontSize = 15.sp,
-                    fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = TextPrimary,
+                    shadow = null
                 )
             )
             Text(
@@ -370,9 +373,11 @@ fun AutovexGauge(
             Text(
                 text = label.uppercase(),
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 8.sp,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 9.5.sp,
                     color = TextMuted,
-                    letterSpacing = 0.5.sp
+                    letterSpacing = 0.45.sp
                 )
             )
         }
@@ -429,9 +434,11 @@ fun AutovexStatBox(
                 Text(
                     text = title.uppercase(),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.sp,
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 10.sp,
                         color = TextMuted,
-                        letterSpacing = 0.6.sp
+                        letterSpacing = 0.5.sp
                     ),
                     maxLines = 1,
                     softWrap = false,
@@ -439,11 +446,11 @@ fun AutovexStatBox(
                 )
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    style = AutovexNumericTypography.kpiValue.copy(
                         fontSize = valueFontSize,
-                        fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = TextPrimary,
+                        shadow = null
                     ),
                     maxLines = 1,
                     softWrap = false,
@@ -452,7 +459,7 @@ fun AutovexStatBox(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         color = TextSecondary
                     ),
                     maxLines = 1,
@@ -579,10 +586,9 @@ fun AutovexButton(
             Text(
                 text = if (isLoading) "PROCESSANDO..." else text.uppercase(),
                 style = MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
                     color = contentColor,
-                    letterSpacing = 1.sp
+                    letterSpacing = 0.8.sp
                 )
             )
         }
@@ -615,8 +621,7 @@ fun AutovexTopBar(
                     Text(
                         text = "AUTOVEX",
                         style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Bold,
                             letterSpacing = 2.sp,
                             color = TextPrimary
                         )
@@ -639,7 +644,8 @@ fun AutovexTopBar(
                         Text(
                             text = "2.0",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Black,
+                                fontFamily = OxaniumFontFamily,
+                                fontWeight = FontWeight.Bold,
                                 color = Color.White
                             ),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -713,9 +719,9 @@ fun AutovexTopBar(
                     ) {
                         Text(
                             text = vehiclePlate,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
+                            style = AutovexNumericTypography.plateCode.copy(
+                                fontSize = 11.sp,
+                                letterSpacing = 1.2.sp,
                                 color = TextPrimary
                             ),
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)

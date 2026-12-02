@@ -49,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,8 +80,11 @@ import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.components.opticalLiquidGlassInset
 import com.example.ui.theme.AutovexMotionTokens
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -314,7 +316,7 @@ fun TripChartsSection(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = if (active) TextPrimary else TextSecondary,
                             fontSize = 10.sp
@@ -408,7 +410,7 @@ fun TripChartsSection(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "SELEÇÃO: ${bar.label.uppercase()}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = TextPrimary)
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary)
                         )
                         AutovexGlassActionButton(
                             text = "FECHAR",
@@ -448,7 +450,7 @@ fun TripChartsSection(
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = "${Formatters.formatNumber(item.distanceKm, 1)} km",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, color = TextPrimary, fontWeight = FontWeight.Bold),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = OrbitronFontFamily, fontFeatureSettings = "tnum", color = TextPrimary, fontWeight = FontWeight.Bold),
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -503,8 +505,8 @@ private fun Group1KmAndTripsCard(
                     Text(
                         text = "1. QUILOMETRAGEM E DESLOCAMENTOS",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
                     )
@@ -554,8 +556,8 @@ private fun Group1KmAndTripsCard(
                         Text(
                             text = "${bundle.totalTrips}x",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                                fontFamily = OxaniumFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
                                 fontSize = 10.sp,
                                 color = TextPrimary
                             )
@@ -573,8 +575,8 @@ private fun Group1KmAndTripsCard(
                             "$totalKmText km reg. (${bundle.totalTrips} viag.)"
                         },
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            fontFamily = OxaniumFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
                             color = TextPrimary
                         ),
                         modifier = Modifier.testTag("chart_group1_total_km")
@@ -783,8 +785,8 @@ private fun ReconciledIntervalsCompactSelector(
             Text(
                 text = "INTERVALOS RECONCILIADOS (${intervals.size})",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
                     color = TextSecondary,
                     fontSize = 9.5.sp
                 )
@@ -849,7 +851,8 @@ private fun ReconciledIntervalsCompactSelector(
                                 if (interval.isOpenCurrentInterval) append(" • Em andamento")
                             },
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = OrbitronFontFamily,
+                                fontFeatureSettings = "tnum",
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
                                 fontSize = 10.sp
@@ -916,7 +919,7 @@ private fun Group2CitiesCard(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Filled.LocationCity, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(16.dp))
-                Text("2. CIDADES ATENDIDAS (NORMALIZADAS)", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = TextPrimary))
+                Text("2. CIDADES ATENDIDAS (NORMALIZADAS)", style = MaterialTheme.typography.labelMedium.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary))
             }
             if (bundle.citiesBars.isEmpty()) {
                 EmptyChartNotice("Sem destinos concluídos para ranquear cidades atendidas.")
@@ -944,7 +947,7 @@ private fun Group3RoutesCard(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Filled.Route, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(16.dp))
-                Text("3. ROTAS E TRAJETOS", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = TextPrimary))
+                Text("3. ROTAS E TRAJETOS", style = MaterialTheme.typography.labelMedium.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary))
             }
             val estNote = bundle.estimatedFuelCostPerKm?.let {
                 "Combustível por rota é estimativa baseada no histórico (${Formatters.formatCurrency(it)}/km, pedágios excluídos)."
@@ -977,7 +980,7 @@ private fun Group4OperationalCard(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Filled.Schedule, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(16.dp))
-                Text("4. DESEMPENHO OPERACIONAL", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = TextPrimary))
+                Text("4. DESEMPENHO OPERACIONAL", style = MaterialTheme.typography.labelMedium.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary))
             }
             AutovexInsetField(
                 cutCornerSize = 0.dp,
@@ -1025,7 +1028,7 @@ private fun Group5FinancialCard(
 
             Text(
                 text = "5. ANÁLISE FINANCEIRA DE VIAGENS",
-                style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = TextPrimary)
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary)
             )
             AutovexInsetField(
                 cutCornerSize = 0.dp,
@@ -1064,7 +1067,7 @@ private fun Group6ComparisonsCard(bundle: TripChartsBundle) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Filled.TrendingUp, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(16.dp))
-                Text("6. COMPARATIVOS E EVOLUÇÃO", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = TextPrimary))
+                Text("6. COMPARATIVOS E EVOLUÇÃO", style = MaterialTheme.typography.labelMedium.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary))
             }
             bundle.comparisons.forEach { comp ->
                 AutovexInsetField(
@@ -1143,7 +1146,7 @@ private fun InteractiveHorizontalBarList(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = valueFormatter(item),
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, color = TextPrimary, fontWeight = FontWeight.Bold)
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = OrbitronFontFamily, fontFeatureSettings = "tnum", color = TextPrimary, fontWeight = FontWeight.Bold)
                         )
                     }
                     AutovexCinematicHorizontalBar(

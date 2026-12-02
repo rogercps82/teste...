@@ -43,7 +43,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -61,7 +60,10 @@ import com.example.ui.components.AutovexGlassTextField
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.theme.AutovexFuelPalette
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -106,7 +108,7 @@ internal fun LazyListScope.autonomySimulationTabItems(
                         Text(
                             text = "SIMULADOR DE AUTONOMIA REAL",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Black,
                                 color = TextPrimary
                             )
@@ -127,7 +129,7 @@ internal fun LazyListScope.autonomySimulationTabItems(
                         Text(
                             text = "ESTIMATIVA OFFLINE",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.sp,
                                 color = TextPrimary
@@ -141,7 +143,7 @@ internal fun LazyListScope.autonomySimulationTabItems(
                 Text(
                     text = "COMBUSTÍVEL DA SIMULAÇÃO",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontSize = 9.5.sp,
                         color = TextMuted
                     )
@@ -168,7 +170,7 @@ internal fun LazyListScope.autonomySimulationTabItems(
                 Text(
                     text = "JANELA HISTÓRICA DE CONSUMO E PREÇO",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontSize = 9.5.sp,
                         color = TextMuted
                     )
@@ -191,7 +193,7 @@ internal fun LazyListScope.autonomySimulationTabItems(
                 Text(
                     text = "1. QUANTIDADE DE COMBUSTÍVEL INFORMADA (L)",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
                         fontSize = 10.sp
@@ -275,7 +277,7 @@ internal fun LazyListScope.autonomySimulationTabItems(
                 Text(
                     text = "2. DISTÂNCIA DESEJADA PARA TRAJETO (KM)",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
                         fontSize = 10.sp
@@ -355,7 +357,7 @@ internal fun LazyListScope.autonomySimulationTabItems(
                     Text(
                         text = "NENHUM HISTÓRICO DISPONÍVEL",
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
@@ -415,7 +417,7 @@ private fun AutonomyFuelSimulationCard(
                         Text(
                             text = item.fuelName.uppercase(),
                             style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Black,
                                 color = TextPrimary
                             )
@@ -440,7 +442,7 @@ private fun AutonomyFuelSimulationCard(
                     Text(
                         text = item.confidence.label.uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 9.sp,
                             color = TextPrimary
@@ -497,7 +499,7 @@ private fun AutonomyFuelSimulationCard(
                             Text(
                                 text = "AUTONOMIA ESTIMADA (${item.inputLiters?.let { Formatters.formatLiters(it) } ?: "informe litros"})",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = TextMuted,
                                     fontSize = 9.5.sp
@@ -522,7 +524,7 @@ private fun AutonomyFuelSimulationCard(
                                 Text(
                                     text = "~${Formatters.formatNumber(item.estimatedAutonomyKm, 0)} km",
                                     style = MaterialTheme.typography.headlineSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = OxaniumFontFamily,
                                         fontWeight = FontWeight.Black,
                                         color = TextPrimary
                                     ),
@@ -577,7 +579,7 @@ private fun AutonomyFuelSimulationCard(
                             Text(
                                 text = "TRAJETO DESEJADO (${item.inputDistanceKm?.let { "${Formatters.formatNumber(it, 0)} km" } ?: "informe km"})",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = TextMuted,
                                     fontSize = 9.5.sp
@@ -607,7 +609,7 @@ private fun AutonomyFuelSimulationCard(
                                     Text(
                                         text = "Combustível est.: ~${Formatters.formatLiters(item.estimatedLitersNeeded)}",
                                         style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = OxaniumFontFamily,
                                             fontWeight = FontWeight.Bold,
                                             color = TextPrimary,
                                             fontSize = 12.5.sp
@@ -620,7 +622,7 @@ private fun AutonomyFuelSimulationCard(
                                     Text(
                                         text = costText,
                                         style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = OxaniumFontFamily,
                                             fontWeight = FontWeight.Black,
                                             color = if (item.estimatedCostForDistance != null) TextPrimary else TextMuted,
                                             fontSize = 12.5.sp
@@ -669,7 +671,8 @@ private fun AutonomyFuelSimulationCard(
                     Text(
                         text = statsHeader,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary,
                             fontSize = 9.5.sp

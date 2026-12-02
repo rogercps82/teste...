@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.BarAutonomyCalibrationEngine
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.OxaniumFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -231,8 +232,8 @@ fun SanderoNineBarFuelGauge(
                 Text(
                     text = "E",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                        fontFamily = OxaniumFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
                         fontSize = 11.sp,
                         color = if (isReserve) SanderoGaugeColors.ReserveRedHighlight else TextSecondary
                     )
@@ -253,8 +254,8 @@ fun SanderoNineBarFuelGauge(
                     Text(
                         text = "0/9",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = if (clampedBars == 0) FontWeight.Black else FontWeight.SemiBold,
+                            fontFamily = OxaniumFontFamily,
+                            fontWeight = if (clampedBars == 0) FontWeight.ExtraBold else FontWeight.SemiBold,
                             fontSize = 10.sp,
                             color = if (clampedBars == 0) TextPrimary else TextMuted
                         )
@@ -266,7 +267,7 @@ fun SanderoNineBarFuelGauge(
                 text = "1/2",
                 modifier = Modifier.align(Alignment.Center),
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = OxaniumFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 10.sp,
                     color = TextMuted
@@ -300,8 +301,8 @@ fun SanderoNineBarFuelGauge(
                     Text(
                         text = "$calibratedCount/${BarAutonomyCalibrationEngine.REQUIRED_CALIBRATED_LEVELS}",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = if (allDone) FontWeight.Black else FontWeight.Bold,
+                            fontFamily = OxaniumFontFamily,
+                            fontWeight = if (allDone) FontWeight.ExtraBold else FontWeight.Bold,
                             fontSize = 9.5.sp,
                             color = when {
                                 allDone -> StatusGreen
@@ -315,8 +316,8 @@ fun SanderoNineBarFuelGauge(
                 Text(
                     text = "F",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                        fontFamily = OxaniumFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
                         fontSize = 11.sp,
                         color = if (clampedBars == BarAutonomyCalibrationEngine.TOTAL_BARS) activeHighlight else TextSecondary
                     )
@@ -487,8 +488,8 @@ fun SanderoNineBarFuelGauge(
                     Text(
                         text = "$barIndex",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = if (isFilled || isCalibrated) FontWeight.Black else FontWeight.Medium,
+                            fontFamily = OxaniumFontFamily,
+                            fontWeight = if (isFilled || isCalibrated) FontWeight.ExtraBold else FontWeight.Medium,
                             fontSize = 9.5.sp,
                             color = labelColor
                         )

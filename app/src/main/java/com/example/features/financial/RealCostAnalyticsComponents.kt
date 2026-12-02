@@ -48,7 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,7 +71,10 @@ import com.example.ui.charts.CinematicStackedColumn
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -103,8 +105,9 @@ internal fun RealCostPeriodFilterBar(
                 Text(
                     text = "PERÍODO DE APURAÇÃO",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
+                        fontSize = 11.5.sp,
                         color = TextPrimary
                     ),
                     maxLines = 1,
@@ -149,8 +152,9 @@ internal fun RealCostPeriodFilterBar(
                         Text(
                             text = period.label,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 11.5.sp,
                                 color = if (selected) Color.White else TextSecondary
                             )
                         )
@@ -215,7 +219,8 @@ private fun CustomDateButton(
                 Text(
                     dateStr,
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -277,9 +282,10 @@ internal fun ThreePartCostSeparationPanel(
                         Text(
                             text = "CUSTO REAL / KM (${analysis.periodFilter.label.uppercase()})",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
                                 color = TextSecondary,
-                                fontSize = 9.sp
+                                fontSize = 9.5.sp
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -290,14 +296,14 @@ internal fun ThreePartCostSeparationPanel(
                             style = if (analysis.periodCostPerKm != null) {
                                 MaterialTheme.typography.headlineSmall.copy(
                                     fontSize = periodKmFontSize,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
+                                    fontFamily = OxaniumFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
                                     color = TextPrimary
                                 )
                             } else {
                                 MaterialTheme.typography.titleMedium.copy(
                                     fontSize = periodKmFontSize,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
                                 )
@@ -338,9 +344,10 @@ internal fun ThreePartCostSeparationPanel(
                         Text(
                             text = "PAGO NO PERÍODO",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
                                 color = TextMuted,
-                                fontSize = 9.sp
+                                fontSize = 9.5.sp
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -350,8 +357,8 @@ internal fun ThreePartCostSeparationPanel(
                             text = periodPaidTotalText,
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontSize = paidFontSize,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                                fontFamily = OxaniumFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
                                 color = TextPrimary
                             ),
                             maxLines = 1,
@@ -405,10 +412,10 @@ internal fun ThreePartCostSeparationPanel(
                     Text(
                         text = "SEPARAÇÃO DE CONTROLE FINANCEIRO",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary,
-                            fontSize = 9.5.sp
+                            fontSize = 10.5.sp
                         ),
                         maxLines = 1,
                         softWrap = false,
@@ -492,8 +499,9 @@ private fun SeparationRow(
             text = value,
             style = MaterialTheme.typography.labelMedium.copy(
                 fontSize = if (value.length >= 12) 11.sp else 12.sp,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Black,
+                fontFamily = OrbitronFontFamily,
+                fontFeatureSettings = "tnum",
+                fontWeight = FontWeight.Bold,
                 color = TextPrimary
             ),
             maxLines = 1,
@@ -531,8 +539,9 @@ internal fun CategoryShareAndDonutPanel(
                     Text(
                         text = "DISTRIBUIÇÃO POR CATEGORIA",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
                             color = TextPrimary
                         )
                     )
@@ -627,8 +636,9 @@ internal fun CategoryShareAndDonutPanel(
                             Text(
                                 text = "MAIOR IMPACTO NO CUSTO",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 9.sp,
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 9.5.sp,
                                     color = TextSecondary
                                 ),
                                 maxLines = 1,
@@ -649,8 +659,9 @@ internal fun CategoryShareAndDonutPanel(
                             Text(
                                 text = Formatters.formatCurrency(top.amount),
                                 style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
+                                    fontFamily = OrbitronFontFamily,
+                                    fontFeatureSettings = "tnum",
+                                    fontWeight = FontWeight.Bold,
                                     color = TextPrimary
                                 ),
                                 maxLines = 1,
@@ -734,8 +745,9 @@ internal fun CategoryShareAndDonutPanel(
                                 Text(
                                     text = centerLabel,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 8.sp,
-                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 8.5.sp,
+                                        fontFamily = RajdhaniFontFamily,
+                                        fontWeight = FontWeight.Bold,
                                         color = TextMuted
                                     ),
                                     textAlign = TextAlign.Center
@@ -743,9 +755,9 @@ internal fun CategoryShareAndDonutPanel(
                                 Text(
                                     text = centerValue,
                                     style = MaterialTheme.typography.labelMedium.copy(
-                                        fontSize = 11.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Black,
+                                        fontSize = 11.5.sp,
+                                        fontFamily = OxaniumFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
                                         color = TextPrimary
                                     ),
                                     textAlign = TextAlign.Center
@@ -815,8 +827,9 @@ private fun PillarTile(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 8.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontSize = 8.5.sp,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
                     color = TextMuted
                 ),
                 maxLines = 1,
@@ -827,8 +840,8 @@ private fun PillarTile(
                 text = animatedAmountText,
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontSize = amountFontSize,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = OxaniumFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
                     color = TextPrimary
                 ),
                 maxLines = 1,
@@ -875,7 +888,8 @@ private fun GranularSliceBar(
                 text = "${Formatters.formatNumber(slice.sharePercent, 0)}%",
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 9.5.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = OrbitronFontFamily,
+                    fontFeatureSettings = "tnum",
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -922,8 +936,9 @@ internal fun PeriodComparisonPanel(
                 Text(
                     text = comparison.comparisonTitle.uppercase(),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.5.sp,
                         color = TextPrimary
                     )
                 )
@@ -961,8 +976,8 @@ internal fun PeriodComparisonPanel(
                             text = currentPaidText,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontSize = cmpFontSize,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                                fontFamily = OxaniumFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
                                 color = TextPrimary
                             ),
                             maxLines = 1,
@@ -1003,8 +1018,8 @@ internal fun PeriodComparisonPanel(
                                     text = Formatters.formatSignedPercent(comparison.deltaPercent),
                                     style = MaterialTheme.typography.titleSmall.copy(
                                         fontSize = 11.5.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Black,
+                                        fontFamily = OxaniumFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
                                         color = TextPrimary
                                     ),
                                     maxLines = 1,
@@ -1051,7 +1066,7 @@ internal fun PeriodComparisonPanel(
                             text = previousPaidText,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontSize = cmpFontSize,
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = OxaniumFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextSecondary
                             ),
@@ -1110,8 +1125,9 @@ internal fun MonthlyCostEvolutionPanel(
                     Text(
                         text = "EVOLUÇÃO MENSAL & ACUMULADO",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
                             color = TextPrimary
                         )
                     )
@@ -1180,7 +1196,7 @@ internal fun MonthlyCostEvolutionPanel(
                                 Text(
                                     text = row.label,
                                     style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary
                                     ),
@@ -1200,8 +1216,9 @@ internal fun MonthlyCostEvolutionPanel(
                                 Text(
                                     text = Formatters.formatCurrency(row.totalPaid),
                                     style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Black,
+                                        fontFamily = OrbitronFontFamily,
+                                        fontFeatureSettings = "tnum",
+                                        fontWeight = FontWeight.Bold,
                                         color = TextPrimary
                                     ),
                                     maxLines = 1,
@@ -1258,8 +1275,9 @@ internal fun UnassociatedAndMethodologyPanel(
                     Text(
                         text = "GASTOS SEM ASSOCIAÇÃO SEGURA À QUILOMETRAGEM / PENDENTES",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
                             color = TextPrimary
                         )
                     )
@@ -1298,7 +1316,8 @@ internal fun UnassociatedAndMethodologyPanel(
                                 Text(
                                     text = Formatters.formatCurrency(item.amount),
                                     style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = OrbitronFontFamily,
+                                        fontFeatureSettings = "tnum",
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary
                                     ),
@@ -1330,8 +1349,9 @@ internal fun UnassociatedAndMethodologyPanel(
                     Text(
                         text = "METODOLOGIA & INTEGRIDADE DO CUSTO REAL",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
                             color = TextPrimary
                         )
                     )

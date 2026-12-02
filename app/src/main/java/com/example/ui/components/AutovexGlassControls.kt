@@ -144,11 +144,10 @@ fun AutovexGlassActionButton(
             if (text.isNotEmpty()) {
                 Text(
                     text = text,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.SansSerif,
+                    style = MaterialTheme.typography.labelLarge.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        letterSpacing = 0.5.sp,
+                        fontSize = 12.5.sp,
+                        letterSpacing = 0.55.sp,
                         color = resolvedTextColor,
                         shadow = null
                     ),

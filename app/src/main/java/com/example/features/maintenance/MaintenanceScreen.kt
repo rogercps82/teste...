@@ -60,7 +60,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,7 +80,10 @@ import com.example.ui.components.AutovexLoadingState
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -459,8 +461,8 @@ private fun MaintenanceHeader(
                     text = "MANUTENÇÃO PREVENTIVA",
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontSize = 15.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
                 )
@@ -530,8 +532,8 @@ private fun StatusPillBox(
             Text(
                 text = count.toString(),
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = OxaniumFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
                     color = TextPrimary
                 ),
                 maxLines = 1,
@@ -580,7 +582,7 @@ private fun NotificationPermissionCard(onEnableClick: () -> Unit) {
                     Text(
                         text = "NOTIFICAÇÕES LOCAIS",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         ),
@@ -600,7 +602,7 @@ private fun NotificationPermissionCard(onEnableClick: () -> Unit) {
                     Text(
                         text = "DESATIVADA",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 9.sp,
                             color = TextPrimary
@@ -739,7 +741,7 @@ private fun MaintenancePlanCard(
                                         Text(
                                             text = "ÚLTIMA REALIZADA",
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = RajdhaniFontFamily,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 9.sp,
                                                 color = TextMuted
@@ -750,7 +752,8 @@ private fun MaintenancePlanCard(
                                         Text(
                                             text = lastKmStr,
                                             style = MaterialTheme.typography.bodySmall.copy(
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = OrbitronFontFamily,
+                                                fontFeatureSettings = "tnum",
                                                 fontWeight = FontWeight.Bold,
                                                 color = TextPrimary,
                                                 fontSize = 11.5.sp
@@ -762,7 +765,8 @@ private fun MaintenancePlanCard(
                                         Text(
                                             text = lastDateStr,
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = OrbitronFontFamily,
+                                                fontFeatureSettings = "tnum",
                                                 color = TextSecondary,
                                                 fontSize = 10.5.sp
                                             ),
@@ -791,7 +795,7 @@ private fun MaintenancePlanCard(
                                         Text(
                                             text = "PRÓXIMA PREVISTA",
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = RajdhaniFontFamily,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 9.sp,
                                                 color = TextMuted
@@ -802,7 +806,8 @@ private fun MaintenancePlanCard(
                                         Text(
                                             text = nextKmStr,
                                             style = MaterialTheme.typography.bodySmall.copy(
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = OrbitronFontFamily,
+                                                fontFeatureSettings = "tnum",
                                                 fontWeight = FontWeight.Bold,
                                                 color = TextPrimary,
                                                 fontSize = 11.5.sp
@@ -814,7 +819,8 @@ private fun MaintenancePlanCard(
                                         Text(
                                             text = nextDateStr,
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = OrbitronFontFamily,
+                                                fontFeatureSettings = "tnum",
                                                 color = TextSecondary,
                                                 fontSize = 10.5.sp
                                             ),
@@ -841,7 +847,7 @@ private fun MaintenancePlanCard(
                                 Text(
                                     text = "ÚLTIMO VALOR PAGO",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 9.sp,
                                         color = TextMuted
@@ -852,7 +858,8 @@ private fun MaintenancePlanCard(
                                 Text(
                                     text = Formatters.formatCurrency(plan.lastPaidValue),
                                     style = MaterialTheme.typography.bodySmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = OrbitronFontFamily,
+                                        fontFeatureSettings = "tnum",
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary,
                                         fontSize = 11.5.sp
@@ -875,7 +882,7 @@ private fun MaintenancePlanCard(
                                 Text(
                                     text = "OBSERVAÇÕES",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 9.sp,
                                         color = TextMuted
@@ -1028,8 +1035,9 @@ private fun MaintenanceHistoryItemCard(
                     Text(
                         text = if (entry.cost > 0.0) Formatters.formatCurrency(entry.cost) else "Sem custo",
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.Bold,
                             fontSize = 12.5.sp,
                             color = if (entry.cost > 0.0) Color.White else Color(0xADFFFFFF)
                         ),
@@ -1061,7 +1069,7 @@ private fun MaintenanceHistoryItemCard(
                         Text(
                             text = "PREVENTIVA",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.5.sp,
                                 color = Color.White
@@ -1084,7 +1092,7 @@ private fun MaintenanceHistoryItemCard(
                         Text(
                             text = "ADICIONAL",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.5.sp,
                                 color = Color.White
@@ -1118,7 +1126,7 @@ private fun MaintenanceHistoryItemCard(
                             Text(
                                 text = "DATA DO SERVIÇO",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 9.sp,
                                     color = TextMuted
@@ -1129,7 +1137,8 @@ private fun MaintenanceHistoryItemCard(
                             Text(
                                 text = Formatters.formatShortDate(entry.timestamp),
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = OrbitronFontFamily,
+                                    fontFeatureSettings = "tnum",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
                                     color = TextPrimary
@@ -1153,7 +1162,7 @@ private fun MaintenanceHistoryItemCard(
                             Text(
                                 text = "ODÔMETRO",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 9.sp,
                                     color = TextMuted
@@ -1164,7 +1173,8 @@ private fun MaintenanceHistoryItemCard(
                             Text(
                                 text = "${Formatters.formatNumber(entry.odometer, 0)} km",
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = OrbitronFontFamily,
+                                    fontFeatureSettings = "tnum",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
                                     color = TextPrimary
@@ -1187,7 +1197,7 @@ private fun MaintenanceHistoryItemCard(
                             Text(
                                 text = "OFICINA / LOCAL",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 9.sp,
                                     color = TextMuted
@@ -1216,7 +1226,7 @@ private fun MaintenanceHistoryItemCard(
                             Text(
                                 text = "OBSERVAÇÕES",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 9.sp,
                                     color = TextMuted

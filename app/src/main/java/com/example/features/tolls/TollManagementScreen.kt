@@ -69,7 +69,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -97,7 +96,10 @@ import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.AutovexRaisedButton
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassSurface
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
@@ -271,7 +273,7 @@ fun TollManagementScreen(
                                 text = "GESTÃO DE PEDÁGIOS",
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontSize = 15.sp,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Black,
                                     color = TextPrimary
                                 )
@@ -438,7 +440,7 @@ fun TollManagementScreen(
                                         Text(
                                             text = "LANÇAMENTOS MANUAIS (${manualEntries.size})",
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = RajdhaniFontFamily,
                                                 fontWeight = FontWeight.Bold,
                                                 color = TextPrimary,
                                                 letterSpacing = 0.8.sp
@@ -520,7 +522,7 @@ fun TollManagementScreen(
                                     Text(
                                         text = "HISTÓRICO INDIVIDUAL (${uiState.filteredEntries.size} PASSAGENS)",
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = RajdhaniFontFamily,
                                             color = TextMuted,
                                             letterSpacing = 0.8.sp
                                         )
@@ -682,7 +684,7 @@ fun TollManagementScreen(
                 Text(
                     "EXCLUIR PASSAGEM",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -756,7 +758,7 @@ fun TollManagementScreen(
                 Text(
                     "REEMBOLSO EM LOTE",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -800,7 +802,8 @@ fun TollManagementScreen(
                             Text(
                                 text = "Valor total correspondente: ${Formatters.formatCurrency(target.pendingReimbursementAmount)}",
                                 style = MaterialTheme.typography.titleSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = OrbitronFontFamily,
+                                    fontFeatureSettings = "tnum",
                                     fontWeight = FontWeight.Black,
                                     color = TextPrimary
                                 ),
@@ -844,7 +847,7 @@ fun TollManagementScreen(
                 Text(
                     "PDF ORIGINAL INDISPONÍVEL",
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -911,7 +914,7 @@ private fun TollPdfImportControlCard(
                     Text(
                         text = "IMPORTAÇÃO VELOE (PDF) & LANÇAMENTO MANUAL",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Black,
                             color = TextPrimary
                         )
@@ -992,7 +995,7 @@ private fun TollViewModeButton(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = RajdhaniFontFamily,
                 fontWeight = if (selected) FontWeight.Black else FontWeight.Medium,
                 color = if (selected) TextPrimary else TextSecondary,
                 fontSize = 10.5.sp
@@ -1035,7 +1038,7 @@ private fun TollWeeklySummaryCard(
                     Text(
                         text = summary.batch.weekLabel.uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             color = TextSecondary
                         ),
                         maxLines = 1,
@@ -1045,7 +1048,7 @@ private fun TollWeeklySummaryCard(
                     Text(
                         text = Formatters.formatCurrency(summary.totalAmount),
                         style = MaterialTheme.typography.headlineSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OxaniumFontFamily,
                             fontWeight = FontWeight.Black,
                             color = TextPrimary
                         ),
@@ -1088,7 +1091,7 @@ private fun TollWeeklySummaryCard(
                     Text(
                         text = summary.reimbursementStatus.label.uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Black,
                             fontSize = 10.sp,
                             color = TextPrimary
@@ -1194,7 +1197,8 @@ private fun TollSavedPassageCard(
                 Text(
                     text = Formatters.formatCurrency(entry.amount),
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
                         fontWeight = FontWeight.Black,
                         color = TextPrimary
                     )
@@ -1297,7 +1301,7 @@ private fun TollSavedPassageCard(
                                 Text(
                                     text = reimbLabel,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 9.sp,
                                         color = TextPrimary
@@ -1325,7 +1329,7 @@ private fun TollSavedPassageCard(
                                     Text(
                                         text = "REVISAR",
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = RajdhaniFontFamily,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 8.5.sp,
                                             color = TextPrimary

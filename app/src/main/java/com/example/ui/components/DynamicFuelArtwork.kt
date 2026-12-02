@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.animations.rememberLifecycleActive
 import com.example.ui.theme.AnimatedFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import java.util.Locale
@@ -404,9 +405,9 @@ fun DynamicFuelArtwork(
                     Text(
                         text = fuelTheme.source.badgeLabel.uppercase(Locale("pt", "BR")),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.SansSerif,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
+                            fontSize = 10.5.sp,
                             letterSpacing = 0.7.sp,
                             color = TextPrimary
                         )
@@ -431,18 +432,18 @@ fun DynamicFuelArtwork(
                             "CICLO AGUARDANDO REFERÊNCIA"
                         },
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = 10.sp,
-                            letterSpacing = 0.9.sp,
+                            letterSpacing = 0.75.sp,
                             color = fuelTheme.highlight.copy(alpha = 0.92f)
                         )
                     )
                     Text(
                         text = activeFuelTitle,
                         style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Bold,
                             color = TextPrimary,
-                            fontSize = 20.sp
+                            fontSize = 21.sp
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -586,9 +587,10 @@ fun DynamicFuelThemeStrip(
                         Text(
                             text = fuelTheme.source.badgeLabel.uppercase(Locale("pt", "BR")),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 8.5.sp,
+                                fontSize = 9.sp,
+                                letterSpacing = 0.45.sp,
                                 color = Color.White
                             ),
                             maxLines = 1
@@ -598,11 +600,10 @@ fun DynamicFuelThemeStrip(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Bold,
                         color = TextPrimary,
-                        fontSize = 15.sp,
-                        letterSpacing = 0.4.sp
+                        fontSize = 16.sp,
+                        letterSpacing = 0.45.sp
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

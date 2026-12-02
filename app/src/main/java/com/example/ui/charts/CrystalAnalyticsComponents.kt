@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,8 +56,11 @@ import com.example.ui.components.Autovex3DMath
 import com.example.ui.components.drawMachinedRecessedCavity
 import com.example.ui.components.drawOpticalLiquidGlassPanel
 import com.example.ui.theme.AutovexColors
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import kotlin.math.PI
 import kotlin.math.abs
@@ -144,10 +146,10 @@ fun CrystalGlassInspectorPanel(
                         Text(
                             text = title,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFFF2F6FB),
-                                fontSize = 10.5.sp
+                                fontSize = 11.sp
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -169,10 +171,10 @@ fun CrystalGlassInspectorPanel(
                 Text(
                     text = primaryValue,
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
+                        fontFamily = OxaniumFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
-                        fontSize = 12.sp
+                        fontSize = 12.5.sp
                     ),
                     maxLines = 1,
                     softWrap = false
@@ -211,8 +213,9 @@ fun CrystalGlassInspectorPanel(
                             Text(
                                 text = "${metric.label}: ${metric.value}",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 9.2.sp,
+                                    fontFamily = OrbitronFontFamily,
+                                    fontFeatureSettings = "tnum",
+                                    fontSize = 9.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = AutovexColors.TextPrimary
                                 ),
@@ -473,8 +476,8 @@ fun CrystalRadialGauge(
             Text(
                 text = displayValue,
                 style = MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = OxaniumFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
                     fontSize = if (displayValue.length >= 7) 11.5.sp else 13.5.sp,
                     color = Color.White
                 ),
@@ -486,8 +489,9 @@ fun CrystalRadialGauge(
                 Text(
                     text = unit,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 8.5.sp,
+                        fontFamily = OxaniumFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 9.sp,
                         color = highlight
                     ),
                     maxLines = 1,
@@ -497,8 +501,8 @@ fun CrystalRadialGauge(
             Text(
                 text = label.uppercase(),
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 8.2.sp,
+                    fontFamily = RajdhaniFontFamily,
+                    fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFCCD8E6)
                 ),
@@ -674,9 +678,9 @@ fun CrystalPeriodComparisonCard(
                 Text(
                     text = metricTitle.uppercase(),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 10.sp,
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
                         color = AutovexColors.TextPrimary
                     ),
                     maxLines = 1,
@@ -712,7 +716,7 @@ fun CrystalPeriodComparisonCard(
                     Text(
                         text = pctText,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OxaniumFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 9.5.sp,
                             color = Color.White
@@ -747,7 +751,8 @@ fun CrystalPeriodComparisonCard(
                         Text(
                             text = valueFormatter(valueA),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = OrbitronFontFamily,
+                                fontFeatureSettings = "tnum",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp,
                                 color = Color.White
@@ -785,7 +790,8 @@ fun CrystalPeriodComparisonCard(
                         Text(
                             text = valueFormatter(valueB),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = OrbitronFontFamily,
+                                fontFeatureSettings = "tnum",
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 10.sp,
                                 color = AutovexColors.TextSecondary
@@ -832,8 +838,9 @@ fun CrystalPeriodComparisonCard(
                             "Base insuficiente em um dos períodos"
                         },
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 9.4.sp,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
+                            fontSize = 9.5.sp,
                             color = Color(0xFFC4D0DD)
                         ),
                         maxLines = 1,
@@ -844,9 +851,9 @@ fun CrystalPeriodComparisonCard(
                 Text(
                     text = trendLabel,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 8.8.sp,
+                        fontSize = 9.5.sp,
                         color = semanticColor
                     ),
                     maxLines = 1,

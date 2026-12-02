@@ -7,6 +7,7 @@ import com.example.core.datastore.PreferencesManager
 import com.example.database.AutovexDatabase
 import com.example.database.entity.AlertRecordEntity
 import com.example.domain.model.AlertCategory
+import com.example.domain.model.BackupSourceCatalog
 import com.example.maintenance.MaintenanceNotificationHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -134,7 +135,10 @@ class AlertsViewModel(
                 }
                     .distinctUntilChanged()
                     .collectLatest {
-                        MaintenanceNotificationHelper.syncAlertRecords(database)
+                        MaintenanceNotificationHelper.syncAlertRecords(
+                            database = database,
+                            preferencesManager = preferencesManager
+                        )
                     }
             }
         }
@@ -158,11 +162,22 @@ class AlertsViewModel(
 
     fun markResolved(alertId: Long) {
         viewModelScope.launch {
+            val existing = database.alertDao().getAllListSync().firstOrNull { it.id == alertId }
+            val now = System.currentTimeMillis()
             database.alertDao().updateResolvedState(
                 id = alertId,
                 resolved = true,
-                resolvedAt = System.currentTimeMillis()
+                resolvedAt = now
             )
+            if (existing != null && !existing.isResolved) {
+                runCatching {
+                    preferencesManager.recordLocalBackupChange(
+                        source = BackupSourceCatalog.SOURCE_ALERT_RECORDS,
+                        operation = BackupSourceCatalog.OP_UPDATE,
+                        timestampMs = now
+                    )
+                }
+            }
             // Atualiza a seleção do detalhe se o alerta aberto for o mesmo
             val current = _selectedAlertForDetail.value
             if (current != null && current.id == alertId) {
@@ -187,6 +202,14 @@ class AlertsViewModel(
                         recommendation = restoredRec
                     )
                 )
+                if (existing.isResolved) {
+                    runCatching {
+                        preferencesManager.recordLocalBackupChange(
+                            source = BackupSourceCatalog.SOURCE_ALERT_RECORDS,
+                            operation = BackupSourceCatalog.OP_UPDATE
+                        )
+                    }
+                }
                 _selectedAlertForDetail.value = database.alertDao().getAllListSync().firstOrNull { it.id == alertId }
             }
         }
@@ -212,7 +235,10 @@ class AlertsViewModel(
 
     fun syncNow() {
         viewModelScope.launch {
-            MaintenanceNotificationHelper.syncAlertRecords(database)
+            MaintenanceNotificationHelper.syncAlertRecords(
+                database = database,
+                preferencesManager = preferencesManager
+            )
         }
     }
 

@@ -36,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,7 +59,10 @@ import com.example.ui.components.blendDarkCrystalTint
 import com.example.ui.components.formatCompactReimbursementCategoryLabel
 import com.example.ui.components.formatCompactReimbursementTitle
 import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextPrimary
@@ -118,8 +120,8 @@ fun TripReimbursementsSection(
                     Text(
                         text = "CENTRAL DE REEMBOLSOS",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
                     )
@@ -189,7 +191,7 @@ fun TripReimbursementsSection(
                         Icon(Icons.Filled.Warning, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(16.dp))
                         Text(
                             text = "PEDÁGIOS COM MÚLTIPLOS DESLOCAMENTOS (${uiState.ambiguousTolls.size})",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = TextPrimary)
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary)
                         )
                     }
                     uiState.ambiguousTolls.forEach { alert ->
@@ -221,7 +223,7 @@ fun TripReimbursementsSection(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = Formatters.formatCurrency(alert.toll.amount),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = TextPrimary),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = OrbitronFontFamily, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, color = TextPrimary),
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -241,7 +243,7 @@ fun TripReimbursementsSection(
                 Text(
                     text = "REEMBOLSOS POR DESLOCAMENTO & CATEGORIA (${tripRevs.size})",
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -307,7 +309,7 @@ fun TripReimbursementsSection(
                                     Text(
                                         text = "$selectedCount selecionado(s)",
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = RajdhaniFontFamily,
                                             fontWeight = FontWeight.Bold,
                                             color = if (selectedCount > 0) fuelTheme.highlight else TextSecondary,
                                             fontSize = 10.5.sp
@@ -317,8 +319,8 @@ fun TripReimbursementsSection(
                                     Text(
                                         text = Formatters.formatCurrency(uiState.selectedReimbursementsTotalAmount),
                                         style = MaterialTheme.typography.titleSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Black,
+                                            fontFamily = OxaniumFontFamily,
+                                            fontWeight = FontWeight.ExtraBold,
                                             color = TextPrimary,
                                             fontSize = 14.sp
                                         ),
@@ -437,7 +439,8 @@ fun TripReimbursementsSection(
                                             Text(
                                                 text = "$categoryLabel • ${Formatters.formatShortDate(rev.referenceDate)}",
                                                 style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontFamily = FontFamily.Monospace,
+                                                    fontFamily = OrbitronFontFamily,
+                                                    fontFeatureSettings = "tnum",
                                                     color = TextSecondary,
                                                     fontWeight = FontWeight.Medium,
                                                     fontSize = 9.5.sp
@@ -482,9 +485,10 @@ fun TripReimbursementsSection(
                                                 "Recebido: ${Formatters.formatCurrency(rev.receivedAmount)}"
                                             },
                                             style = MaterialTheme.typography.labelMedium.copy(
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = OrbitronFontFamily,
+                                                fontFeatureSettings = "tnum",
                                                 color = if (pending > BatchReimbursementPolicy.MIN_PENDING_THRESHOLD) TextPrimary else StatusGreen,
-                                                fontWeight = FontWeight.Black,
+                                                fontWeight = FontWeight.Bold,
                                                 fontSize = 12.sp
                                             ),
                                             maxLines = 1,
@@ -527,7 +531,7 @@ fun TripReimbursementsSection(
                 Text(
                     text = "HISTÓRICO DE RECEBIMENTOS (${tripPayments.size})",
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -624,7 +628,7 @@ fun TripReimbursementsSection(
                 Text(
                     text = "CONFIRMAR RECEBIMENTO EM LOTE",
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -655,8 +659,8 @@ fun TripReimbursementsSection(
                             Text(
                                 text = "Total a receber: $totalFormatted",
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
+                                    fontFamily = OxaniumFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
                                     color = TextPrimary
                                 ),
                                 modifier = Modifier.testTag("dialog_batch_total")
@@ -717,7 +721,7 @@ fun TripReimbursementsSection(
             title = {
                 Text(
                     text = "REGISTRAR RECEBIMENTO",
-                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = TextPrimary)
+                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary)
                 )
             },
             text = {
@@ -791,7 +795,7 @@ fun TripReimbursementsSection(
             title = {
                 Text(
                     text = "VINCULAR PEDÁGIO AMBÍGUO",
-                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = TextPrimary)
+                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary)
                 )
             },
             text = {
@@ -864,8 +868,8 @@ private fun ReimbKpiBox(
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = OxaniumFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
                     color = TextPrimary,
                     fontSize = 13.5.sp
                 ),

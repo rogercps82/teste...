@@ -154,10 +154,9 @@ fun AutovexInsetFormTextField(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = if (isFocused) Color.White else Color(0xDBFFFFFF),
-                fontSize = 11.sp
+                fontSize = 11.5.sp
             )
         )
 
@@ -186,7 +185,7 @@ fun AutovexInsetFormTextField(
                 maxLines = maxLines,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
                     color = Color.White,
-                    fontSize = 13.5.sp
+                    fontSize = 14.sp
                 ),
                 cursorBrush = SolidColor(Color.White),
                 keyboardOptions = keyboardOptions,
@@ -204,7 +203,7 @@ fun AutovexInsetFormTextField(
                                 text = placeholder,
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     color = Color(0x9EFFFFFF),
-                                    fontSize = 12.5.sp
+                                    fontSize = 13.sp
                                 ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -288,7 +287,7 @@ fun AutovexInsetSearchField(
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(
                         color = Color.White,
-                        fontSize = 13.sp
+                        fontSize = 13.5.sp
                     ),
                     cursorBrush = SolidColor(Color.White),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -306,7 +305,7 @@ fun AutovexInsetSearchField(
                                     text = placeholder,
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = Color(0x9EFFFFFF),
-                                        fontSize = 12.5.sp
+                                        fontSize = 13.sp
                                     ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis

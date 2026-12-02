@@ -17,6 +17,9 @@ interface KmRateConfigDao {
     @Query("SELECT * FROM km_rate_configs ORDER BY effectiveFrom ASC, id ASC")
     suspend fun getAllListSync(): List<KmRateConfigEntity>
 
+    @Query("SELECT * FROM km_rate_configs WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): KmRateConfigEntity?
+
     @Query(
         """
         SELECT * FROM km_rate_configs

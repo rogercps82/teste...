@@ -52,7 +52,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,7 +65,9 @@ import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicCard
 import com.example.ui.components.AutovexMetallicPanel
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -157,7 +158,7 @@ fun BackupScreen(
                         Text(
                             text = "BACKUP & PORTABILIDADE OFFLINE",
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
@@ -212,7 +213,8 @@ fun BackupScreen(
                                     Text(
                                         text = "STATUS DE INTEGRIDADE",
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = RajdhaniFontFamily,
+                                            fontWeight = FontWeight.Bold,
                                             color = TextPrimary,
                                             letterSpacing = 1.sp
                                         )
@@ -235,7 +237,7 @@ fun BackupScreen(
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
-                                            text = "100% OFFLINE",
+                                            text = "MODO LOCAL OFFLINE",
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontSize = 9.sp,
                                                 color = TextPrimary,
@@ -307,7 +309,7 @@ fun BackupScreen(
                                     )
                                 )
                                 Text(
-                                    text = "Executado via WorkManager local a cada 24 horas (esquema completo v5)",
+                                    text = "Executado via WorkManager local a cada 24 horas (esquema completo v${BackupManager.CURRENT_SCHEMA_VERSION})",
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontSize = 11.sp,
                                         color = TextMuted
@@ -339,7 +341,8 @@ fun BackupScreen(
                             Text(
                                 text = "INTEGRAÇÃO FINANCEIRA ADX 1.0 (VEXFIN)",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
                                     letterSpacing = 1.sp
                                 )
@@ -373,7 +376,8 @@ fun BackupScreen(
                             Text(
                                 text = "AUDITORIA & CONSISTÊNCIA DA BASE",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
                                     letterSpacing = 1.sp
                                 )
@@ -401,7 +405,8 @@ fun BackupScreen(
                     Text(
                         text = "CÓPIAS LOCAIS NO DISPOSITIVO (${uiState.localBackupsList.size})",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
                             color = TextMuted,
                             letterSpacing = 1.sp
                         ),
@@ -470,7 +475,7 @@ fun BackupScreen(
                     Text(
                         text = "CONFIRMAR RESTAURAÇÃO DE DADOS",
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
@@ -489,7 +494,8 @@ fun BackupScreen(
                         Text(
                             text = "Origem: $sourceName",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = OrbitronFontFamily,
+                                fontFeatureSettings = "tnum",
                                 color = TextPrimary
                             )
                         )
@@ -508,7 +514,7 @@ fun BackupScreen(
                                         style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold)
                                     )
                                     Text(
-                                        text = "Registros: ${preview.fuelCount} abast. • ${preview.maintenanceCount} manutenções • ${preview.plansCount} planos • ${preview.financialCount} financeiro • ${preview.tollEntriesCount} pedágios • ${preview.alertsCount} alertas",
+                                        text = "Registros: ${preview.fuelCount} abast. • ${preview.measurementsCount} medições • ${preview.maintenanceCount} manutenções • ${preview.plansCount} planos • ${preview.financialCount} financeiro • ${preview.tollEntriesCount} pedágios • ${preview.alertsCount} alertas",
                                         style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, fontSize = 10.sp)
                                     )
                                 }
@@ -605,7 +611,8 @@ private fun BackupFileItem(
                     Text(
                         text = file.name,
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary,
                             fontSize = 12.sp
@@ -614,6 +621,8 @@ private fun BackupFileItem(
                     Text(
                         text = "${Formatters.formatDate(file.lastModified())} • ${file.length()} bytes",
                         style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
                             fontSize = 10.sp,
                             color = TextMuted
                         )
@@ -644,10 +653,10 @@ private fun BackupFileItem(
                     Text(
                         text = "RESTAURAR",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.sp,
+                            fontSize = 9.5.sp,
                             color = TextPrimary,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = RajdhaniFontFamily
                         )
                     )
                 }

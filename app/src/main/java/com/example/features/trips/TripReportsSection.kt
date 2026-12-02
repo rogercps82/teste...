@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,7 +67,10 @@ import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -125,7 +127,7 @@ fun TripReportsSection(
                     Text(
                         text = category.label.uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.sp,
                             color = if (selected) TextPrimary else TextSecondary
@@ -189,8 +191,8 @@ fun TripReportsSection(
                         Text(
                             text = "EXPORTAÇÃO DE PDFs (100% OFFLINE)",
                             style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 11.5.sp,
                                 color = TextPrimary
                             )
@@ -280,7 +282,7 @@ fun TripReportsSection(
                 Text(
                     text = "PDF PRONTO: ${pdf.modality.title.uppercase()}",
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -367,8 +369,8 @@ private fun GeneralReportPanel(
             Text(
                 text = "RELATÓRIO GERAL DE VIAGENS",
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
             )
@@ -476,8 +478,8 @@ private fun DetailedHistoryReportPanel(
             Text(
                 text = "HISTÓRICO DETALHADO (${rows.size} REGISTRO(S))",
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
             )
@@ -502,7 +504,8 @@ private fun DetailedHistoryReportPanel(
                                 Text(
                                     text = "${row.dateStartText} • ${row.timeStartText}–${row.timeEndText} (${row.durationText})",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = OrbitronFontFamily,
+                                        fontFeatureSettings = "tnum",
                                         color = TextSecondary,
                                         fontSize = 10.sp
                                     ),
@@ -554,8 +557,8 @@ private fun ProfessionalFinanceReportPanel(
             Text(
                 text = "RELATÓRIO FINANCEIRO PROFISSIONAL",
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
             )
@@ -608,7 +611,7 @@ private fun ProfessionalFinanceReportPanel(
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
                                 text = Formatters.formatCurrency(item.totalExpectedReimbursement),
-                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = TextPrimary),
+                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = OrbitronFontFamily, fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, color = TextPrimary),
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -659,8 +662,8 @@ private fun ReportStatTile(
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = OxaniumFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
                     color = TextPrimary,
                     fontSize = valueFontSize
                 ),
@@ -710,8 +713,8 @@ internal fun ReconciledMileagePanel(
                     Text(
                         text = "RECONCILIAÇÃO AUTOMÁTICA DE KM",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 11.5.sp,
                             color = TextPrimary
                         )
@@ -846,7 +849,7 @@ internal fun ReconciledMileagePanel(
                 Text(
                     text = "ALERTAS DE RECONCILIAÇÃO (${visibleAnomalies.size})",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFFFB300),
                         fontSize = 10.sp

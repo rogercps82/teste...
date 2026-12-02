@@ -55,7 +55,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +76,7 @@ import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
@@ -192,7 +192,7 @@ internal fun TollManualEntryDialog(
                 Text(
                     text = "LANÇAR PEDÁGIO MANUAL",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -221,7 +221,7 @@ internal fun TollManualEntryDialog(
                         Text(
                             text = "LEITURA AUTOMÁTICA DO TICKET (OCR OFFLINE)",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Black,
                                 color = TextPrimary,
                                 fontSize = 10.sp
@@ -688,7 +688,7 @@ internal fun TollManualDuplicateDialog(
                 Text(
                     text = "POSSÍVEL DUPLICIDADE",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -780,7 +780,7 @@ internal fun TollOcrDetailsDialog(
                 Text(
                     text = "DETALHES DO RECONHECIMENTO OCR",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -809,7 +809,7 @@ internal fun TollOcrDetailsDialog(
                         Text(
                             text = "1. RESULTADO DO PROCESSAMENTO",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
                                 fontSize = 10.sp
@@ -837,7 +837,7 @@ internal fun TollOcrDetailsDialog(
                             Text(
                                 text = "MOTIVO DA FALHA / DIAGNÓSTICO (${reason.name})",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
                                     fontSize = 10.sp
@@ -866,7 +866,7 @@ internal fun TollOcrDetailsDialog(
                         Text(
                             text = "2. CAMPOS IDENTIFICADOS",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
                                 fontSize = 10.sp
@@ -905,7 +905,7 @@ internal fun TollOcrDetailsDialog(
                             Text(
                                 text = "3. CAMPOS PENDENTES DE REVISÃO",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
                                     fontSize = 10.sp

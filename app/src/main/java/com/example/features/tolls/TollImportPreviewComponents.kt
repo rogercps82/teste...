@@ -81,7 +81,9 @@ import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
@@ -126,7 +128,7 @@ internal fun TollImportPreviewSection(
                     Text(
                         text = "PRÉVIA DE IMPORTAÇÃO LOCAL (${summary.totalFiles} PDF)",
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Black,
                             color = TextPrimary
                         )
@@ -246,7 +248,8 @@ internal fun TollImportPreviewSection(
                             Text(
                                 text = "Lote: ${activeDraft.batchCode}",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = OrbitronFontFamily,
+                                    fontFeatureSettings = "tnum",
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
                                 )
@@ -285,7 +288,7 @@ internal fun TollImportPreviewSection(
                                             "TOTAL NO PDF: ${Formatters.formatCurrency(pdfTotal)} • SOMA PASSAGENS: ${Formatters.formatCurrency(identifiedSum)} (DIF. ${Formatters.formatCurrency(diff)})"
                                         },
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = RajdhaniFontFamily,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 9.5.sp,
                                             color = TextPrimary
@@ -336,7 +339,7 @@ internal fun TollImportPreviewSection(
                                 Text(
                                     text = "LINHAS NÃO INTERPRETADAS (${activeDraft.unparsedLines.size})",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary
                                     )
@@ -520,7 +523,8 @@ private fun DraftPassageCard(
                         Text(
                             text = "${passage.dateText} • ${passage.timeText} • Pág. ${passage.pageNumber}",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = OrbitronFontFamily,
+                                fontFeatureSettings = "tnum",
                                 color = TextSecondary,
                                 fontSize = 10.sp
                             )
@@ -531,7 +535,8 @@ private fun DraftPassageCard(
                 Text(
                     text = Formatters.formatCurrency(passage.amount),
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
                         fontWeight = FontWeight.Black,
                         color = if (passage.isSelectedToSave) TextPrimary else TextMuted
                     ),
@@ -672,7 +677,7 @@ internal fun TollPassageEditorDialog(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )

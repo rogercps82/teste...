@@ -56,7 +56,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,8 +82,11 @@ import com.example.ui.components.AutovexInsetSearchField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.AutovexMotionTokens
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
@@ -126,7 +128,7 @@ internal fun TollConsolidatedSummaryCard(
                     Text(
                         text = if (hasActiveFilters) "TOTAL NO RECORTE FILTRADO" else "TOTAL ACUMULADO DE PEDÁGIOS",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             color = TextSecondary,
                             fontSize = 9.5.sp
                         )
@@ -134,7 +136,7 @@ internal fun TollConsolidatedSummaryCard(
                     Text(
                         text = Formatters.formatCurrency(animatedFilteredTotal),
                         style = MaterialTheme.typography.headlineSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OxaniumFontFamily,
                             fontWeight = FontWeight.Black,
                             color = TextPrimary
                         ),
@@ -149,7 +151,8 @@ internal fun TollConsolidatedSummaryCard(
                     Text(
                         text = animatedAccumulatedText,
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
@@ -242,7 +245,7 @@ internal fun TollKpiBox(
             Text(
                 text = value,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = OxaniumFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary,
                     fontSize = valueFontSize
@@ -318,7 +321,7 @@ internal fun TollFiltersPanel(
                         Text(
                             text = if (expanded) "OCULTAR FILTROS" else "FILTROS COMBINÁVEIS",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
@@ -538,7 +541,7 @@ internal fun TollAnalyticsChartsPanel(
                 Text(
                     text = "ANÁLISE GRÁFICA DE PEDÁGIOS",
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Black,
                         color = TextPrimary
                     )
@@ -627,7 +630,7 @@ private fun TollHorizontalBarSeries(
         Text(
             text = title.uppercase(),
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = RajdhaniFontFamily,
                 color = TextMuted,
                 fontSize = 9.5.sp
             )
@@ -660,7 +663,8 @@ private fun TollHorizontalBarSeries(
                         Text(
                             text = valueFormatter(point),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = OrbitronFontFamily,
+                                fontFeatureSettings = "tnum",
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
                                 fontSize = 10.5.sp
@@ -688,7 +692,7 @@ private fun TollEvolutionLineChart(points: List<TollChartPoint>) {
         Text(
             text = "EVOLUÇÃO HISTÓRICA ACUMULADA",
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = RajdhaniFontFamily,
                 color = TextSecondary,
                 fontSize = 9.5.sp
             )
@@ -748,7 +752,7 @@ private fun TollPeriodComparisonCard(comparison: TollPeriodComparisonReport?) {
         Text(
             text = comparison.comparisonTitle.uppercase(),
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = RajdhaniFontFamily,
                 color = TextPrimary,
                 fontWeight = FontWeight.Bold,
                 fontSize = 10.sp
@@ -780,7 +784,8 @@ private fun TollPeriodComparisonCard(comparison: TollPeriodComparisonReport?) {
             Text(
                 text = "Variação: ${Formatters.formatCurrency(comparison.deltaAmount)}$pctLabel • ${comparison.deltaCount} passagem(ns)",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = OrbitronFontFamily,
+                    fontFeatureSettings = "tnum",
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -838,7 +843,7 @@ internal fun TollFilterChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = RajdhaniFontFamily,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                 color = if (selected) Color.White else TextSecondary,
                 fontSize = 10.5.sp

@@ -54,7 +54,10 @@ import com.example.ui.components.AutovexButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicCard
 import com.example.ui.components.blendDarkCrystalTint
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -87,7 +90,7 @@ internal fun AdxStatusChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = RajdhaniFontFamily,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = accent,
@@ -119,7 +122,7 @@ internal fun AdxCursorStatusCard(
                 Text(
                     text = "ESTADO DO CURSOR & OUTBOX",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         color = TextPrimary,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp
@@ -170,7 +173,8 @@ internal fun AdxCursorStatusCard(
             Text(
                 text = "Último FULL: ${formatAdxTimestamp(cursorState?.lastFullExportAt)} • Último Recibo: ${formatAdxTimestamp(cursorState?.lastReceiptAt)}",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = OrbitronFontFamily,
+                    fontFeatureSettings = "tnum",
                     fontSize = 10.sp,
                     color = TextMuted
                 )
@@ -205,8 +209,9 @@ private fun CursorMetricBox(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 9.sp,
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.5.sp,
                     color = TextMuted
                 ),
                 maxLines = 1,
@@ -215,7 +220,8 @@ private fun CursorMetricBox(
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = OxaniumFontFamily,
+                    fontFeatureSettings = "tnum",
                     fontWeight = FontWeight.Bold,
                     color = accent
                 )
@@ -261,7 +267,7 @@ internal fun AdxPairingCard(
                     Text(
                         text = "PAREAMENTO OFFLINE (ECDSA P-256)",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
                             color = TextPrimary,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp
@@ -287,7 +293,8 @@ internal fun AdxPairingCard(
                     Text(
                         text = "CHAVE PÚBLICA LOCAL DO AUTOVEX (ANDROIDKEYSTORE)",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 9.5.sp,
                             color = TextMuted
                         )
@@ -348,7 +355,7 @@ internal fun AdxPairingCard(
                             Text(
                                 text = "VEXFIN CONFIÁVEL PAREADO (${trustedVexFinKey.peerAppName})",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     color = StatusGreen,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -479,7 +486,7 @@ internal fun AdxProblematicItemsCard(
                 Text(
                     text = "PENDÊNCIAS / CONFLITOS (${items.size})",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         color = StatusAmber,
                         fontWeight = FontWeight.Bold
                     )
@@ -502,7 +509,8 @@ internal fun AdxProblematicItemsCard(
                         Text(
                             text = "#${item.changeSeq} • ${item.entityType} (${item.operation}) — ${item.ackStatus}",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = OrbitronFontFamily,
+                                fontFeatureSettings = "tnum",
                                 color = TextPrimary,
                                 fontWeight = FontWeight.Bold
                             )
@@ -586,7 +594,8 @@ internal fun AdxPackageHistoryCard(
                 Text(
                     text = "${pkg.syncType} • ${pkg.fileName}",
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
                         color = TextPrimary,
                         fontWeight = FontWeight.Bold
                     ),
@@ -601,7 +610,8 @@ internal fun AdxPackageHistoryCard(
             Text(
                 text = "Cursor: #${pkg.cursorStart} → #${pkg.cursorEnd} • Registros: ${pkg.itemCount} • Tombstones: ${pkg.tombstoneCount}",
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = OrbitronFontFamily,
+                    fontFeatureSettings = "tnum",
                     fontSize = 10.5.sp,
                     color = TextSecondary
                 )
@@ -697,7 +707,8 @@ internal fun AdxReceiptHistoryCard(receipt: AdxConsumedReceiptEntity) {
             Text(
                 text = "Aceitos: ${receipt.acceptedCount} • Dup: ${receipt.duplicateCount} • Subst: ${receipt.supersededCount} • Rej: ${receipt.rejectedCount} • Conf: ${receipt.conflictCount}",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = OrbitronFontFamily,
+                    fontFeatureSettings = "tnum",
                     fontSize = 10.sp,
                     color = TextMuted
                 )

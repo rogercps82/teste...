@@ -111,7 +111,6 @@ fun AutovexTimePickerDialog(
             Text(
                 text = "HORÁRIO DO REGISTRO",
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )

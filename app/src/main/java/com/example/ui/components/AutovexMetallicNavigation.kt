@@ -393,8 +393,7 @@ private fun AutovexNavItemButton(
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 9.5.sp,
-                    fontFamily = FontFamily.SansSerif,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                     letterSpacing = 0.15.sp,
                     color = labelTint,
                     shadow = null

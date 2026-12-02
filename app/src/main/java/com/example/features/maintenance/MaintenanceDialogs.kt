@@ -42,7 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -59,7 +58,9 @@ import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.blendDarkCrystalTint
 import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -98,7 +99,7 @@ fun PlanConfigDialog(
             Text(
                 text = if (uiState.isCreatingCustomPlan) "NOVO SERVIÇO PREVENTIVO" else "CONFIGURAR MANUTENÇÃO",
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -303,7 +304,7 @@ fun ConfirmCompletionDialog(
             Text(
                 text = "CONFIRMAR MANUTENÇÃO",
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -445,7 +446,7 @@ fun BulkConfirmCompletionDialog(
             Text(
                 text = "MARCAR REALIZADA EM LOTE",
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -469,7 +470,7 @@ fun BulkConfirmCompletionDialog(
                 Text(
                     text = "ITENS SELECIONADOS ($selectedCount/${snapshots.size})",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
@@ -739,7 +740,7 @@ fun EditHistoryDialog(
             Text(
                 text = "EDITAR SERVIÇO REALIZADO",
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -870,7 +871,7 @@ fun AddAdditionalMaintenanceDialog(
             Text(
                 text = "MANUTENÇÃO ADICIONAL",
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -1066,7 +1067,7 @@ fun DeleteConfirmAlertDialog(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -1165,7 +1166,8 @@ private fun DateSelectorRow(
                     Text(
                         text = displayText,
                         style = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
                             color = TextPrimary
                         )
                     )
@@ -1235,7 +1237,7 @@ fun CopyConfigDialog(
             Text(
                 text = "COPIAR CONFIGURAÇÃO PREVENTIVA",
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -1259,7 +1261,7 @@ fun CopyConfigDialog(
                 Text(
                     text = "1. ITEM DE ORIGEM",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         color = TextPrimary
                     )
                 )
@@ -1294,7 +1296,7 @@ fun CopyConfigDialog(
                 Text(
                     text = "2. CRITÉRIO E INTERVALOS A COPIAR",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         color = TextPrimary
                     )
                 )
@@ -1379,7 +1381,7 @@ fun CopyConfigDialog(
                 Text(
                     text = "3. ITENS DE DESTINO (${uiState.copySelectedTargetIds.size} selecionado(s))",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         color = TextPrimary
                     )
                 )
@@ -1429,7 +1431,7 @@ fun CopyConfigDialog(
                             Text(
                                 text = if (isChecked) "SELECIONADO" else "MARCAR",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isChecked) TextPrimary else TextMuted
                                 )
@@ -1486,7 +1488,7 @@ fun CopyConfigDialog(
                 Text(
                     text = "SOBRESCREVER CONFIGURAÇÕES?",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
