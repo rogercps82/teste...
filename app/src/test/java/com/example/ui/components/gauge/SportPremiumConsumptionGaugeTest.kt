@@ -649,11 +649,12 @@ class SportPremiumConsumptionGaugeTest {
         assertTrue(major.bevelDepthDp > unit.bevelDepthDp)
         assertTrue(unit.bevelDepthDp > half.bevelDepthDp)
 
-        // Sombra projetada reforçada para baixo/direita (+X, +Y) e iluminação direcional superior-esquerda (-X, -Y)
+        // Sombra projetada complementar (+X, +Y), sulco de separação e iluminação direcional superior-esquerda (-X, -Y)
         listOf(major, unit, half).forEach { spec ->
             assertTrue(spec.shadowOffsetXDp > 0f && spec.shadowOffsetYDp > 0f)
             assertTrue(spec.highlightOffsetXDp < 0f && spec.highlightOffsetYDp < 0f)
             assertTrue(spec.highlightWidthDp > 0f && spec.highlightWidthDp < spec.bodyWidthDp)
+            assertTrue(spec.grooveWidthDp > spec.bodyWidthDp)
             assertTrue(spec.bevelDepthDp > 0f)
         }
         assertTrue(major.shadowOffsetYDp > unit.shadowOffsetYDp)
@@ -703,5 +704,73 @@ class SportPremiumConsumptionGaugeTest {
         assertEquals(ConsumptionClassificationBand.NORMAL_CONSUMPTION.glowColor, settledGreen.arcCrestHighlight)
         assertTrue(standby.intensity < diagnostic.intensity)
         assertTrue(diagnostic.intensity < settledGreen.intensity)
+    }
+
+    @Test
+    fun centralDisplay_organizesStatusAboveValueAboveUnit_andPreservesReadabilityAcrossPointerPositions() {
+        var currentState: OpeningEfficiencyGaugeState by mutableStateOf(
+            OpeningEfficiencyGaugeState.ValidMeasurement(
+                kmPerLiter = 12.5,
+                fuelName = "Gasolina Comum",
+                cycleNumber = 6,
+                distanceKm = 500.0,
+                totalLiters = 40.0,
+                scaleMaxKmL = 30.0
+            )
+        )
+
+        composeRule.setContent {
+            AutovexTheme {
+                CompositionLocalProvider(LocalMotionEnabled provides false) {
+                    FuelEfficiencySpeedometerCard(
+                        gaugeState = currentState,
+                        isVisibleInViewport = true
+                    )
+                }
+            }
+        }
+
+        // Valida a hierarquia vertical (NORMAL superior -> 12,5 inferior -> km/L logo abaixo) sem sobreposição com o centro do eixo
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("speedometer_classification_badge").assertIsDisplayed().assertTextContains("NORMAL")
+        composeRule.onNodeWithTag("speedometer_efficiency_value").assertIsDisplayed().assertTextContains("12,5")
+        composeRule.onNodeWithTag("speedometer_efficiency_unit").assertIsDisplayed().assertTextContains("km/L")
+
+        val dialNode = composeRule.onNodeWithTag("speedometer_dial_canvas").fetchSemanticsNode()
+        val statusNode = composeRule.onNodeWithTag("speedometer_classification_badge").fetchSemanticsNode()
+        val valueNode = composeRule.onNodeWithTag("speedometer_efficiency_value").fetchSemanticsNode()
+        val unitNode = composeRule.onNodeWithTag("speedometer_efficiency_unit").fetchSemanticsNode()
+
+        val dialCenterY = dialNode.positionInRoot.y + dialNode.size.height * 0.5f
+        val statusBottom = statusNode.positionInRoot.y + statusNode.size.height
+        val valueTop = valueNode.positionInRoot.y
+        val valueBottom = valueTop + valueNode.size.height
+        val unitTop = unitNode.positionInRoot.y
+
+        assertTrue("Estado (bottom=$statusBottom) deve ficar na região superior acima do centro do eixo ($dialCenterY)", statusBottom < dialCenterY)
+        assertTrue("Valor digital (top=$valueTop) deve ficar na região inferior abaixo do centro do eixo ($dialCenterY)", valueTop > dialCenterY)
+        assertTrue("Unidade km/L (top=$unitTop) deve ficar imediatamente abaixo do valor digital (top=$valueTop)", unitTop >= valueBottom - 2f)
+
+        // Valida legibilidade e coerência com ponteiro em extremos e centro da escala (0 km/L, 15 km/L, 30 km/L)
+        listOf(
+            0.0 to ("0,0" to "ELEVADO"),
+            15.0 to ("15,0" to "NORMAL"),
+            30.0 to ("30,0" to "ÓTIMO")
+        ).forEach { (kmL, expected) ->
+            composeRule.runOnIdle {
+                currentState = OpeningEfficiencyGaugeState.ValidMeasurement(
+                    kmPerLiter = kmL,
+                    fuelName = "Gasolina Comum",
+                    cycleNumber = 7,
+                    distanceKm = kmL * 40.0,
+                    totalLiters = 40.0,
+                    scaleMaxKmL = 30.0
+                )
+            }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("speedometer_efficiency_value").assertIsDisplayed().assertTextContains(expected.first)
+            composeRule.onNodeWithTag("speedometer_classification_badge").assertIsDisplayed().assertTextContains(expected.second)
+            composeRule.onNodeWithTag("speedometer_efficiency_unit").assertIsDisplayed().assertTextContains("km/L")
+        }
     }
 }

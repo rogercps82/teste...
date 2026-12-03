@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -290,9 +291,9 @@ fun FuelEfficiencySpeedometerCard(
                 contentAlignment = Alignment.Center
             ) {
                 val dialSize = minOf(maxWidth, 336.dp).coerceAtLeast(260.dp)
-                val valueFontSp = if (dialSize >= 300.dp) 24.5.sp else 21.sp
-                val unitFontSp = if (dialSize >= 300.dp) 10.5.sp else 9.5.sp
-                val classFontSp = if (dialSize >= 300.dp) 8.5.sp else 7.8.sp
+                val valueFontSp = if (dialSize >= 300.dp) 21.sp else 18.sp
+                val unitFontSp = if (dialSize >= 300.dp) 9.sp else 8.sp
+                val classFontSp = if (dialSize >= 300.dp) 8.2.sp else 7.4.sp
 
                 Box(
                     modifier = Modifier
@@ -300,7 +301,7 @@ fun FuelEfficiencySpeedometerCard(
                         .clip(CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    // Camada Base: Fibra de Carbono + Aro Aço Escovado (6 parafusos) + Escala 0..30 + Iluminação interna sincronizada ao ponteiro + Display + 4 Marcadores LED
+                    // Camada 1 — Base Física + Escala 3D Metálica + Arco Luminoso + Precision HUD + 4 Marcadores LED
                     SportPremiumGaugeBaseCanvas(
                         controller = controller,
                         fuelLighting = fuelLighting,
@@ -309,77 +310,135 @@ fun FuelEfficiencySpeedometerCard(
                             .testTag("speedometer_dial_canvas")
                     )
 
-                    // Display Digital Central (metade superior acima do eixo metálico, sincronizado 1:1 com o ponteiro)
-                    val digitalValueText = controller.formattedDigitalValueState.value
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier
-                            .offset(y = -(dialSize * 0.088f))
-                            .graphicsLayer {
-                                alpha = (0.14f + 0.86f * controller.displayWakeProgress).coerceIn(0f, 1f)
-                            }
-                    ) {
-                        Text(
-                            text = digitalValueText,
-                            style = AutovexNumericTypography.odometerHero.copy(
-                                fontFamily = OxaniumFontFamily,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = valueFontSp,
-                                lineHeight = valueFontSp * 1.02f,
-                                letterSpacing = 0.75.sp,
-                                fontFeatureSettings = "tnum",
-                                color = if (isActiveMeasurement) Color(0xFFFFFFFF) else Color(0xFF97A7BA)
-                            ),
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.testTag("speedometer_efficiency_value")
-                        )
-                        Text(
-                            text = "km/L",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = RajdhaniFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = unitFontSp,
-                                lineHeight = unitFontSp * 1.05f,
-                                letterSpacing = 0.95.sp,
-                                color = if (isActiveMeasurement) Color(0xFFA8ECFF) else Color(0xFF839BB2)
-                            ),
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.testTag("speedometer_efficiency_unit")
-                        )
-                    }
-
-                    // Classificação cromática sincronizada com os 4 marcadores LED (metade inferior abaixo do eixo central)
-                    Text(
-                        text = activeBand.shortLabel,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = RajdhaniFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = classFontSp,
-                            letterSpacing = 1.0.sp,
-                            color = if (activeBand == ConsumptionClassificationBand.NO_MEASUREMENT) {
-                                TextMuted
-                            } else {
-                                controller.markerGlowColorState.value
-                            }
-                        ),
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier
-                            .offset(y = dialSize * 0.095f)
-                            .graphicsLayer {
-                                alpha = (0.18f + 0.82f * controller.displayWakeProgress).coerceIn(0f, 1f)
-                            }
-                            .testTag("speedometer_classification_badge")
-                    )
-
-                    // Camada Frontal Física: Ponteiro Sport Vermelho 3D + Eixo Central Metálico
+                    // Camada 2 — Ponteiro Sport Vermelho 3D + Eixo Central Metálico no centro geométrico exato
+                    // Posicionada sob as janelas OLED do visor para que a haste nunca encubra os dígitos durante a varredura
                     SportPremiumGaugeNeedleOverlayCanvas(
                         controller = controller,
                         modifier = Modifier.fillMaxSize()
                     )
+
+                    // Camada 3A — Região Superior do Visor Central: Estado de Classificação discreto (ancorado acima do eixo metálico)
+                    val isStandbyBand = activeBand == ConsumptionClassificationBand.NO_MEASUREMENT
+                    val statusFrameAccent = if (isStandbyBand) {
+                        Color(0xFF425468)
+                    } else {
+                        controller.markerPrimaryColorState.value
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(dialSize * 0.5f)
+                            .padding(bottom = dialSize * 0.045f),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .graphicsLayer {
+                                    alpha = (0.18f + 0.82f * controller.displayWakeProgress).coerceIn(0f, 1f)
+                                }
+                                .clip(CutCornerShape(4.dp))
+                                .background(Color(0xD807101C))
+                                .border(
+                                    width = 0.65.dp,
+                                    color = statusFrameAccent.copy(alpha = if (isStandbyBand) 0.45f else 0.70f),
+                                    shape = CutCornerShape(4.dp)
+                                )
+                                .padding(horizontal = 7.dp, vertical = 1.5.dp)
+                        ) {
+                            Text(
+                                text = activeBand.shortLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = classFontSp,
+                                    lineHeight = classFontSp * 1.0f,
+                                    letterSpacing = 1.05.sp,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    color = if (isStandbyBand) {
+                                        TextMuted
+                                    } else {
+                                        controller.markerGlowColorState.value
+                                    }
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.testTag("speedometer_classification_badge")
+                            )
+                        }
+                    }
+
+                    // Camada 3B — Região Inferior do Visor Central: Consumo Digital em Destaque + Unidade km/L (ancorado abaixo do eixo metálico)
+                    val digitalValueText = controller.formattedDigitalValueState.value
+                    val readoutBorderBrush = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0x6600C8FF),
+                            if (isStandbyBand) Color(0x405A6D82) else controller.markerGlowColorState.value.copy(alpha = 0.55f),
+                            Color(0x400A1422)
+                        )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(dialSize * 0.5f)
+                            .padding(top = dialSize * 0.038f),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .graphicsLayer {
+                                    alpha = (0.14f + 0.86f * controller.displayWakeProgress).coerceIn(0f, 1f)
+                                }
+                                .clip(CutCornerShape(6.dp))
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(Color(0xE6081220), Color(0xEE040911))
+                                    )
+                                )
+                                .border(
+                                    width = 0.75.dp,
+                                    brush = readoutBorderBrush,
+                                    shape = CutCornerShape(6.dp)
+                                )
+                                .padding(horizontal = 8.dp, vertical = 1.5.dp)
+                        ) {
+                            Text(
+                                text = digitalValueText,
+                                style = AutovexNumericTypography.odometerHero.copy(
+                                    fontFamily = OxaniumFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = valueFontSp,
+                                    lineHeight = valueFontSp * 0.96f,
+                                    letterSpacing = 0.7.sp,
+                                    fontFeatureSettings = "tnum",
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    color = if (isActiveMeasurement) Color(0xFFFFFFFF) else Color(0xFF97A7BA)
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.testTag("speedometer_efficiency_value")
+                            )
+                            Text(
+                                text = "km/L",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = unitFontSp,
+                                    lineHeight = unitFontSp * 0.96f,
+                                    letterSpacing = 0.95.sp,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    color = if (isActiveMeasurement) Color(0xFFA8ECFF) else Color(0xFF839BB2)
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.testTag("speedometer_efficiency_unit")
+                            )
+                        }
+                    }
                 }
             }
 

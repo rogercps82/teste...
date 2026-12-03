@@ -167,12 +167,12 @@ internal fun SportPremiumGaugeBaseCanvas(
         val halfTickInnerR = radius * 0.708f
         val numeralR = radius * 0.588f
 
-        val innerRingOuterR = radius * 0.478f
-        val innerRingInnerR = radius * 0.376f
+        val innerRingOuterR = radius * 0.480f
+        val innerRingInnerR = radius * 0.382f
         val innerRingMidR = (innerRingOuterR + innerRingInnerR) * 0.5f
         val innerRingStrokeW = innerRingOuterR - innerRingInnerR
 
-        val oledR = radius * 0.358f
+        val oledR = radius * 0.366f
 
         // =========================================================================
         // 1. BASE DE FIBRA DE CARBONO 3D TRANÇADA (Ponto inicial do instrumento)
@@ -233,85 +233,167 @@ internal fun SportPremiumGaugeBaseCanvas(
         )
 
         // =========================================================================
-        // 2. ARO EXTERNO DE AÇO ESCOVADO + 6 PARAFUSOS METÁLICOS SIMÉTRICOS
+        // 2. ARO EXTERNO DE AÇO ESCOVADO 3D (3 PLANOS: CHANFRO EXTERNO, FACE FRONTAL, PAREDE INTERNA)
         // =========================================================================
-        drawCircle(
-            brush = Brush.sweepGradient(
-                colorStops = arrayOf(
-                    0.00f to Color(0xFF7B8592),
-                    0.10f to Color(0xFFE4ECF5),
-                    0.22f to Color(0xFF9EA9B6),
-                    0.35f to Color(0xFF39424E),
-                    0.48f to Color(0xFFC5CFD9),
-                    0.60f to Color(0xFF636D7A),
-                    0.74f to Color(0xFF28303B),
-                    0.86f to Color(0xFFDCE5F0),
-                    1.00f to Color(0xFF7B8592)
-                ),
-                center = center
-            ),
-            radius = bezelMidR,
-            center = center,
-            style = Stroke(width = bezelStrokeW)
-        )
-        // Reflexo direcional de aço escovado (iluminação superior esquerda -> sombra inferior direita)
+        val outerChamferW = (bezelStrokeW * 0.16f).coerceIn(1.8.dp.toPx(), 3.0.dp.toPx())
+        val innerWallW = (bezelStrokeW * 0.22f).coerceIn(2.4.dp.toPx(), 4.0.dp.toPx())
+        val frontFaceOuterR = bezelOuterR - outerChamferW * 0.65f
+        val frontFaceInnerR = bezelInnerR + innerWallW * 0.72f
+        val frontFaceMidR = (frontFaceOuterR + frontFaceInnerR) * 0.5f
+        val frontFaceW = (frontFaceOuterR - frontFaceInnerR).coerceAtLeast(bezelStrokeW * 0.45f)
+
+        // 2A. Lateral externa chanfrada (separa fisicamente o aro da fibra de carbono)
         drawCircle(
             brush = Brush.linearGradient(
                 colorStops = arrayOf(
-                    0.00f to Color(0x70FFFFFF),
-                    0.38f to Color(0x14E2ECF6),
-                    0.72f to Color(0x4E06080C),
-                    1.00f to Color(0x286A7684)
+                    0.00f to Color(0xFFDCE6F2),
+                    0.35f to Color(0xFF7B8796),
+                    0.72f to Color(0xFF242C36),
+                    1.00f to Color(0xFF141920)
                 ),
                 start = Offset(center.x - bezelOuterR, center.y - bezelOuterR),
                 end = Offset(center.x + bezelOuterR, center.y + bezelOuterR)
             ),
-            radius = bezelMidR,
+            radius = bezelOuterR - outerChamferW * 0.5f,
             center = center,
-            style = Stroke(width = bezelStrokeW)
+            style = Stroke(width = outerChamferW)
         )
-        // Micro-linhas concêntricas de aço escovado no aro externo
-        for (i in 1..4) {
-            val r = bezelInnerR + bezelStrokeW * (i / 5f)
+
+        // 2B. Face frontal principal em aço escovado acetinado (sem cromado artificial uniforme)
+        drawCircle(
+            brush = Brush.sweepGradient(
+                colorStops = arrayOf(
+                    0.00f to Color(0xFF727D8B),
+                    0.09f to Color(0xFFD3DDE8),
+                    0.21f to Color(0xFF8E9AA8),
+                    0.34f to Color(0xFF3A4350),
+                    0.47f to Color(0xFFB7C2CE),
+                    0.60f to Color(0xFF5D6775),
+                    0.73f to Color(0xFF2D3541),
+                    0.85f to Color(0xFFCBD6E2),
+                    1.00f to Color(0xFF727D8B)
+                ),
+                center = center
+            ),
+            radius = frontFaceMidR,
+            center = center,
+            style = Stroke(width = frontFaceW)
+        )
+        // Reflexo direcional da face frontal (iluminação superior-esquerda -> queda controlada inferior-direita)
+        drawCircle(
+            brush = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0.00f to Color(0x5EFFFFFF),
+                    0.32f to Color(0x16DCE7F4),
+                    0.68f to Color(0x4A080C12),
+                    1.00f to Color(0x2A525E6C)
+                ),
+                start = Offset(center.x - bezelOuterR, center.y - bezelOuterR),
+                end = Offset(center.x + bezelOuterR, center.y + bezelOuterR)
+            ),
+            radius = frontFaceMidR,
+            center = center,
+            style = Stroke(width = frontFaceW)
+        )
+        // Micro-linhas concêntricas finas de usinagem escovada na face frontal
+        for (i in 1..5) {
+            val r = frontFaceInnerR + frontFaceW * (i / 6f)
             drawCircle(
-                color = if (i % 2 == 0) Color(0x22FFFFFF) else Color(0x22080B10),
+                color = if (i % 2 == 0) Color(0x20FFFFFF) else Color(0x24070A0F),
                 radius = r,
                 center = center,
-                style = Stroke(width = 0.6.dp.toPx())
+                style = Stroke(width = 0.55.dp.toPx())
             )
         }
-        // Chanfro externo claro e sulco interno escuro do aro
+
+        // 2C. Parede lateral interna chanfrada descendo para o mostrador (gradiente invertido fisicamente realista)
         drawCircle(
-            color = Color(0xC8EAF2FA),
+            brush = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0.00f to Color(0xFF1A212B),
+                    0.42f to Color(0xFF394452),
+                    0.78f to Color(0xFF8C9AAA),
+                    1.00f to Color(0xFFBAC6D4)
+                ),
+                start = Offset(center.x - bezelInnerR, center.y - bezelInnerR),
+                end = Offset(center.x + bezelInnerR, center.y + bezelInnerR)
+            ),
+            radius = bezelInnerR + innerWallW * 0.5f,
+            center = center,
+            style = Stroke(width = innerWallW)
+        )
+
+        // Arestas chanfradas definidas entre face frontal, borda externa e sulco interno
+        drawCircle(
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xD8F2F8FF), Color(0x524A5664)),
+                start = Offset(center.x - bezelOuterR, center.y - bezelOuterR),
+                end = Offset(center.x + bezelOuterR, center.y + bezelOuterR)
+            ),
             radius = bezelOuterR,
             center = center,
-            style = Stroke(width = 1.2.dp.toPx())
+            style = Stroke(width = 1.15.dp.toPx())
         )
         drawCircle(
-            color = Color(0xE806080C),
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0x98EBF4FC), Color(0x6612171E)),
+                start = Offset(center.x - frontFaceInnerR, center.y - frontFaceInnerR),
+                end = Offset(center.x + frontFaceInnerR, center.y + frontFaceInnerR)
+            ),
+            radius = frontFaceInnerR,
+            center = center,
+            style = Stroke(width = 0.95.dp.toPx())
+        )
+        drawCircle(
+            color = Color(0xEA05070B),
             radius = bezelInnerR,
             center = center,
             style = Stroke(width = 2.4.dp.toPx())
         )
-        // Borda interna do aro metálico: linha tecnológica azul-ciano fria + reflexo metálico acompanhando o arco
+
+        // Borda interna do aro metálico: linha azul-ciano fria + reflexo metálico localizado no aço escovado
         drawCircle(
-            color = lerp(CoolWhiteLed, hybrid.techCyanBright, 0.42f).copy(alpha = 0.54f * ledPower),
+            color = lerp(CoolWhiteLed, hybrid.techCyanBright, 0.42f).copy(alpha = 0.52f * ledPower),
             radius = bezelInnerR - 1.2.dp.toPx(),
             center = center,
-            style = Stroke(width = 1.15.dp.toPx())
+            style = Stroke(width = 1.1.dp.toPx())
         )
         if (sweptAngleDeg > 0.5f) {
             val bezelGlowR = bezelInnerR - 2.0.dp.toPx()
             val bezelGlowTL = Offset(center.x - bezelGlowR, center.y - bezelGlowR)
             val bezelGlowSize = Size(bezelGlowR * 2f, bezelGlowR * 2f)
+            // Reflexo localizado na parede chanfrada interna do aro metálico acompanhando o arco luminoso
+            val bevelCatchR = bezelInnerR + innerWallW * 0.48f
             drawArc(
-                color = ambientReflectionColor.copy(alpha = 0.28f * hybrid.intensity * ledPower),
+                color = ambientReflectionColor.copy(alpha = 0.24f * hybrid.intensity * ledPower),
+                startAngle = SportGaugeConstants.START_ANGLE_DEG,
+                sweepAngle = sweptAngleDeg,
+                useCenter = false,
+                topLeft = Offset(center.x - bevelCatchR, center.y - bevelCatchR),
+                size = Size(bevelCatchR * 2f, bevelCatchR * 2f),
+                style = Stroke(width = innerWallW * 0.72f, cap = StrokeCap.Round)
+            )
+            // Brilho metálico concentrado no setor próximo à ponta do ponteiro sobre o aço escovado
+            val localBezelSpan = 34f.coerceAtMost(sweptAngleDeg)
+            val localBezelStart = SportGaugeConstants.START_ANGLE_DEG + sweptAngleDeg - localBezelSpan
+            drawArc(
+                color = lerp(hybrid.techCyanBright, hybrid.arcCrestHighlight, 0.62f)
+                    .copy(alpha = 0.34f * hybrid.intensity * ledPower),
+                startAngle = localBezelStart,
+                sweepAngle = localBezelSpan,
+                useCenter = false,
+                topLeft = Offset(center.x - bevelCatchR, center.y - bevelCatchR),
+                size = Size(bevelCatchR * 2f, bevelCatchR * 2f),
+                style = Stroke(width = innerWallW * 0.55f, cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = ambientReflectionColor.copy(alpha = 0.26f * hybrid.intensity * ledPower),
                 startAngle = SportGaugeConstants.START_ANGLE_DEG,
                 sweepAngle = sweptAngleDeg,
                 useCenter = false,
                 topLeft = bezelGlowTL,
                 size = bezelGlowSize,
-                style = Stroke(width = 6.2.dp.toPx(), cap = StrokeCap.Round)
+                style = Stroke(width = 5.8.dp.toPx(), cap = StrokeCap.Round)
             )
             drawArc(
                 color = hybrid.arcCrestHighlight.copy(alpha = 0.56f * hybrid.intensity * ledPower),
@@ -320,7 +402,7 @@ internal fun SportPremiumGaugeBaseCanvas(
                 useCenter = false,
                 topLeft = bezelGlowTL,
                 size = bezelGlowSize,
-                style = Stroke(width = 1.45.dp.toPx(), cap = StrokeCap.Round)
+                style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
             )
         }
 
@@ -818,8 +900,8 @@ internal fun SportPremiumGaugeBaseCanvas(
                 style = Stroke(width = 1.0.dp.toPx())
             )
 
-            // Contorno técnico HUD interno + 4 micro-marcas diagonais + pontos azul-ciano + retículos horizontais
-            val markerOrbitR = oledR * 0.855f
+            // Contorno técnico HUD interno + 4 micro-marcas diagonais + pontos azul-ciano + divisores do visor
+            val markerOrbitR = oledR * 0.875f
             drawCircle(
                 color = hybrid.techCyanCore.copy(alpha = 0.24f * displayHudPower),
                 radius = markerOrbitR,
@@ -831,8 +913,8 @@ internal fun SportPremiumGaugeBaseCanvas(
                 val dRad = Math.toRadians(diagDeg.toDouble())
                 val dux = cos(dRad).toFloat()
                 val duy = sin(dRad).toFloat()
-                val innerPt = Offset(center.x + dux * (markerOrbitR * 0.88f), center.y + duy * (markerOrbitR * 0.88f))
-                val outerPt = Offset(center.x + dux * (markerOrbitR * 1.02f), center.y + duy * (markerOrbitR * 1.02f))
+                val innerPt = Offset(center.x + dux * (markerOrbitR * 0.89f), center.y + duy * (markerOrbitR * 0.89f))
+                val outerPt = Offset(center.x + dux * (markerOrbitR * 1.01f), center.y + duy * (markerOrbitR * 1.01f))
                 drawLine(
                     color = hybrid.techCyanBright.copy(alpha = 0.42f * displayHudPower),
                     start = innerPt,
@@ -843,21 +925,21 @@ internal fun SportPremiumGaugeBaseCanvas(
                 drawCircle(
                     color = hybrid.techCyanBright.copy(alpha = 0.62f * displayHudPower),
                     radius = 1.15.dp.toPx(),
-                    center = Offset(center.x + dux * (markerOrbitR * 1.07f), center.y + duy * (markerOrbitR * 1.07f))
+                    center = Offset(center.x + dux * (markerOrbitR * 1.06f), center.y + duy * (markerOrbitR * 1.06f))
                 )
             }
-            // Duas micro-linhas técnicas horizontais laterais enquadrando o display central
-            val horizonStartR = oledR * 0.58f
+            // Duas micro-linhas técnicas horizontais laterais enquadrando o eixo central entre estado superior e valor inferior
+            val horizonStartR = oledR * 0.34f
             val horizonEndR = oledR * 0.72f
             drawLine(
-                color = hybrid.techCyanCore.copy(alpha = 0.34f * displayHudPower),
+                color = hybrid.techCyanCore.copy(alpha = 0.36f * displayHudPower),
                 start = Offset(center.x - horizonEndR, center.y),
                 end = Offset(center.x - horizonStartR, center.y),
                 strokeWidth = 0.85.dp.toPx(),
                 cap = StrokeCap.Round
             )
             drawLine(
-                color = hybrid.techCyanCore.copy(alpha = 0.34f * displayHudPower),
+                color = hybrid.techCyanCore.copy(alpha = 0.36f * displayHudPower),
                 start = Offset(center.x + horizonStartR, center.y),
                 end = Offset(center.x + horizonEndR, center.y),
                 strokeWidth = 0.85.dp.toPx(),
@@ -1016,16 +1098,29 @@ internal fun SportPremiumGaugeNeedleOverlayCanvas(
             center = baseCollarPt
         )
 
-        // 3. Corpo principal 3D chanfrado do ponteiro (faceta voltada à direita levemente sombreada)
+        // 3. Corpo principal 3D chanfrado do ponteiro (espessura prismática + contraste direcional nítido)
         val sideAShadeFactor = (-uy * 0.5f + 0.5f).coerceIn(0f, 1f)
         val sideBShadeFactor = 1f - sideAShadeFactor
 
-        val litBase = Color(0xFFC81020)
-        val litMid = Color(0xFFFF2436)
-        val litTip = Color(0xFFFF8A94)
-        val shadedBase = Color(0xFF78060F)
-        val shadedMid = Color(0xFFB80C1A)
-        val shadedTip = Color(0xFFE6303E)
+        val litBase = Color(0xFFD91628)
+        val litMid = Color(0xFFFF2A3C)
+        val litTip = Color(0xFFFF929D)
+        val shadedBase = Color(0xFF5F050D)
+        val shadedMid = Color(0xFFA20A17)
+        val shadedTip = Color(0xFFD92535)
+
+        // Base de espessura metálica escura sob o corpo vermelho (profundidade lateral física da lâmina)
+        val thicknessOffset = SportGaugeLighting.rightSideShadowOffset(
+            baseOffsetXPx = 0.95.dp.toPx(),
+            baseOffsetYPx = 0.65.dp.toPx()
+        )
+        drawLine(
+            color = Color(0xD82A080C),
+            start = Offset(tailPt.x + thicknessOffset.x, tailPt.y + thicknessOffset.y),
+            end = Offset(tipPt.x + thicknessOffset.x, tipPt.y + thicknessOffset.y),
+            strokeWidth = (halfBaseW * 1.15f),
+            cap = StrokeCap.Butt
+        )
 
         needleSideAPath.reset()
         needleSideAPath.moveTo(tailPt.x, tailPt.y)
@@ -1063,6 +1158,35 @@ internal fun SportPremiumGaugeNeedleOverlayCanvas(
                 start = tailPt,
                 end = tipPt
             )
+        )
+
+        // Contrapeso traseiro metálico escovado (transição mecânica entre cubo central e lâmina vermelha)
+        val counterweightEnd = Offset(center.x + ux * (hubR * 1.25f), center.y + uy * (hubR * 1.25f))
+        drawLine(
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFF47525F), Color(0xFFB7C3D0), Color(0xFF232B35)),
+                start = tailPt,
+                end = counterweightEnd
+            ),
+            start = tailPt,
+            end = counterweightEnd,
+            strokeWidth = (halfBaseW * 1.48f),
+            cap = StrokeCap.Butt
+        )
+        // Aresta metálica direcional fina na lateral iluminada da lâmina vermelha
+        val litEdgeSign = if (sideAShadeFactor < sideBShadeFactor) 1f else -1f
+        drawLine(
+            color = Color(0x88FFE6E9).copy(alpha = 0.65f * ledPower),
+            start = Offset(
+                baseCollarPt.x + px * (halfBaseW * 0.68f * litEdgeSign),
+                baseCollarPt.y + py * (halfBaseW * 0.68f * litEdgeSign)
+            ),
+            end = Offset(
+                tipPt.x + px * (halfTipW * 0.72f * litEdgeSign),
+                tipPt.y + py * (halfTipW * 0.72f * litEdgeSign)
+            ),
+            strokeWidth = 0.65.dp.toPx(),
+            cap = StrokeCap.Round
         )
 
         // 4. Filamento óptico LED central luminoso contínuo da base até a ponta
@@ -1103,30 +1227,36 @@ internal fun SportPremiumGaugeNeedleOverlayCanvas(
             center = tipPt
         )
 
-        // 5. Eixo Central Circular Metálico (com sombra coerente à direita + reflexo LED da base)
+        // 5. Eixo Central Circular Metálico Usinado (preservado exatamente no centro geométrico)
         val hubShadowOffset = SportGaugeLighting.rightSideShadowOffset(
-            baseOffsetXPx = 2.2.dp.toPx(),
-            baseOffsetYPx = 1.1.dp.toPx()
+            baseOffsetXPx = 2.4.dp.toPx(),
+            baseOffsetYPx = 1.3.dp.toPx()
         )
         drawCircle(
-            color = Color(0xCC020305),
-            radius = hubR * 1.24f,
+            color = Color(0xD2020305),
+            radius = hubR * 1.28f,
             center = Offset(center.x + hubShadowOffset.x, center.y + hubShadowOffset.y)
         )
-        // Reflexo LED sutil sob a borda do eixo central
+        // Anel metálico escuro de encaixe + reflexo LED sutil sob a borda do cubo
         drawCircle(
-            color = SportNeedleRedCore.copy(alpha = 0.34f * ledPower),
-            radius = hubR * 1.08f,
-            center = center,
-            style = Stroke(width = 1.2.dp.toPx())
+            color = Color(0xFF151B24),
+            radius = hubR * 1.12f,
+            center = center
         )
+        drawCircle(
+            color = SportNeedleRedCore.copy(alpha = 0.32f * ledPower),
+            radius = hubR * 1.12f,
+            center = center,
+            style = Stroke(width = 1.05.dp.toPx())
+        )
+        // Chanfro externo escovado do cubo metálico
         drawCircle(
             brush = Brush.linearGradient(
                 colorStops = arrayOf(
-                    0.00f to Color(0xFFF3F8FC),
-                    0.40f to Color(0xFF8B97A6),
-                    0.78f to Color(0xFF232B35),
-                    1.00f to Color(0xFF5A6573)
+                    0.00f to Color(0xFFF5FAFE),
+                    0.38f to Color(0xFF93A0AE),
+                    0.76f to Color(0xFF262F3A),
+                    1.00f to Color(0xFF5D6977)
                 ),
                 start = Offset(center.x - hubR, center.y - hubR),
                 end = Offset(center.x + hubR, center.y + hubR)
@@ -1134,29 +1264,37 @@ internal fun SportPremiumGaugeNeedleOverlayCanvas(
             radius = hubR,
             center = center
         )
+        // Cúpula central usinada acetinada com brilho superior-esquerdo controlado
         drawCircle(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0.00f to Color(0xFFE2EBF4),
-                    0.48f to Color(0xFF636E7C),
-                    1.00f to Color(0xFF181E26)
+                    0.00f to Color(0xFFE7EFF7),
+                    0.46f to Color(0xFF6B7786),
+                    0.85f to Color(0xFF1F2630),
+                    1.00f to Color(0xFF11161D)
                 ),
-                center = Offset(center.x - hubR * 0.25f, center.y - hubR * 0.25f),
-                radius = hubR * 0.85f
+                center = Offset(center.x - hubR * 0.28f, center.y - hubR * 0.28f),
+                radius = hubR * 0.88f
             ),
             radius = hubR * 0.68f,
             center = center
+        )
+        drawCircle(
+            color = Color(0x98FFFFFF),
+            radius = hubR * 0.68f,
+            center = center,
+            style = Stroke(width = 0.65.dp.toPx())
         )
     }
 }
 
 /**
- * Desenha uma marcação da escala (0 a 30 km/L) como peça física metálica usinada em alto-relevo 3D:
- * - Penumbra + sombra projetada reforçada para baixo e para a direita (separação clara do fundo grafite);
- * - Sulco de contato escuro sob a peça;
- * - Parede lateral chanfrada inferior-direita em aço escuro + chanfro superior-esquerdo iluminado;
- * - Face metálica em aço escovado com gradiente controlado Sport Hybrid Performance;
- * - Reflexo metálico direcional nítido na aresta superior-esquerda.
+ * Desenha uma marcação da escala (0 a 30 km/L) como peça física metálica usinada em aço escovado prata:
+ * - Sombra projetada complementar (sem depender exclusivamente de manchas escuras);
+ * - Sulco de separação definido entre a peça e o mostrador grafite;
+ * - Face lateral inferior-direita chanfrada em grafite metálico;
+ * - Face lateral superior-esquerda chanfrada refletindo luz direcional;
+ * - Face superior em aço escovado prata com alto contraste e aresta especular superior-esquerda.
  */
 private fun DrawScope.drawRaised3DMetallicTick(
     pIn: Offset,
@@ -1170,6 +1308,7 @@ private fun DrawScope.drawRaised3DMetallicTick(
 ) {
     val bodyW = spec.bodyWidthDp.dp.toPx()
     val bevelPx = spec.bevelDepthDp.dp.toPx()
+    val grooveW = spec.grooveWidthDp.dp.toPx()
     val highlightW = spec.highlightWidthDp.dp.toPx()
     val shadowW = spec.shadowWidthDp.dp.toPx()
     val shadowDx = spec.shadowOffsetXDp.dp.toPx()
@@ -1177,24 +1316,24 @@ private fun DrawScope.drawRaised3DMetallicTick(
     val hiDx = spec.highlightOffsetXDp.dp.toPx()
     val hiDy = spec.highlightOffsetYDp.dp.toPx()
 
-    // 1. Penumbra + sombra projetada reforçada (baixo/direita) destacando altura física sobre o grafite
-    val penumbraScale = 1.34f
+    // 1. Sombra projetada complementar (controlada para dar altura sem escurecer artificialmente)
+    val penumbraScale = 1.30f
     drawLine(
         color = when (tier) {
-            ScaleTickTier.MAJOR -> Color(0x5E000000)
-            ScaleTickTier.UNIT -> Color(0x4E000000)
-            ScaleTickTier.HALF_UNIT -> Color(0x3C000000)
+            ScaleTickTier.MAJOR -> Color(0x4C000000)
+            ScaleTickTier.UNIT -> Color(0x3E000000)
+            ScaleTickTier.HALF_UNIT -> Color(0x30000000)
         },
         start = Offset(pIn.x + shadowDx * penumbraScale, pIn.y + shadowDy * penumbraScale),
         end = Offset(pOut.x + shadowDx * penumbraScale, pOut.y + shadowDy * penumbraScale),
-        strokeWidth = shadowW + 0.95.dp.toPx(),
+        strokeWidth = shadowW + 0.85.dp.toPx(),
         cap = StrokeCap.Butt
     )
     drawLine(
         color = when (tier) {
-            ScaleTickTier.MAJOR -> Color(0xEC010205)
-            ScaleTickTier.UNIT -> Color(0xDC010205)
-            ScaleTickTier.HALF_UNIT -> Color(0xBA010205)
+            ScaleTickTier.MAJOR -> Color(0xC8020408)
+            ScaleTickTier.UNIT -> Color(0xB8020408)
+            ScaleTickTier.HALF_UNIT -> Color(0x9C020408)
         },
         start = Offset(pIn.x + shadowDx, pIn.y + shadowDy),
         end = Offset(pOut.x + shadowDx, pOut.y + shadowDy),
@@ -1202,21 +1341,21 @@ private fun DrawScope.drawRaised3DMetallicTick(
         cap = StrokeCap.Butt
     )
 
-    // 2. Separação de contato (sulco escuro justo sob a base da peça metálica)
+    // 2. Sulco de separação usinado entre a peça metálica e o mostrador
     drawLine(
-        color = Color(0xE0020408),
-        start = Offset(pIn.x + 0.25.dp.toPx(), pIn.y + 0.30.dp.toPx()),
-        end = Offset(pOut.x + 0.25.dp.toPx(), pOut.y + 0.30.dp.toPx()),
-        strokeWidth = bodyW + 0.65.dp.toPx(),
+        color = Color(0xDC05080D),
+        start = Offset(pIn.x + 0.22.dp.toPx(), pIn.y + 0.26.dp.toPx()),
+        end = Offset(pOut.x + 0.22.dp.toPx(), pOut.y + 0.26.dp.toPx()),
+        strokeWidth = grooveW,
         cap = StrokeCap.Butt
     )
 
-    // 3. Parede lateral chanfrada visível (lado sombreado inferior-direito em aço escuro usinado)
-    val wallDx = bevelPx * 0.68f
-    val wallDy = bevelPx * 0.78f
+    // 3. Face lateral chanfrada inferior-direita em grafite metálico (nítida e claramente identificável)
+    val wallDx = bevelPx * 0.70f
+    val wallDy = bevelPx * 0.82f
     drawLine(
         brush = Brush.linearGradient(
-            colors = listOf(Color(0xFF333F4D), Color(0xFF121821)),
+            colors = listOf(Color(0xFF4C5968), Color(0xFF28323E), Color(0xFF1A222C)),
             start = pOut,
             end = pIn
         ),
@@ -1226,47 +1365,53 @@ private fun DrawScope.drawRaised3DMetallicTick(
         cap = StrokeCap.Butt
     )
 
-    // 4. Chanfro superior-esquerdo refletindo a luz metálica direcional
-    val catchDx = -bevelPx * 0.36f
-    val catchDy = -bevelPx * 0.42f
+    // 4. Face lateral chanfrada superior-esquerda refletindo luz direcional
+    val catchDx = -bevelPx * 0.40f
+    val catchDy = -bevelPx * 0.46f
     val alphaScale = ledPower.coerceIn(0.32f, 1f)
     drawLine(
-        color = (if (isPassed) Color(0xFFF6FCFF) else Color(0xFFDCE7F3))
-            .copy(alpha = (if (tier == ScaleTickTier.MAJOR) 0.78f else 0.62f) * alphaScale),
+        brush = Brush.linearGradient(
+            colors = listOf(
+                Color(0xFFF8FCFF).copy(alpha = (if (tier == ScaleTickTier.MAJOR) 0.88f else 0.72f) * alphaScale),
+                Color(0xFFC2D0DF).copy(alpha = (if (tier == ScaleTickTier.MAJOR) 0.76f else 0.58f) * alphaScale)
+            ),
+            start = pOut,
+            end = pIn
+        ),
         start = Offset(pIn.x + catchDx, pIn.y + catchDy),
         end = Offset(pOut.x + catchDx, pOut.y + catchDy),
         strokeWidth = bodyW * 0.94f,
         cap = StrokeCap.Butt
     )
 
-    // 5. Reflexo híbrido controlado sob os marcos principais e barras alcançadas
+    // 5. Reflexo híbrido integrado controlado (verde/azul-ciano/classificação) sem neon excessivo
     if (tier == ScaleTickTier.MAJOR) {
         drawLine(
             color = (if (isPassed) passedGlowColor else techCyanCore)
-                .copy(alpha = (if (isPassed) 0.42f else 0.16f) * ledPower),
+                .copy(alpha = (if (isPassed) 0.36f else 0.14f) * ledPower),
             start = pIn,
             end = pOut,
-            strokeWidth = bodyW + 1.45.dp.toPx(),
+            strokeWidth = bodyW + 1.35.dp.toPx(),
             cap = StrokeCap.Butt
         )
     } else if (tier == ScaleTickTier.UNIT && isPassed) {
         drawLine(
-            color = passedGlowColor.copy(alpha = 0.26f * ledPower),
+            color = passedGlowColor.copy(alpha = 0.24f * ledPower),
             start = pIn,
             end = pOut,
-            strokeWidth = bodyW + 0.95.dp.toPx(),
+            strokeWidth = bodyW + 0.85.dp.toPx(),
             cap = StrokeCap.Butt
         )
     }
 
-    // 6. Face superior metálica em aço escovado (contraste longitudinal nítido)
+    // 6. Face superior em aço escovado prata (alto contraste sobre grafite escuro)
     val bodyBrush = when (tier) {
         ScaleTickTier.MAJOR -> if (isPassed) {
             Brush.linearGradient(
                 colorStops = arrayOf(
                     0.00f to Color(0xFFFFFFFF).copy(alpha = 0.99f * alphaScale),
-                    0.50f to lerp(Color(0xFFEAF6FF), passedGlowColor, 0.30f).copy(alpha = 0.97f * alphaScale),
-                    1.00f to lerp(Color(0xFFBBD2E4), passedGlowColor, 0.48f).copy(alpha = 0.94f * alphaScale)
+                    0.46f to lerp(Color(0xFFEAF4FC), passedGlowColor, 0.24f).copy(alpha = 0.97f * alphaScale),
+                    1.00f to lerp(Color(0xFFB4C3D4), passedGlowColor, 0.38f).copy(alpha = 0.94f * alphaScale)
                 ),
                 start = pOut,
                 end = pIn
@@ -1274,9 +1419,9 @@ private fun DrawScope.drawRaised3DMetallicTick(
         } else {
             Brush.linearGradient(
                 colorStops = arrayOf(
-                    0.00f to Color(0xFFF1F6FC).copy(alpha = 0.96f * alphaScale),
-                    0.48f to Color(0xFFC3D0DE).copy(alpha = 0.92f * alphaScale),
-                    1.00f to Color(0xFF8C9AA9).copy(alpha = 0.88f * alphaScale)
+                    0.00f to Color(0xFFF3F8FD).copy(alpha = 0.97f * alphaScale),
+                    0.46f to Color(0xFFCBD7E4).copy(alpha = 0.94f * alphaScale),
+                    1.00f to Color(0xFF96A5B5).copy(alpha = 0.90f * alphaScale)
                 ),
                 start = pOut,
                 end = pIn
@@ -1286,8 +1431,8 @@ private fun DrawScope.drawRaised3DMetallicTick(
         ScaleTickTier.UNIT -> if (isPassed) {
             Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFFF5FCFF).copy(alpha = 0.97f * alphaScale),
-                    passedGlowColor.copy(alpha = 0.90f * alphaScale)
+                    Color(0xFFF6FCFF).copy(alpha = 0.97f * alphaScale),
+                    lerp(Color(0xFFCCDFEE), passedGlowColor, 0.55f).copy(alpha = 0.91f * alphaScale)
                 ),
                 start = pOut,
                 end = pIn
@@ -1295,8 +1440,8 @@ private fun DrawScope.drawRaised3DMetallicTick(
         } else {
             Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFFDCE6F1).copy(alpha = 0.90f * alphaScale),
-                    Color(0xFF8A98A8).copy(alpha = 0.82f * alphaScale)
+                    Color(0xFFE3ECF5).copy(alpha = 0.92f * alphaScale),
+                    Color(0xFF95A3B3).copy(alpha = 0.84f * alphaScale)
                 ),
                 start = pOut,
                 end = pIn
@@ -1306,8 +1451,8 @@ private fun DrawScope.drawRaised3DMetallicTick(
         ScaleTickTier.HALF_UNIT -> if (isPassed) {
             Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFFEAF9FF).copy(alpha = 0.92f * alphaScale),
-                    passedGlowColor.copy(alpha = 0.82f * alphaScale)
+                    Color(0xFFECF9FF).copy(alpha = 0.92f * alphaScale),
+                    lerp(Color(0xFFC0D4E6), passedGlowColor, 0.45f).copy(alpha = 0.84f * alphaScale)
                 ),
                 start = pOut,
                 end = pIn
@@ -1315,8 +1460,8 @@ private fun DrawScope.drawRaised3DMetallicTick(
         } else {
             Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFFBFCBD9).copy(alpha = 0.80f * alphaScale),
-                    Color(0xFF778595).copy(alpha = 0.72f * alphaScale)
+                    Color(0xFFC6D2DF).copy(alpha = 0.82f * alphaScale),
+                    Color(0xFF8190A0).copy(alpha = 0.74f * alphaScale)
                 ),
                 start = pOut,
                 end = pIn
@@ -1331,14 +1476,14 @@ private fun DrawScope.drawRaised3DMetallicTick(
         cap = StrokeCap.Butt
     )
 
-    // 7. Reflexo metálico direcional na borda superior-esquerda (aresta especular nítida)
+    // 7. Reflexo metálico direcional nítido na aresta superior-esquerda
     val highlightColor = when (tier) {
-        ScaleTickTier.MAJOR -> (if (isPassed) Color(0xFFFFFFFF) else Color(0xFFF5FAFF))
-            .copy(alpha = (if (isPassed) 0.96f else 0.84f) * alphaScale)
-        ScaleTickTier.UNIT -> (if (isPassed) Color(0xFFF7FDFF) else Color(0xFFEAF2FA))
-            .copy(alpha = (if (isPassed) 0.86f else 0.70f) * alphaScale)
-        ScaleTickTier.HALF_UNIT -> (if (isPassed) Color(0xFFECF9FF) else Color(0xFFDCE7F3))
-            .copy(alpha = (if (isPassed) 0.72f else 0.56f) * alphaScale)
+        ScaleTickTier.MAJOR -> (if (isPassed) Color(0xFFFFFFFF) else Color(0xFFF7FBFF))
+            .copy(alpha = (if (isPassed) 0.98f else 0.88f) * alphaScale)
+        ScaleTickTier.UNIT -> (if (isPassed) Color(0xFFF9FDFF) else Color(0xFFECF4FC))
+            .copy(alpha = (if (isPassed) 0.88f else 0.74f) * alphaScale)
+        ScaleTickTier.HALF_UNIT -> (if (isPassed) Color(0xFFEFFAFF) else Color(0xFFE0EAF5))
+            .copy(alpha = (if (isPassed) 0.76f else 0.60f) * alphaScale)
     }
     drawLine(
         color = highlightColor,

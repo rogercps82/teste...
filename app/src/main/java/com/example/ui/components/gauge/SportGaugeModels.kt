@@ -233,12 +233,13 @@ enum class ScaleTickTier {
 
 /**
  * Especificação geométrica do alto-relevo 3D metálico das marcações da escala:
- * espessura metálica perceptível + altura de chanfro visível + sombra projetada reforçada + reflexo superior-esquerdo.
+ * face em aço escovado prata + laterais chanfradas metálicas + sulco de separação + sombra complementar + reflexo superior-esquerdo.
  */
 @Immutable
 data class ScaleTickReliefSpec(
     val bodyWidthDp: Float,
     val bevelDepthDp: Float,
+    val grooveWidthDp: Float,
     val highlightWidthDp: Float,
     val shadowWidthDp: Float,
     val shadowOffsetXDp: Float,
@@ -269,38 +270,41 @@ object SportGaugeLighting {
 
     /**
      * Resolve a especificação de alto-relevo 3D usinado para cada nível da escala (0 a 30 km/L),
-     * entregando peças metálicas claramente elevadas sem transformar as marcas em blocos grosseiros.
+     * entregando peças metálicas claramente elevadas com chanfros definidos e sulco de separação sem virar blocos grosseiros.
      */
     fun resolveScaleTickRelief(tier: ScaleTickTier): ScaleTickReliefSpec = when (tier) {
         ScaleTickTier.MAJOR -> ScaleTickReliefSpec(
-            bodyWidthDp = 3.35f,
-            bevelDepthDp = 1.05f,
-            highlightWidthDp = 1.15f,
-            shadowWidthDp = 3.80f,
-            shadowOffsetXDp = 2.10f,
-            shadowOffsetYDp = 2.45f,
-            highlightOffsetXDp = -0.68f,
-            highlightOffsetYDp = -0.78f
+            bodyWidthDp = 3.25f,
+            bevelDepthDp = 1.12f,
+            grooveWidthDp = 4.25f,
+            highlightWidthDp = 1.10f,
+            shadowWidthDp = 3.65f,
+            shadowOffsetXDp = 1.95f,
+            shadowOffsetYDp = 2.30f,
+            highlightOffsetXDp = -0.66f,
+            highlightOffsetYDp = -0.76f
         )
         ScaleTickTier.UNIT -> ScaleTickReliefSpec(
-            bodyWidthDp = 2.10f,
-            bevelDepthDp = 0.72f,
-            highlightWidthDp = 0.76f,
-            shadowWidthDp = 2.45f,
-            shadowOffsetXDp = 1.48f,
-            shadowOffsetYDp = 1.72f,
-            highlightOffsetXDp = -0.46f,
-            highlightOffsetYDp = -0.54f
+            bodyWidthDp = 2.05f,
+            bevelDepthDp = 0.76f,
+            grooveWidthDp = 2.85f,
+            highlightWidthDp = 0.72f,
+            shadowWidthDp = 2.35f,
+            shadowOffsetXDp = 1.38f,
+            shadowOffsetYDp = 1.62f,
+            highlightOffsetXDp = -0.45f,
+            highlightOffsetYDp = -0.52f
         )
         ScaleTickTier.HALF_UNIT -> ScaleTickReliefSpec(
-            bodyWidthDp = 1.32f,
-            bevelDepthDp = 0.46f,
-            highlightWidthDp = 0.50f,
-            shadowWidthDp = 1.58f,
-            shadowOffsetXDp = 1.00f,
-            shadowOffsetYDp = 1.18f,
-            highlightOffsetXDp = -0.32f,
-            highlightOffsetYDp = -0.38f
+            bodyWidthDp = 1.30f,
+            bevelDepthDp = 0.48f,
+            grooveWidthDp = 1.95f,
+            highlightWidthDp = 0.48f,
+            shadowWidthDp = 1.52f,
+            shadowOffsetXDp = 0.94f,
+            shadowOffsetYDp = 1.10f,
+            highlightOffsetXDp = -0.30f,
+            highlightOffsetYDp = -0.36f
         )
     }
 
