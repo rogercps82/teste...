@@ -28,9 +28,6 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -52,6 +49,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.components.AutovexDialog
+import com.example.ui.components.AutovexIndustrialButton
+import com.example.ui.components.AutovexInsetField
+import com.example.ui.components.IndustrialButtonType
+import com.example.ui.theme.AutovexColors
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextMuted
@@ -214,242 +217,174 @@ fun CrashDiagnosticDialog(
         }
     }
 
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF0A1020),
-        titleContentColor = TextPrimary,
-        textContentColor = TextSecondary,
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.BugReport,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(20.dp)
-                )
-                Text(
-                    text = "Diagnóstico Interno de Crash",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                )
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("crash_diagnostic_dialog_content"),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (reportText == null) {
+        title = "Diagnóstico Interno de Crash",
+        icon = Icons.Filled.BugReport,
+        confirmText = "FECHAR",
+        onConfirm = onDismiss,
+        dismissText = null,
+        onDismiss = null,
+        accentColor = accentColor,
+        confirmAccentColor = accentColor,
+        testTag = "dialog_crash_diagnostic",
+        confirmButtonTestTag = "btn_crash_dialog_close"
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("crash_diagnostic_dialog_content"),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (reportText == null) {
+                AutovexInsetField(
+                    cutCornerSize = 6.dp,
+                    cornerRadius = 6.dp,
+                    accentColor = accentColor,
+                    hasAccentSeam = false,
+                    contentPadding = PaddingValues(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text(
                         text = "Nenhum encerramento inesperado foi registrado até o momento.\n\n" +
                             "O monitor global de exceções está ativo em todas as threads (tag Logcat: AUTOVEX_CRASH_DIAGNOSTIC). " +
                             "Se ocorrer um crash, reabra o aplicativo e use esta opção para exportar a stack trace completa.",
                         style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = InterFontFamily,
                             color = TextSecondary,
                             lineHeight = 18.sp
                         ),
                         modifier = Modifier.testTag("crash_diagnostic_empty_state")
                     )
-                } else {
-                    if (dateFormatted != null && metadata != null) {
-                        Text(
-                            text = "Última captura: $dateFormatted (${metadata!!.sizeBytes} bytes)",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = OrbitronFontFamily,
-                                fontFeatureSettings = "tnum",
-                                color = accentColor,
-                                fontSize = 10.5.sp
-                            )
+                }
+            } else {
+                if (dateFormatted != null && metadata != null) {
+                    Text(
+                        text = "Última captura: $dateFormatted (${metadata!!.sizeBytes} bytes)",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
+                            color = accentColor,
+                            fontSize = 10.5.sp
                         )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 120.dp, max = 260.dp)
-                            .background(Color(0xFF050914), RoundedCornerShape(8.dp))
-                            .padding(8.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        Text(
-                            text = reportText.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 9.5.sp,
-                                lineHeight = 13.sp,
-                                color = TextPrimary
-                            ),
-                            modifier = Modifier.testTag("crash_diagnostic_report_preview")
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                saveDocumentLauncher.launch(CrashDiagnosticManager.suggestExportFileName())
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("btn_crash_export_saf")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Download,
-                                contentDescription = "Salvar relatório em arquivo",
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Salvar .txt",
-                                fontSize = 11.5.sp,
-                                maxLines = 1
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                val shareIntent = CrashDiagnosticManager.createShareIntent(context)
-                                if (shareIntent != null) {
-                                    runCatching { context.startActivity(shareIntent) }
-                                        .onFailure {
-                                            feedbackMessage = "Nenhum aplicativo disponível para compartilhamento."
-                                        }
-                                } else {
-                                    feedbackMessage = "Não foi possível preparar o arquivo para compartilhamento."
-                                }
-                            },
-                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.7f)),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("btn_crash_export_share")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Share,
-                                contentDescription = "Compartilhar relatório",
-                                tint = accentColor,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Enviar",
-                                color = TextPrimary,
-                                fontSize = 11.5.sp,
-                                maxLines = 1
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                val fullText = CrashDiagnosticManager.readFullExportText(context) ?: reportText.orEmpty()
-                                val copied = copyTextToClipboard(context, fullText)
-                                feedbackMessage = if (copied) {
-                                    "Relatório copiado para a área de transferência."
-                                } else {
-                                    "Não foi possível copiar o relatório."
-                                }
-                            },
-                            border = BorderStroke(1.dp, TextMuted.copy(alpha = 0.45f)),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("btn_crash_export_copy")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.ContentCopy,
-                                contentDescription = "Copiar relatório",
-                                tint = TextPrimary,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Copiar",
-                                color = TextPrimary,
-                                fontSize = 11.5.sp,
-                                maxLines = 1
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                CrashDiagnosticManager.clearReports(context)
-                                reportText = null
-                                metadata = null
-                                feedbackMessage = "Relatórios internos removidos."
-                                onReportsChanged()
-                            },
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("btn_crash_clear_reports")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.DeleteOutline,
-                                contentDescription = "Limpar relatórios",
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Limpar",
-                                color = MaterialTheme.colorScheme.error,
-                                fontSize = 11.5.sp,
-                                maxLines = 1
-                            )
-                        }
-                    }
+                    )
                 }
 
-                if (!feedbackMessage.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 100.dp, max = 180.dp)
+                        .background(AutovexColors.SurfaceInset, RoundedCornerShape(8.dp))
+                        .padding(8.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
                     Text(
-                        text = feedbackMessage.orEmpty(),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = accentColor,
-                            fontSize = 11.sp
+                        text = reportText.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.5.sp,
+                            lineHeight = 13.sp,
+                            color = TextPrimary
                         ),
-                        modifier = Modifier.testTag("crash_diagnostic_feedback")
+                        modifier = Modifier.testTag("crash_diagnostic_report_preview")
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AutovexIndustrialButton(
+                        text = "Salvar .txt",
+                        icon = Icons.Filled.Download,
+                        type = IndustrialButtonType.ORANGE_PRIMARY,
+                        accentColor = accentColor,
+                        onClick = {
+                            saveDocumentLauncher.launch(CrashDiagnosticManager.suggestExportFileName())
+                        },
+                        height = 44.dp,
+                        modifier = Modifier.weight(1f),
+                        testTag = "btn_crash_export_saf"
+                    )
+
+                    AutovexIndustrialButton(
+                        text = "Enviar",
+                        icon = Icons.Filled.Share,
+                        type = IndustrialButtonType.STEEL_SECONDARY,
+                        accentColor = accentColor,
+                        onClick = {
+                            val shareIntent = CrashDiagnosticManager.createShareIntent(context)
+                            if (shareIntent != null) {
+                                runCatching { context.startActivity(shareIntent) }
+                                    .onFailure {
+                                        feedbackMessage = "Nenhum aplicativo disponível para compartilhamento."
+                                    }
+                            } else {
+                                feedbackMessage = "Não foi possível preparar o arquivo para compartilhamento."
+                            }
+                        },
+                        height = 44.dp,
+                        modifier = Modifier.weight(1f),
+                        testTag = "btn_crash_export_share"
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AutovexIndustrialButton(
+                        text = "Copiar",
+                        icon = Icons.Filled.ContentCopy,
+                        type = IndustrialButtonType.STEEL_SECONDARY,
+                        accentColor = accentColor,
+                        onClick = {
+                            val fullText = CrashDiagnosticManager.readFullExportText(context) ?: reportText.orEmpty()
+                            val copied = copyTextToClipboard(context, fullText)
+                            feedbackMessage = if (copied) {
+                                "Relatório copiado para a área de transferência."
+                            } else {
+                                "Não foi possível copiar o relatório."
+                            }
+                        },
+                        height = 44.dp,
+                        modifier = Modifier.weight(1f),
+                        testTag = "btn_crash_export_copy"
+                    )
+
+                    AutovexIndustrialButton(
+                        text = "Limpar",
+                        icon = Icons.Filled.DeleteOutline,
+                        type = IndustrialButtonType.STEEL_SECONDARY,
+                        accentColor = AutovexColors.DangerRed,
+                        onClick = {
+                            CrashDiagnosticManager.clearReports(context)
+                            reportText = null
+                            metadata = null
+                            feedbackMessage = "Relatórios internos removidos."
+                            onReportsChanged()
+                        },
+                        height = 44.dp,
+                        modifier = Modifier.weight(1f),
+                        testTag = "btn_crash_clear_reports"
                     )
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("btn_crash_dialog_close")
-            ) {
+
+            if (!feedbackMessage.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Fechar",
-                    color = TextPrimary,
-                    fontWeight = FontWeight.Bold
+                    text = feedbackMessage.orEmpty(),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = InterFontFamily,
+                        color = accentColor,
+                        fontSize = 11.sp
+                    ),
+                    modifier = Modifier.testTag("crash_diagnostic_feedback")
                 )
             }
         }
-    )
+    }
 }
 
 private fun copyTextToClipboard(context: Context, text: String): Boolean {

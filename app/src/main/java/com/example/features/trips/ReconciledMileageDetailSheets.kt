@@ -698,7 +698,7 @@ private fun PersonalReconciledSheetContent(
                         fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextSecondary,
-                        fontSize = 9.5.sp
+                        fontSize = 10.sp
                     )
                 )
             }
@@ -834,7 +834,7 @@ private fun WorkReconciledSheetContent(
                         fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextSecondary,
-                        fontSize = 9.5.sp
+                        fontSize = 10.sp
                     )
                 )
             }
@@ -865,7 +865,7 @@ private fun WorkReconciledSheetContent(
                     text = "Detalhamento exclusivamente de quilometragem reconciliada; valores financeiros e reembolsos permanecem inalterados.",
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = TextMuted,
-                        fontSize = 9.5.sp
+                        fontSize = 10.sp
                     )
                 )
             }
@@ -1052,7 +1052,7 @@ private fun IntervalReconciledSheetContent(
                                 fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextSecondary,
-                                fontSize = 9.5.sp
+                                fontSize = 10.sp
                             )
                         )
                         Text(
@@ -1082,7 +1082,7 @@ private fun IntervalReconciledSheetContent(
                                 fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextSecondary,
-                                fontSize = 9.5.sp
+                                fontSize = 10.sp
                             )
                         )
                         if (clippingNotes.isEmpty()) {
@@ -1115,7 +1115,7 @@ private fun IntervalReconciledSheetContent(
                         fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = TextSecondary,
-                        fontSize = 9.5.sp
+                        fontSize = 10.sp
                     )
                 )
             }
@@ -1158,7 +1158,7 @@ private fun IntervalReconciledSheetContent(
                                 fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = if (intervalAnomalies.isNotEmpty()) Color(0xFFFFB300) else TextSecondary,
-                                fontSize = 9.5.sp
+                                fontSize = 10.sp
                             )
                         )
                         if (intervalAnomalies.isEmpty()) {
@@ -1218,7 +1218,7 @@ private fun CheckpointDetailBlock(
                 fontFamily = RajdhaniFontFamily,
                 fontWeight = FontWeight.Bold,
                 color = TextMuted,
-                fontSize = 9.sp
+                fontSize = 10.sp
             )
         )
         Row(
@@ -1452,7 +1452,7 @@ private fun WorkSegmentDetailCard(
                                     text = "${ReconciledMileageDetailHelper.formatTimestampOrUnavailable(trip.startTimestamp)} • Original: ${Formatters.formatNumber(enriched.distanceKm, 1)} km (${ReconciledMileageDetailHelper.formatOdometerOrUnavailable(trip.startOdometer)}–${ReconciledMileageDetailHelper.formatOdometerOrUnavailable(trip.endOdometer)})",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         color = TextSecondary,
-                                        fontSize = 9.5.sp
+                                        fontSize = 10.sp
                                     )
                                 )
                             }
@@ -1479,7 +1479,7 @@ private fun WorkSegmentDetailCard(
                         text = "VER INTERVALO #${model.interval.index}",
                         onClick = onOpenInterval,
                         accentColor = accent,
-                        minHeight = 40.dp,
+                        minHeight = 44.dp,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                         testTag = "btn_open_interval_from_work_${model.interval.index}"
                     )
@@ -1515,7 +1515,7 @@ private fun SheetMetricTile(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = RajdhaniFontFamily,
-                    fontSize = 8.5.sp,
+                    fontSize = 10.sp,
                     color = TextMuted
                 ),
                 maxLines = 1,
@@ -1535,7 +1535,7 @@ private fun SheetMetricTile(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         color = TextSecondary
                     ),
                     maxLines = 1,
@@ -1561,7 +1561,7 @@ private fun StatusChipBadge(
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = RajdhaniFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 8.5.sp,
+                fontSize = 10.sp,
                 color = color
             ),
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)

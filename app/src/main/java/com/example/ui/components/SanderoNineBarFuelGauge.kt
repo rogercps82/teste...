@@ -14,11 +14,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSizeIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -33,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -216,12 +219,13 @@ fun SanderoNineBarFuelGauge(
         modifier = modifier
             .fillMaxWidth()
             .testTag("sandero_nine_bar_gauge"),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         // Cabeçalho de escala instrumental: E (0/9) ... 1/2 ... [X/8] F
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(26.dp)
                 .padding(horizontal = 4.dp)
         ) {
             Row(
@@ -240,6 +244,8 @@ fun SanderoNineBarFuelGauge(
                 )
                 Box(
                     modifier = Modifier
+                        .requiredSizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .clip(RoundedCornerShape(8.dp))
                         .clickable(
                             role = Role.Button,
                             onClick = { onSelectBars(0) }
@@ -249,7 +255,8 @@ fun SanderoNineBarFuelGauge(
                             stateDescription = if (clampedBars == 0) "Selecionado" else "Não selecionado"
                         }
                         .padding(horizontal = 6.dp, vertical = 4.dp)
-                        .testTag("gauge_bar_0")
+                        .testTag("gauge_bar_0"),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "0/9",
@@ -285,7 +292,7 @@ fun SanderoNineBarFuelGauge(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
-                        .semantics {
+                        .semantics(mergeDescendants = true) {
                             contentDescription = "$calibratedCount de ${BarAutonomyCalibrationEngine.REQUIRED_CALIBRATED_LEVELS} barras calibradas"
                         }
                         .testTag("txt_gauge_calibrated_summary")
@@ -303,7 +310,7 @@ fun SanderoNineBarFuelGauge(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = OxaniumFontFamily,
                             fontWeight = if (allDone) FontWeight.ExtraBold else FontWeight.Bold,
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             color = when {
                                 allDone -> StatusGreen
                                 calibratedCount > 0 -> StatusGreen.copy(alpha = 0.88f)

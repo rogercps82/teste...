@@ -8,27 +8,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material3.AlertDialog
+import com.example.ui.components.AutovexDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,10 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.background
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import com.example.core.util.Formatters
 import com.example.database.entity.TollEntryEntity
 import com.example.database.entity.TripEntryEntity
@@ -54,12 +49,12 @@ import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexGlassTextField
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.RajdhaniFontFamily
-import com.example.ui.theme.TextMuted
+import com.example.ui.theme.StatusRed
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import com.example.ui.components.blendDarkCrystalTint
 import java.util.Locale
 
 @Composable
@@ -93,141 +88,143 @@ fun FinishTripDialog(
     var localError by remember { mutableStateOf<String?>(null) }
     val shownError = localError ?: externalError
 
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier
-            .fillMaxWidth(0.92f)
-            .widthIn(max = 420.dp),
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        shape = RoundedCornerShape(20.dp),
-        title = {
-            Text(
-                text = "FINALIZAR DESLOCAMENTO",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = RajdhaniFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-            )
+        title = "FINALIZAR DESLOCAMENTO",
+        icon = Icons.Filled.DirectionsCar,
+        confirmText = "FINALIZAR",
+        onConfirm = {
+            val odo = endOdometerText.replace(",", ".").toDoubleOrNull()
+            if (odo == null || !odo.isFinite() || odo < activeTrip.startOdometer) {
+                localError = "O odômetro final deve ser maior ou igual ao inicial (${Formatters.formatNumber(activeTrip.startOdometer, 0)} km)."
+                return@AutovexDialog
+            }
+            onConfirm(odo, closeDay)
         },
-        text = {
-            Column(
+        dismissText = "CANCELAR",
+        onDismiss = onDismiss,
+        accentColor = fuelTheme.primary,
+        testTag = "dialog_finish_trip",
+        confirmButtonTestTag = "btn_confirm_finish_trip",
+        dismissButtonTestTag = "btn_cancel_finish_trip"
+    ) {
+        if (!shownError.isNullOrBlank()) {
+            AutovexInsetField(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                cutCornerSize = 6.dp,
+                cornerRadius = 6.dp,
+                accentColor = StatusRed,
+                hasAccentSeam = true,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
             ) {
-                if (!shownError.isNullOrBlank()) {
-                    Text(text = shownError, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
-                }
                 Text(
-                    text = "${activeTrip.origin} ➔ ${activeTrip.destination}\nInício: ${Formatters.formatNumber(activeTrip.startOdometer, 0)} km • ${Formatters.formatDate(activeTrip.startTimestamp)}",
-                    style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
+                    text = shownError,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary,
+                        fontSize = 11.5.sp
+                    ),
+                    modifier = Modifier.testTag("finish_trip_error_text")
                 )
+            }
+        }
+        Text(
+            text = "${activeTrip.origin} ➔ ${activeTrip.destination}\nInício: ${Formatters.formatNumber(activeTrip.startOdometer, 0)} km • ${Formatters.formatDate(activeTrip.startTimestamp)}",
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontFamily = InterFontFamily,
+                color = TextSecondary
+            )
+        )
 
-                AutovexGlassTextField(
-                    value = endOdometerText,
-                    onValueChange = {
-                        endOdometerText = it
-                        localError = null
-                    },
-                    label = { Text("Odômetro Final (km) *") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("input_finish_end_odometer")
-                )
+        AutovexGlassTextField(
+            value = endOdometerText,
+            onValueChange = {
+                endOdometerText = it
+                localError = null
+            },
+            label = { Text("Odômetro Final (km) *") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_finish_end_odometer")
+        )
 
-                if (activeTrip.isResidence) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = fuelTheme.primary.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, fuelTheme.highlight.copy(alpha = 0.45f)),
-                        modifier = Modifier.fillMaxWidth()
+        if (activeTrip.isResidence) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = fuelTheme.primary.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, fuelTheme.highlight.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Este foi o último deslocamento do dia?",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = InterFontFamily,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("chip_finish_close_day_yes")
+                                .opticalLiquidGlassChip(
+                                    isSelected = closeDay,
+                                    accentColor = fuelTheme.primary,
+                                    cornerRadius = 12.dp
+                                )
+                                .clickable { closeDay = true }
+                                .padding(vertical = 8.dp, horizontal = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
-                                text = "Este foi o último deslocamento do dia?",
-                                style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold)
+                                text = "Sim, encerrar dia",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (closeDay) TextPrimary else TextSecondary
+                                ),
+                                textAlign = TextAlign.Center
                             )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .opticalLiquidGlassChip(
-                                            isSelected = closeDay,
-                                            accentColor = fuelTheme.primary,
-                                            cornerRadius = 12.dp
-                                        )
-                                        .clickable { closeDay = true }
-                                        .padding(vertical = 8.dp, horizontal = 6.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "Sim, encerrar dia",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (closeDay) TextPrimary else TextSecondary
-                                        ),
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .opticalLiquidGlassChip(
-                                            isSelected = !closeDay,
-                                            accentColor = fuelTheme.primary,
-                                            cornerRadius = 12.dp
-                                        )
-                                        .clickable { closeDay = false }
-                                        .padding(vertical = 8.dp, horizontal = 6.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "Não, continuarei",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (!closeDay) TextPrimary else TextSecondary
-                                        ),
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("chip_finish_close_day_no")
+                                .opticalLiquidGlassChip(
+                                    isSelected = !closeDay,
+                                    accentColor = fuelTheme.primary,
+                                    cornerRadius = 12.dp
+                                )
+                                .clickable { closeDay = false }
+                                .padding(vertical = 8.dp, horizontal = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Não, continuarei",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (!closeDay) TextPrimary else TextSecondary
+                                ),
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            AutovexGlassActionButton(
-                text = "FINALIZAR",
-                onClick = {
-                    val odo = endOdometerText.replace(",", ".").toDoubleOrNull()
-                    if (odo == null || !odo.isFinite() || odo < activeTrip.startOdometer) {
-                        localError = "O odômetro final deve ser maior ou igual ao inicial (${Formatters.formatNumber(activeTrip.startOdometer, 0)} km)."
-                        return@AutovexGlassActionButton
-                    }
-                    onConfirm(odo, closeDay)
-                },
-                accentColor = fuelTheme.primary,
-                isPrimary = true,
-                testTag = "btn_confirm_finish_trip"
-            )
-        },
-        dismissButton = {
-            AutovexGlassActionButton(
-                text = "CANCELAR",
-                onClick = onDismiss,
-                accentColor = Color(0xFF9EADBD),
-                testTag = "btn_cancel_finish_trip"
-            )
         }
-    )
+    }
 }
 
 @Composable
@@ -257,297 +254,376 @@ fun EditTripDialog(
     var showEndTimePicker by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        shape = RoundedCornerShape(20.dp),
-        title = {
-            Text(
-                text = "EDITAR DESLOCAMENTO",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = RajdhaniFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+        title = "EDITAR DESLOCAMENTO",
+        icon = Icons.Filled.Edit,
+        confirmText = "SALVAR",
+        onConfirm = {
+            val destTrim = destination.trim()
+            val orgTrim = origin.trim()
+            val sOdo = startOdoText.replace(",", ".").toDoubleOrNull()
+            val eOdo = if (trip.endTimestamp != null) endOdoText.replace(",", ".").toDoubleOrNull() else null
+            val rate = rateText.replace(",", ".").toDoubleOrNull() ?: trip.ratePerKm
+
+            if (orgTrim.isBlank() || destTrim.isBlank()) {
+                errorMessage = "Origem e destino são obrigatórios."
+                return@AutovexDialog
+            }
+            if (sOdo == null || sOdo < 0.0) {
+                errorMessage = "Odômetro inicial inválido."
+                return@AutovexDialog
+            }
+            if (trip.endTimestamp != null && (eOdo == null || eOdo < sOdo)) {
+                errorMessage = "Odômetro final deve ser >= ao inicial."
+                return@AutovexDialog
+            }
+            if (rate < 0.0) {
+                errorMessage = "Tarifa por km inválida."
+                return@AutovexDialog
+            }
+            onSave(
+                trip.copy(
+                    origin = orgTrim,
+                    destination = destTrim,
+                    startOdometer = sOdo,
+                    endOdometer = eOdo,
+                    purpose = purpose,
+                    ratePerKm = rate,
+                    isResidence = isResidence,
+                    notes = notes.trim(),
+                    startTimestamp = if (editDateTime) startTs else trip.startTimestamp,
+                    endTimestamp = if (editDateTime && trip.endTimestamp != null) endTs else trip.endTimestamp
                 )
             )
         },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        dismissText = "CANCELAR",
+        onDismiss = onDismiss,
+        accentColor = fuelTheme.primary,
+        testTag = "dialog_edit_trip",
+        confirmButtonTestTag = "btn_save_edited_trip",
+        dismissButtonTestTag = "btn_cancel_edited_trip"
+    ) {
+        if (errorMessage != null) {
+            AutovexInsetField(
+                modifier = Modifier.fillMaxWidth(),
+                cutCornerSize = 6.dp,
+                cornerRadius = 6.dp,
+                accentColor = StatusRed,
+                hasAccentSeam = true,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
             ) {
-                if (errorMessage != null) {
-                    Text(text = errorMessage!!, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
-                }
+                Text(
+                    text = errorMessage!!,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary,
+                        fontSize = 11.5.sp
+                    ),
+                    modifier = Modifier.testTag("edit_trip_error_text")
+                )
+            }
+        }
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("TRABALHO" to fuelTheme.primary, "PESSOAL" to fuelTheme.primary).forEach { (key, color) ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .opticalLiquidGlassChip(
-                                    isSelected = purpose == key,
-                                    accentColor = color,
-                                    cornerRadius = 12.dp
-                                )
-                                .clickable { purpose = key }
-                                .padding(8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = key,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (purpose == key) TextPrimary else TextSecondary
-                                ),
-                                textAlign = TextAlign.Center
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("TRABALHO" to fuelTheme.primary, "PESSOAL" to fuelTheme.primary).forEach { (key, color) ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("chip_edit_purpose_${key.lowercase()}")
+                        .opticalLiquidGlassChip(
+                            isSelected = purpose == key,
+                            accentColor = color,
+                            cornerRadius = 12.dp
+                        )
+                        .clickable { purpose = key }
+                        .padding(8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = key,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = if (purpose == key) TextPrimary else TextSecondary
+                        ),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+
+        AutovexGlassTextField(
+            value = origin,
+            onValueChange = {
+                origin = it
+                errorMessage = null
+            },
+            label = { Text("Origem *") },
+            singleLine = true,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_edit_trip_origin")
+        )
+        AutovexGlassTextField(
+            value = destination,
+            onValueChange = {
+                destination = it
+                errorMessage = null
+            },
+            label = { Text("Destino *") },
+            singleLine = true,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_edit_trip_destination")
+        )
+
+        if (homeAddress.isNotBlank()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clickable {
+                        destination = homeAddress
+                        isResidence = true
+                        errorMessage = null
+                    }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Home, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(15.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Usar Residência: $homeAddress",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = InterFontFamily,
+                        color = TextPrimary
+                    )
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clickable { isResidence = !isResidence },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = isResidence,
+                onCheckedChange = { isResidence = it },
+                modifier = Modifier.testTag("chk_edit_trip_is_residence")
+            )
+            Text(
+                text = "Destino é Residência",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = InterFontFamily,
+                    color = TextPrimary
+                )
+            )
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AutovexGlassTextField(
+                value = startOdoText,
+                onValueChange = {
+                    startOdoText = it
+                    errorMessage = null
+                },
+                label = { Text("KM Inicial") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                accentColor = fuelTheme.primary,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("input_edit_trip_start_odo")
+            )
+            if (trip.endTimestamp != null) {
+                AutovexGlassTextField(
+                    value = endOdoText,
+                    onValueChange = {
+                        endOdoText = it
+                        errorMessage = null
+                    },
+                    label = { Text("KM Final") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    accentColor = fuelTheme.primary,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("input_edit_trip_end_odo")
+                )
+            }
+        }
+
+        if (purpose == "TRABALHO") {
+            AutovexGlassTextField(
+                value = rateText,
+                onValueChange = {
+                    rateText = it
+                    errorMessage = null
+                },
+                label = { Text("Tarifa / KM (R$)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                accentColor = fuelTheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("input_edit_trip_rate")
+            )
+        }
+
+        AutovexGlassTextField(
+            value = notes,
+            onValueChange = { notes = it },
+            label = { Text("Observações") },
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_edit_trip_notes")
+        )
+
+        Spacer(modifier = Modifier.padding(vertical = 2.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clickable { editDateTime = !editDateTime },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = editDateTime,
+                onCheckedChange = { editDateTime = it },
+                modifier = Modifier.testTag("chk_edit_trip_datetime")
+            )
+            Text(
+                text = "Editar data e horário do deslocamento",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = InterFontFamily,
+                    color = TextPrimary
+                )
+            )
+        }
+
+        if (editDateTime) {
+            AutovexInsetField(
+                modifier = Modifier.fillMaxWidth(),
+                cutCornerSize = 0.dp,
+                cornerRadius = 8.dp,
+                accentColor = fuelTheme.primary,
+                hasAccentSeam = true,
+                contentPadding = PaddingValues(10.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Início: ${Formatters.formatDate(startTs)}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AutovexGlassActionButton(
+                            text = "Alterar Data Início",
+                            onClick = { showStartDatePicker = true },
+                            accentColor = fuelTheme.primary,
+                            minHeight = 48.dp,
+                            modifier = Modifier.weight(1f),
+                            testTag = "btn_edit_start_date"
+                        )
+                        AutovexGlassActionButton(
+                            text = "Alterar Hora Início",
+                            onClick = { showStartTimePicker = true },
+                            accentColor = fuelTheme.primary,
+                            minHeight = 48.dp,
+                            modifier = Modifier.weight(1f),
+                            testTag = "btn_edit_start_time"
+                        )
+                    }
+
+                    if (endTs != null) {
+                        Spacer(modifier = Modifier.padding(vertical = 2.dp))
+                        Text(
+                            text = "Término: ${Formatters.formatDate(endTs!!)}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AutovexGlassActionButton(
+                                text = "Alterar Data Término",
+                                onClick = { showEndDatePicker = true },
+                                accentColor = fuelTheme.primary,
+                                minHeight = 48.dp,
+                                modifier = Modifier.weight(1f),
+                                testTag = "btn_edit_end_date"
+                            )
+                            AutovexGlassActionButton(
+                                text = "Alterar Hora Término",
+                                onClick = { showEndTimePicker = true },
+                                accentColor = fuelTheme.primary,
+                                minHeight = 48.dp,
+                                modifier = Modifier.weight(1f),
+                                testTag = "btn_edit_end_time"
                             )
                         }
                     }
                 }
-
-                AutovexGlassTextField(
-                    value = origin,
-                    onValueChange = { origin = it },
-                    label = { Text("Origem *") },
-                    singleLine = true,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                AutovexGlassTextField(
-                    value = destination,
-                    onValueChange = { destination = it },
-                    label = { Text("Destino *") },
-                    singleLine = true,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (homeAddress.isNotBlank()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                destination = homeAddress
-                                isResidence = true
-                            }
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Filled.Home, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Usar Residência: $homeAddress",
-                            style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary)
-                        )
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = isResidence, onCheckedChange = { isResidence = it })
-                    Text("Destino é Residência", style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary))
-                }
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AutovexGlassTextField(
-                        value = startOdoText,
-                        onValueChange = { startOdoText = it },
-                        label = { Text("KM Inicial") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        accentColor = fuelTheme.primary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (trip.endTimestamp != null) {
-                        AutovexGlassTextField(
-                            value = endOdoText,
-                            onValueChange = { endOdoText = it },
-                            label = { Text("KM Final") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            accentColor = fuelTheme.primary,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                if (purpose == "TRABALHO") {
-                    AutovexGlassTextField(
-                        value = rateText,
-                        onValueChange = { rateText = it },
-                        label = { Text("Tarifa / KM (R$)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        accentColor = fuelTheme.primary,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                AutovexGlassTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Observações") },
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.padding(vertical = 2.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = editDateTime, onCheckedChange = { editDateTime = it })
-                    Text("Editar data e horário do deslocamento", style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary))
-                }
-
-                if (editDateTime) {
-                    AutovexInsetField(
-                        modifier = Modifier.fillMaxWidth(),
-                        cutCornerSize = 0.dp,
-                        cornerRadius = 8.dp,
-                        accentColor = fuelTheme.primary,
-                        hasAccentSeam = true,
-                        contentPadding = PaddingValues(10.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("Início: ${Formatters.formatDate(startTs)}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AutovexGlassActionButton(
-                                    text = "Alterar Data Início",
-                                    onClick = { showStartDatePicker = true },
-                                    accentColor = fuelTheme.primary,
-                                    minHeight = 36.dp,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                AutovexGlassActionButton(
-                                    text = "Alterar Hora Início",
-                                    onClick = { showStartTimePicker = true },
-                                    accentColor = fuelTheme.primary,
-                                    minHeight = 36.dp,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-
-                            if (endTs != null) {
-                                Spacer(modifier = Modifier.padding(vertical = 2.dp))
-                                Text("Término: ${Formatters.formatDate(endTs!!)}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    AutovexGlassActionButton(
-                                        text = "Alterar Data Término",
-                                        onClick = { showEndDatePicker = true },
-                                        accentColor = fuelTheme.primary,
-                                        minHeight = 36.dp,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    AutovexGlassActionButton(
-                                        text = "Alterar Hora Término",
-                                        onClick = { showEndTimePicker = true },
-                                        accentColor = fuelTheme.primary,
-                                        minHeight = 36.dp,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (showStartDatePicker) {
-                    com.example.ui.components.AutovexDatePickerDialog(
-                        initialTimestampMs = startTs,
-                        onDismiss = { showStartDatePicker = false },
-                        onDateSelected = { ms ->
-                            startTs = ms
-                            showStartDatePicker = false
-                        }
-                    )
-                }
-                if (showStartTimePicker) {
-                    com.example.ui.components.AutovexTimePickerDialog(
-                        initialTimestampMs = startTs,
-                        onDismiss = { showStartTimePicker = false },
-                        onTimeSelected = { ms ->
-                            startTs = ms
-                            showStartTimePicker = false
-                        }
-                    )
-                }
-                if (showEndDatePicker && endTs != null) {
-                    com.example.ui.components.AutovexDatePickerDialog(
-                        initialTimestampMs = endTs!!,
-                        onDismiss = { showEndDatePicker = false },
-                        onDateSelected = { ms ->
-                            endTs = ms
-                            showEndDatePicker = false
-                        }
-                    )
-                }
-                if (showEndTimePicker && endTs != null) {
-                    com.example.ui.components.AutovexTimePickerDialog(
-                        initialTimestampMs = endTs!!,
-                        onDismiss = { showEndTimePicker = false },
-                        onTimeSelected = { ms ->
-                            endTs = ms
-                            showEndTimePicker = false
-                        }
-                    )
-                }
             }
-        },
-        confirmButton = {
-            AutovexGlassActionButton(
-                text = "SALVAR",
-                onClick = {
-                    val destTrim = destination.trim()
-                    val orgTrim = origin.trim()
-                    val sOdo = startOdoText.replace(",", ".").toDoubleOrNull()
-                    val eOdo = if (trip.endTimestamp != null) endOdoText.replace(",", ".").toDoubleOrNull() else null
-                    val rate = rateText.replace(",", ".").toDoubleOrNull() ?: trip.ratePerKm
+        }
 
-                    if (orgTrim.isBlank() || destTrim.isBlank()) {
-                        errorMessage = "Origem e destino são obrigatórios."
-                        return@AutovexGlassActionButton
-                    }
-                    if (sOdo == null || sOdo < 0.0) {
-                        errorMessage = "Odômetro inicial inválido."
-                        return@AutovexGlassActionButton
-                    }
-                    if (trip.endTimestamp != null && (eOdo == null || eOdo < sOdo)) {
-                        errorMessage = "Odômetro final deve ser >= ao inicial."
-                        return@AutovexGlassActionButton
-                    }
-                    if (rate < 0.0) {
-                        errorMessage = "Tarifa por km inválida."
-                        return@AutovexGlassActionButton
-                    }
-                    onSave(
-                        trip.copy(
-                            origin = orgTrim,
-                            destination = destTrim,
-                            startOdometer = sOdo,
-                            endOdometer = eOdo,
-                            purpose = purpose,
-                            ratePerKm = rate,
-                            isResidence = isResidence,
-                            notes = notes.trim(),
-                            startTimestamp = if (editDateTime) startTs else trip.startTimestamp,
-                            endTimestamp = if (editDateTime && trip.endTimestamp != null) endTs else trip.endTimestamp
-                        )
-                    )
-                },
-                accentColor = fuelTheme.primary,
-                isPrimary = true,
-                testTag = "btn_save_edited_trip"
-            )
-        },
-        dismissButton = {
-            AutovexGlassActionButton(
-                text = "CANCELAR",
-                onClick = onDismiss,
-                accentColor = Color(0xFF9EADBD)
+        if (showStartDatePicker) {
+            com.example.ui.components.AutovexDatePickerDialog(
+                initialTimestampMs = startTs,
+                onDismiss = { showStartDatePicker = false },
+                onDateSelected = { ms ->
+                    startTs = ms
+                    showStartDatePicker = false
+                }
             )
         }
-    )
+        if (showStartTimePicker) {
+            com.example.ui.components.AutovexTimePickerDialog(
+                initialTimestampMs = startTs,
+                onDismiss = { showStartTimePicker = false },
+                onTimeSelected = { ms ->
+                    startTs = ms
+                    showStartTimePicker = false
+                }
+            )
+        }
+        if (showEndDatePicker && endTs != null) {
+            com.example.ui.components.AutovexDatePickerDialog(
+                initialTimestampMs = endTs!!,
+                onDismiss = { showEndDatePicker = false },
+                onDateSelected = { ms ->
+                    endTs = ms
+                    showEndDatePicker = false
+                }
+            )
+        }
+        if (showEndTimePicker && endTs != null) {
+            com.example.ui.components.AutovexTimePickerDialog(
+                initialTimestampMs = endTs!!,
+                onDismiss = { showEndTimePicker = false },
+                onTimeSelected = { ms ->
+                    endTs = ms
+                    showEndTimePicker = false
+                }
+            )
+        }
+    }
 }
 
 @Composable
@@ -566,82 +642,56 @@ fun TripDetailDialog(
     val totalExpected = kmReimb + tollReimb
     val pending = (totalExpected - receivedAmount).coerceAtLeast(0.0)
 
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        title = {
-            Text(
-                text = "DETALHES DO DESLOCAMENTO",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = RajdhaniFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                TripDetailLine("Origem:", trip.origin)
-                TripDetailLine("Destino:", trip.destination)
-                TripDetailLine("Finalidade:", if (isWork) "Trabalho (Profissional)" else "Pessoal")
-                TripDetailLine("Início:", Formatters.formatDate(trip.startTimestamp))
-                TripDetailLine("Fim:", trip.endTimestamp?.let { Formatters.formatDate(it) } ?: "Em andamento")
-                val durationText = when {
-                    trip.endTimestamp == null -> "Em andamento"
-                    trip.endTimestamp >= trip.startTimestamp ->
-                        TripAnalyticsEngine.formatDuration((trip.endTimestamp - trip.startTimestamp) / 60_000L)
-                    else -> "Não registrado"
-                }
-                TripDetailLine("Duração:", durationText)
-                TripDetailLine("Odômetro Início:", "${Formatters.formatNumber(trip.startOdometer, 0)} km")
-                TripDetailLine("Odômetro Fim:", trip.endOdometer?.let { "${Formatters.formatNumber(it, 0)} km" } ?: "Em andamento")
-                TripDetailLine("Distância:", "${Formatters.formatNumber(distance, 1)} km")
-
-                if (associatedTolls.isNotEmpty()) {
-                    TripDetailLine("Pedágios (${associatedTolls.size}):", Formatters.formatCurrency(associatedTolls.sumOf { it.amount }))
-                    associatedTolls.forEach { toll ->
-                        Text(
-                            text = "• ${toll.dateText} ${toll.timeText} • ${toll.concessionaire} (${Formatters.formatCurrency(toll.amount)})",
-                            style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp)
-                        )
-                    }
-                } else {
-                    TripDetailLine("Pedágios:", "Nenhum vinculado")
-                }
-
-                if (isWork) {
-                    TripDetailLine("Tarifa aplicada:", "${Formatters.formatCurrency(trip.ratePerKm)}/km")
-                    TripDetailLine("Previsto KM:", Formatters.formatCurrency(kmReimb))
-                    TripDetailLine("Previsto Total:", Formatters.formatCurrency(totalExpected))
-                    TripDetailLine("Recebido:", Formatters.formatCurrency(receivedAmount))
-                    TripDetailLine("Pendente:", Formatters.formatCurrency(pending))
-                }
-                if (trip.notes.isNotBlank()) {
-                    TripDetailLine("Observações:", trip.notes, singleLineValue = false)
-                }
-            }
-        },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (onEditClick != null) {
-                    AutovexGlassActionButton(
-                        text = "EDITAR",
-                        onClick = onEditClick,
-                        accentColor = fuelTheme.primary,
-                        isPrimary = true
-                    )
-                }
-                AutovexGlassActionButton(
-                    text = "FECHAR",
-                    onClick = onDismiss,
-                    accentColor = fuelTheme.primary
-                )
-            }
+        title = "DETALHES DO DESLOCAMENTO",
+        icon = Icons.Filled.DirectionsCar,
+        confirmText = if (onEditClick != null) "EDITAR" else "FECHAR",
+        onConfirm = onEditClick ?: onDismiss,
+        dismissText = if (onEditClick != null) "FECHAR" else null,
+        onDismiss = if (onEditClick != null) onDismiss else null,
+        accentColor = fuelTheme.primary,
+        testTag = "dialog_trip_detail"
+    ) {
+        TripDetailLine("Origem:", trip.origin)
+        TripDetailLine("Destino:", trip.destination)
+        TripDetailLine("Finalidade:", if (isWork) "Trabalho (Profissional)" else "Pessoal")
+        TripDetailLine("Início:", Formatters.formatDate(trip.startTimestamp))
+        TripDetailLine("Fim:", trip.endTimestamp?.let { Formatters.formatDate(it) } ?: "Em andamento")
+        val durationText = when {
+            trip.endTimestamp == null -> "Em andamento"
+            trip.endTimestamp >= trip.startTimestamp ->
+                TripAnalyticsEngine.formatDuration((trip.endTimestamp - trip.startTimestamp) / 60_000L)
+            else -> "Não registrado"
         }
-    )
+        TripDetailLine("Duração:", durationText)
+        TripDetailLine("Odômetro Início:", "${Formatters.formatNumber(trip.startOdometer, 0)} km")
+        TripDetailLine("Odômetro Fim:", trip.endOdometer?.let { "${Formatters.formatNumber(it, 0)} km" } ?: "Em andamento")
+        TripDetailLine("Distância:", "${Formatters.formatNumber(distance, 1)} km")
+
+        if (associatedTolls.isNotEmpty()) {
+            TripDetailLine("Pedágios (${associatedTolls.size}):", Formatters.formatCurrency(associatedTolls.sumOf { it.amount }))
+            associatedTolls.forEach { toll ->
+                Text(
+                    text = "• ${toll.dateText} ${toll.timeText} • ${toll.concessionaire} (${Formatters.formatCurrency(toll.amount)})",
+                    style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp)
+                )
+            }
+        } else {
+            TripDetailLine("Pedágios:", "Nenhum vinculado")
+        }
+
+        if (isWork) {
+            TripDetailLine("Tarifa aplicada:", "${Formatters.formatCurrency(trip.ratePerKm)}/km")
+            TripDetailLine("Previsto KM:", Formatters.formatCurrency(kmReimb))
+            TripDetailLine("Previsto Total:", Formatters.formatCurrency(totalExpected))
+            TripDetailLine("Recebido:", Formatters.formatCurrency(receivedAmount))
+            TripDetailLine("Pendente:", Formatters.formatCurrency(pending))
+        }
+        if (trip.notes.isNotBlank()) {
+            TripDetailLine("Observações:", trip.notes, singleLineValue = false)
+        }
+    }
 }
 
 @Composable

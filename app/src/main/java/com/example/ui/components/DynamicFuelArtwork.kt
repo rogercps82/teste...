@@ -32,12 +32,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -104,169 +107,188 @@ fun AnimatedCrystalBorder(
     }
 
     val perimeterPath = remember { Path() }
+    val innerBevelPath = remember { Path() }
     val segmentPath = remember { Path() }
     val pathMeasure = remember { PathMeasure() }
+    val currentTheme by rememberUpdatedState(fuelTheme)
+    val currentCornerRadius by rememberUpdatedState(cornerRadius)
 
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        if (w <= 8f || h <= 8f) return@Canvas
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val theme = currentTheme
+                val cutDp = currentCornerRadius
 
-        val strokePx = 1.65.dp.toPx()
-        val inset = strokePx * 0.5f
-        val cutPx = cornerRadius.toPx().coerceAtMost(minOf(w, h) * 0.28f)
-        val p = progressState.value
+                if (w <= 8f || h <= 8f) {
+                    return@drawWithCache onDrawBehind { }
+                }
 
-        // 1. Moldura externa estática octogonal chanfrada em aço escuro usinado
-        buildOctagonalChamferPath(
-            left = inset,
-            top = inset,
-            width = w - strokePx,
-            height = h - strokePx,
-            cutPx = cutPx,
-            outPath = perimeterPath
-        )
-        drawPath(
-            path = perimeterPath,
-            brush = Brush.linearGradient(
-                colorStops = arrayOf(
-                    0.00f to Color(0xFFD6E3F0),
-                    0.26f to fuelTheme.borderStart.copy(alpha = 0.85f),
-                    0.55f to fuelTheme.primary.copy(alpha = 0.72f),
-                    0.82f to fuelTheme.borderEnd.copy(alpha = 0.56f),
-                    1.00f to Color(0xFF1D242E)
-                ),
-                start = Offset(inset, inset),
-                end = Offset(w - inset, h - inset)
-            ),
-            style = Stroke(width = strokePx)
-        )
+                val strokePx = 1.65.dp.toPx()
+                val inset = strokePx * 0.5f
+                val cutPx = cutDp.toPx().coerceAtMost(minOf(w, h) * 0.28f)
+                val innerInset = 2.8.dp.toPx()
+                val hasInnerBevel = w > innerInset * 4f && h > innerInset * 4f
 
-        // 2. Bisel interno fino chanfrado em aço acetinado
-        val innerInset = 2.8.dp.toPx()
-        if (w > innerInset * 4f && h > innerInset * 4f) {
-            buildOctagonalChamferPath(
-                left = innerInset,
-                top = innerInset,
-                width = w - innerInset * 2f,
-                height = h - innerInset * 2f,
-                cutPx = (cutPx - innerInset * 0.7f).coerceAtLeast(2f),
-                outPath = segmentPath
-            )
-            drawPath(
-                path = segmentPath,
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color(0x88DCE6F2),
-                        fuelTheme.highlight.copy(alpha = 0.28f),
-                        fuelTheme.primary.copy(alpha = 0.36f),
-                        Color(0x3805070B)
-                    ),
-                    start = Offset(innerInset, innerInset),
-                    end = Offset(w - innerInset, h - innerInset)
-                ),
-                style = Stroke(width = 0.85.dp.toPx())
-            )
-        }
-
-        // 3. Perímetro octogonal real calculado das dimensões efetivas da moldura
-        buildOctagonalChamferPath(
-            left = inset,
-            top = inset,
-            width = w - strokePx,
-            height = h - strokePx,
-            cutPx = cutPx,
-            outPath = perimeterPath
-        )
-        pathMeasure.setPath(perimeterPath, true)
-        val totalLen = pathMeasure.length
-        if (totalLen > 0f) {
-            val headDist = ((p % 1f) + 1f) % 1f * totalLen
-            val tailLen = totalLen * 0.32f
-
-            fun drawContourSegment(startD: Float, endD: Float, widthPx: Float, color: Color) {
-                if (endD - startD <= 0.25f) return
-                segmentPath.reset()
-                pathMeasure.getSegment(startD, endD, segmentPath, true)
-                drawPath(
-                    path = segmentPath,
-                    color = color,
-                    style = Stroke(width = widthPx, cap = StrokeCap.Round)
+                buildOctagonalChamferPath(
+                    left = inset,
+                    top = inset,
+                    width = w - strokePx,
+                    height = h - strokePx,
+                    cutPx = cutPx,
+                    outPath = perimeterPath
                 )
-            }
+                val outerBorderBrush = Brush.linearGradient(
+                    colorStops = arrayOf(
+                        0.00f to Color(0xFFD6E3F0),
+                        0.26f to theme.borderStart.copy(alpha = 0.85f),
+                        0.55f to theme.primary.copy(alpha = 0.72f),
+                        0.82f to theme.borderEnd.copy(alpha = 0.56f),
+                        1.00f to Color(0xFF1D242E)
+                    ),
+                    start = Offset(inset, inset),
+                    end = Offset(w - inset, h - inset)
+                )
 
-            // Rastro luminoso contínuo com 20 fatias progressivas (cauda desaparece suavemente até 0)
-            val slices = 20
-            val overlap = (tailLen / slices) * 0.22f
-            for (i in 0 until slices) {
-                val t0 = i / slices.toFloat()
-                val t1 = (i + 1) / slices.toFloat()
-                val raw0 = headDist - tailLen * (1f - t0)
-                val raw1 = headDist - tailLen * (1f - t1) + if (i < slices - 1) overlap else 0f
-
-                // Curva suave cúbica/quadrática para desaparecimento orgânico da cauda
-                val fade = t1 * t1 * (0.35f + 0.65f * t1)
-                val widthScale = 0.32f + 0.68f * t1
-
-                val segRanges = when {
-                    raw0 < 0f && raw1 < 0f -> listOf((raw0 + totalLen) to (raw1 + totalLen))
-                    raw0 < 0f && raw1 >= 0f -> listOf((raw0 + totalLen) to totalLen, 0f to raw1)
-                    raw1 > totalLen && raw0 < totalLen -> listOf(raw0 to totalLen, 0f to (raw1 - totalLen))
-                    raw0 >= totalLen -> listOf((raw0 - totalLen) to (raw1 - totalLen))
-                    else -> listOf(raw0 to raw1)
-                }
-
-                segRanges.forEach { (s, e) ->
-                    val cs = s.coerceIn(0f, totalLen)
-                    val ce = e.coerceIn(0f, totalLen)
-                    // Camada externa difusa cromática
-                    drawContourSegment(
-                        cs, ce,
-                        widthPx = 8.2.dp.toPx() * widthScale,
-                        color = fuelTheme.primary.copy(alpha = 0.22f * fade)
+                val innerBevelBrush = if (hasInnerBevel) {
+                    buildOctagonalChamferPath(
+                        left = innerInset,
+                        top = innerInset,
+                        width = w - innerInset * 2f,
+                        height = h - innerInset * 2f,
+                        cutPx = (cutPx - innerInset * 0.7f).coerceAtLeast(2f),
+                        outPath = innerBevelPath
                     )
-                    // Camada intermediária vibrante do combustível
-                    drawContourSegment(
-                        cs, ce,
-                        widthPx = 3.6.dp.toPx() * widthScale,
-                        color = fuelTheme.highlight.copy(alpha = 0.78f * fade)
-                    )
-                    // Núcleo incandescente fino acompanhando o contorno
-                    drawContourSegment(
-                        cs, ce,
-                        widthPx = 1.65.dp.toPx() * widthScale,
-                        color = Color.White.copy(alpha = 0.94f * fade)
-                    )
-                }
-            }
-
-            // Ponto de luz principal concentrado percorrendo exatamente o contorno da moldura
-            val headPos = pathMeasure.getPosition(headDist.coerceIn(0f, totalLen))
-            if (headPos != Offset.Unspecified) {
-                val headHaloR = 14.dp.toPx()
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0.00f to Color.White,
-                            0.24f to fuelTheme.highlight.copy(alpha = 0.96f),
-                            0.55f to fuelTheme.primary.copy(alpha = 0.52f),
-                            1.00f to Color.Transparent
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color(0x88DCE6F2),
+                            theme.highlight.copy(alpha = 0.28f),
+                            theme.primary.copy(alpha = 0.36f),
+                            Color(0x3805070B)
                         ),
-                        center = headPos,
-                        radius = headHaloR
-                    ),
-                    radius = headHaloR,
-                    center = headPos
-                )
-                drawCrystalSpecularGlint(
-                    center = headPos,
-                    radius = 10.dp.toPx(),
-                    intensity = 0.92f,
-                    tint = fuelTheme.highlight
-                )
+                        start = Offset(innerInset, innerInset),
+                        end = Offset(w - innerInset, h - innerInset)
+                    )
+                } else {
+                    null
+                }
+
+                pathMeasure.setPath(perimeterPath, true)
+                val totalLen = pathMeasure.length
+                val innerStrokePx = 0.85.dp.toPx()
+                val outerTrailBaseW = 8.2.dp.toPx()
+                val midTrailBaseW = 3.6.dp.toPx()
+                val coreTrailBaseW = 1.65.dp.toPx()
+                val headHaloR = 14.dp.toPx()
+                val glintR = 10.dp.toPx()
+
+                onDrawBehind {
+                    // 1. Moldura externa estática octogonal chanfrada em aço escuro usinado
+                    drawPath(
+                        path = perimeterPath,
+                        brush = outerBorderBrush,
+                        style = Stroke(width = strokePx)
+                    )
+
+                    // 2. Bisel interno fino chanfrado em aço acetinado
+                    if (innerBevelBrush != null) {
+                        drawPath(
+                            path = innerBevelPath,
+                            brush = innerBevelBrush,
+                            style = Stroke(width = innerStrokePx)
+                        )
+                    }
+
+                    // 3. Perímetro octogonal real cacheado para pulso contínuo sem alocações por slice
+                    if (totalLen > 0f) {
+                        val p = progressState.value
+                        val headDist = ((p % 1f) + 1f) % 1f * totalLen
+                        val tailLen = totalLen * 0.32f
+
+                        fun drawContourTriad(startD: Float, endD: Float, fade: Float, widthScale: Float) {
+                            val cs = startD.coerceIn(0f, totalLen)
+                            val ce = endD.coerceIn(0f, totalLen)
+                            if (ce - cs <= 0.25f) return
+                            segmentPath.reset()
+                            pathMeasure.getSegment(cs, ce, segmentPath, true)
+                            drawPath(
+                                path = segmentPath,
+                                color = theme.primary.copy(alpha = 0.22f * fade),
+                                style = Stroke(width = outerTrailBaseW * widthScale, cap = StrokeCap.Round)
+                            )
+                            drawPath(
+                                path = segmentPath,
+                                color = theme.highlight.copy(alpha = 0.78f * fade),
+                                style = Stroke(width = midTrailBaseW * widthScale, cap = StrokeCap.Round)
+                            )
+                            drawPath(
+                                path = segmentPath,
+                                color = Color.White.copy(alpha = 0.94f * fade),
+                                style = Stroke(width = coreTrailBaseW * widthScale, cap = StrokeCap.Round)
+                            )
+                        }
+
+                        val slices = 20
+                        val overlap = (tailLen / slices) * 0.22f
+                        for (i in 0 until slices) {
+                            val t0 = i / slices.toFloat()
+                            val t1 = (i + 1) / slices.toFloat()
+                            val raw0 = headDist - tailLen * (1f - t0)
+                            val raw1 = headDist - tailLen * (1f - t1) + if (i < slices - 1) overlap else 0f
+
+                            val fade = t1 * t1 * (0.35f + 0.65f * t1)
+                            val widthScale = 0.32f + 0.68f * t1
+
+                            when {
+                                raw0 < 0f && raw1 < 0f -> {
+                                    drawContourTriad(raw0 + totalLen, raw1 + totalLen, fade, widthScale)
+                                }
+                                raw0 < 0f && raw1 >= 0f -> {
+                                    drawContourTriad(raw0 + totalLen, totalLen, fade, widthScale)
+                                    drawContourTriad(0f, raw1, fade, widthScale)
+                                }
+                                raw1 > totalLen && raw0 < totalLen -> {
+                                    drawContourTriad(raw0, totalLen, fade, widthScale)
+                                    drawContourTriad(0f, raw1 - totalLen, fade, widthScale)
+                                }
+                                raw0 >= totalLen -> {
+                                    drawContourTriad(raw0 - totalLen, raw1 - totalLen, fade, widthScale)
+                                }
+                                else -> {
+                                    drawContourTriad(raw0, raw1, fade, widthScale)
+                                }
+                            }
+                        }
+
+                        val headPos = pathMeasure.getPosition(headDist.coerceIn(0f, totalLen))
+                        if (headPos != Offset.Unspecified) {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colorStops = arrayOf(
+                                        0.00f to Color.White,
+                                        0.24f to theme.highlight.copy(alpha = 0.96f),
+                                        0.55f to theme.primary.copy(alpha = 0.52f),
+                                        1.00f to Color.Transparent
+                                    ),
+                                    center = headPos,
+                                    radius = headHaloR
+                                ),
+                                radius = headHaloR,
+                                center = headPos
+                            )
+                            drawCrystalSpecularGlint(
+                                center = headPos,
+                                radius = glintR,
+                                intensity = 0.92f,
+                                tint = theme.highlight
+                            )
+                        }
+                    }
+                }
             }
-        }
-    }
+    )
 }
 
 /**
@@ -589,7 +611,7 @@ fun DynamicFuelThemeStrip(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 9.sp,
+                                fontSize = 10.sp,
                                 letterSpacing = 0.45.sp,
                                 color = Color.White
                             ),

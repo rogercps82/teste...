@@ -158,7 +158,7 @@ fun CrystalGlassInspectorPanel(
                             Text(
                                 text = subtitle,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 9.5.sp,
+                                    fontSize = 10.sp,
                                     color = Color(0xFFC4D0DD)
                                 ),
                                 maxLines = 2,
@@ -215,7 +215,7 @@ fun CrystalGlassInspectorPanel(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = OrbitronFontFamily,
                                     fontFeatureSettings = "tnum",
-                                    fontSize = 9.5.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = AutovexColors.TextPrimary
                                 ),
@@ -491,7 +491,7 @@ fun CrystalRadialGauge(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = OxaniumFontFamily,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 9.sp,
+                        fontSize = 10.sp,
                         color = highlight
                     ),
                     maxLines = 1,
@@ -502,7 +502,7 @@ fun CrystalRadialGauge(
                 text = label.uppercase(),
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = RajdhaniFontFamily,
-                    fontSize = 9.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFCCD8E6)
                 ),
@@ -514,7 +514,7 @@ fun CrystalRadialGauge(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 8.sp,
+                        fontSize = 10.sp,
                         color = Color(0xFF9EB0C4)
                     ),
                     maxLines = 1,
@@ -718,7 +718,7 @@ fun CrystalPeriodComparisonCard(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = OxaniumFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             color = Color.White
                         ),
                         maxLines = 1,
@@ -740,7 +740,7 @@ fun CrystalPeriodComparisonCard(
                         Text(
                             text = "A • $periodALabel",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.2.sp,
+                                fontSize = 10.sp,
                                 color = AutovexColors.TextPrimary
                             ),
                             maxLines = 1,
@@ -779,7 +779,7 @@ fun CrystalPeriodComparisonCard(
                         Text(
                             text = "B • $periodBLabel",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.2.sp,
+                                fontSize = 10.sp,
                                 color = AutovexColors.TextSecondary
                             ),
                             maxLines = 1,
@@ -817,11 +817,11 @@ fun CrystalPeriodComparisonCard(
                 ) {
                     Text(
                         text = "A ($periodALabel): ${valueA?.let(valueFormatter) ?: "--"}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = AutovexColors.TextPrimary)
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = AutovexColors.TextPrimary)
                     )
                     Text(
                         text = "B ($periodBLabel): ${valueB?.let(valueFormatter) ?: "--"}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = AutovexColors.TextSecondary)
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = AutovexColors.TextSecondary)
                     )
                 }
             }
@@ -840,7 +840,7 @@ fun CrystalPeriodComparisonCard(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = OrbitronFontFamily,
                             fontFeatureSettings = "tnum",
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             color = Color(0xFFC4D0DD)
                         ),
                         maxLines = 1,
@@ -853,7 +853,7 @@ fun CrystalPeriodComparisonCard(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         color = semanticColor
                     ),
                     maxLines = 1,

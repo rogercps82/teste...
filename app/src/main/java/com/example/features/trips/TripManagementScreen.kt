@@ -40,7 +40,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
+import com.example.ui.components.AutovexDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -94,6 +94,7 @@ import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.components.opticalLiquidGlassSurface
 import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.OxaniumFontFamily
@@ -324,14 +325,14 @@ fun TripManagementScreen(
                                             text = "ENCERRAR DIA",
                                             onClick = onMarkDayClosed,
                                             accentColor = fuelTheme.primary,
-                                            minHeight = 36.dp
+                                            minHeight = 44.dp
                                         )
                                     }
                                     AutovexGlassActionButton(
                                         text = "VER TODOS ➔",
                                         onClick = { onSelectTab(TripModuleTab.DESLOCAMENTOS) },
                                         accentColor = fuelTheme.primary,
-                                        minHeight = 36.dp
+                                        minHeight = 44.dp
                                     )
                                 }
                             }
@@ -390,7 +391,7 @@ fun TripManagementScreen(
                                         text = "FINALIZAR ATIVO",
                                         onClick = { onRequestFinishTrip(uiState.activeTrip) },
                                         accentColor = StatusGreen,
-                                        minHeight = 36.dp
+                                        minHeight = 44.dp
                                     )
                                 }
                             }
@@ -999,7 +1000,7 @@ private fun TripMetricBox(
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -1018,7 +1019,7 @@ private fun TripMetricBox(
             )
             Text(
                 text = subtext,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextMuted),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -1117,7 +1118,12 @@ private fun TripItemCard(
                             ) {
                                 Text(
                                     text = "RESIDÊNCIA",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, color = TextPrimary, fontWeight = FontWeight.Bold),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = RajdhaniFontFamily,
+                                        fontSize = 10.sp,
+                                        color = TextPrimary,
+                                        fontWeight = FontWeight.Bold
+                                    ),
                                     modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                                 )
                             }
@@ -1143,13 +1149,13 @@ private fun TripItemCard(
                         if (item.associatedTolls.isNotEmpty()) {
                             Text(
                                 text = "Pedágios: ${item.associatedTolls.size} (${Formatters.formatCurrency(item.allTollsTotal)})",
-                                style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.5.sp)
+                                style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp)
                             )
                         }
                         if (isWork && item.isCompleted) {
                             Text(
                                 text = "${Formatters.formatCurrency(item.totalExpectedReimbursement)} • ${item.financialStatus.replace("_", " ")}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextPrimary, fontWeight = FontWeight.Bold)
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextPrimary, fontWeight = FontWeight.Bold)
                             )
                         }
                     }
@@ -1203,187 +1209,238 @@ private fun StartTripDialog(
     var notes by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        shape = RoundedCornerShape(20.dp),
-        title = {
-            Text(
-                text = "INICIAR NOVO DESLOCAMENTO",
-                style = MaterialTheme.typography.titleSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary)
-            )
+        title = "INICIAR NOVO DESLOCAMENTO",
+        icon = Icons.Filled.PlayArrow,
+        confirmText = "INICIAR",
+        onConfirm = {
+            val dest = destination.trim()
+            val odo = odometerText.replace(",", ".").toDoubleOrNull()
+            val rate = rateText.replace(",", ".").toDoubleOrNull() ?: 0.99
+            if (dest.isBlank()) {
+                errorMessage = "Informe o destino do deslocamento."
+                return@AutovexDialog
+            }
+            if (odo == null || odo < 0.0) {
+                errorMessage = "Informe um odômetro inicial válido."
+                return@AutovexDialog
+            }
+            onConfirm(origin, dest, odo, purpose, rate, isResidence, notes)
         },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (errorMessage != null) {
-                    Text(text = errorMessage!!, color = TextPrimary, fontSize = 11.5.sp)
-                }
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("TRABALHO" to fuelTheme.primary, "PESSOAL" to fuelTheme.primary).forEach { (key, col) ->
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .opticalLiquidGlassChip(
-                                    isSelected = purpose == key,
-                                    accentColor = col,
-                                    cornerRadius = 14.dp
-                                )
-                                .clickable { purpose = key }
-                                .padding(8.dp)
-                        ) {
-                            Text(
-                                text = key,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (purpose == key) TextPrimary else TextSecondary
-                                )
-                            )
-                        }
-                    }
-                }
-
-                AutovexGlassTextField(
-                    value = destination,
-                    onValueChange = { destination = it },
-                    label = { Text("Destino *") },
-                    singleLine = true,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier.fillMaxWidth().testTag("input_start_destination")
-                )
-
-                if (homeAddress.isNotBlank()) {
-                    AutovexInsetField(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable {
-                                destination = homeAddress
-                                isResidence = true
-                            },
-                        cutCornerSize = 0.dp,
-                        cornerRadius = 6.dp,
-                        accentColor = fuelTheme.primary,
-                        hasAccentSeam = true,
-                        contentPadding = PaddingValues(8.dp),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Filled.Home, contentDescription = "Usar endereço residencial", tint = TextPrimary, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Usar Residência: $homeAddress",
-                                style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            )
-                        }
-                    }
-                }
-
-                if (recentDestinations.isNotEmpty()) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        recentDestinations.take(3).forEach { recent ->
-                            Box(
-                                modifier = Modifier
-                                    .opticalLiquidGlassChip(
-                                        isSelected = false,
-                                        accentColor = fuelTheme.primary,
-                                        cornerRadius = 10.dp
-                                    )
-                                    .clickable { destination = recent }
-                                    .padding(horizontal = 8.dp, vertical = 5.dp)
-                            ) {
-                                Text(
-                                    text = recent,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary),
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = isResidence, onCheckedChange = { isResidence = it })
-                    Text(text = "Este destino é a Residência", style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary))
-                }
-
-                AutovexGlassTextField(
-                    value = origin,
-                    onValueChange = { origin = it },
-                    label = { Text("Origem") },
-                    singleLine = true,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                AutovexGlassTextField(
-                    value = odometerText,
-                    onValueChange = { odometerText = it },
-                    label = { Text("Odômetro Inicial (km)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (purpose == "TRABALHO") {
-                    AutovexGlassTextField(
-                        value = rateText,
-                        onValueChange = { rateText = it },
-                        label = { Text("Tarifa por KM (R$)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        accentColor = fuelTheme.primary,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                AutovexGlassTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Observações (opcional)") },
-                    singleLine = true,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier.fillMaxWidth()
+        dismissText = "CANCELAR",
+        onDismiss = onDismiss,
+        accentColor = fuelTheme.primary,
+        testTag = "dialog_start_trip",
+        confirmButtonTestTag = "btn_confirm_start_trip",
+        dismissButtonTestTag = "btn_cancel_start_trip"
+    ) {
+        if (errorMessage != null) {
+            AutovexInsetField(
+                modifier = Modifier.fillMaxWidth(),
+                cutCornerSize = 6.dp,
+                cornerRadius = 6.dp,
+                accentColor = StatusRed,
+                hasAccentSeam = true,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = errorMessage!!,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary,
+                        fontSize = 11.5.sp
+                    ),
+                    modifier = Modifier.testTag("start_trip_error_text")
                 )
             }
-        },
-        confirmButton = {
-            AutovexGlassActionButton(
-                text = "INICIAR",
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("TRABALHO" to fuelTheme.primary, "PESSOAL" to fuelTheme.primary).forEach { (key, col) ->
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("chip_start_purpose_${key.lowercase()}")
+                        .opticalLiquidGlassChip(
+                            isSelected = purpose == key,
+                            accentColor = col,
+                            cornerRadius = 14.dp
+                        )
+                        .clickable { purpose = key }
+                        .padding(8.dp)
+                ) {
+                    Text(
+                        text = key,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = if (purpose == key) TextPrimary else TextSecondary
+                        )
+                    )
+                }
+            }
+        }
+
+        AutovexGlassTextField(
+            value = destination,
+            onValueChange = {
+                destination = it
+                errorMessage = null
+            },
+            label = { Text("Destino *") },
+            singleLine = true,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_start_destination")
+        )
+
+        if (homeAddress.isNotBlank()) {
+            AutovexInsetField(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable {
+                        destination = homeAddress
+                        isResidence = true
+                        errorMessage = null
+                    },
+                cutCornerSize = 0.dp,
+                cornerRadius = 6.dp,
                 accentColor = fuelTheme.primary,
-                isPrimary = true,
-                onClick = {
-                    val dest = destination.trim()
-                    val odo = odometerText.replace(",", ".").toDoubleOrNull()
-                    val rate = rateText.replace(",", ".").toDoubleOrNull() ?: 0.99
-                    if (dest.isBlank()) {
-                        errorMessage = "Informe o destino do deslocamento."
-                        return@AutovexGlassActionButton
+                hasAccentSeam = true,
+                contentPadding = PaddingValues(8.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.Home, contentDescription = "Usar endereço residencial", tint = TextPrimary, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Usar Residência: $homeAddress",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = InterFontFamily,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        )
+                    )
+                }
+            }
+        }
+
+        if (recentDestinations.isNotEmpty()) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                recentDestinations.take(3).forEach { recent ->
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .opticalLiquidGlassChip(
+                                isSelected = false,
+                                accentColor = fuelTheme.primary,
+                                cornerRadius = 10.dp
+                            )
+                            .clickable {
+                                destination = recent
+                                errorMessage = null
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = recent,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontSize = 10.5.sp,
+                                color = TextSecondary
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    if (odo == null || odo < 0.0) {
-                        errorMessage = "Informe um odômetro inicial válido."
-                        return@AutovexGlassActionButton
-                    }
-                    onConfirm(origin, dest, odo, purpose, rate, isResidence, notes)
-                },
-                testTag = "btn_confirm_start_trip"
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clickable { isResidence = !isResidence },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = isResidence,
+                onCheckedChange = { isResidence = it },
+                modifier = Modifier.testTag("chk_start_is_residence")
             )
-        },
-        dismissButton = {
-            AutovexGlassActionButton(
-                text = "CANCELAR",
-                onClick = onDismiss,
-                accentColor = Color(0xFF9EADBD)
+            Text(
+                text = "Este destino é a Residência",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = InterFontFamily,
+                    color = TextPrimary
+                )
             )
         }
-    )
+
+        AutovexGlassTextField(
+            value = origin,
+            onValueChange = { origin = it },
+            label = { Text("Origem") },
+            singleLine = true,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_start_origin")
+        )
+
+        AutovexGlassTextField(
+            value = odometerText,
+            onValueChange = {
+                odometerText = it
+                errorMessage = null
+            },
+            label = { Text("Odômetro Inicial (km)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_start_odometer")
+        )
+
+        if (purpose == "TRABALHO") {
+            AutovexGlassTextField(
+                value = rateText,
+                onValueChange = { rateText = it },
+                label = { Text("Tarifa por KM (R$)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                accentColor = fuelTheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("input_start_rate")
+            )
+        }
+
+        AutovexGlassTextField(
+            value = notes,
+            onValueChange = { notes = it },
+            label = { Text("Observações (opcional)") },
+            singleLine = true,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_start_notes")
+        )
+    }
 }
 
 @Composable
@@ -1395,47 +1452,37 @@ private fun HomeAddressDialog(
     val fuelTheme = LocalFuelVisualTheme.current
     var homeText by remember { mutableStateOf(currentHome) }
 
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        title = {
-            Text(
-                text = "CONFIGURAR RESIDÊNCIA PADRÃO",
-                style = MaterialTheme.typography.titleSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary)
+        title = "CONFIGURAR RESIDÊNCIA PADRÃO",
+        icon = Icons.Filled.Home,
+        confirmText = "SALVAR",
+        onConfirm = { onSave(homeText) },
+        dismissText = "CANCELAR",
+        onDismiss = onDismiss,
+        accentColor = fuelTheme.primary,
+        testTag = "dialog_home_address",
+        confirmButtonTestTag = "btn_save_home_address",
+        dismissButtonTestTag = "btn_cancel_home_address"
+    ) {
+        Text(
+            text = "Cadastre o endereço da sua residência para identificação rápida e encerramento diário.",
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontFamily = InterFontFamily,
+                color = TextSecondary
             )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Cadastre o endereço da sua residência para identificação rápida e encerramento diário.",
-                    style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
-                )
-                AutovexGlassTextField(
-                    value = homeText,
-                    onValueChange = { homeText = it },
-                    label = { Text("Endereço da Residência") },
-                    singleLine = true,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            AutovexGlassActionButton(
-                text = "SALVAR",
-                onClick = { onSave(homeText) },
-                accentColor = fuelTheme.primary,
-                isPrimary = true
-            )
-        },
-        dismissButton = {
-            AutovexGlassActionButton(
-                text = "CANCELAR",
-                onClick = onDismiss,
-                accentColor = Color(0xFF9EADBD)
-            )
-        }
-    )
+        )
+        AutovexGlassTextField(
+            value = homeText,
+            onValueChange = { homeText = it },
+            label = { Text("Endereço da Residência") },
+            singleLine = true,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_home_address")
+        )
+    }
 }
 
 @Composable
@@ -1470,33 +1517,23 @@ private fun DayClosedSummaryDialog(
     val firstStart = completedTrips.minOfOrNull { it.startTimestamp } ?: 0L
     val lastEnd = completedTrips.maxOfOrNull { it.endTimestamp ?: 0L } ?: 0L
 
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        title = {
-            Text(
-                text = "RESUMO INTELIGENTE DO DIA",
-                style = MaterialTheme.typography.titleSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary)
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TripDetailLine("Total de Deslocamentos:", "${completedTrips.size}")
-                TripDetailLine("Início do Dia:", if (firstStart > 0) Formatters.formatDate(firstStart) else "—")
-                TripDetailLine("Término do Dia:", if (lastEnd > 0) Formatters.formatDate(lastEnd) else "—")
-                TripDetailLine("KM Total:", "${Formatters.formatNumber(totalKm, 1)} km")
-                TripDetailLine("KM Profissional:", "${Formatters.formatNumber(workKm, 1)} km (${workTrips.size} trechos)")
-                TripDetailLine("KM Pessoal:", "${Formatters.formatNumber((totalKm - workKm).coerceAtLeast(0.0), 1)} km (${completedTrips.size - workTrips.size} trechos)")
-                TripDetailLine("Reembolso KM Previsto:", Formatters.formatCurrency(workReimbursement))
-            }
-        },
-        confirmButton = {
-            AutovexGlassActionButton(
-                text = "FECHAR",
-                onClick = onDismiss,
-                accentColor = fuelTheme.primary,
-                isPrimary = true
-            )
-        }
-    )
+        title = "RESUMO INTELIGENTE DO DIA",
+        icon = Icons.Filled.CheckCircle,
+        confirmText = "FECHAR",
+        onConfirm = onDismiss,
+        dismissText = null,
+        onDismiss = null,
+        accentColor = fuelTheme.primary,
+        testTag = "dialog_day_closed_summary"
+    ) {
+        TripDetailLine("Total de Deslocamentos:", "${completedTrips.size}")
+        TripDetailLine("Início do Dia:", if (firstStart > 0) Formatters.formatDate(firstStart) else "—")
+        TripDetailLine("Término do Dia:", if (lastEnd > 0) Formatters.formatDate(lastEnd) else "—")
+        TripDetailLine("KM Total:", "${Formatters.formatNumber(totalKm, 1)} km")
+        TripDetailLine("KM Profissional:", "${Formatters.formatNumber(workKm, 1)} km (${workTrips.size} trechos)")
+        TripDetailLine("KM Pessoal:", "${Formatters.formatNumber((totalKm - workKm).coerceAtLeast(0.0), 1)} km (${completedTrips.size - workTrips.size} trechos)")
+        TripDetailLine("Reembolso KM Previsto:", Formatters.formatCurrency(workReimbursement))
+    }
 }

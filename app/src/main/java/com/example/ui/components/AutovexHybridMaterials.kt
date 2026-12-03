@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -43,6 +46,16 @@ import com.example.ui.theme.LocalFuelVisualTheme
  * - Botões MECÂNICOS 3D EM ALTO-RELEVO: teclas chanfradas esculpidas com espessura física,
  *   chanfro luminoso, parafusos nos cantos em placas secundárias e afundamento real ao toque.
  */
+
+internal class AutovexPanelScratchPaths {
+    val outerPath = Path()
+    val softAmbientShadow = Path()
+    val contactShadow = Path()
+    val extrudePath = Path()
+    val innerPath = Path()
+    val borderPath = Path()
+    val cavityPath = Path()
+}
 
 /**
  * Constrói um polígono octogonal chanfrado a 45° dentro do retângulo especificado.
@@ -420,7 +433,8 @@ internal fun DrawScope.drawMachinedOctagonalBevelStroke(
     cutPx: Float,
     accentColor: Color = LiquidCyan,
     accentPerimeterGlow: Boolean = false,
-    strokeWidthPx: Float = 1.6.dp.toPx()
+    strokeWidthPx: Float = 1.6.dp.toPx(),
+    borderPathOut: Path? = null
 ) {
     val w = panelSize.width
     val h = panelSize.height
@@ -438,7 +452,8 @@ internal fun DrawScope.drawMachinedOctagonalBevelStroke(
         top = t + half,
         width = w - strokeWidthPx,
         height = h - strokeWidthPx,
-        cutPx = (c - half * 0.5f).coerceAtLeast(0f)
+        cutPx = (c - half * 0.5f).coerceAtLeast(0f),
+        outPath = borderPathOut ?: Path()
     )
 
     // Perímetro chanfrado metálico usinado: topo/esquerda iluminados, base/direita sombreados (sem borda preta pesada)
@@ -617,7 +632,8 @@ internal fun DrawScope.drawOpticalLiquidGlassPanel(
     drawCornerGlints: Boolean = true,
     cutCornerPx: Float = -1f,
     hasRivets: Boolean = true,
-    accentPerimeterGlow: Boolean = false
+    accentPerimeterGlow: Boolean = false,
+    scratchPaths: AutovexPanelScratchPaths? = null
 ) {
     val w = glassSize.width
     val h = glassSize.height
@@ -635,7 +651,7 @@ internal fun DrawScope.drawOpticalLiquidGlassPanel(
     val deckLowerMid = Color(0xFF161C24)
     val deckBottom = tintBottom?.takeIf { it.alpha >= 0.98f } ?: Color(0xFF10141B)
 
-    val outerPath = buildOctagonalChamferPath(topLeft.x, topLeft.y, w, h, resolvedCut)
+    val outerPath = buildOctagonalChamferPath(topLeft.x, topLeft.y, w, h, resolvedCut, outPath = scratchPaths?.outerPath ?: Path())
 
     // 1. Sombras externas direcionais suaves exclusivamente para baixo e para a direita + extrusão física
     if (drawDropShadow) {
@@ -644,7 +660,8 @@ internal fun DrawScope.drawOpticalLiquidGlassPanel(
             top = topLeft.y + 6.8.dp.toPx(),
             width = w,
             height = h,
-            cutPx = resolvedCut
+            cutPx = resolvedCut,
+            outPath = scratchPaths?.softAmbientShadow ?: Path()
         )
         drawPath(path = softAmbientShadow, color = Color(0x36000000))
 
@@ -653,7 +670,8 @@ internal fun DrawScope.drawOpticalLiquidGlassPanel(
             top = topLeft.y + 4.0.dp.toPx(),
             width = w,
             height = h,
-            cutPx = resolvedCut
+            cutPx = resolvedCut,
+            outPath = scratchPaths?.contactShadow ?: Path()
         )
         drawPath(path = contactShadow, color = Color(0x66000000))
 
@@ -665,7 +683,8 @@ internal fun DrawScope.drawOpticalLiquidGlassPanel(
             top = topLeft.y + extrudeY,
             width = w,
             height = h,
-            cutPx = resolvedCut
+            cutPx = resolvedCut,
+            outPath = scratchPaths?.extrudePath ?: Path()
         )
         drawPath(
             path = extrudePath,
@@ -723,7 +742,8 @@ internal fun DrawScope.drawOpticalLiquidGlassPanel(
         top = topLeft.y + flangeInset,
         width = innerW,
         height = innerH,
-        cutPx = innerCut
+        cutPx = innerCut,
+        outPath = scratchPaths?.innerPath ?: Path()
     )
 
     drawPath(
@@ -818,7 +838,8 @@ internal fun DrawScope.drawOpticalLiquidGlassPanel(
         cutPx = resolvedCut,
         accentColor = accentColor,
         accentPerimeterGlow = accentPerimeterGlow,
-        strokeWidthPx = if (accentPerimeterGlow) 1.55.dp.toPx() else 1.45.dp.toPx()
+        strokeWidthPx = if (accentPerimeterGlow) 1.55.dp.toPx() else 1.45.dp.toPx(),
+        borderPathOut = scratchPaths?.borderPath
     )
 
     // 8. Parafusos metálicos 3D nos 4 cantos (placas de módulo com área suficiente)
@@ -1053,18 +1074,26 @@ fun Modifier.opticalLiquidGlassSurface(
     drawDropShadow: Boolean = true
 ): Modifier {
     val cutDp = cornerRadius.coerceIn(7.dp, 13.dp)
+    val scratchPaths = remember { AutovexPanelScratchPaths() }
+    val currentAccent by rememberUpdatedState(accentColor)
+    val currentDropShadow by rememberUpdatedState(drawDropShadow)
     return this
-        .drawBehind {
+        .drawWithCache {
             val cutPx = cutDp.toPx().coerceAtMost(minOf(size.width, size.height) * 0.30f)
-            drawOpticalLiquidGlassPanel(
-                topLeft = Offset.Zero,
-                glassSize = size,
-                cornerRadius = CornerRadius(cutPx, cutPx),
-                accentColor = accentColor,
-                drawDropShadow = drawDropShadow,
-                cutCornerPx = cutPx,
-                hasRivets = false
-            )
+            val resolvedAccent = currentAccent
+            val resolvedShadow = currentDropShadow
+            onDrawBehind {
+                drawOpticalLiquidGlassPanel(
+                    topLeft = Offset.Zero,
+                    glassSize = size,
+                    cornerRadius = CornerRadius(cutPx, cutPx),
+                    accentColor = resolvedAccent,
+                    drawDropShadow = resolvedShadow,
+                    cutCornerPx = cutPx,
+                    hasRivets = false,
+                    scratchPaths = scratchPaths
+                )
+            }
         }
         .clip(CutCornerShape(cutDp))
 }
@@ -1159,6 +1188,7 @@ fun Modifier.opticalLiquidGlassChip(
     cornerRadius: Dp = 7.dp
 ): Modifier {
     val cornerDp = autovexPremiumButtonCornerDp(cornerRadius, isCompact = true)
+    val scratchPaths = remember { AutovexButtonScratchPaths() }
     return this
         .drawBehind {
             if (size.width <= 4f || size.height <= 4f) return@drawBehind
@@ -1169,7 +1199,8 @@ fun Modifier.opticalLiquidGlassChip(
                 accentColor = accentColor,
                 isPrimary = false,
                 isSelected = isSelected,
-                enabled = true
+                enabled = true,
+                scratchPaths = scratchPaths
             )
         }
         .clip(CutCornerShape(cornerDp))
@@ -1188,7 +1219,8 @@ internal fun DrawScope.drawMachinedRecessedCavity(
     cutPx: Float,
     accentColor: Color,
     isFocused: Boolean = false,
-    accentIntensity: Float = 0f
+    accentIntensity: Float = 0f,
+    cavityPathOut: Path? = null
 ) {
     val w = cavitySize.width
     val h = cavitySize.height
@@ -1198,7 +1230,7 @@ internal fun DrawScope.drawMachinedRecessedCavity(
     val t = topLeft.y
     val r = l + w
     val b = t + h
-    val cavityPath = buildOctagonalChamferPath(l, t, w, h, c)
+    val cavityPath = buildOctagonalChamferPath(l, t, w, h, c, outPath = cavityPathOut ?: Path())
     val accentBlend = if (isFocused) 0.94f else accentIntensity.coerceIn(0f, 0.72f)
 
     // 1. Degrau chanfrado externo da cavidade: topo/esquerda em sombra de corte, base/direita refletindo luz
@@ -1407,20 +1439,28 @@ fun Modifier.opticalLiquidGlassInset(
     isFocused: Boolean = false
 ): Modifier {
     val cutDp = cornerRadius.coerceIn(5.dp, 8.dp)
+    val scratchCavityPath = remember { Path() }
+    val currentAccent by rememberUpdatedState(accentColor)
+    val currentFocused by rememberUpdatedState(isFocused)
     return this
-        .drawBehind {
+        .drawWithCache {
             val w = size.width
             val h = size.height
-            if (w <= 4f || h <= 4f) return@drawBehind
+            val resolvedAccent = currentAccent
+            val resolvedFocused = currentFocused
             val cutPx = cutDp.toPx().coerceAtMost(minOf(w, h) * 0.28f)
-            drawMachinedRecessedCavity(
-                topLeft = Offset.Zero,
-                cavitySize = size,
-                cutPx = cutPx,
-                accentColor = accentColor,
-                isFocused = isFocused,
-                accentIntensity = if (isFocused) 0.94f else 0.34f
-            )
+            onDrawBehind {
+                if (w <= 4f || h <= 4f) return@onDrawBehind
+                drawMachinedRecessedCavity(
+                    topLeft = Offset.Zero,
+                    cavitySize = size,
+                    cutPx = cutPx,
+                    accentColor = resolvedAccent,
+                    isFocused = resolvedFocused,
+                    accentIntensity = if (resolvedFocused) 0.94f else 0.34f,
+                    cavityPathOut = scratchCavityPath
+                )
+            }
         }
         .clip(CutCornerShape(cutDp))
 }

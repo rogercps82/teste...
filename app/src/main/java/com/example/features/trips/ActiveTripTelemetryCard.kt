@@ -271,7 +271,7 @@ fun ActiveTripTelemetryCard(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 9.sp,
+                                    fontSize = 10.sp,
                                     color = TextPrimary
                                 )
                             )
@@ -494,35 +494,45 @@ fun ActiveTripTelemetryCard(
                     }
                 }
 
-                // 4 Métricas Reais (sem valores fabricados; "—" quando não disponível)
-                Row(
+                // 4 Métricas Reais em grade 2x2 para legibilidade >= 10sp em 360dp (sem valores fabricados; "—" quando indisponível)
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    TelemetryMetricBox(
-                        label = "DISTÂNCIA PERCORRIDA",
-                        value = distanceDisplay,
-                        testTag = "metric_telemetry_distance",
-                        modifier = Modifier.weight(1f)
-                    )
-                    TelemetryMetricBox(
-                        label = "TEMPO",
-                        value = timeDisplay,
-                        testTag = "metric_telemetry_time",
-                        modifier = Modifier.weight(1f)
-                    )
-                    TelemetryMetricBox(
-                        label = "VELOCIDADE MÉDIA",
-                        value = avgSpeedDisplay,
-                        testTag = "metric_telemetry_speed",
-                        modifier = Modifier.weight(1f)
-                    )
-                    TelemetryMetricBox(
-                        label = "DESNÍVEL ACUMULADO",
-                        value = elevationDisplay,
-                        testTag = "metric_telemetry_elevation",
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TelemetryMetricBox(
+                            label = "DISTÂNCIA PERCORRIDA",
+                            value = distanceDisplay,
+                            testTag = "metric_telemetry_distance",
+                            modifier = Modifier.weight(1f)
+                        )
+                        TelemetryMetricBox(
+                            label = "TEMPO",
+                            value = timeDisplay,
+                            testTag = "metric_telemetry_time",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TelemetryMetricBox(
+                            label = "VELOCIDADE MÉDIA",
+                            value = avgSpeedDisplay,
+                            testTag = "metric_telemetry_speed",
+                            modifier = Modifier.weight(1f)
+                        )
+                        TelemetryMetricBox(
+                            label = "DESNÍVEL ACUMULADO",
+                            value = elevationDisplay,
+                            testTag = "metric_telemetry_elevation",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
 
                 AutovexIndustrialButton(
@@ -667,7 +677,7 @@ private fun OperationalStateCardFrame(
                 text = actionLabel,
                 onClick = onAction,
                 type = IndustrialButtonType.STEEL_SECONDARY,
-                height = 38.dp,
+                height = 44.dp,
                 testTag = "${testTag}_action"
             )
         }
@@ -830,7 +840,7 @@ private fun TelemetryMetricBox(
         cutCornerSize = 6.dp,
         cornerRadius = 0.dp,
         accentColor = fuelTheme.primary,
-        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 7.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
         modifier = modifier
     ) {
@@ -842,7 +852,7 @@ private fun TelemetryMetricBox(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = InterFontFamily,
-                    fontSize = 7.5.sp,
+                    fontSize = 10.sp,
                     color = TextSecondary,
                     fontWeight = FontWeight.SemiBold
                 ),

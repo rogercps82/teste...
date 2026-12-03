@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,8 +33,8 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SyncAlt
 import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import com.example.ui.components.AutovexDialog
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import com.example.backup.BackupManager
 import com.example.core.util.Formatters
 import com.example.ui.components.AutovexButton
+import com.example.ui.components.AutovexEmptyState
 import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexGlassIconButton
 import com.example.ui.components.AutovexHudBackground
@@ -416,36 +418,13 @@ fun BackupScreen(
 
                 if (uiState.localBackupsList.isEmpty()) {
                     item {
-                        Surface(
-                            color = blendDarkCrystalTint(fuelTheme.primary, 0.18f, alpha = 0.55f),
-                            shape = RoundedCornerShape(16.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, fuelTheme.primary.copy(alpha = 0.36f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(20.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Description,
-                                    contentDescription = null,
-                                    tint = TextSecondary,
-                                    modifier = Modifier.size(32.dp)
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "Nenhum arquivo de backup local gerado ainda.",
-                                    style = MaterialTheme.typography.bodyMedium.copy(color = TextSecondary)
-                                )
-                                Text(
-                                    text = "Crie uma cópia local ou exporte para outro diretório usando os botões acima.",
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontSize = 11.sp,
-                                        color = TextMuted
-                                    )
-                                )
-                            }
-                        }
+                        AutovexEmptyState(
+                            title = "Nenhum arquivo de backup local gerado ainda.",
+                            message = "Crie uma cópia local ou exporte para outro diretório usando os botões acima.",
+                            icon = Icons.Filled.Description,
+                            accentColor = fuelTheme.primary,
+                            testTag = "backup_empty_local_list"
+                        )
                     }
                 } else {
                     items(uiState.localBackupsList, key = { it.absolutePath }) { file ->
@@ -468,98 +447,81 @@ fun BackupScreen(
                 is RestoreSource.ExternalUri -> source.displayName
             }
             val preview = uiState.restorePreview
-            AlertDialog(
-                onDismissRequest = onCancelRestore,
-                containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-                title = {
-                    Text(
-                        text = "CONFIRMAR RESTAURAÇÃO DE DADOS",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = RajdhaniFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
+            AutovexDialog(
+                onDismissRequest = { if (!uiState.isOperating) onCancelRestore() },
+                title = "CONFIRMAR RESTAURAÇÃO DE DADOS",
+                icon = Icons.Filled.Restore,
+                confirmText = "RESTAURAR AGORA",
+                onConfirm = onExecuteRestore,
+                dismissText = "CANCELAR",
+                onDismiss = onCancelRestore,
+                confirmEnabled = !uiState.isOperating,
+                confirmLoading = uiState.isOperating,
+                dismissEnabled = !uiState.isOperating,
+                dismissOnBackPress = !uiState.isOperating,
+                dismissOnClickOutside = !uiState.isOperating,
+                accentColor = fuelTheme.primary,
+                testTag = "dialog_confirm_restore_backup",
+                confirmButtonTestTag = "btn_confirm_restore",
+                dismissButtonTestTag = "btn_cancel_restore"
+            ) {
+                Text(
+                    text = BackupManager.RESTORE_WARNING_MESSAGE,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = TextSecondary,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = BackupManager.RESTORE_WARNING_MESSAGE,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                color = TextSecondary,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        )
-                        Text(
-                            text = "Origem: $sourceName",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = OrbitronFontFamily,
-                                fontFeatureSettings = "tnum",
-                                color = TextPrimary
-                            )
-                        )
-                        if (preview != null) {
-                            AutovexInsetField(
-                                cutCornerSize = 0.dp,
-                                cornerRadius = 6.dp,
-                                accentColor = fuelTheme.primary,
-                                hasAccentSeam = false,
-                                contentPadding = PaddingValues(10.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        text = "Veículo: ${preview.vehicleLabel} (Esquema v${preview.schemaVersion})",
-                                        style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold)
-                                    )
-                                    Text(
-                                        text = "Registros: ${preview.fuelCount} abast. • ${preview.measurementsCount} medições • ${preview.maintenanceCount} manutenções • ${preview.plansCount} planos • ${preview.financialCount} financeiro • ${preview.tollEntriesCount} pedágios • ${preview.alertsCount} alertas",
-                                        style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, fontSize = 10.sp)
-                                    )
-                                }
-                            }
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Checkbox(
-                                checked = uiState.createSafetyBackupBeforeRestore,
-                                onCheckedChange = onToggleSafetyBackupBeforeRestore,
-                                colors = CheckboxDefaults.colors(
-                                    checkedColor = fuelTheme.primary,
-                                    checkmarkColor = Color.White,
-                                    uncheckedColor = TextSecondary
-                                ),
-                                modifier = Modifier.testTag("checkbox_safety_backup")
+                )
+                Text(
+                    text = "Origem: $sourceName",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = OrbitronFontFamily,
+                        fontFeatureSettings = "tnum",
+                        color = TextPrimary
+                    )
+                )
+                if (preview != null) {
+                    AutovexInsetField(
+                        cutCornerSize = 0.dp,
+                        cornerRadius = 6.dp,
+                        accentColor = fuelTheme.primary,
+                        hasAccentSeam = false,
+                        contentPadding = PaddingValues(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Veículo: ${preview.vehicleLabel} (Esquema v${preview.schemaVersion})",
+                                style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold)
                             )
                             Text(
-                                text = "Criar backup de segurança dos dados atuais antes de restaurar",
-                                style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 11.sp)
+                                text = "Registros: ${preview.fuelCount} abast. • ${preview.measurementsCount} medições • ${preview.maintenanceCount} manutenções • ${preview.plansCount} planos • ${preview.financialCount} financeiro • ${preview.tollEntriesCount} pedágios • ${preview.alertsCount} alertas",
+                                style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, fontSize = 10.sp)
                             )
                         }
                     }
-                },
-                confirmButton = {
-                    AutovexGlassActionButton(
-                        text = "RESTAURAR AGORA",
-                        onClick = onExecuteRestore,
-                        enabled = !uiState.isOperating,
-                        accentColor = fuelTheme.primary,
-                        isPrimary = true,
-                        testTag = "btn_confirm_restore"
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Checkbox(
+                        checked = uiState.createSafetyBackupBeforeRestore,
+                        onCheckedChange = onToggleSafetyBackupBeforeRestore,
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = fuelTheme.primary,
+                            checkmarkColor = Color.White,
+                            uncheckedColor = TextSecondary
+                        ),
+                        modifier = Modifier.testTag("checkbox_safety_backup")
                     )
-                },
-                dismissButton = {
-                    AutovexGlassActionButton(
-                        text = "CANCELAR",
-                        onClick = onCancelRestore,
-                        accentColor = TextMuted,
-                        testTag = "btn_cancel_restore"
+                    Text(
+                        text = "Criar backup de segurança dos dados atuais antes de restaurar",
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 11.sp)
                     )
                 }
-            )
+            }
         }
 
         SnackbarHost(
@@ -637,23 +599,26 @@ private fun BackupFileItem(
                 color = fuelTheme.primary.copy(alpha = 0.24f),
                 shape = RoundedCornerShape(8.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, fuelTheme.primary.copy(alpha = 0.70f)),
-                modifier = Modifier.testTag("btn_restore_${file.name}")
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .testTag("btn_restore_${file.name}")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Restore,
                         contentDescription = "Restaurar",
                         tint = TextPrimary,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "RESTAURAR",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             color = TextPrimary,
                             fontWeight = FontWeight.Bold,
                             fontFamily = RajdhaniFontFamily

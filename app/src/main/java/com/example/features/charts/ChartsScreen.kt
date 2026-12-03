@@ -514,24 +514,25 @@ private fun ChartsCombinedFilterBar(
                         Row(
                             modifier = Modifier
                                 .testTag("btn_clear_combined_filters")
-                                .defaultMinSize(minHeight = 32.dp)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(fuelTheme.primary.copy(alpha = 0.22f))
                                 .border(1.dp, fuelTheme.highlight.copy(alpha = 0.72f), RoundedCornerShape(10.dp))
                                 .clickable(onClick = onClearCombinedFilters)
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Clear,
                                 contentDescription = "Limpar filtros",
                                 tint = TextPrimary,
-                                modifier = Modifier.size(12.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "Limpar",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextPrimary)
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextPrimary)
                             )
                         }
                     }

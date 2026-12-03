@@ -249,7 +249,7 @@ fun CalibrationEvolutionChartPanel(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = OrbitronFontFamily,
                             fontFeatureSettings = "tnum",
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             color = TextSecondary
                         )
                     )
@@ -258,7 +258,7 @@ fun CalibrationEvolutionChartPanel(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = OrbitronFontFamily,
                             fontFeatureSettings = "tnum",
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             color = TextMuted
                         )
                     )
@@ -267,7 +267,7 @@ fun CalibrationEvolutionChartPanel(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = OrbitronFontFamily,
                             fontFeatureSettings = "tnum",
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             color = TextMuted
                         )
                     )
@@ -480,12 +480,13 @@ fun CalibrationEvolutionChartPanel(
                         Text(
                             text = if (hasObs) "n=${lvl.validObservationsCount}" else "—",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = OrbitronFontFamily,
-                                fontFeatureSettings = "tnum",
-                                fontSize = 8.5.sp,
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = if (hasObs) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 10.sp,
                                 color = if (hasObs) accentColor else TextMuted
                             ),
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }

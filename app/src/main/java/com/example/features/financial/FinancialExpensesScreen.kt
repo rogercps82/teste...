@@ -20,11 +20,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -36,19 +34,15 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,7 +66,7 @@ import com.example.domain.model.FinancialExpenseCategory
 import com.example.domain.model.RealCostPeriodFilter
 import com.example.domain.model.ReimbursableTollsSummary
 import com.example.ui.components.AutovexDatePickerDialog
-import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexDialog
 import com.example.ui.components.AutovexGlassIconButton
 import com.example.ui.components.AutovexGlassTextField
 import com.example.ui.components.AutovexHudBackground
@@ -81,9 +75,11 @@ import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexLoadingState
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.AutovexRaisedButton
+import com.example.ui.components.AutovexScreenHeader
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.components.opticalLiquidGlassSurface
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.OxaniumFontFamily
@@ -92,7 +88,6 @@ import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import com.example.ui.components.blendDarkCrystalTint
 
 @Composable
 fun FinancialExpensesScreen(
@@ -149,58 +144,15 @@ fun FinancialExpensesScreen(
         Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Header
-                AutovexMetallicPanel(
-                    cutCornerSize = 0.dp,
-                    hasOrangeBottomGlow = true,
-                    hasRivets = false,
-                    testTag = "financial_header_panel"
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AutovexGlassIconButton(
-                            icon = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Voltar",
-                            onClick = onNavigateBack,
-                            tint = TextPrimary,
-                            accentColor = fuelTheme.primary,
-                            size = 42.dp,
-                            testTag = "btn_back_financial"
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "FINANCEIRO & CUSTO REAL",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = 16.sp,
-                                    fontFamily = RajdhaniFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
-                                ),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "Custo total por km, categorias e despesas do veículo",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.5.sp,
-                                    color = TextSecondary
-                                ),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Filled.MonetizationOn,
-                            contentDescription = "Financeiro",
-                            tint = TextPrimary,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                }
+                AutovexScreenHeader(
+                    title = "FINANCEIRO & CUSTO REAL",
+                    subtitle = "Custo total por km, categorias e despesas do veículo",
+                    icon = Icons.Filled.MonetizationOn,
+                    onNavigateBack = onNavigateBack,
+                    accentColor = fuelTheme.primary,
+                    backTestTag = "btn_back_financial",
+                    headerTestTag = "financial_header_panel"
+                )
 
                 val analysis = uiState.realCostAnalysis
                 Row(
@@ -484,45 +436,22 @@ fun FinancialExpensesScreen(
     }
 
     entryToDelete?.let { target ->
-        AlertDialog(
+        AutovexDialog(
             onDismissRequest = { entryToDelete = null },
-            containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-            shape = RoundedCornerShape(20.dp),
-            title = {
-                Text(
-                    text = "EXCLUIR DESPESA",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                )
+            title = "EXCLUIR DESPESA",
+            icon = Icons.Filled.Delete,
+            message = "Deseja remover '${target.description}' (${Formatters.formatCurrency(target.amount)}) do histórico financeiro?",
+            confirmText = "EXCLUIR",
+            onConfirm = {
+                onDeleteManualExpense(target.id)
+                entryToDelete = null
             },
-            text = {
-                Text(
-                    text = "Deseja remover '${target.description}' (${Formatters.formatCurrency(target.amount)}) do histórico financeiro?",
-                    style = MaterialTheme.typography.bodyMedium.copy(color = TextSecondary)
-                )
-            },
-            confirmButton = {
-                AutovexGlassActionButton(
-                    text = "EXCLUIR",
-                    onClick = {
-                        onDeleteManualExpense(target.id)
-                        entryToDelete = null
-                    },
-                    accentColor = Color(0xFFFF5252),
-                    isPrimary = true,
-                    testTag = "btn_confirm_delete_expense"
-                )
-            },
-            dismissButton = {
-                AutovexGlassActionButton(
-                    text = "CANCELAR",
-                    onClick = { entryToDelete = null },
-                    accentColor = TextMuted
-                )
-            }
+            dismissText = "CANCELAR",
+            onDismiss = { entryToDelete = null },
+            accentColor = fuelTheme.primary,
+            confirmAccentColor = Color(0xFFFF5252),
+            testTag = "dialog_delete_financial_expense",
+            confirmButtonTestTag = "btn_confirm_delete_expense"
         )
     }
     if (showCustomStartPicker) {
@@ -595,7 +524,7 @@ private fun FinancialFilterChip(
     Box(
         modifier = Modifier
             .testTag(testTag)
-            .defaultMinSize(minWidth = 48.dp, minHeight = 44.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .opticalLiquidGlassChip(isSelected = selected, accentColor = accent, cornerRadius = 14.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -790,174 +719,190 @@ private fun FinancialExpenseEditorDialog(
 
     val fuelTheme = LocalFuelVisualTheme.current
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        shape = RoundedCornerShape(20.dp),
-        title = {
+    AutovexDialog(
+        onDismissRequest = { if (!isSubmitting) onDismiss() },
+        title = if (initialEntry == null) "NOVA DESPESA DO VEÍCULO" else "EDITAR DESPESA",
+        icon = if (initialEntry == null) Icons.Filled.Add else Icons.Filled.Edit,
+        confirmText = if (isSubmitting) "SALVANDO..." else "SALVAR",
+        onConfirm = {
+            onConfirm(
+                selectedCategory,
+                description,
+                amountRaw,
+                timestampMs,
+                isPaid,
+                if (isPaid) null else dueDateMs,
+                notes
+            )
+        },
+        confirmEnabled = !isSubmitting,
+        confirmLoading = isSubmitting,
+        dismissText = "CANCELAR",
+        onDismiss = { if (!isSubmitting) onDismiss() },
+        dismissEnabled = !isSubmitting,
+        dismissOnBackPress = !isSubmitting,
+        dismissOnClickOutside = !isSubmitting,
+        accentColor = fuelTheme.primary,
+        testTag = "dialog_financial_expense_editor",
+        confirmButtonTestTag = "btn_save_expense",
+        dismissButtonTestTag = "btn_cancel_expense"
+    ) {
+        Text(
+            text = "CATEGORIA",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = RajdhaniFontFamily,
+                fontWeight = FontWeight.Bold,
+                color = TextMuted
+            )
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(FinancialExpenseCategory.entries) { cat ->
+                FinancialFilterChip(
+                    label = cat.label,
+                    selected = selectedCategory == cat,
+                    accent = fuelTheme.primary,
+                    testTag = "editor_cat_${cat.id.lowercase()}",
+                    onClick = { selectedCategory = cat }
+                )
+            }
+        }
+
+        AutovexGlassTextField(
+            value = description,
+            onValueChange = { description = it },
+            label = { Text("Descrição *") },
+            singleLine = true,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_expense_description")
+        )
+
+        AutovexGlassTextField(
+            value = amountRaw,
+            onValueChange = { amountRaw = it },
+            label = { Text("Valor (R$) *") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_expense_amount")
+        )
+
+        AutovexInsetField(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { showDatePicker = true }
+                .testTag("btn_expense_date_picker"),
+            cutCornerSize = 0.dp,
+            cornerRadius = 8.dp,
+            accentColor = fuelTheme.primary,
+            hasAccentSeam = false,
+            contentPadding = PaddingValues(12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        "Data do lançamento",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
+                            color = TextMuted
+                        )
+                    )
+                    Text(
+                        Formatters.formatShortDate(timestampMs),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = InterFontFamily,
+                            color = TextPrimary
+                        )
+                    )
+                }
+                Icon(Icons.Filled.CalendarToday, contentDescription = "Selecionar data do lançamento", tint = TextPrimary)
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clickable { isPaid = !isPaid },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = isPaid,
+                onCheckedChange = { isPaid = it },
+                colors = CheckboxDefaults.colors(checkedColor = StatusGreen),
+                modifier = Modifier.testTag("checkbox_expense_paid")
+            )
             Text(
-                text = if (initialEntry == null) "NOVA DESPESA DO VEÍCULO" else "EDITAR DESPESA",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = RajdhaniFontFamily,
-                    fontWeight = FontWeight.Bold,
+                "Despesa já paga",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = InterFontFamily,
                     color = TextPrimary
                 )
             )
-        },
-        text = {
-            Column(
+        }
+
+        if (!isPaid) {
+            AutovexInsetField(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { showDueDatePicker = true }
+                    .testTag("btn_expense_due_date_picker"),
+                cutCornerSize = 0.dp,
+                cornerRadius = 8.dp,
+                accentColor = Color(0xFFFFB800),
+                hasAccentSeam = true,
+                contentPadding = PaddingValues(12.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "CATEGORIA",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = TextMuted
-                    )
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(FinancialExpenseCategory.entries) { cat ->
-                        FinancialFilterChip(
-                            label = cat.label,
-                            selected = selectedCategory == cat,
-                            accent = fuelTheme.primary,
-                            testTag = "editor_cat_${cat.id.lowercase()}",
-                            onClick = { selectedCategory = cat }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            "Vencimento previsto",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                color = TextSecondary
+                            )
+                        )
+                        Text(
+                            Formatters.formatShortDate(dueDateMs),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = InterFontFamily,
+                                color = TextPrimary
+                            )
                         )
                     }
+                    Icon(Icons.Filled.CalendarToday, contentDescription = "Selecionar vencimento previsto", tint = TextPrimary)
                 }
-
-                AutovexGlassTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text("Descrição *") },
-                    singleLine = true,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("input_expense_description")
-                )
-
-                AutovexGlassTextField(
-                    value = amountRaw,
-                    onValueChange = { amountRaw = it },
-                    label = { Text("Valor (R$) *") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("input_expense_amount")
-                )
-
-                AutovexInsetField(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { showDatePicker = true },
-                    cutCornerSize = 0.dp,
-                    cornerRadius = 8.dp,
-                    accentColor = fuelTheme.primary,
-                    hasAccentSeam = false,
-                    contentPadding = PaddingValues(12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("Data do lançamento", style = MaterialTheme.typography.labelSmall.copy(color = TextMuted))
-                            Text(Formatters.formatShortDate(timestampMs), style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary))
-                        }
-                        Icon(Icons.Filled.CalendarToday, contentDescription = "Selecionar data do lançamento", tint = TextPrimary)
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = isPaid,
-                        onCheckedChange = { isPaid = it },
-                        colors = CheckboxDefaults.colors(checkedColor = StatusGreen),
-                        modifier = Modifier.testTag("checkbox_expense_paid")
-                    )
-                    Text("Despesa já paga", style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary))
-                }
-
-                if (!isPaid) {
-                    AutovexInsetField(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { showDueDatePicker = true },
-                        cutCornerSize = 0.dp,
-                        cornerRadius = 8.dp,
-                        accentColor = Color(0xFFFFB800),
-                        hasAccentSeam = true,
-                        contentPadding = PaddingValues(12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text("Vencimento previsto", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
-                                Text(Formatters.formatShortDate(dueDateMs), style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary))
-                            }
-                            Icon(Icons.Filled.CalendarToday, contentDescription = "Selecionar vencimento previsto", tint = TextPrimary)
-                        }
-                    }
-                }
-
-                AutovexGlassTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Observações (opcional)") },
-                    maxLines = 2,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("input_expense_notes")
-                )
             }
-        },
-        confirmButton = {
-            AutovexGlassActionButton(
-                text = "SALVAR",
-                enabled = !isSubmitting,
-                isPrimary = true,
-                accentColor = fuelTheme.primary,
-                onClick = {
-                    onConfirm(
-                        selectedCategory,
-                        description,
-                        amountRaw,
-                        timestampMs,
-                        isPaid,
-                        if (isPaid) null else dueDateMs,
-                        notes
-                    )
-                },
-                testTag = "btn_save_expense"
-            )
-        },
-        dismissButton = {
-            AutovexGlassActionButton(
-                text = "CANCELAR",
-                onClick = onDismiss,
-                accentColor = TextMuted
-            )
         }
-    )
+
+        AutovexGlassTextField(
+            value = notes,
+            onValueChange = { notes = it },
+            label = { Text("Observações (opcional)") },
+            maxLines = 2,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_expense_notes")
+        )
+    }
 
     if (showDatePicker) {
         AutovexDatePickerDialog(

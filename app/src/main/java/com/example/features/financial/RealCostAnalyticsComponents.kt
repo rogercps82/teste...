@@ -215,7 +215,7 @@ private fun CustomDateButton(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted))
+                Text(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted))
                 Text(
                     dateStr,
                     style = MaterialTheme.typography.labelMedium.copy(
@@ -285,7 +285,7 @@ internal fun ThreePartCostSeparationPanel(
                                 fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextSecondary,
-                                fontSize = 9.5.sp
+                                fontSize = 10.sp
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -319,7 +319,7 @@ internal fun ThreePartCostSeparationPanel(
                             } else {
                                 "${analysis.periodOdometerPointsCount} leitura(s) de odômetro no recorte"
                             },
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
@@ -347,7 +347,7 @@ internal fun ThreePartCostSeparationPanel(
                                 fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextMuted,
-                                fontSize = 9.5.sp
+                                fontSize = 10.sp
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -490,7 +490,7 @@ private fun SeparationRow(
             Text(
                 text = detail,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.5.sp,
+                    fontSize = 10.sp,
                     color = TextMuted
                 )
             )
@@ -596,7 +596,7 @@ internal fun CategoryShareAndDonutPanel(
                     ) {
                         Text(
                             text = "Preventiva: ${Formatters.formatCurrency(analysis.periodPreventiveMaintenancePaid)}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextPrimary),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextPrimary),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
@@ -607,7 +607,7 @@ internal fun CategoryShareAndDonutPanel(
                         if (analysis.periodOtherServicesMaintenancePaid > 0.0) {
                             Text(
                                 text = "Outros serv.: ${Formatters.formatCurrency(analysis.periodOtherServicesMaintenancePaid)}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary),
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -638,7 +638,7 @@ internal fun CategoryShareAndDonutPanel(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 10.sp,
                                     color = TextSecondary
                                 ),
                                 maxLines = 1,
@@ -670,7 +670,7 @@ internal fun CategoryShareAndDonutPanel(
                             )
                             Text(
                                 text = "${Formatters.formatNumber(top.sharePercent, 1)}% do total pago",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary),
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -745,7 +745,7 @@ internal fun CategoryShareAndDonutPanel(
                                 Text(
                                     text = centerLabel,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 8.5.sp,
+                                        fontSize = 10.sp,
                                         fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         color = TextMuted
@@ -812,7 +812,7 @@ private fun PillarTile(
     val animatedShareText = rememberAnimatedCounterText(sharePct) { "${Formatters.formatNumber(it, 1)}%" }
 
     val amountFontSize = when {
-        animatedAmountText.length >= 12 -> 9.sp
+        animatedAmountText.length >= 12 -> 10.sp
         animatedAmountText.length >= 9 -> 10.sp
         else -> 11.sp
     }
@@ -827,7 +827,7 @@ private fun PillarTile(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 8.5.sp,
+                    fontSize = 10.sp,
                     fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextMuted
@@ -850,7 +850,7 @@ private fun PillarTile(
             )
             Text(
                 text = animatedShareText,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -879,7 +879,7 @@ private fun GranularSliceBar(
         ) {
             Text(
                 text = slice.label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextPrimary),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextPrimary),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -887,7 +887,7 @@ private fun GranularSliceBar(
             Text(
                 text = "${Formatters.formatNumber(slice.sharePercent, 0)}%",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.5.sp,
+                    fontSize = 10.sp,
                     fontFamily = OrbitronFontFamily,
                     fontFeatureSettings = "tnum",
                     fontWeight = FontWeight.Bold,
@@ -967,7 +967,7 @@ internal fun PeriodComparisonPanel(
                     Column {
                         Text(
                             "Período atual",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextMuted),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
@@ -987,7 +987,7 @@ internal fun PeriodComparisonPanel(
                         comparison.currentCostPerKm?.let {
                             Text(
                                 text = "R$ ${Formatters.formatNumber(it, 2)}/km",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary),
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -1029,7 +1029,7 @@ internal fun PeriodComparisonPanel(
                             }
                             Text(
                                 text = (if (comparison.deltaAmount >= 0) "+" else "") + Formatters.formatCurrency(comparison.deltaAmount),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextSecondary),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary),
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -1037,7 +1037,7 @@ internal fun PeriodComparisonPanel(
                         } else {
                             Text(
                                 text = "Sem base",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted),
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -1057,7 +1057,7 @@ internal fun PeriodComparisonPanel(
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
                             "Período anterior",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextMuted),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
@@ -1077,7 +1077,7 @@ internal fun PeriodComparisonPanel(
                         comparison.previousCostPerKm?.let {
                             Text(
                                 text = "R$ ${Formatters.formatNumber(it, 2)}/km",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted),
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -1207,7 +1207,7 @@ internal fun MonthlyCostEvolutionPanel(
                                 Text(
                                     text = "Comb: ${Formatters.formatCurrency(row.fuelPaid)} • Manut: ${Formatters.formatCurrency(row.totalMaintenancePaid)} • Outras: ${Formatters.formatCurrency(row.otherManualPaid)}",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 9.5.sp,
+                                        fontSize = 10.sp,
                                         color = TextMuted
                                     )
                                 )
@@ -1228,7 +1228,7 @@ internal fun MonthlyCostEvolutionPanel(
                                 row.monthCostPerKm?.let { mKm ->
                                     Text(
                                         text = "R$ ${Formatters.formatNumber(mKm, 2)}/km",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextSecondary),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary),
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis
@@ -1255,7 +1255,7 @@ private fun LegendDot(color: Color, label: String) {
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary)
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary)
         )
     }
 }
@@ -1308,7 +1308,7 @@ internal fun UnassociatedAndMethodologyPanel(
                                     Text(
                                         text = "${Formatters.formatShortDate(item.timestamp)} • ${item.reason.label}",
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 9.5.sp,
+                                            fontSize = 10.sp,
                                             color = TextMuted
                                         )
                                     )

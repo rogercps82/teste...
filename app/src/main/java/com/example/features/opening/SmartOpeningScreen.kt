@@ -271,14 +271,21 @@ fun SmartOpeningScreen(
                             TripOperationalStatus.IDLE -> Unit
                         }
 
-                        // 2. Arte dinâmica independente por combustível + borda cristalina animada (única animação mantida)
+                        // 2. Arte dinâmica independente por combustível + borda cristalina animada
                         DynamicFuelArtwork(
                             fuelTheme = animatedFuelTheme,
                             isMeasurementActive = telemetry.isMeasurementActive,
                             activeFuelTitle = telemetry.activeFuelType ?: "Nenhum ciclo ativo"
                         )
 
-                        // 3. Grade de telemetria real do ciclo atual (cards estáticos e padronizados)
+                        // 3. Instrumento analógico-digital: EFICIÊNCIA ATUAL (km/L) imediatamente abaixo da imagem (Principal Card Sport Premium 3D)
+                        FuelEfficiencySpeedometerCard(
+                            gaugeState = telemetry.efficiencyGaugeState,
+                            fuelTheme = animatedFuelTheme,
+                            isLoading = uiState.isLoading
+                        )
+
+                        // 4. Grade de telemetria real e demais cards informativos do ciclo atual
                         if (uiState.isLoading) {
                             Box(
                                 modifier = Modifier
@@ -307,22 +314,16 @@ fun SmartOpeningScreen(
                                 fuelTheme = animatedFuelTheme
                             )
 
-                            // 4. Card destaque: ESTIMATIVA DE QUILOMETRAGEM FINAL
+                            // 5. Card destaque: ESTIMATIVA DE QUILOMETRAGEM FINAL
                             FinalOdometerEstimateCard(
                                 telemetry = telemetry,
                                 fuelTheme = animatedFuelTheme,
                                 onRetryEstimate = onRetryEstimate
                             )
 
-                            // 5. Seção compacta: AVALIAÇÃO DE CONSUMO (sem custos ou mistura de combustíveis)
+                            // 6. Seção compacta: AVALIAÇÃO DE CONSUMO
                             ConsumptionEvaluationSection(
                                 evaluation = telemetry.consumptionEvaluation,
-                                fuelTheme = animatedFuelTheme
-                            )
-
-                            // 6. Instrumento analógico-digital: EFICIÊNCIA ATUAL (km/L) antes do Cockpit
-                            FuelEfficiencySpeedometerCard(
-                                gaugeState = telemetry.efficiencyGaugeState,
                                 fuelTheme = animatedFuelTheme
                             )
                         }

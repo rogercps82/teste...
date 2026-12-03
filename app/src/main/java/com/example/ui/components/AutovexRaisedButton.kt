@@ -75,6 +75,7 @@ fun AutovexRaisedButton(
     } else {
         modifier
     }
+    val scratchPaths = remember { AutovexButtonScratchPaths() }
 
     Box(
         modifier = taggedModifier
@@ -90,7 +91,8 @@ fun AutovexRaisedButton(
                     isSelected = isSelected,
                     enabled = enabled,
                     pressProgress = pressProgress,
-                    hoverProgress = hoverProgress
+                    hoverProgress = hoverProgress,
+                    scratchPaths = scratchPaths
                 )
             }
             .clip(shape)

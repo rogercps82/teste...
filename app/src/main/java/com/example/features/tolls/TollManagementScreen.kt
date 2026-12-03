@@ -47,8 +47,8 @@ import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import com.example.ui.components.AutovexDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -94,6 +94,7 @@ import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexLoadingState
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.AutovexRaisedButton
+import com.example.ui.components.AutovexScreenHeader
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassSurface
 import com.example.ui.theme.OrbitronFontFamily
@@ -248,52 +249,15 @@ fun TollManagementScreen(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
-                AutovexMetallicPanel(
-                    cutCornerSize = 0.dp,
-                    hasOrangeBottomGlow = true,
-                    hasRivets = false,
-                    testTag = "toll_header_panel"
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AutovexGlassIconButton(
-                            icon = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Voltar",
-                            onClick = onNavigateBack,
-                            tint = TextPrimary,
-                            accentColor = fuelTheme.primary,
-                            size = 42.dp,
-                            testTag = "btn_back_tolls"
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "GESTÃO DE PEDÁGIOS",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = 15.sp,
-                                    fontFamily = RajdhaniFontFamily,
-                                    fontWeight = FontWeight.Black,
-                                    color = TextPrimary
-                                )
-                            )
-                            Text(
-                                text = "Extratos Veloe PDF • 100% Offline • Reembolsáveis",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.5.sp,
-                                    color = TextSecondary
-                                )
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Filled.ReceiptLong,
-                            contentDescription = "Gestão de Pedágios",
-                            tint = TextPrimary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
+                AutovexScreenHeader(
+                    title = "GESTÃO DE PEDÁGIOS",
+                    subtitle = "Extratos Veloe PDF • 100% Offline • Reembolsáveis",
+                    icon = Icons.Filled.ReceiptLong,
+                    onNavigateBack = onNavigateBack,
+                    accentColor = fuelTheme.primary,
+                    backTestTag = "btn_back_tolls",
+                    headerTestTag = "toll_header_panel"
+                )
 
                 if (uiState.isLoading) {
                     AutovexLoadingState(
@@ -676,45 +640,21 @@ fun TollManagementScreen(
 
     // Confirmação de exclusão de passagem
     entryToDelete?.let { target ->
-        AlertDialog(
+        AutovexDialog(
             onDismissRequest = { entryToDelete = null },
-            containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-            shape = RoundedCornerShape(20.dp),
-            title = {
-                Text(
-                    "EXCLUIR PASSAGEM",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                )
+            title = "EXCLUIR PASSAGEM",
+            icon = Icons.Filled.Delete,
+            message = "Remover '${target.concessionaire}' (${target.dateText} • ${Formatters.formatCurrency(target.amount)})?",
+            confirmText = "EXCLUIR",
+            onConfirm = {
+                onDeleteSavedEntry(target.id)
+                entryToDelete = null
             },
-            text = {
-                Text(
-                    "Remover '${target.concessionaire}' (${target.dateText} • ${Formatters.formatCurrency(target.amount)})?",
-                    style = MaterialTheme.typography.bodyMedium.copy(color = TextSecondary)
-                )
-            },
-            confirmButton = {
-                AutovexGlassActionButton(
-                    text = "EXCLUIR",
-                    onClick = {
-                        onDeleteSavedEntry(target.id)
-                        entryToDelete = null
-                    },
-                    accentColor = StatusRed,
-                    isPrimary = true,
-                    testTag = "btn_confirm_delete_toll_entry"
-                )
-            },
-            dismissButton = {
-                AutovexGlassActionButton(
-                    text = "CANCELAR",
-                    onClick = { entryToDelete = null },
-                    accentColor = TextMuted
-                )
-            }
+            dismissText = "CANCELAR",
+            onDismiss = { entryToDelete = null },
+            accentColor = fuelTheme.primary,
+            confirmAccentColor = StatusRed,
+            confirmButtonTestTag = "btn_confirm_delete_toll_entry"
         )
     }
 
@@ -749,124 +689,84 @@ fun TollManagementScreen(
 
     // Confirmação de marcação de reembolso em lote por PDF/relatório
     batchToMarkReimbursed?.let { target ->
-        AlertDialog(
+        AutovexDialog(
             onDismissRequest = { batchToMarkReimbursed = null },
-            containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.testTag("dialog_confirm_batch_reimburse"),
-            title = {
-                Text(
-                    "REEMBOLSO EM LOTE",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                )
+            title = "REEMBOLSO EM LOTE",
+            icon = Icons.Filled.CheckCircle,
+            confirmText = "CONFIRMAR REEMBOLSO",
+            onConfirm = {
+                onMarkBatchReimbursed(target.batch.id)
+                batchToMarkReimbursed = null
             },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            dismissText = "CANCELAR",
+            onDismiss = { batchToMarkReimbursed = null },
+            accentColor = StatusGreen,
+            confirmAccentColor = StatusGreen,
+            testTag = "dialog_confirm_batch_reimburse",
+            confirmButtonTestTag = "btn_confirm_batch_reimburse",
+            dismissButtonTestTag = "btn_cancel_batch_reimburse"
+        ) {
+            Text(
+                "Confirma marcar todas as passagens pendentes deste relatório como reembolso pago?",
+                style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary, fontWeight = FontWeight.SemiBold)
+            )
+            AutovexInsetField(
+                modifier = Modifier.fillMaxWidth(),
+                cutCornerSize = 6.dp,
+                accentColor = StatusGreen,
+                hasAccentSeam = true,
+                contentPadding = PaddingValues(10.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
-                        "Confirma marcar todas as passagens pendentes deste relatório como reembolso pago?",
-                        style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                        text = "Relatório/PDF: ${target.batch.sourceFileName}",
+                        style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold)
                     )
-                    AutovexInsetField(
-                        modifier = Modifier.fillMaxWidth(),
-                        cutCornerSize = 6.dp,
-                        accentColor = StatusGreen,
-                        hasAccentSeam = true,
-                        contentPadding = PaddingValues(10.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "Relatório/PDF: ${target.batch.sourceFileName}",
-                                style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold)
-                            )
-                            Text(
-                                text = "Lote: ${target.batch.batchCode} (${target.batch.weekLabel})",
-                                style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp)
-                            )
-                            Text(
-                                text = "Passagens pendentes a atualizar: ${target.pendingReimbursementCount} de ${target.passagesCount}",
-                                style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold)
-                            )
-                            if (target.reimbursedCount > 0) {
-                                Text(
-                                    text = "Já reembolsadas (preservadas): ${target.reimbursedCount}",
-                                    style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp)
-                                )
-                            }
-                            Text(
-                                text = "Valor total correspondente: ${Formatters.formatCurrency(target.pendingReimbursementAmount)}",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontFamily = OrbitronFontFamily,
-                                    fontFeatureSettings = "tnum",
-                                    fontWeight = FontWeight.Black,
-                                    color = TextPrimary
-                                ),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                    Text(
+                        text = "Lote: ${target.batch.batchCode} (${target.batch.weekLabel})",
+                        style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp)
+                    )
+                    Text(
+                        text = "Passagens pendentes a atualizar: ${target.pendingReimbursementCount} de ${target.passagesCount}",
+                        style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold)
+                    )
+                    if (target.reimbursedCount > 0) {
+                        Text(
+                            text = "Já reembolsadas (preservadas): ${target.reimbursedCount}",
+                            style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp)
+                        )
                     }
+                    Text(
+                        text = "Valor total correspondente: ${Formatters.formatCurrency(target.pendingReimbursementAmount)}",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.Black,
+                            color = TextPrimary
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-            },
-            confirmButton = {
-                AutovexGlassActionButton(
-                    text = "CONFIRMAR REEMBOLSO",
-                    onClick = {
-                        onMarkBatchReimbursed(target.batch.id)
-                        batchToMarkReimbursed = null
-                    },
-                    accentColor = StatusGreen,
-                    isPrimary = true,
-                    testTag = "btn_confirm_batch_reimburse"
-                )
-            },
-            dismissButton = {
-                AutovexGlassActionButton(
-                    text = "CANCELAR",
-                    onClick = { batchToMarkReimbursed = null },
-                    accentColor = TextMuted,
-                    testTag = "btn_cancel_batch_reimburse"
-                )
             }
-        )
+        }
     }
 
     missingPdfDialogBatch?.let { batch ->
-        AlertDialog(
+        AutovexDialog(
             onDismissRequest = { missingPdfDialogBatch = null },
-            containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-            shape = RoundedCornerShape(20.dp),
-            title = {
-                Text(
-                    "PDF ORIGINAL INDISPONÍVEL",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                )
-            },
-            text = {
-                Text(
-                    "O arquivo '${batch.sourceFileName}' (lote ${batch.batchCode}) não possui cópia PDF local armazenada neste aparelho (ex.: lote restaurado apenas via backup JSON).",
-                    style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
-                )
-            },
-            confirmButton = {
-                AutovexGlassActionButton(
-                    text = "OK",
-                    onClick = { missingPdfDialogBatch = null },
-                    accentColor = fuelTheme.primary,
-                    isPrimary = true
-                )
-            }
+            title = "PDF ORIGINAL INDISPONÍVEL",
+            icon = Icons.Filled.PictureAsPdf,
+            message = "O arquivo '${batch.sourceFileName}' (lote ${batch.batchCode}) não possui cópia PDF local armazenada neste aparelho (ex.: lote restaurado apenas via backup JSON).",
+            confirmText = "OK",
+            onConfirm = { missingPdfDialogBatch = null },
+            dismissText = null,
+            onDismiss = null,
+            accentColor = fuelTheme.primary
         )
     }
 
@@ -1248,7 +1148,7 @@ private fun TollSavedPassageCard(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = TextPrimary,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 9.5.sp
+                                fontSize = 10.sp
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1257,7 +1157,7 @@ private fun TollSavedPassageCard(
                     } else {
                         Text(
                             text = "${entry.batchCode} • ${entry.sourcePdfName}",
-                            style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, fontSize = 9.5.sp),
+                            style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, fontSize = 10.sp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1270,7 +1170,7 @@ private fun TollSavedPassageCard(
                             text = dateLabel,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = if (entry.reimbursedAt != null) TextSecondary else TextMuted,
-                                fontSize = 9.5.sp
+                                fontSize = 10.sp
                             ),
                             modifier = Modifier.testTag("txt_reimbursed_at_${entry.id}")
                         )
@@ -1279,34 +1179,43 @@ private fun TollSavedPassageCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Surface(
-                            onClick = onToggleReimbursed,
-                            enabled = entry.isReimbursable,
-                            color = reimbColor.copy(alpha = 0.22f),
-                            shape = RoundedCornerShape(6.dp),
-                            border = BorderStroke(1.dp, reimbColor.copy(alpha = 0.65f)),
-                            modifier = Modifier.testTag("btn_toggle_reimbursed_${entry.id}")
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(
+                                    enabled = entry.isReimbursable,
+                                    onClick = onToggleReimbursed
+                                )
+                                .testTag("btn_toggle_reimbursed_${entry.id}"),
+                            contentAlignment = Alignment.CenterStart
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Surface(
+                                color = reimbColor.copy(alpha = 0.22f),
+                                shape = RoundedCornerShape(6.dp),
+                                border = BorderStroke(1.dp, reimbColor.copy(alpha = 0.65f))
                             ) {
-                                Icon(
-                                    imageVector = if (entry.isReimbursed) Icons.Filled.CheckCircle else Icons.Filled.Schedule,
-                                    contentDescription = null,
-                                    tint = TextPrimary,
-                                    modifier = Modifier.size(11.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = reimbLabel,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = RajdhaniFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 9.sp,
-                                        color = TextPrimary
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = if (entry.isReimbursed) Icons.Filled.CheckCircle else Icons.Filled.Schedule,
+                                        contentDescription = null,
+                                        tint = TextPrimary,
+                                        modifier = Modifier.size(12.dp)
                                     )
-                                )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = reimbLabel,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = RajdhaniFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.sp,
+                                            color = TextPrimary
+                                        )
+                                    )
+                                }
                             }
                         }
                         if (isFlaggedInAudit) {
@@ -1316,14 +1225,14 @@ private fun TollSavedPassageCard(
                                 border = BorderStroke(1.dp, StatusAmber.copy(alpha = 0.65f))
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.5.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.Warning,
                                         contentDescription = null,
                                         tint = TextPrimary,
-                                        modifier = Modifier.size(10.dp)
+                                        modifier = Modifier.size(11.dp)
                                     )
                                     Spacer(modifier = Modifier.width(3.dp))
                                     Text(
@@ -1331,7 +1240,7 @@ private fun TollSavedPassageCard(
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = RajdhaniFontFamily,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 8.5.sp,
+                                            fontSize = 10.sp,
                                             color = TextPrimary
                                         )
                                     )

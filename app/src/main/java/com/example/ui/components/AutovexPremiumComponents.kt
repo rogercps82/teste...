@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,23 +41,28 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,8 +92,10 @@ fun AutovexScreenHeader(
     modifier: Modifier = Modifier,
     accentColor: Color = LocalFuelVisualTheme.current.primary,
     backTestTag: String = "btn_back",
-    headerTestTag: String = "screen_header_panel"
+    headerTestTag: String = "screen_header_panel",
+    trailingContent: (@Composable () -> Unit)? = null
 ) {
+    val badgeCavityPath = remember { Path() }
     AutovexMetallicPanel(
         modifier = modifier,
         cutCornerSize = 0.dp,
@@ -106,7 +114,7 @@ fun AutovexScreenHeader(
                 onClick = onNavigateBack,
                 tint = Color.White,
                 accentColor = accentColor,
-                size = 42.dp,
+                size = 44.dp,
                 testTag = backTestTag
             )
             Spacer(modifier = Modifier.width(6.dp))
@@ -114,6 +122,7 @@ fun AutovexScreenHeader(
                 Text(
                     text = title.uppercase(),
                     style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = RajdhaniFontFamily,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.45.sp,
@@ -128,7 +137,7 @@ fun AutovexScreenHeader(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Medium,
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         color = AutovexColors.TextSecondary
                     ),
                     maxLines = 1,
@@ -136,28 +145,33 @@ fun AutovexScreenHeader(
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .drawBehind {
-                        drawMachinedRecessedCavity(
-                            topLeft = Offset.Zero,
-                            cavitySize = size,
-                            cutPx = 6.dp.toPx(),
-                            accentColor = accentColor,
-                            isFocused = true,
-                            accentIntensity = 0.72f
-                        )
-                    }
-                    .clip(CutCornerShape(6.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = accentColor,
-                    modifier = Modifier.size(20.dp)
-                )
+            if (trailingContent != null) {
+                trailingContent()
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .drawBehind {
+                            drawMachinedRecessedCavity(
+                                topLeft = Offset.Zero,
+                                cavitySize = size,
+                                cutPx = 6.dp.toPx(),
+                                accentColor = accentColor,
+                                isFocused = true,
+                                accentIntensity = 0.72f,
+                                cavityPathOut = badgeCavityPath
+                            )
+                        }
+                        .clip(CutCornerShape(6.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = title,
+                        tint = accentColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }
@@ -165,6 +179,7 @@ fun AutovexScreenHeader(
 
 enum class AutovexFeedbackType {
     SUCCESS,
+    WARNING,
     ERROR,
     INFO
 }
@@ -185,11 +200,13 @@ fun AutovexFeedbackBanner(
         val fuelTheme = LocalFuelVisualTheme.current
         val (accent, icon) = when (type) {
             AutovexFeedbackType.SUCCESS -> AutovexColors.SuccessGreen to Icons.Filled.CheckCircle
+            AutovexFeedbackType.WARNING -> AutovexColors.WarningAmber to Icons.Filled.Warning
             AutovexFeedbackType.ERROR -> AutovexColors.DangerCoral to Icons.Filled.ErrorOutline
             AutovexFeedbackType.INFO -> fuelTheme.primary to Icons.Filled.Info
         }
         AutovexInsetField(
-            cornerRadius = 12.dp,
+            cutCornerSize = 10.dp,
+            cornerRadius = 10.dp,
             accentColor = accent,
             hasAccentSeam = true,
             showBorder = true,
@@ -220,8 +237,8 @@ fun AutovexFeedbackBanner(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Medium,
                             color = AutovexColors.TextPrimary,
-                            fontSize = 11.5.sp,
-                            lineHeight = 16.sp
+                            fontSize = 12.sp,
+                            lineHeight = 16.5.sp
                         )
                     )
                 }
@@ -230,8 +247,9 @@ fun AutovexFeedbackBanner(
                     text = "OK",
                     onClick = onDismiss,
                     accentColor = accent,
-                    minHeight = 38.dp,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    minHeight = 44.dp,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    testTag = "${testTag}_dismiss"
                 )
             }
         }
@@ -248,9 +266,10 @@ fun AutovexStatusBadge(
 ) {
     val motionEnabled = LocalMotionEnabled.current
     val lifecycleActive = rememberLifecycleActive()
-    val pulseAlpha = if (isPulsing && motionEnabled && lifecycleActive) {
+    val staticPulseState = remember { mutableFloatStateOf(0.9f) }
+    val pulseState: State<Float> = if (isPulsing && motionEnabled && lifecycleActive) {
         val transition = rememberInfiniteTransition(label = "status_badge_pulse")
-        val a by transition.animateFloat(
+        transition.animateFloat(
             initialValue = 0.45f,
             targetValue = 1.0f,
             animationSpec = infiniteRepeatable(
@@ -259,10 +278,10 @@ fun AutovexStatusBadge(
             ),
             label = "badge_dot_alpha"
         )
-        a
     } else {
-        0.9f
+        staticPulseState
     }
+    val cavityPath = remember { Path() }
 
     Box(
         modifier = modifier
@@ -274,7 +293,8 @@ fun AutovexStatusBadge(
                     cutPx = 5.dp.toPx(),
                     accentColor = accentColor,
                     isFocused = true,
-                    accentIntensity = 0.65f
+                    accentIntensity = 0.65f,
+                    cavityPathOut = cavityPath
                 )
             }
             .clip(CutCornerShape(5.dp))
@@ -287,7 +307,7 @@ fun AutovexStatusBadge(
             Box(
                 modifier = Modifier
                     .size(7.dp)
-                    .alpha(pulseAlpha)
+                    .graphicsLayer { alpha = pulseState.value }
                     .clip(CircleShape)
                     .background(accentColor)
             )
@@ -296,7 +316,7 @@ fun AutovexStatusBadge(
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = InterFontFamily,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 9.5.sp,
+                    fontSize = 10.sp,
                     letterSpacing = 0.25.sp,
                     color = Color.White
                 ),
@@ -375,6 +395,7 @@ fun AutovexEmptyState(
     onAction: (() -> Unit)? = null,
     testTag: String = "empty_state"
 ) {
+    val iconCavityPath = remember { Path() }
     AutovexInsetField(
         cutCornerSize = AutovexRadii.cutMedium,
         cornerRadius = 0.dp,
@@ -399,7 +420,8 @@ fun AutovexEmptyState(
                             cutPx = 8.dp.toPx(),
                             accentColor = accentColor,
                             isFocused = true,
-                            accentIntensity = 0.65f
+                            accentIntensity = 0.65f,
+                            cavityPathOut = iconCavityPath
                         )
                     }
                     .clip(CutCornerShape(8.dp)),
@@ -415,16 +437,21 @@ fun AutovexEmptyState(
             Text(
                 text = title.uppercase(),
                 style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = AutovexColors.TextPrimary
-                )
+                ),
+                textAlign = TextAlign.Center
             )
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = InterFontFamily,
                     color = AutovexColors.TextSecondary,
-                    fontSize = 11.5.sp
-                )
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                ),
+                textAlign = TextAlign.Center
             )
             if (!actionLabel.isNullOrBlank() && onAction != null) {
                 Spacer(modifier = Modifier.height(2.dp))
@@ -453,10 +480,11 @@ fun AutovexLoadingState(
 ) {
     val motionEnabled = LocalMotionEnabled.current
     val lifecycleActive = rememberLifecycleActive()
+    val staticShimmerState = remember { mutableFloatStateOf(0.5f) }
 
-    val shimmerOffset = if (motionEnabled && lifecycleActive) {
+    val shimmerState: State<Float> = if (motionEnabled && lifecycleActive) {
         val transition = rememberInfiniteTransition(label = "loading_shimmer")
-        val progress by transition.animateFloat(
+        transition.animateFloat(
             initialValue = -0.3f,
             targetValue = 1.3f,
             animationSpec = infiniteRepeatable(
@@ -465,23 +493,12 @@ fun AutovexLoadingState(
             ),
             label = "shimmer_x"
         )
-        progress
     } else {
-        0.5f
+        staticShimmerState
     }
 
     val fuelTheme = LocalFuelVisualTheme.current
-    val brush = Brush.linearGradient(
-        colors = listOf(
-            Color(0xFF151A22),
-            Color(0xFF232B36),
-            fuelTheme.primary.copy(alpha = 0.22f),
-            Color(0xFF192029),
-            Color(0xFF11151C)
-        ),
-        start = Offset(shimmerOffset * 320f - 140f, 0f),
-        end = Offset(shimmerOffset * 320f + 140f, 90f)
-    )
+    val cardScratchPaths = remember(cardCount) { List(cardCount.coerceAtLeast(1)) { AutovexPanelScratchPaths() } }
 
     Column(
         modifier = modifier
@@ -500,6 +517,7 @@ fun AutovexLoadingState(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = InterFontFamily,
                             color = AutovexColors.TextSecondary,
                             fontSize = 11.5.sp
                         )
@@ -508,6 +526,7 @@ fun AutovexLoadingState(
             }
         }
         repeat(cardCount) { idx ->
+            val scratch = cardScratchPaths[idx]
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -521,11 +540,11 @@ fun AutovexLoadingState(
                             drawDropShadow = true,
                             cutCornerPx = 10.dp.toPx(),
                             hasRivets = false,
-                            shimmerProgress = shimmerOffset
+                            shimmerProgress = shimmerState.value,
+                            scratchPaths = scratch
                         )
                     }
                     .clip(CutCornerShape(10.dp))
-                    .background(brush)
                     .padding(14.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

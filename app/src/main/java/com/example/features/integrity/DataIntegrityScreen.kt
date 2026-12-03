@@ -37,7 +37,6 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,6 +61,7 @@ import com.example.domain.model.IntegrityCategory
 import com.example.domain.model.IntegrityCategorySummary
 import com.example.domain.model.IntegrityFinding
 import com.example.domain.model.IntegrityStatus
+import com.example.ui.components.AutovexDialog
 import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexGlassIconButton
 import com.example.ui.components.AutovexHudBackground
@@ -73,8 +73,9 @@ import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.components.opticalLiquidGlassSurface
-import com.example.ui.theme.OrbitronFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.OxaniumFontFamily
 import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
@@ -848,134 +849,101 @@ private fun IntegrityFindingDetailDialog(
     val fuelTheme = LocalFuelVisualTheme.current
     val (statusColor, statusIcon) = statusVisuals(finding.status)
 
-    AlertDialog(
+    val module = finding.targetModule
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        shape = RoundedCornerShape(20.dp),
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        title = finding.title,
+        subtitle = finding.status.label.uppercase(),
+        icon = statusIcon,
+        confirmText = if (module != null) "IR PARA ${module.label.uppercase()}" else "FECHAR",
+        onConfirm = {
+            if (module != null) {
+                onNavigateToModule(module.route)
+            } else {
+                onDismiss()
+            }
+        },
+        dismissText = if (module != null) "FECHAR" else null,
+        onDismiss = if (module != null) onDismiss else null,
+        accentColor = statusColor,
+        confirmAccentColor = fuelTheme.primary,
+        testTag = "dialog_integrity_finding_detail",
+        confirmButtonTestTag = if (module != null) "btn_integrity_go_to_module" else "btn_integrity_close_detail",
+        dismissButtonTestTag = "btn_integrity_close_detail"
+    ) {
+        Text(
+            text = finding.explanation,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontFamily = InterFontFamily,
+                color = TextPrimary,
+                fontSize = 12.sp,
+                lineHeight = 17.sp
+            )
+        )
+
+        if (finding.recordSnapshotLines.isNotEmpty()) {
+            AutovexInsetField(
+                cutCornerSize = 0.dp,
+                cornerRadius = 8.dp,
+                accentColor = fuelTheme.primary,
+                hasAccentSeam = false,
+                contentPadding = PaddingValues(10.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(
-                    imageVector = statusIcon,
-                    contentDescription = finding.status.label,
-                    tint = TextPrimary,
-                    modifier = Modifier.size(22.dp)
-                )
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
-                        text = finding.status.label.uppercase(),
+                        text = "DADOS DO REGISTRO ANALISADO",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            color = TextSecondary
+                            color = TextPrimary,
+                            fontSize = 10.5.sp
                         )
                     )
-                    Text(
-                        text = finding.title,
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
-                    )
-                }
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = finding.explanation,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = TextPrimary,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp
-                    )
-                )
-
-                if (finding.recordSnapshotLines.isNotEmpty()) {
-                    AutovexInsetField(
-                        cutCornerSize = 0.dp,
-                        cornerRadius = 8.dp,
-                        accentColor = fuelTheme.primary,
-                        hasAccentSeam = false,
-                        contentPadding = PaddingValues(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                text = "DADOS DO REGISTRO ANALISADO",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = RajdhaniFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary,
-                                    fontSize = 10.5.sp
-                                )
-                            )
-                            finding.recordSnapshotLines.forEach { line ->
-                                Text(
-                                    text = line,
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        color = TextSecondary,
-                                        fontSize = 11.sp
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
-
-                AutovexInsetField(
-                    cutCornerSize = 0.dp,
-                    cornerRadius = 8.dp,
-                    accentColor = statusColor,
-                    hasAccentSeam = true,
-                    contentPadding = PaddingValues(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    finding.recordSnapshotLines.forEach { line ->
                         Text(
-                            text = "ORIENTAÇÃO PARA REVISÃO MANUAL",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = RajdhaniFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary,
-                                fontSize = 10.5.sp
-                            )
-                        )
-                        Text(
-                            text = finding.guidance,
+                            text = line,
                             style = MaterialTheme.typography.bodySmall.copy(
-                                color = TextPrimary,
-                                fontSize = 11.5.sp,
-                                lineHeight = 16.sp
+                                fontFamily = InterFontFamily,
+                                color = TextSecondary,
+                                fontSize = 11.sp
                             )
                         )
                     }
                 }
             }
-        },
-        confirmButton = {
-            val module = finding.targetModule
-            if (module != null) {
-                AutovexGlassActionButton(
-                    text = "IR PARA ${module.label.uppercase()}",
-                    onClick = { onNavigateToModule(module.route) },
-                    accentColor = fuelTheme.primary,
-                    isPrimary = true,
-                    testTag = "btn_integrity_go_to_module"
+        }
+
+        AutovexInsetField(
+            cutCornerSize = 0.dp,
+            cornerRadius = 8.dp,
+            accentColor = statusColor,
+            hasAccentSeam = true,
+            contentPadding = PaddingValues(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "ORIENTAÇÃO PARA REVISÃO MANUAL",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary,
+                        fontSize = 10.5.sp
+                    )
+                )
+                Text(
+                    text = finding.guidance,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = InterFontFamily,
+                        color = TextPrimary,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp
+                    )
                 )
             }
-        },
-        dismissButton = {
-            AutovexGlassActionButton(
-                text = "FECHAR",
-                onClick = onDismiss,
-                accentColor = TextSecondary,
-                testTag = "btn_integrity_close_detail"
-            )
         }
-    )
+    }
 }
 
 private fun statusVisuals(status: IntegrityStatus): Pair<Color, ImageVector> = when (status) {

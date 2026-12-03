@@ -39,17 +39,13 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +69,7 @@ import com.example.domain.model.TollImportDocumentDraft
 import com.example.domain.model.TollMultiImportSummary
 import com.example.domain.model.TollPassageDraft
 import com.example.domain.model.TollUnparsedLine
+import com.example.ui.components.AutovexDialog
 import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexGlassIconButton
 import com.example.ui.components.AutovexGlassTextField
@@ -81,6 +78,7 @@ import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.RajdhaniFontFamily
@@ -660,256 +658,306 @@ internal fun TollPassageEditorDialog(
     }
 
     val fuelTheme = LocalFuelVisualTheme.current
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = fuelTheme.primary,
-        unfocusedBorderColor = Color(0xFF3A4858),
-        focusedTextColor = TextPrimary,
-        unfocusedTextColor = TextPrimary,
-        focusedLabelColor = fuelTheme.primary,
-        unfocusedLabelColor = TextMuted
-    )
 
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        shape = RoundedCornerShape(20.dp),
-        title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = RajdhaniFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+        title = title,
+        icon = Icons.Filled.Edit,
+        confirmText = "SALVAR",
+        onConfirm = {
+            val extrasHandler = onConfirmWithManualExtras
+            if (isManualOrigin && extrasHandler != null) {
+                extrasHandler(
+                    dateText,
+                    timeText,
+                    concessionaire,
+                    highway,
+                    municipality,
+                    plaza,
+                    paymentMethod.label,
+                    amountRaw,
+                    isPaid,
+                    isReimbursable,
+                    isReimbursed,
+                    selectedTripId
                 )
-            )
+            } else {
+                onConfirm(
+                    dateText,
+                    timeText,
+                    concessionaire,
+                    highway,
+                    municipality,
+                    amountRaw,
+                    isPaid,
+                    isReimbursable,
+                    isReimbursed
+                )
+            }
         },
-        text = {
-            Column(
+        dismissText = "CANCELAR",
+        onDismiss = onDismiss,
+        accentColor = fuelTheme.primary,
+        testTag = "dialog_toll_passage_editor",
+        confirmButtonTestTag = "btn_save_toll_editor",
+        dismissButtonTestTag = "btn_cancel_toll_editor"
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AutovexGlassTextField(
+                value = dateText,
+                onValueChange = {
+                    dateText = it
+                    if (isManualOrigin) selectedTripId = null
+                },
+                label = { Text("Data (dd/MM/aaaa)") },
+                singleLine = true,
+                accentColor = fuelTheme.primary,
+                modifier = Modifier
+                    .weight(1.2f)
+                    .testTag("input_toll_date")
+            )
+            AutovexGlassTextField(
+                value = timeText,
+                onValueChange = {
+                    timeText = it
+                    if (isManualOrigin) selectedTripId = null
+                },
+                label = { Text("Horário (HH:mm)") },
+                singleLine = true,
+                accentColor = fuelTheme.primary,
+                modifier = Modifier
+                    .weight(0.9f)
+                    .testTag("input_toll_time")
+            )
+        }
+        AutovexGlassTextField(
+            value = concessionaire,
+            onValueChange = { concessionaire = it },
+            label = { Text(if (isManualOrigin) "Concessionária *" else "Concessionária (exata do PDF) *") },
+            singleLine = true,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_toll_concessionaire")
+        )
+        AutovexGlassTextField(
+            value = highway,
+            onValueChange = { highway = it },
+            label = { Text("Rodovia") },
+            singleLine = true,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_toll_highway")
+        )
+        if (isManualOrigin) {
+            AutovexGlassTextField(
+                value = plaza,
+                onValueChange = { plaza = it },
+                label = { Text("Praça de pedágio") },
+                singleLine = true,
+                accentColor = fuelTheme.primary,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .testTag("input_toll_plaza")
+            )
+        } else {
+            AutovexGlassTextField(
+                value = municipality,
+                onValueChange = { municipality = it },
+                label = { Text("Município") },
+                singleLine = true,
+                accentColor = fuelTheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("input_toll_municipality")
+            )
+        }
+        AutovexGlassTextField(
+            value = amountRaw,
+            onValueChange = { amountRaw = it },
+            label = { Text("Valor (R$) *") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_toll_amount")
+        )
+
+        if (isManualOrigin) {
+            Text(
+                text = "Forma de pagamento",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = InterFontFamily,
+                    color = TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AutovexGlassTextField(
-                        value = dateText,
-                        onValueChange = {
-                            dateText = it
-                            if (isManualOrigin) selectedTripId = null
-                        },
-                        label = { Text("Data (dd/MM/aaaa)") },
-                        singleLine = true,
-                        accentColor = fuelTheme.primary,
+                com.example.domain.model.TollPaymentMethod.entries.forEach { method ->
+                    val selected = paymentMethod == method
+                    Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .weight(1.2f)
-                            .testTag("input_toll_date")
-                    )
-                    AutovexGlassTextField(
-                        value = timeText,
-                        onValueChange = {
-                            timeText = it
-                            if (isManualOrigin) selectedTripId = null
-                        },
-                        label = { Text("Horário (HH:mm)") },
-                        singleLine = true,
-                        accentColor = fuelTheme.primary,
-                        modifier = Modifier
-                            .weight(0.9f)
-                            .testTag("input_toll_time")
-                    )
-                }
-                AutovexGlassTextField(
-                    value = concessionaire,
-                    onValueChange = { concessionaire = it },
-                    label = { Text(if (isManualOrigin) "Concessionária *" else "Concessionária (exata do PDF) *") },
-                    singleLine = true,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("input_toll_concessionaire")
-                )
-                AutovexGlassTextField(
-                    value = highway,
-                    onValueChange = { highway = it },
-                    label = { Text("Rodovia") },
-                    singleLine = true,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("input_toll_highway")
-                )
-                if (isManualOrigin) {
-                    AutovexGlassTextField(
-                        value = plaza,
-                        onValueChange = { plaza = it },
-                        label = { Text("Praça de pedágio") },
-                        singleLine = true,
-                        accentColor = fuelTheme.primary,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("input_toll_plaza")
-                    )
-                } else {
-                    AutovexGlassTextField(
-                        value = municipality,
-                        onValueChange = { municipality = it },
-                        label = { Text("Município") },
-                        singleLine = true,
-                        accentColor = fuelTheme.primary,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("input_toll_municipality")
-                    )
-                }
-                AutovexGlassTextField(
-                    value = amountRaw,
-                    onValueChange = { amountRaw = it },
-                    label = { Text("Valor (R$) *") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("input_toll_amount")
-                )
-
-                if (isManualOrigin) {
-                    Text("Forma de pagamento", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    androidx.compose.foundation.layout.FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        com.example.domain.model.TollPaymentMethod.entries.forEach { method ->
-                            val selected = paymentMethod == method
-                            Box(
-                                modifier = Modifier
-                                    .opticalLiquidGlassChip(
-                                        isSelected = selected,
-                                        accentColor = fuelTheme.primary,
-                                        cornerRadius = 10.dp
-                                    )
-                                    .clickable { paymentMethod = method }
-                                    .padding(horizontal = 10.dp, vertical = 7.dp)
-                            ) {
-                                Text(
-                                    text = method.label,
-                                    color = if (selected) Color.White else TextSecondary,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
-
-                    Text("Deslocamento correspondente", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Surface(
-                        onClick = { selectedTripId = null },
-                        color = if (selectedTripId == null) fuelTheme.primary.copy(alpha = 0.22f) else blendDarkCrystalTint(fuelTheme.primary, 0.18f, alpha = 0.65f),
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, if (selectedTripId == null) fuelTheme.primary else Color(0x55FFFFFF)),
-                        modifier = Modifier.fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("chip_edit_payment_${method.name}")
+                            .opticalLiquidGlassChip(
+                                isSelected = selected,
+                                accentColor = fuelTheme.primary,
+                                cornerRadius = 10.dp
+                            )
+                            .clickable { paymentMethod = method }
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
                     ) {
                         Text(
-                            text = if (selectedTripId == null) "✓ Sem vínculo" else "Sem vínculo",
-                            color = if (selectedTripId == null) TextPrimary else TextSecondary,
-                            fontSize = 11.sp,
-                            fontWeight = if (selectedTripId == null) FontWeight.Bold else FontWeight.Normal,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                        )
-                    }
-                    matchingTrips.forEach { trip ->
-                        val selected = selectedTripId == trip.id
-                        Surface(
-                            onClick = { selectedTripId = trip.id },
-                            color = if (selected) StatusGreen.copy(alpha = 0.22f) else blendDarkCrystalTint(fuelTheme.primary, 0.18f, alpha = 0.65f),
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, if (selected) StatusGreen else Color(0x55FFFFFF)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = (if (selected) "✓ " else "") + "${trip.origin} → ${trip.destination}",
-                                color = if (selected) TextPrimary else TextSecondary,
+                            text = method.label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                color = if (selected) Color.White else TextSecondary,
                                 fontSize = 11.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             )
-                        }
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = isPaid,
-                        onCheckedChange = { isPaid = it },
-                        colors = CheckboxDefaults.colors(checkedColor = StatusGreen)
-                    )
-                    Text("Passagem paga", color = TextPrimary, fontSize = 12.sp)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = isReimbursable,
-                        onCheckedChange = { isReimbursable = it },
-                        colors = CheckboxDefaults.colors(checkedColor = fuelTheme.primary)
-                    )
-                    Text("Reembolsável pela empresa", color = TextPrimary, fontSize = 12.sp)
-                }
-                if (showReimbursedToggle && isReimbursable) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = isReimbursed,
-                            onCheckedChange = { isReimbursed = it },
-                            colors = CheckboxDefaults.colors(checkedColor = StatusGreen)
                         )
-                        Text("Reembolso já recebido", color = TextPrimary, fontSize = 12.sp)
                     }
                 }
             }
-        },
-        confirmButton = {
-            AutovexGlassActionButton(
-                text = "SALVAR",
-                accentColor = fuelTheme.primary,
-                isPrimary = true,
-                onClick = {
-                    val extrasHandler = onConfirmWithManualExtras
-                    if (isManualOrigin && extrasHandler != null) {
-                        extrasHandler(
-                            dateText,
-                            timeText,
-                            concessionaire,
-                            highway,
-                            municipality,
-                            plaza,
-                            paymentMethod.label,
-                            amountRaw,
-                            isPaid,
-                            isReimbursable,
-                            isReimbursed,
-                            selectedTripId
+
+            Text(
+                text = "Deslocamento correspondente",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = InterFontFamily,
+                    color = TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            Surface(
+                onClick = { selectedTripId = null },
+                color = if (selectedTripId == null) fuelTheme.primary.copy(alpha = 0.22f) else blendDarkCrystalTint(fuelTheme.primary, 0.18f, alpha = 0.65f),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, if (selectedTripId == null) fuelTheme.primary else Color(0x55FFFFFF)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("edit_trip_option_none")
+            ) {
+                Box(
+                    contentAlignment = Alignment.CenterStart,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = if (selectedTripId == null) "✓ Sem vínculo" else "Sem vínculo",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
+                            color = if (selectedTripId == null) TextPrimary else TextSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = if (selectedTripId == null) FontWeight.Bold else FontWeight.Normal
                         )
-                    } else {
-                        onConfirm(
-                            dateText,
-                            timeText,
-                            concessionaire,
-                            highway,
-                            municipality,
-                            amountRaw,
-                            isPaid,
-                            isReimbursable,
-                            isReimbursed
+                    )
+                }
+            }
+            matchingTrips.forEach { trip ->
+                val selected = selectedTripId == trip.id
+                Surface(
+                    onClick = { selectedTripId = trip.id },
+                    color = if (selected) StatusGreen.copy(alpha = 0.22f) else blendDarkCrystalTint(fuelTheme.primary, 0.18f, alpha = 0.65f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, if (selected) StatusGreen else Color(0x55FFFFFF)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("edit_trip_option_${trip.id}")
+                ) {
+                    Box(
+                        contentAlignment = Alignment.CenterStart,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = (if (selected) "✓ " else "") + "${trip.origin} → ${trip.destination}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                color = if (selected) TextPrimary else TextSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                            )
                         )
                     }
-                },
-                testTag = "btn_save_toll_editor"
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clickable { isPaid = !isPaid },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = isPaid,
+                onCheckedChange = { isPaid = it },
+                colors = CheckboxDefaults.colors(checkedColor = StatusGreen),
+                modifier = Modifier.testTag("chk_toll_editor_paid")
             )
-        },
-        dismissButton = {
-            AutovexGlassActionButton(
-                text = "CANCELAR",
-                onClick = onDismiss,
-                accentColor = TextMuted
+            Text(
+                text = "Passagem paga",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = InterFontFamily,
+                    color = TextPrimary,
+                    fontSize = 12.sp
+                )
             )
         }
-    )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clickable { isReimbursable = !isReimbursable },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = isReimbursable,
+                onCheckedChange = { isReimbursable = it },
+                colors = CheckboxDefaults.colors(checkedColor = fuelTheme.primary),
+                modifier = Modifier.testTag("chk_toll_editor_reimbursable")
+            )
+            Text(
+                text = "Reembolsável pela empresa",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = InterFontFamily,
+                    color = TextPrimary,
+                    fontSize = 12.sp
+                )
+            )
+        }
+        if (showReimbursedToggle && isReimbursable) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clickable { isReimbursed = !isReimbursed },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(
+                    checked = isReimbursed,
+                    onCheckedChange = { isReimbursed = it },
+                    colors = CheckboxDefaults.colors(checkedColor = StatusGreen),
+                    modifier = Modifier.testTag("chk_toll_editor_reimbursed")
+                )
+                Text(
+                    text = "Reembolso já recebido",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = InterFontFamily,
+                        color = TextPrimary,
+                        fontSize = 12.sp
+                    )
+                )
+            }
+        }
+    }
 }

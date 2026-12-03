@@ -71,6 +71,16 @@ private fun boostMetallicVibrancy(color: Color): Color {
  * - Iluminação nítida nas bordas superior e esquerda simulando incidência de luz.
  * - Diferenciação global inequívoca entre: Normal, Pressionado (afundamento real), Ativo (núcleo aço escuro + borda/LED iluminados) e Desativo.
  */
+internal class AutovexButtonScratchPaths {
+    val farShadow = Path()
+    val midShadow = Path()
+    val nearShadow = Path()
+    val skirt = Path()
+    val body = Path()
+    val topLeftRim = Path()
+    val rightBottomRim = Path()
+}
+
 internal fun DrawScope.drawPremiumIndustrialButton3D(
     topLeft: Offset = Offset.Zero,
     buttonSize: Size = size,
@@ -80,7 +90,8 @@ internal fun DrawScope.drawPremiumIndustrialButton3D(
     isSelected: Boolean = false,
     enabled: Boolean = true,
     pressProgress: Float = 0f,
-    hoverProgress: Float = 0f
+    hoverProgress: Float = 0f,
+    scratchPaths: AutovexButtonScratchPaths? = null
 ) {
     val w = buttonSize.width
     val h = buttonSize.height
@@ -113,7 +124,8 @@ internal fun DrawScope.drawPremiumIndustrialButton3D(
             top = topLeft.y + farDy,
             width = w,
             height = h,
-            cutPx = cutPx
+            cutPx = cutPx,
+            outPath = scratchPaths?.farShadow ?: Path()
         )
         drawPath(
             path = farShadowPath,
@@ -127,7 +139,8 @@ internal fun DrawScope.drawPremiumIndustrialButton3D(
             top = topLeft.y + midDy,
             width = w,
             height = h,
-            cutPx = cutPx
+            cutPx = cutPx,
+            outPath = scratchPaths?.midShadow ?: Path()
         )
         drawPath(
             path = midShadowPath,
@@ -141,7 +154,8 @@ internal fun DrawScope.drawPremiumIndustrialButton3D(
             top = topLeft.y + nearDy,
             width = w,
             height = h,
-            cutPx = cutPx
+            cutPx = cutPx,
+            outPath = scratchPaths?.nearShadow ?: Path()
         )
         drawPath(
             path = nearShadowPath,
@@ -158,7 +172,8 @@ internal fun DrawScope.drawPremiumIndustrialButton3D(
                 top = by + skirtDy,
                 width = w,
                 height = h,
-                cutPx = cutPx
+                cutPx = cutPx,
+                outPath = scratchPaths?.skirt ?: Path()
             )
             val skirtRightTone = when {
                 isPrimary && !isLightAccent -> Autovex3DMath.darken(vividAccent, 0.34f)
@@ -209,7 +224,8 @@ internal fun DrawScope.drawPremiumIndustrialButton3D(
             top = topLeft.y + 1.3.dp.toPx(),
             width = w,
             height = h,
-            cutPx = cutPx
+            cutPx = cutPx,
+            outPath = scratchPaths?.nearShadow ?: Path()
         )
         drawPath(path = disabledShadowPath, color = Color(0x22000000))
     }
@@ -217,7 +233,7 @@ internal fun DrawScope.drawPremiumIndustrialButton3D(
     // =========================================================================
     // 2. CORPO METÁLICO ESPESSO CHANFRADO (SPORT DARK BRUSHED STEEL)
     // =========================================================================
-    val bodyPath = buildOctagonalChamferPath(bx, by, w, h, cutPx)
+    val bodyPath = buildOctagonalChamferPath(bx, by, w, h, cutPx, outPath = scratchPaths?.body ?: Path())
 
     val topLeftTone = when {
         !enabled -> Color(0xFF20262F)
@@ -320,11 +336,12 @@ internal fun DrawScope.drawPremiumIndustrialButton3D(
             )
         }
 
-        // 3B. Micro-escovado horizontal de aço grafite integrado ao reflexo direcional do LED
+        // 3B. Micro-escovado horizontal de aço grafite integrado ao reflexo direcional do LED (zero alocação por linha)
         val brushStep = 2.2.dp.toPx().coerceAtLeast(2.2f)
         var sy = by + brushStep
         val syEnd = by + h - brushStep * 0.5f
         val ledReachY = (h * (if (isActive) 0.62f else 0.48f)).coerceAtLeast(10.dp.toPx())
+        val streakTint = if (enabled && hasLedSlot) Autovex3DMath.lighten(vividAccent, 0.36f) else Color.Transparent
         var idx = 0
         while (sy < syEnd) {
             drawLine(
@@ -334,7 +351,7 @@ internal fun DrawScope.drawPremiumIndustrialButton3D(
                 strokeWidth = 0.85f
             )
 
-            // Riscos metálicos horizontais próximos ao LED captam luz direcional decrescente
+            // Riscos metálicos horizontais próximos ao LED captam luz direcional decrescente sem alocar Brush
             if (enabled && hasLedSlot && idx % 2 == 0) {
                 val distY = (ledTop - sy).coerceAtLeast(0f)
                 if (distY < ledReachY) {
@@ -347,23 +364,18 @@ internal fun DrawScope.drawPremiumIndustrialButton3D(
                         else -> 0.13f * falloffSq * ledPressAtten
                     }
                     if (streakAlpha > 0.015f) {
-                        val streakTint = Autovex3DMath.lighten(vividAccent, 0.36f)
                         val sx0 = (ledCenterX - streakHalfW).coerceAtLeast(bx + 1f)
                         val sx1 = (ledCenterX + streakHalfW).coerceAtMost(bx + w - 1f)
-                        drawLine(
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    streakTint.copy(alpha = streakAlpha),
-                                    Color.Transparent
-                                ),
-                                startX = sx0,
-                                endX = sx1
-                            ),
-                            start = Offset(sx0, sy),
-                            end = Offset(sx1, sy),
-                            strokeWidth = 0.90f
-                        )
+                        val span = sx1 - sx0
+                        if (span > 4f) {
+                            val coreStart = sx0 + span * 0.25f
+                            val coreEnd = sx1 - span * 0.25f
+                            val edgeColor = streakTint.copy(alpha = streakAlpha * 0.36f)
+                            val coreColor = streakTint.copy(alpha = streakAlpha)
+                            drawLine(color = edgeColor, start = Offset(sx0, sy), end = Offset(coreStart, sy), strokeWidth = 0.90f)
+                            drawLine(color = coreColor, start = Offset(coreStart, sy), end = Offset(coreEnd, sy), strokeWidth = 0.90f)
+                            drawLine(color = edgeColor, start = Offset(coreEnd, sy), end = Offset(sx1, sy), strokeWidth = 0.90f)
+                        }
                     }
                 }
             }
@@ -529,7 +541,8 @@ internal fun DrawScope.drawPremiumIndustrialButton3D(
     // 4. ILUMINAÇÃO DIRECIONAL SUPERIOR/ESQUERDA + REFLEXOS DE CHANFRO + DIREITA
     // =========================================================================
     val rimInset = 0.72.dp.toPx()
-    val topLeftRimPath = Path().apply {
+    val topLeftRimPath = (scratchPaths?.topLeftRim ?: Path()).apply {
+        reset()
         moveTo(bx + rimInset, by + h - cutPx)
         lineTo(bx + rimInset, by + cutPx + rimInset * 0.35f)
         lineTo(bx + cutPx + rimInset * 0.35f, by + rimInset)
@@ -585,7 +598,8 @@ internal fun DrawScope.drawPremiumIndustrialButton3D(
 
     // Iluminação discreta de contorno metálico na lateral direita e chanfro inferior-direito
     // (evidencia a quina da peça e impede que a lateral direita se funda com a sombra projetada)
-    val rightBottomRimPath = Path().apply {
+    val rightBottomRimPath = (scratchPaths?.rightBottomRim ?: Path()).apply {
+        reset()
         moveTo(bx + w - rimInset, by + cutPx * 0.72f)
         lineTo(bx + w - rimInset, by + h - cutPx)
         lineTo(bx + w - cutPx, by + h - rimInset)

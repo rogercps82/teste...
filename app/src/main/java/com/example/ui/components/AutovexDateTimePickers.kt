@@ -1,25 +1,37 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import com.example.ui.theme.IndustrialOrange
-import com.example.ui.theme.LiquidCyan
-import com.example.ui.theme.LiquidModalSurface
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.ui.theme.AutovexColors
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import java.util.Calendar
@@ -96,7 +108,6 @@ fun AutovexTimePickerDialog(
     onTimeSelected: (Long) -> Unit
 ) {
     val fuelTheme = LocalFuelVisualTheme.current
-    val modalBg = Color(0xFF141920)
     val initCal = Calendar.getInstance().apply { timeInMillis = initialTimestampMs }
     val timePickerState = rememberTimePickerState(
         initialHour = initCal.get(Calendar.HOUR_OF_DAY),
@@ -104,57 +115,100 @@ fun AutovexTimePickerDialog(
         is24Hour = true
     )
 
-    AlertDialog(
+    // Mantém Dialog especializado com AutovexMetallicPanel para preservar o mostrador radial
+    // e os gestos nativos do TimePicker M3 sem restringir altura dentro de verticalScroll.
+    Dialog(
         onDismissRequest = onDismiss,
-        containerColor = modalBg,
-        title = {
-            Text(
-                text = "HORÁRIO DO REGISTRO",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-            )
-        },
-        text = {
-            TimePicker(
-                state = timePickerState,
-                colors = TimePickerDefaults.colors(
-                    clockDialColor = Color(0xFF0B0E14),
-                    clockDialSelectedContentColor = Color.White,
-                    clockDialUnselectedContentColor = TextPrimary,
-                    selectorColor = fuelTheme.primary.copy(alpha = 0.68f),
-                    periodSelectorBorderColor = fuelTheme.highlight.copy(alpha = 0.65f),
-                    timeSelectorSelectedContainerColor = fuelTheme.primary.copy(alpha = 0.38f),
-                    timeSelectorUnselectedContainerColor = Color(0xFF1D242E),
-                    timeSelectorSelectedContentColor = Color.White,
-                    timeSelectorUnselectedContentColor = TextPrimary
-                )
-            )
-        },
-        confirmButton = {
-            AutovexGlassActionButton(
-                text = "CONFIRMAR",
-                onClick = {
-                    val cal = Calendar.getInstance().apply {
-                        timeInMillis = initialTimestampMs
-                        set(Calendar.HOUR_OF_DAY, timePickerState.hour)
-                        set(Calendar.MINUTE, timePickerState.minute)
-                        set(Calendar.SECOND, 0)
-                        set(Calendar.MILLISECOND, 0)
-                    }
-                    onTimeSelected(cal.timeInMillis)
-                },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 520.dp)
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            AutovexMetallicPanel(
+                cutCornerSize = 12.dp,
+                hasRivets = true,
+                hasOrangeBottomGlow = true,
                 accentColor = fuelTheme.primary,
-                isPrimary = true
-            )
-        },
-        dismissButton = {
-            AutovexGlassActionButton(
-                text = "CANCELAR",
-                onClick = onDismiss,
-                accentColor = fuelTheme.primary
-            )
+                testTag = "dialog_time_picker",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { paneTitle = "HORÁRIO DO REGISTRO" }
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "HORÁRIO DO REGISTRO",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            letterSpacing = 0.5.sp,
+                            color = TextPrimary
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { heading() }
+                    )
+
+                    AutovexGlassDivider(accentColor = fuelTheme.primary)
+
+                    TimePicker(
+                        state = timePickerState,
+                        colors = TimePickerDefaults.colors(
+                            clockDialColor = AutovexColors.SurfaceInset,
+                            clockDialSelectedContentColor = Color.White,
+                            clockDialUnselectedContentColor = TextPrimary,
+                            selectorColor = fuelTheme.primary.copy(alpha = 0.68f),
+                            periodSelectorBorderColor = fuelTheme.highlight.copy(alpha = 0.65f),
+                            timeSelectorSelectedContainerColor = fuelTheme.primary.copy(alpha = 0.38f),
+                            timeSelectorUnselectedContainerColor = AutovexColors.SurfaceTitanium,
+                            timeSelectorSelectedContentColor = Color.White,
+                            timeSelectorUnselectedContentColor = TextPrimary
+                        )
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AutovexIndustrialButton(
+                            text = "CANCELAR",
+                            onClick = onDismiss,
+                            type = IndustrialButtonType.STEEL_SECONDARY,
+                            accentColor = fuelTheme.primary,
+                            height = 44.dp,
+                            testTag = "btn_time_picker_cancel",
+                            modifier = Modifier.weight(1f)
+                        )
+                        AutovexIndustrialButton(
+                            text = "CONFIRMAR",
+                            onClick = {
+                                val cal = Calendar.getInstance().apply {
+                                    timeInMillis = initialTimestampMs
+                                    set(Calendar.HOUR_OF_DAY, timePickerState.hour)
+                                    set(Calendar.MINUTE, timePickerState.minute)
+                                    set(Calendar.SECOND, 0)
+                                    set(Calendar.MILLISECOND, 0)
+                                }
+                                onTimeSelected(cal.timeInMillis)
+                            },
+                            type = IndustrialButtonType.ORANGE_PRIMARY,
+                            accentColor = fuelTheme.primary,
+                            height = 44.dp,
+                            testTag = "btn_time_picker_confirm",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
         }
-    )
+    }
 }

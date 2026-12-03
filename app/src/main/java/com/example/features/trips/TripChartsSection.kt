@@ -416,7 +416,7 @@ fun TripChartsSection(
                             text = "FECHAR",
                             onClick = { onSelectChartBar(null) },
                             accentColor = fuelTheme.primary,
-                            minHeight = 34.dp,
+                            minHeight = 44.dp,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         )
                     }

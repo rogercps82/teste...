@@ -99,9 +99,12 @@ fun AutovexGlassActionButton(
         else -> Color.White
     }
 
+    val effectiveMinHeight = (minHeight + 4.dp).coerceAtLeast(48.dp)
+    val scratchPaths = remember { AutovexButtonScratchPaths() }
+
     Box(
         modifier = baseMod
-            .defaultMinSize(minWidth = 48.dp, minHeight = minHeight + 4.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = effectiveMinHeight)
             .drawBehind {
                 drawPremiumIndustrialButton3D(
                     topLeft = Offset.Zero,
@@ -111,7 +114,8 @@ fun AutovexGlassActionButton(
                     isPrimary = isPrimary,
                     isSelected = isSelected && !isPrimary,
                     enabled = enabled,
-                    pressProgress = pressProgress
+                    pressProgress = pressProgress,
+                    scratchPaths = scratchPaths
                 )
             }
             .clip(shape)
@@ -191,42 +195,51 @@ fun AutovexGlassIconButton(
     val shape = CutCornerShape(cornerDp)
     val baseMod = if (!testTag.isNullOrBlank()) modifier.testTag(testTag) else modifier
     val effectiveSize = size.coerceAtLeast(48.dp)
+    val visualSize = size.coerceIn(36.dp, effectiveSize)
+    val scratchPaths = remember { AutovexButtonScratchPaths() }
 
     Box(
         modifier = baseMod
             .size(effectiveSize)
-            .drawBehind {
-                drawPremiumIndustrialButton3D(
-                    topLeft = Offset.Zero,
-                    buttonSize = this.size,
-                    cornerRadiusDp = cornerDp,
-                    accentColor = accentColor,
-                    isPrimary = false,
-                    isSelected = false,
-                    enabled = enabled,
-                    pressProgress = pressProgress
-                )
-            }
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = if (enabled) ripple(color = Color.White) else null,
+                indication = if (enabled) ripple(bounded = false, radius = effectiveSize / 2, color = Color.White) else null,
                 enabled = enabled,
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (enabled) tint else DisabledActionMetalInk,
+        Box(
             modifier = Modifier
-                .size(20.dp)
-                .graphicsLayer {
-                    translationX = autovexPremiumCapTranslationXPx(pressProgress, this)
-                    translationY = autovexPremiumCapTranslationYPx(pressProgress, this)
-                }
-        )
+                .size(visualSize)
+                .drawBehind {
+                    drawPremiumIndustrialButton3D(
+                        topLeft = Offset.Zero,
+                        buttonSize = this.size,
+                        cornerRadiusDp = cornerDp,
+                        accentColor = accentColor,
+                        isPrimary = false,
+                        isSelected = false,
+                        enabled = enabled,
+                        pressProgress = pressProgress,
+                        scratchPaths = scratchPaths
+                    )
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (enabled) tint else DisabledActionMetalInk,
+                modifier = Modifier
+                    .size(20.dp)
+                    .graphicsLayer {
+                        translationX = autovexPremiumCapTranslationXPx(pressProgress, this)
+                        translationY = autovexPremiumCapTranslationYPx(pressProgress, this)
+                    }
+            )
+        }
     }
 }
 

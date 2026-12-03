@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -30,7 +31,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,9 +43,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.core.util.Formatters
 import com.example.database.entity.AlertRecordEntity
 import com.example.domain.model.ChartsAdvancedAnalytics
@@ -59,20 +64,22 @@ import com.example.domain.model.DiagnosticTrendType
 import com.example.features.charts.FilterChipButton
 import com.example.features.charts.SummaryBadgeCard
 import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexGlassDivider
 import com.example.ui.components.AutovexIndustrialButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
+import com.example.ui.components.blendDarkCrystalTint
 import com.example.ui.theme.AutovexFuelPalette
-import com.example.ui.theme.OrbitronFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.OxaniumFontFamily
 import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import com.example.ui.components.blendDarkCrystalTint
 
 internal fun resolveDiagnosticVisualColor(
     severity: DiagnosticSeverity,
@@ -801,80 +808,108 @@ internal fun DiagnosticFindingDetailDialog(
     val fuelTheme = LocalFuelVisualTheme.current
     val accent = resolveDiagnosticVisualColor(finding.severity, finding.isPositive, fuelTheme.primary)
 
-    AlertDialog(
+    // Mantém Dialog especializado com AutovexMetallicPanel porque a lista LazyColumn não pode
+    // ser aninhada na Column com verticalScroll de AutovexDialog sem violar restrições de altura.
+    Dialog(
         onDismissRequest = onDismiss,
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        titleContentColor = TextPrimary,
-        textContentColor = TextSecondary,
-        title = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = resolveDiagnosticVisualLabel(finding.severity, finding.isPositive).uppercase(),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = TextSecondary
-                    )
-                )
-                Text(
-                    text = finding.title,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                )
-            }
-        },
-        text = {
-            LazyColumn(
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 520.dp)
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            AutovexMetallicPanel(
+                cutCornerSize = 12.dp,
+                hasRivets = true,
+                hasOrangeBottomGlow = true,
+                accentColor = accent,
+                testTag = "dialog_diagnostic_finding_detail",
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp)
-                    .testTag("diag_detail_dialog_list"),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .semantics { paneTitle = finding.title }
             ) {
-                item {
-                    DetailItemRow("Combustível analisado", finding.fuelName.ifBlank { "Geral" })
-                    DetailItemRow("Resultado observado", finding.observedResultText.ifBlank { "--" })
-                    DetailItemRow("Referência histórica", finding.historicalReferenceText.ifBlank { "--" })
-                    DetailItemRow(
-                        "Diferença percentual",
-                        finding.percentDifference?.let { Formatters.formatSignedPercent(it) } ?: "--"
-                    )
-                    DetailItemRow("Quantidade de ciclos", "${finding.cyclesUsedCount} ciclo(s) completo(s)")
-                    DetailItemRow("Período considerado", finding.periodLabel)
-                    DetailItemRow("Motivo estatístico", finding.triggerReason.ifBlank { finding.description })
-                    DetailItemRow("Orientação ao usuário", finding.recommendation)
-                }
-
-                if (finding.dataBasisCycles.isNotEmpty()) {
-                    item {
-                        Spacer(modifier = Modifier.height(4.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
-                            text = "BASE REAL DE CICLOS UTILIZADA (${finding.dataBasisCycles.size})",
+                            text = resolveDiagnosticVisualLabel(finding.severity, finding.isPositive).uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPrimary
+                                color = accent
                             )
                         )
+                        Text(
+                            text = finding.title.uppercase(),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp,
+                                color = TextPrimary
+                            ),
+                            modifier = Modifier.semantics { heading() }
+                        )
                     }
-                    items(finding.dataBasisCycles, key = { "snap_${it.cycleNumber}_${it.endTimestamp}" }) { snap ->
-                        CycleSnapshotRow(snap = snap)
+
+                    AutovexGlassDivider(accentColor = accent)
+
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 380.dp)
+                            .testTag("diag_detail_dialog_list"),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        item {
+                            DetailItemRow("Combustível analisado", finding.fuelName.ifBlank { "Geral" })
+                            DetailItemRow("Resultado observado", finding.observedResultText.ifBlank { "--" })
+                            DetailItemRow("Referência histórica", finding.historicalReferenceText.ifBlank { "--" })
+                            DetailItemRow(
+                                "Diferença percentual",
+                                finding.percentDifference?.let { Formatters.formatSignedPercent(it) } ?: "--"
+                            )
+                            DetailItemRow("Quantidade de ciclos", "${finding.cyclesUsedCount} ciclo(s) completo(s)")
+                            DetailItemRow("Período considerado", finding.periodLabel)
+                            DetailItemRow("Motivo estatístico", finding.triggerReason.ifBlank { finding.description })
+                            DetailItemRow("Orientação ao usuário", finding.recommendation)
+                        }
+
+                        if (finding.dataBasisCycles.isNotEmpty()) {
+                            item {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "BASE REAL DE CICLOS UTILIZADA (${finding.dataBasisCycles.size})",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = RajdhaniFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary
+                                    )
+                                )
+                            }
+                            items(finding.dataBasisCycles, key = { "snap_${it.cycleNumber}_${it.endTimestamp}" }) { snap ->
+                                CycleSnapshotRow(snap = snap)
+                            }
+                        }
                     }
+
+                    AutovexIndustrialButton(
+                        text = "FECHAR",
+                        type = IndustrialButtonType.ORANGE_PRIMARY,
+                        accentColor = fuelTheme.primary,
+                        onClick = onDismiss,
+                        height = 44.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                        testTag = "btn_close_diag_detail"
+                    )
                 }
             }
-        },
-        confirmButton = {
-            AutovexGlassActionButton(
-                text = "FECHAR",
-                onClick = onDismiss,
-                accentColor = fuelTheme.primary,
-                isPrimary = true,
-                testTag = "btn_close_diag_detail"
-            )
         }
-    )
+    }
 }
 
 @Composable
@@ -884,13 +919,14 @@ private fun DetailItemRow(label: String, value: String) {
             text = label.uppercase(),
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = RajdhaniFontFamily,
-                fontSize = 9.sp,
+                fontSize = 9.5.sp,
                 color = TextMuted
             )
         )
         Text(
             text = value,
             style = MaterialTheme.typography.bodySmall.copy(
+                fontFamily = InterFontFamily,
                 fontSize = 11.5.sp,
                 color = TextPrimary
             )
@@ -929,7 +965,11 @@ private fun CycleSnapshotRow(snap: DiagnosticCycleSnapshot) {
                 )
                 Text(
                     text = "${Formatters.formatNumber(snap.distanceKm, 0)} km • ${Formatters.formatLiters(snap.totalLiters)} • ${snap.stationName}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary)
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontSize = 10.sp,
+                        color = TextSecondary
+                    )
                 )
             }
             Column(horizontalAlignment = Alignment.End) {

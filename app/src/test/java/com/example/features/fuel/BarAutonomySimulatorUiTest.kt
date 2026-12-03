@@ -16,6 +16,8 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.example.database.entity.FuelEntryEntity
 import com.example.domain.model.BarAutonomyCalibrationEngine
 import com.example.domain.model.CalibrationAssociationMode
@@ -211,6 +213,12 @@ class BarAutonomySimulatorUiTest {
         composeRule.onNodeWithTag("txt_bar_selected_level").assertTextContains("4/9", substring = true)
         composeRule.onNodeWithTag("txt_bar_estimated_volume").assertTextContains("20 L", substring = true)
         composeRule.onNodeWithTag("txt_bar_estimated_autonomy").assertTextContains("240 km", substring = true)
+
+        // Rola a LazyColumn moderadamente para manter os chips de combustível e o medidor de 9 barras visíveis no viewport
+        composeRule.onNodeWithTag("fuel_scroll_container").performTouchInput {
+            swipeUp(startY = bottom * 0.85f, endY = bottom * 0.55f)
+        }
+        composeRule.waitForIdle()
 
         // Toca na barra 2 -> ativa banner de reserva e atualiza volume/autonomia para 10 L / ~120 km
         composeRule.onNodeWithTag("gauge_bar_2").performClick()

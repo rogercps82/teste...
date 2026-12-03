@@ -39,10 +39,12 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -57,6 +59,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,25 +112,30 @@ fun AutovexMetallicCard(
 ) {
     val fuelTheme = LocalFuelVisualTheme.current
     val resolvedAccent = glowAccent ?: fuelTheme.primary
+    val scratchPaths = remember { AutovexPanelScratchPaths() }
+    val currentAccent by rememberUpdatedState(resolvedAccent)
 
     Box(
         modifier = modifier
             .testTag(testTag)
-            .drawBehind {
+            .drawWithCache {
                 val faceW = size.width.coerceAtLeast(8f)
                 val faceH = size.height.coerceAtLeast(8f)
                 val cutPx = 12.dp.toPx().coerceAtMost(minOf(faceW, faceH) * 0.30f)
-
-                drawOpticalLiquidGlassPanel(
-                    topLeft = Offset.Zero,
-                    glassSize = Size(faceW, faceH),
-                    cornerRadius = CornerRadius(cutPx, cutPx),
-                    accentColor = resolvedAccent,
-                    drawDropShadow = true,
-                    bottomCyanGlowAlpha = 0.24f,
-                    cutCornerPx = cutPx,
-                    hasRivets = true
-                )
+                val accent = currentAccent
+                onDrawBehind {
+                    drawOpticalLiquidGlassPanel(
+                        topLeft = Offset.Zero,
+                        glassSize = Size(faceW, faceH),
+                        cornerRadius = CornerRadius(cutPx, cutPx),
+                        accentColor = accent,
+                        drawDropShadow = true,
+                        bottomCyanGlowAlpha = 0.24f,
+                        cutCornerPx = cutPx,
+                        hasRivets = true,
+                        scratchPaths = scratchPaths
+                    )
+                }
             }
             .padding(16.dp)
     ) {
@@ -376,7 +385,7 @@ fun AutovexGauge(
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 9.5.sp,
+                    fontSize = 10.sp,
                     color = TextMuted,
                     letterSpacing = 0.45.sp
                 )
@@ -399,6 +408,7 @@ fun AutovexStatBox(
     onClick: (() -> Unit)? = null
 ) {
     val innerRow: @Composable () -> Unit = {
+        val iconCavityPath = remember { Path() }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
@@ -410,7 +420,8 @@ fun AutovexStatBox(
                             cutPx = 6.dp.toPx(),
                             accentColor = accentColor,
                             isFocused = true,
-                            accentIntensity = 0.68f
+                            accentIntensity = 0.68f,
+                            cavityPathOut = iconCavityPath
                         )
                     }
                     .clip(CutCornerShape(6.dp)),
@@ -535,6 +546,7 @@ fun AutovexButton(
     }
 
     val cornerDp = autovexPremiumButtonCornerDp(8.dp, isCompact = false)
+    val scratchPaths = remember { AutovexButtonScratchPaths() }
     Box(
         modifier = modifier
             .defaultMinSize(minHeight = 52.dp)
@@ -548,7 +560,8 @@ fun AutovexButton(
                     isPrimary = isPrimary,
                     isSelected = isSelected && !isPrimary,
                     enabled = enabled,
-                    pressProgress = pressProgress
+                    pressProgress = pressProgress,
+                    scratchPaths = scratchPaths
                 )
             }
             .clip(CutCornerShape(cornerDp))
@@ -607,6 +620,9 @@ fun AutovexTopBar(
     subtitle: String? = null,
     vehiclePlate: String? = null
 ) {
+    val versionCavityPath = remember { Path() }
+    val statusCavityPath = remember { Path() }
+    val plateCavityPath = remember { Path() }
     AutovexMetallicPanel(
         modifier = Modifier.fillMaxWidth(),
         cutCornerSize = 0.dp,
@@ -619,15 +635,18 @@ fun AutovexTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "AUTOVEX",
+                        text = title.uppercase(),
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 2.sp,
                             color = TextPrimary
-                        )
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() }
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Box(
@@ -639,7 +658,8 @@ fun AutovexTopBar(
                                     cutPx = 4.dp.toPx(),
                                     accentColor = Color(0xFFD0DCE8),
                                     isFocused = false,
-                                    accentIntensity = 0.35f
+                                    accentIntensity = 0.35f,
+                                    cavityPathOut = versionCavityPath
                                 )
                             }
                             .clip(CutCornerShape(4.dp))
@@ -649,13 +669,14 @@ fun AutovexTopBar(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = OxaniumFontFamily,
                                 fontWeight = FontWeight.Bold,
+                                fontSize = 10.5.sp,
                                 color = Color.White
                             ),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                 }
-                if (subtitle != null) {
+                if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodyMedium.copy(
@@ -663,12 +684,15 @@ fun AutovexTopBar(
                             fontWeight = FontWeight.Normal,
                             fontSize = 11.sp,
                             color = TextSecondary
-                        )
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
             val fuelTheme = LocalFuelVisualTheme.current
+            Spacer(modifier = Modifier.width(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
@@ -679,7 +703,8 @@ fun AutovexTopBar(
                                 cutPx = 5.dp.toPx(),
                                 accentColor = StatusGreen,
                                 isFocused = true,
-                                accentIntensity = 0.55f
+                                accentIntensity = 0.55f,
+                                cavityPathOut = statusCavityPath
                             )
                         }
                         .clip(CutCornerShape(5.dp))
@@ -699,10 +724,12 @@ fun AutovexTopBar(
                             text = "OFFLINE",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = InterFontFamily,
-                                fontSize = 9.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary
-                            )
+                            ),
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -718,7 +745,8 @@ fun AutovexTopBar(
                                     cutPx = 5.dp.toPx(),
                                     accentColor = fuelTheme.primary,
                                     isFocused = true,
-                                    accentIntensity = 0.68f
+                                    accentIntensity = 0.68f,
+                                    cavityPathOut = plateCavityPath
                                 )
                             }
                             .clip(CutCornerShape(5.dp))
@@ -730,6 +758,8 @@ fun AutovexTopBar(
                                 letterSpacing = 1.2.sp,
                                 color = TextPrimary
                             ),
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
                         )
                     }

@@ -31,15 +31,11 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Payment
 import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,14 +51,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Delete
 import com.example.core.util.Formatters
 import com.example.database.entity.RevenueEntryEntity
 import com.example.ui.components.Autovex3DTile
 import com.example.ui.components.AutovexCompactCardIconAction
-import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexDialog
+import com.example.ui.components.AutovexEmptyState
 import com.example.ui.components.AutovexGlassIconButton
 import com.example.ui.components.AutovexGlassTextField
 import com.example.ui.components.AutovexHudBackground
@@ -75,6 +71,7 @@ import com.example.ui.components.AutovexReimbursementCategoryIcon
 import com.example.ui.components.formatCompactReimbursementCategoryLabel
 import com.example.ui.components.formatCompactReimbursementTitle
 import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.OxaniumFontFamily
@@ -85,7 +82,6 @@ import com.example.ui.theme.StatusRed
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import com.example.ui.components.blendDarkCrystalTint
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassSurface
 import java.util.Locale
@@ -248,11 +244,10 @@ fun RevenueScreen(
                                             contentDescriptionText = "Selecionar todos os reembolsos pendentes",
                                             enabled = !uiState.isProcessingBatchPayment,
                                             visualSize = 16.dp,
-                                            touchWidth = 24.dp,
-                                            touchHeight = 34.dp,
+                                            touchWidth = 48.dp,
+                                            touchHeight = 48.dp,
                                             testTag = "checkbox_select_all_reimbursements"
                                         )
-                                        Spacer(modifier = Modifier.width(4.dp))
                                         Column {
                                             Text(
                                                 text = "Selecionar todos",
@@ -328,37 +323,14 @@ fun RevenueScreen(
 
                 if (uiState.revenues.isEmpty()) {
                     item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp)
-                                .opticalLiquidGlassSurface(cornerRadius = 16.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.MonetizationOn,
-                                    contentDescription = null,
-                                    tint = TextSecondary,
-                                    modifier = Modifier.size(36.dp)
-                                )
-                                Text(
-                                    text = "Nenhuma receita encontrada",
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        color = TextPrimary,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                )
-                                Text(
-                                    text = "Reembolsos de viagens e pedágios aparecem automaticamente aqui.",
-                                    style = MaterialTheme.typography.bodySmall.copy(color = TextMuted),
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                )
-                            }
-                        }
+                        AutovexEmptyState(
+                            title = "Nenhuma receita encontrada",
+                            message = "Reembolsos de viagens e pedágios aparecem automaticamente aqui.",
+                            icon = Icons.Filled.MonetizationOn,
+                            accentColor = fuelTheme.primary,
+                            testTag = "revenue_empty_state",
+                            modifier = Modifier.padding(horizontal = 14.dp)
+                        )
                     }
                 } else {
                     items(uiState.revenues, key = { it.id }) { revenue ->
@@ -390,99 +362,80 @@ fun RevenueScreen(
         val totalFormatted = Formatters.formatCurrency(uiState.selectedReimbursementsTotalAmount)
         val countLabel = if (selectedCount == 1) "1 reembolso selecionado" else "$selectedCount reembolsos selecionados"
 
-        AlertDialog(
+        AutovexDialog(
             onDismissRequest = {
                 if (!uiState.isProcessingBatchPayment) showBatchConfirmDialog = false
             },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 420.dp)
-                .testTag("dialog_confirm_batch_payment"),
-            title = {
-                Text(
-                    text = "CONFIRMAR RECEBIMENTO EM LOTE",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                )
+            title = "CONFIRMAR RECEBIMENTO EM LOTE",
+            icon = Icons.Filled.CheckCircle,
+            confirmText = if (uiState.isProcessingBatchPayment) "PROCESSANDO..." else "CONFIRMAR",
+            onConfirm = {
+                showBatchConfirmDialog = false
+                onConfirmBatchPayment(batchNotes)
             },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    AutovexInsetField(
-                        cutCornerSize = 6.dp,
-                        cornerRadius = 0.dp,
-                        accentColor = fuelTheme.primary,
-                        hasAccentSeam = true,
-                        contentPadding = PaddingValues(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = countLabel,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    color = TextSecondary,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                modifier = Modifier.testTag("dialog_batch_count")
-                            )
-                            Text(
-                                text = "Total a receber: $totalFormatted",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = OrbitronFontFamily,
-                                    fontFeatureSettings = "tnum",
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
-                                ),
-                                modifier = Modifier.testTag("dialog_batch_total")
-                            )
-                        }
-                    }
+            confirmEnabled = !uiState.isProcessingBatchPayment && selectedCount > 0,
+            confirmLoading = uiState.isProcessingBatchPayment,
+            dismissText = "CANCELAR",
+            onDismiss = {
+                if (!uiState.isProcessingBatchPayment) showBatchConfirmDialog = false
+            },
+            dismissEnabled = !uiState.isProcessingBatchPayment,
+            dismissOnBackPress = !uiState.isProcessingBatchPayment,
+            dismissOnClickOutside = !uiState.isProcessingBatchPayment,
+            accentColor = fuelTheme.primary,
+            testTag = "dialog_confirm_batch_payment",
+            confirmButtonTestTag = "btn_confirm_batch_payment",
+            dismissButtonTestTag = "btn_cancel_batch_payment"
+        ) {
+            AutovexInsetField(
+                cutCornerSize = 6.dp,
+                cornerRadius = 0.dp,
+                accentColor = fuelTheme.primary,
+                hasAccentSeam = true,
+                contentPadding = PaddingValues(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "Será registrado apenas o saldo pendente de cada reembolso selecionado, preservando integralmente recebimentos parciais anteriores.",
-                        style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 11.sp)
+                        text = countLabel,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = InterFontFamily,
+                            color = TextSecondary,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        modifier = Modifier.testTag("dialog_batch_count")
                     )
-                    AutovexGlassTextField(
-                        value = batchNotes,
-                        onValueChange = { batchNotes = it },
-                        label = { Text("Observação do lote (opcional)") },
-                        singleLine = true,
-                        accentColor = fuelTheme.primary,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("input_batch_payment_notes")
+                    Text(
+                        text = "Total a receber: $totalFormatted",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        ),
+                        modifier = Modifier.testTag("dialog_batch_total")
                     )
                 }
-            },
-            confirmButton = {
-                AutovexGlassActionButton(
-                    text = if (uiState.isProcessingBatchPayment) "PROCESSANDO..." else "CONFIRMAR",
-                    onClick = {
-                        showBatchConfirmDialog = false
-                        onConfirmBatchPayment(batchNotes)
-                    },
-                    enabled = !uiState.isProcessingBatchPayment && selectedCount > 0,
-                    accentColor = fuelTheme.primary,
-                    isPrimary = true,
-                    testTag = "btn_confirm_batch_payment"
-                )
-            },
-            dismissButton = {
-                AutovexGlassActionButton(
-                    text = "CANCELAR",
-                    onClick = { showBatchConfirmDialog = false },
-                    enabled = !uiState.isProcessingBatchPayment,
-                    accentColor = Color(0xFF9EADBD),
-                    testTag = "btn_cancel_batch_payment"
-                )
             }
-        )
+            Text(
+                text = "Será registrado apenas o saldo pendente de cada reembolso selecionado, preservando integralmente recebimentos parciais anteriores.",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = InterFontFamily,
+                    color = TextSecondary,
+                    fontSize = 11.sp
+                )
+            )
+            AutovexGlassTextField(
+                value = batchNotes,
+                onValueChange = { batchNotes = it },
+                label = { Text("Observação do lote (opcional)") },
+                singleLine = true,
+                accentColor = fuelTheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("input_batch_payment_notes")
+            )
+        }
     }
 
     if (showAddDialog) {
@@ -514,46 +467,23 @@ fun RevenueScreen(
     }
 
     deleteTargetRevenue?.let { rev ->
-        AlertDialog(
+        AutovexDialog(
             onDismissRequest = { deleteTargetRevenue = null },
-            containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-            modifier = Modifier.testTag("dialog_confirm_delete_revenue"),
-            title = {
-                Text(
-                    text = "CONFIRMAR EXCLUSÃO",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                )
+            title = "CONFIRMAR EXCLUSÃO",
+            icon = Icons.Filled.Delete,
+            message = "Deseja excluir o lançamento \"${rev.description}\" (${Formatters.formatCurrency(rev.totalAmount)})?",
+            confirmText = "EXCLUIR",
+            onConfirm = {
+                onDeleteRevenue(rev.id)
+                deleteTargetRevenue = null
             },
-            text = {
-                Text(
-                    text = "Deseja excluir o lançamento \"${rev.description}\" (${Formatters.formatCurrency(rev.totalAmount)})?",
-                    style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
-                )
-            },
-            confirmButton = {
-                AutovexGlassActionButton(
-                    text = "EXCLUIR",
-                    onClick = {
-                        onDeleteRevenue(rev.id)
-                        deleteTargetRevenue = null
-                    },
-                    accentColor = StatusRed,
-                    isPrimary = true,
-                    testTag = "btn_confirm_delete_revenue"
-                )
-            },
-            dismissButton = {
-                AutovexGlassActionButton(
-                    text = "CANCELAR",
-                    onClick = { deleteTargetRevenue = null },
-                    accentColor = Color(0xFF9EADBD),
-                    testTag = "btn_cancel_delete_revenue"
-                )
-            }
+            dismissText = "CANCELAR",
+            onDismiss = { deleteTargetRevenue = null },
+            accentColor = fuelTheme.primary,
+            confirmAccentColor = StatusRed,
+            testTag = "dialog_confirm_delete_revenue",
+            confirmButtonTestTag = "btn_confirm_delete_revenue",
+            dismissButtonTestTag = "btn_cancel_delete_revenue"
         )
     }
 }
@@ -784,8 +714,8 @@ private fun RevenueItemCard(
                             contentDescriptionText = "Selecionar ${revenue.description}",
                             enabled = !isProcessingBatch,
                             visualSize = 16.dp,
-                            touchWidth = 22.dp,
-                            touchHeight = 34.dp,
+                            touchWidth = 48.dp,
+                            touchHeight = 48.dp,
                             testTag = "checkbox_reimbursement_${revenue.id}"
                         )
                     }
@@ -825,7 +755,7 @@ private fun RevenueItemCard(
                             fontFamily = OrbitronFontFamily,
                             fontFeatureSettings = "tnum",
                             color = TextSecondary,
-                            fontSize = 9.5.sp
+                            fontSize = 10.sp
                         ),
                         maxLines = 1,
                         softWrap = false,
@@ -881,7 +811,7 @@ private fun RevenueItemCard(
                                     fontFamily = RajdhaniFontFamily,
                                     color = accent,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 9.5.sp
+                                    fontSize = 10.sp
                                 ),
                                 maxLines = 1,
                                 softWrap = false
@@ -895,7 +825,7 @@ private fun RevenueItemCard(
                             },
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = TextSecondary,
-                                fontSize = 9.5.sp
+                                fontSize = 10.sp
                             ),
                             maxLines = 1,
                             softWrap = false,
@@ -905,7 +835,7 @@ private fun RevenueItemCard(
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        horizontalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                         if (!isReceived && !isCancelled) {
                             AutovexCompactCardIconAction(
@@ -916,8 +846,8 @@ private fun RevenueItemCard(
                                 accentColor = fuelTheme.primary,
                                 enabled = !isProcessingBatch,
                                 visualSize = 24.dp,
-                                touchWidth = 30.dp,
-                                touchHeight = 32.dp,
+                                touchWidth = 48.dp,
+                                touchHeight = 48.dp,
                                 iconSize = 14.dp,
                                 testTag = "btn_pay_revenue_${revenue.id}"
                             )
@@ -930,8 +860,8 @@ private fun RevenueItemCard(
                             accentColor = StatusRed,
                             enabled = !isProcessingBatch,
                             visualSize = 24.dp,
-                            touchWidth = 30.dp,
-                            touchHeight = 32.dp,
+                            touchWidth = 48.dp,
+                            touchHeight = 48.dp,
                             iconSize = 14.dp,
                             testTag = "btn_delete_revenue_${revenue.id}"
                         )
@@ -954,82 +884,93 @@ private fun ManualRevenueDialog(
     var notes by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        title = {
-            Text(
-                text = "NOVA RECEITA / GANHO MANUAL",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = RajdhaniFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-            )
+        title = "NOVA RECEITA / GANHO MANUAL",
+        icon = Icons.Filled.MonetizationOn,
+        confirmText = "SALVAR",
+        onConfirm = {
+            val desc = description.trim()
+            val amount = amountText.replace(",", ".").toDoubleOrNull()
+            if (desc.isBlank()) {
+                errorMessage = "Informe a descrição."
+                return@AutovexDialog
+            }
+            if (amount == null || amount <= 0.0) {
+                errorMessage = "Informe um valor válido."
+                return@AutovexDialog
+            }
+            onConfirm("MANUAL_REVENUE", desc, amount, System.currentTimeMillis(), payer, notes)
         },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (errorMessage != null) {
-                    Text(text = errorMessage!!, color = TextPrimary, fontSize = 11.5.sp)
-                }
-
-                AutovexGlassTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text("Descrição *") },
-                    singleLine = true,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                AutovexGlassTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it },
-                    label = { Text("Valor Total (R$) *") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                AutovexGlassTextField(
-                    value = payer,
-                    onValueChange = { payer = it },
-                    label = { Text("Pagador / Empresa") },
-                    singleLine = true,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier.fillMaxWidth()
+        dismissText = "CANCELAR",
+        onDismiss = onDismiss,
+        accentColor = fuelTheme.primary,
+        testTag = "dialog_manual_revenue",
+        confirmButtonTestTag = "btn_save_manual_revenue",
+        dismissButtonTestTag = "btn_cancel_manual_revenue"
+    ) {
+        if (errorMessage != null) {
+            AutovexInsetField(
+                modifier = Modifier.fillMaxWidth(),
+                cutCornerSize = 6.dp,
+                cornerRadius = 6.dp,
+                accentColor = StatusRed,
+                hasAccentSeam = true,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = errorMessage!!,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary,
+                        fontSize = 11.5.sp
+                    ),
+                    modifier = Modifier.testTag("manual_revenue_error_text")
                 )
             }
-        },
-        confirmButton = {
-            AutovexGlassActionButton(
-                text = "SALVAR",
-                accentColor = fuelTheme.primary,
-                isPrimary = true,
-                onClick = {
-                    val desc = description.trim()
-                    val amount = amountText.replace(",", ".").toDoubleOrNull()
-                    if (desc.isBlank()) {
-                        errorMessage = "Informe a descrição."
-                        return@AutovexGlassActionButton
-                    }
-                    if (amount == null || amount <= 0.0) {
-                        errorMessage = "Informe um valor válido."
-                        return@AutovexGlassActionButton
-                    }
-                    onConfirm("MANUAL_REVENUE", desc, amount, System.currentTimeMillis(), payer, notes)
-                }
-            )
-        },
-        dismissButton = {
-            AutovexGlassActionButton(
-                text = "CANCELAR",
-                onClick = onDismiss,
-                accentColor = Color(0xFF9EADBD)
-            )
         }
-    )
+
+        AutovexGlassTextField(
+            value = description,
+            onValueChange = {
+                description = it
+                errorMessage = null
+            },
+            label = { Text("Descrição *") },
+            singleLine = true,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_manual_revenue_description")
+        )
+
+        AutovexGlassTextField(
+            value = amountText,
+            onValueChange = {
+                amountText = it
+                errorMessage = null
+            },
+            label = { Text("Valor Total (R$) *") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_manual_revenue_amount")
+        )
+
+        AutovexGlassTextField(
+            value = payer,
+            onValueChange = { payer = it },
+            label = { Text("Pagador / Empresa") },
+            singleLine = true,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_manual_revenue_payer")
+        )
+    }
 }
 
 @Composable
@@ -1044,63 +985,70 @@ private fun RecordPaymentDialog(
     var notes by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        title = {
-            Text(
-                text = "REGISTRAR RECEBIMENTO",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = RajdhaniFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-            )
+        title = "REGISTRAR RECEBIMENTO",
+        icon = Icons.Filled.Payment,
+        confirmText = "REGISTRAR",
+        onConfirm = {
+            val amount = amountText.replace(",", ".").toDoubleOrNull()
+            if (amount == null || amount <= 0.0) {
+                errorMessage = "Informe um valor válido."
+                return@AutovexDialog
+            }
+            onConfirm(amount, System.currentTimeMillis(), notes)
         },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (errorMessage != null) {
-                    Text(text = errorMessage!!, color = TextPrimary, fontSize = 11.5.sp)
-                }
+        dismissText = "CANCELAR",
+        onDismiss = onDismiss,
+        accentColor = fuelTheme.primary,
+        testTag = "dialog_record_revenue_payment",
+        confirmButtonTestTag = "btn_confirm_record_revenue_payment",
+        dismissButtonTestTag = "btn_cancel_record_revenue_payment"
+    ) {
+        if (errorMessage != null) {
+            AutovexInsetField(
+                modifier = Modifier.fillMaxWidth(),
+                cutCornerSize = 6.dp,
+                cornerRadius = 6.dp,
+                accentColor = StatusRed,
+                hasAccentSeam = true,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+            ) {
                 Text(
-                    text = "${revenue.description}\nTotal: ${Formatters.formatCurrency(revenue.totalAmount)} • Pendente: ${Formatters.formatCurrency(remaining)}",
-                    style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
-                )
-
-                AutovexGlassTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it },
-                    label = { Text("Valor Recebido (R$) *") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier.fillMaxWidth()
+                    text = errorMessage!!,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary,
+                        fontSize = 11.5.sp
+                    ),
+                    modifier = Modifier.testTag("record_revenue_payment_error_text")
                 )
             }
-        },
-        confirmButton = {
-            AutovexGlassActionButton(
-                text = "REGISTRAR",
-                accentColor = fuelTheme.primary,
-                isPrimary = true,
-                onClick = {
-                    val amount = amountText.replace(",", ".").toDoubleOrNull()
-                    if (amount == null || amount <= 0.0) {
-                        errorMessage = "Informe um valor válido."
-                        return@AutovexGlassActionButton
-                    }
-                    onConfirm(amount, System.currentTimeMillis(), notes)
-                }
-            )
-        },
-        dismissButton = {
-            AutovexGlassActionButton(
-                text = "CANCELAR",
-                onClick = onDismiss,
-                accentColor = TextMuted
-            )
         }
-    )
+        Text(
+            text = "${revenue.description}\nTotal: ${Formatters.formatCurrency(revenue.totalAmount)} • Pendente: ${Formatters.formatCurrency(remaining)}",
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontFamily = InterFontFamily,
+                color = TextSecondary
+            )
+        )
+
+        AutovexGlassTextField(
+            value = amountText,
+            onValueChange = {
+                amountText = it
+                errorMessage = null
+            },
+            label = { Text("Valor Recebido (R$) *") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_revenue_payment_amount")
+        )
+    }
 }
 
 @Composable
@@ -1109,40 +1057,26 @@ private fun RevenueDetailDialog(
     onDismiss: () -> Unit
 ) {
     val fuelTheme = LocalFuelVisualTheme.current
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        title = {
-            Text(
-                text = "DETALHES DA RECEITA",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = RajdhaniFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                DetailRow("Categoria:", revenue.category)
-                DetailRow("Descrição:", revenue.description)
-                DetailRow("Valor Total:", Formatters.formatCurrency(revenue.totalAmount))
-                DetailRow("Recebido:", Formatters.formatCurrency(revenue.receivedAmount))
-                DetailRow("Pendente:", Formatters.formatCurrency((revenue.totalAmount - revenue.receivedAmount).coerceAtLeast(0.0)))
-                DetailRow("Status:", revenue.status)
-                DetailRow("Data:", Formatters.formatDate(revenue.referenceDate))
-                if (revenue.payer.isNotBlank()) DetailRow("Pagador:", revenue.payer)
-            }
-        },
-        confirmButton = {
-            AutovexGlassActionButton(
-                text = "FECHAR",
-                onClick = onDismiss,
-                accentColor = fuelTheme.primary,
-                isPrimary = true
-            )
-        }
-    )
+        title = "DETALHES DA RECEITA",
+        icon = Icons.Filled.Receipt,
+        confirmText = "FECHAR",
+        onConfirm = onDismiss,
+        dismissText = null,
+        onDismiss = null,
+        accentColor = fuelTheme.primary,
+        testTag = "dialog_revenue_detail"
+    ) {
+        DetailRow("Categoria:", revenue.category)
+        DetailRow("Descrição:", revenue.description)
+        DetailRow("Valor Total:", Formatters.formatCurrency(revenue.totalAmount))
+        DetailRow("Recebido:", Formatters.formatCurrency(revenue.receivedAmount))
+        DetailRow("Pendente:", Formatters.formatCurrency((revenue.totalAmount - revenue.receivedAmount).coerceAtLeast(0.0)))
+        DetailRow("Status:", revenue.status)
+        DetailRow("Data:", Formatters.formatDate(revenue.referenceDate))
+        if (revenue.payer.isNotBlank()) DetailRow("Pagador:", revenue.payer)
+    }
 }
 
 @Composable

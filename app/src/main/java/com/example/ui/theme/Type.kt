@@ -51,8 +51,8 @@ val RajdhaniFontFamily = FontFamily(
 )
 
 /**
- * ORBITRON — Tipografia geométrica automotiva para textos internos de informações,
- * descrições, formulários, históricos e valores financeiros/temporais.
+ * ORBITRON — Tipografia geométrica automotiva reservada exclusivamente a valores
+ * numéricos/tabulares e datas compactas aprovadas (ex.: [AutovexNumericTypography.tabularAmount]).
  * Possui todos os 6 pesos estáticos empacotados (400..900) sem fallback para Roboto.
  */
 val OrbitronFontFamily = FontFamily(
@@ -68,7 +68,7 @@ val OrbitronFontFamily = FontFamily(
 
 /**
  * INTER — Tipografia de leitura limpa e alta legibilidade em baixas luminosidades para textos
- * informativos, rótulos, formulários e descrições exibidas dentro de cavidades de baixo-relevo.
+ * informativos, descrições, formulários, rótulos funcionais e cavidades de baixo-relevo.
  * Utiliza os 3 pesos estáticos empacotados (400 Regular, 500 Medium, 600 SemiBold).
  */
 val InterFontFamily = FontFamily(
@@ -156,21 +156,21 @@ val AutovexTypography = Typography(
         letterSpacing = 0.25.sp
     ),
     bodyLarge = TextStyle(
-        fontFamily = OrbitronFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
         lineHeight = 23.sp,
         letterSpacing = 0.05.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = OrbitronFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 21.sp,
         letterSpacing = 0.05.sp
     ),
     bodySmall = TextStyle(
-        fontFamily = OrbitronFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.5.sp,
         lineHeight = 18.5.sp,
@@ -184,14 +184,14 @@ val AutovexTypography = Typography(
         letterSpacing = 0.65.sp
     ),
     labelMedium = TextStyle(
-        fontFamily = OrbitronFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 12.5.sp,
         lineHeight = 17.sp,
         letterSpacing = 0.1.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = OrbitronFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.5.sp,
         lineHeight = 16.sp,

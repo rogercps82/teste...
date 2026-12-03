@@ -78,6 +78,7 @@ import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexInsetSearchField
 import com.example.ui.components.AutovexLoadingState
 import com.example.ui.components.AutovexMetallicPanel
+import com.example.ui.components.AutovexScreenHeader
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.OrbitronFontFamily
@@ -436,52 +437,15 @@ private fun MaintenanceHeader(
     onNavigateBack: () -> Unit
 ) {
     val fuelTheme = LocalFuelVisualTheme.current
-    AutovexMetallicPanel(
-        cutCornerSize = 0.dp,
-        hasOrangeBottomGlow = true,
-        hasRivets = false,
-        testTag = "maintenance_header_panel"
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AutovexGlassIconButton(
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Voltar",
-                onClick = onNavigateBack,
-                tint = TextPrimary,
-                accentColor = fuelTheme.primary,
-                size = 42.dp,
-                testTag = "btn_back_maintenance"
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "MANUTENÇÃO PREVENTIVA",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 15.sp,
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                )
-                Text(
-                    text = vehicleLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
-                        color = TextSecondary
-                    )
-                )
-            }
-            Icon(
-                imageVector = Icons.Filled.Build,
-                contentDescription = "Manutenção",
-                tint = TextPrimary,
-                modifier = Modifier.size(24.dp)
-            )
-        }
-    }
+    AutovexScreenHeader(
+        title = "MANUTENÇÃO PREVENTIVA",
+        subtitle = vehicleLabel,
+        icon = Icons.Filled.Build,
+        onNavigateBack = onNavigateBack,
+        accentColor = fuelTheme.primary,
+        backTestTag = "btn_back_maintenance",
+        headerTestTag = "maintenance_header_panel"
+    )
 }
 
 @Composable

@@ -29,8 +29,8 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import com.example.ui.components.AutovexDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -152,7 +152,7 @@ fun RefuelTemporalFrequencySection(
                             text = "Período: ${report.periodLabel} • ${report.validEntriesCount} abast. (${report.partialEntriesCount} parcial) • ${report.validIntervalsCount} intervalo(s)",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = TextSecondary,
-                                fontSize = 9.5.sp
+                                fontSize = 10.sp
                             ),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -318,7 +318,7 @@ fun RefuelTemporalFrequencySection(
                         text = "Transparência: ${report.unclassifiedFuelIntervalsCount} intervalo(s) com combustível não classificável não foram atribuídos a nenhuma família.",
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = TextMuted,
-                            fontSize = 9.5.sp
+                            fontSize = 10.sp
                         ),
                         modifier = Modifier.testTag("refuel_freq_unclassified_notice")
                     )
@@ -366,7 +366,7 @@ fun RefuelTemporalFrequencySection(
                                 text = "Toque em qualquer intervalo para abrir os dois abastecimentos de origem",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     color = TextSecondary,
-                                    fontSize = 9.5.sp
+                                    fontSize = 10.sp
                                 )
                             )
                         }
@@ -433,7 +433,7 @@ private fun TemporalMetricTile(
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 9.5.sp,
+                    fontSize = 10.sp,
                     letterSpacing = 0.4.sp,
                     color = TextMuted
                 ),
@@ -453,7 +453,7 @@ private fun TemporalMetricTile(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall.copy(
                     color = TextSecondary,
-                    fontSize = 9.5.sp
+                    fontSize = 10.sp
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -527,7 +527,7 @@ private fun NextProbableWindowCard(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             letterSpacing = 0.3.sp,
                             color = confidenceColor
                         ),
@@ -593,7 +593,7 @@ private fun NextProbableWindowCard(
                     text = forecast.statisticalDisclaimer,
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = TextMuted,
-                        fontSize = 9.5.sp
+                        fontSize = 10.sp
                     )
                 )
             }
@@ -628,7 +628,7 @@ private fun ForecastDatePill(
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 8.5.sp,
+                    fontSize = 10.sp,
                     letterSpacing = 0.3.sp,
                     color = TextSecondary
                 ),
@@ -718,7 +718,7 @@ private fun DistanceBetweenRefuelsCard(
                         },
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = TextSecondary,
-                        fontSize = 9.5.sp
+                        fontSize = 10.sp
                     )
                 )
             }
@@ -777,7 +777,7 @@ private fun MonthlyFrequencyInteractivePanel(
                     text = "${months.size} mês(es)",
                     style = AutovexNumericTypography.tabularAmount.copy(
                         color = TextSecondary,
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Medium
                     )
                 )
@@ -846,7 +846,7 @@ private fun MonthlyFrequencyInteractivePanel(
                         Text(
                             text = month.monthLabel,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.sp,
+                                fontSize = 10.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (isSelected) TextPrimary else TextSecondary
                             ),
@@ -901,13 +901,13 @@ private fun SelectedMonthDetailPanel(
                         text = "Recorte preservado: $periodLabel",
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = TextSecondary,
-                            fontSize = 9.sp
+                            fontSize = 10.sp
                         )
                     )
                 }
                 IconButton(
                     onClick = onClose,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Close,
@@ -931,7 +931,7 @@ private fun SelectedMonthDetailPanel(
                     text = "Intervalo médio encerrado neste mês: ${formatDaysValue(avg)} (${month.intervalsEndingInMonthCount} intervalo(s))",
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = TextSecondary,
-                        fontSize = 9.5.sp
+                        fontSize = 10.sp
                     )
                 )
             }
@@ -941,7 +941,7 @@ private fun SelectedMonthDetailPanel(
                     text = "Nenhum intervalo encerrado neste mês dentro do período selecionado.",
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = TextMuted,
-                        fontSize = 9.5.sp
+                        fontSize = 10.sp
                     )
                 )
             } else {
@@ -1020,7 +1020,7 @@ private fun FamilyIntervalSummaryCard(
                             text = "${stats.intervalCount} intervalo(s) • Min ${formatDaysCompact(stats.minDays)} / Máx ${formatDaysCompact(stats.maxDays)}",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = TextSecondary,
-                                fontSize = 9.5.sp
+                                fontSize = 10.sp
                             )
                         )
                     }
@@ -1039,7 +1039,7 @@ private fun FamilyIntervalSummaryCard(
                         style = AutovexNumericTypography.tabularAmount.copy(
                             fontWeight = FontWeight.Medium,
                             color = accent,
-                            fontSize = 9.5.sp
+                            fontSize = 10.sp
                         )
                     )
                 }
@@ -1057,7 +1057,7 @@ private fun FamilyIntervalSummaryCard(
                     text = distText,
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = TextSecondary,
-                        fontSize = 9.5.sp
+                        fontSize = 10.sp
                     )
                 )
                 Text(
@@ -1066,7 +1066,7 @@ private fun FamilyIntervalSummaryCard(
                         fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = if (isSelected) accent else TextMuted,
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         letterSpacing = 0.3.sp
                     )
                 )
@@ -1113,7 +1113,7 @@ private fun FamilyIntervalsExpansionPanel(
                         text = "• ${subtype.displayName}: ${subtype.intervalCount} int. • média ${formatDaysCompact(subtype.averageDays)} • mediana ${formatDaysCompact(subtype.medianDays)}",
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = TextSecondary,
-                            fontSize = 9.5.sp
+                            fontSize = 10.sp
                         )
                     )
                 }
@@ -1181,7 +1181,7 @@ private fun IntervalListItemRow(
                     text = "$fuelDisplay ($tankTag) • ${Formatters.formatNumber(interval.nextLiters, 2)} L • ${Formatters.formatCurrency(interval.nextTotalPrice)}",
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = TextSecondary,
-                        fontSize = 9.5.sp
+                        fontSize = 10.sp
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1201,7 +1201,7 @@ private fun IntervalListItemRow(
                     style = AutovexNumericTypography.tabularAmount.copy(
                         fontWeight = FontWeight.Medium,
                         color = TextMuted,
-                        fontSize = 9.sp
+                        fontSize = 10.sp
                     )
                 )
             }
@@ -1231,144 +1231,123 @@ private fun RefuelIntervalDetailDialog(
             "Não calculado (odômetro regressivo entre registros)"
     }
 
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "DETALHE DO INTERVALO",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    ),
-                    modifier = Modifier.testTag("refuel_interval_detail_title")
-                )
-                Text(
-                    text = "${formatDaysValue(interval.daysBetween)} decorridos • Período: $periodLabel",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = fuelTheme.highlight,
-                        fontSize = 10.sp
-                    )
-                )
-            }
-        },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.testTag("refuel_interval_detail_body")
+        title = "DETALHE DO INTERVALO",
+        subtitle = "${formatDaysValue(interval.daysBetween)} decorridos • Período: $periodLabel",
+        icon = Icons.Filled.Schedule,
+        confirmText = "FECHAR",
+        onConfirm = onDismiss,
+        dismissText = null,
+        onDismiss = null,
+        accentColor = fuelTheme.primary,
+        testTag = "refuel_interval_detail_dialog",
+        titleTestTag = "refuel_interval_detail_title"
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.testTag("refuel_interval_detail_body")
+        ) {
+            // Abastecimento 1 (Anterior)
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = Color(0x18FFFFFF),
+                border = BorderStroke(0.75.dp, Color(0x2EFFFFFF)),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                // Abastecimento 1 (Anterior)
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0x18FFFFFF),
-                    border = BorderStroke(0.75.dp, Color(0x2EFFFFFF)),
-                    modifier = Modifier.fillMaxWidth()
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Text(
-                            text = "ABASTECIMENTO ANTERIOR (#${interval.previousEntryId})",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = RajdhaniFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = fuelTheme.primary,
-                                fontSize = 10.5.sp,
-                                letterSpacing = 0.4.sp
-                            )
+                    Text(
+                        text = "ABASTECIMENTO ANTERIOR (#${interval.previousEntryId})",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = fuelTheme.primary,
+                            fontSize = 10.5.sp,
+                            letterSpacing = 0.4.sp
                         )
-                        Text(
-                            text = "Data: $prevDateTime",
-                            style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontSize = 11.sp)
-                        )
-                        Text(
-                            text = "Combustível: ${interval.previousFuelType.ifBlank { "Não informado" }} • ${if (interval.previousIsFullTank) "Tanque Cheio" else "Parcial"}",
-                            style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 10.5.sp)
-                        )
-                        Text(
-                            text = "Odômetro: ${interval.previousOdometer?.let { "${Formatters.formatNumber(it, 0)} km" } ?: "Ausente/Inválido"}",
-                            style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 10.5.sp)
-                        )
-                        if (interval.previousGasStation.isNotBlank()) {
-                            Text(
-                                text = "Posto: ${interval.previousGasStation}",
-                                style = MaterialTheme.typography.bodySmall.copy(color = TextMuted, fontSize = 10.sp)
-                            )
-                        }
-                    }
-                }
-
-                // Abastecimento 2 (Seguinte)
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0x18FFFFFF),
-                    border = BorderStroke(0.75.dp, fuelTheme.primary.copy(alpha = 0.55f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Text(
-                            text = "ABASTECIMENTO SEGUINTE (#${interval.nextEntryId})",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = RajdhaniFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = fuelTheme.highlight,
-                                fontSize = 10.5.sp,
-                                letterSpacing = 0.4.sp
-                            )
-                        )
-                        Text(
-                            text = "Data: $nextDateTime",
-                            style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontSize = 11.sp)
-                        )
-                        val familyText = interval.nextFuelFamily?.displayName ?: "Não classificada"
-                        Text(
-                            text = "Combustível: ${interval.nextFuelType.ifBlank { "Não informado" }} (Família: $familyText) • ${if (interval.nextIsFullTank) "Tanque Cheio" else "Parcial"}",
-                            style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 10.5.sp)
-                        )
-                        Text(
-                            text = "Volume e Gasto: ${Formatters.formatNumber(interval.nextLiters, 2)} L • ${Formatters.formatCurrency(interval.nextTotalPrice)}",
-                            style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontSize = 10.5.sp)
-                        )
-                        Text(
-                            text = "Odômetro: ${interval.nextOdometer?.let { "${Formatters.formatNumber(it, 0)} km" } ?: "Ausente/Inválido"}",
-                            style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 10.5.sp)
-                        )
-                        if (interval.nextGasStation.isNotBlank()) {
-                            Text(
-                                text = "Posto: ${interval.nextGasStation}",
-                                style = MaterialTheme.typography.bodySmall.copy(color = TextMuted, fontSize = 10.sp)
-                            )
-                        }
-                    }
-                }
-
-                // Quilometragem entre registros
-                Text(
-                    text = "Distância entre registros: $odometerSummary",
-                    style = AutovexNumericTypography.tabularAmount.copy(
-                        color = TextPrimary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium
                     )
-                )
+                    Text(
+                        text = "Data: $prevDateTime",
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontSize = 11.sp)
+                    )
+                    Text(
+                        text = "Combustível: ${interval.previousFuelType.ifBlank { "Não informado" }} • ${if (interval.previousIsFullTank) "Tanque Cheio" else "Parcial"}",
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 10.5.sp)
+                    )
+                    Text(
+                        text = "Odômetro: ${interval.previousOdometer?.let { "${Formatters.formatNumber(it, 0)} km" } ?: "Ausente/Inválido"}",
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 10.5.sp)
+                    )
+                    if (interval.previousGasStation.isNotBlank()) {
+                        Text(
+                            text = "Posto: ${interval.previousGasStation}",
+                            style = MaterialTheme.typography.bodySmall.copy(color = TextMuted, fontSize = 10.sp)
+                        )
+                    }
+                }
             }
-        },
-        confirmButton = {
-            AutovexGlassActionButton(
-                text = "FECHAR",
-                onClick = onDismiss,
-                accentColor = fuelTheme.primary,
-                isPrimary = true
+
+            // Abastecimento 2 (Seguinte)
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = Color(0x18FFFFFF),
+                border = BorderStroke(0.75.dp, fuelTheme.primary.copy(alpha = 0.55f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = "ABASTECIMENTO SEGUINTE (#${interval.nextEntryId})",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = fuelTheme.highlight,
+                            fontSize = 10.5.sp,
+                            letterSpacing = 0.4.sp
+                        )
+                    )
+                    Text(
+                        text = "Data: $nextDateTime",
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontSize = 11.sp)
+                    )
+                    val familyText = interval.nextFuelFamily?.displayName ?: "Não classificada"
+                    Text(
+                        text = "Combustível: ${interval.nextFuelType.ifBlank { "Não informado" }} (Família: $familyText) • ${if (interval.nextIsFullTank) "Tanque Cheio" else "Parcial"}",
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 10.5.sp)
+                    )
+                    Text(
+                        text = "Volume e Gasto: ${Formatters.formatNumber(interval.nextLiters, 2)} L • ${Formatters.formatCurrency(interval.nextTotalPrice)}",
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontSize = 10.5.sp)
+                    )
+                    Text(
+                        text = "Odômetro: ${interval.nextOdometer?.let { "${Formatters.formatNumber(it, 0)} km" } ?: "Ausente/Inválido"}",
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 10.5.sp)
+                    )
+                    if (interval.nextGasStation.isNotBlank()) {
+                        Text(
+                            text = "Posto: ${interval.nextGasStation}",
+                            style = MaterialTheme.typography.bodySmall.copy(color = TextMuted, fontSize = 10.sp)
+                        )
+                    }
+                }
+            }
+
+            // Quilometragem entre registros
+            Text(
+                text = "Distância entre registros: $odometerSummary",
+                style = AutovexNumericTypography.tabularAmount.copy(
+                    color = TextPrimary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium
+                )
             )
-        },
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, mix = 0.14f, alpha = 0.96f),
-        shape = RoundedCornerShape(18.dp)
-    )
+        }
+    }
 }
 
 private fun formatDaysValue(days: Double?): String {

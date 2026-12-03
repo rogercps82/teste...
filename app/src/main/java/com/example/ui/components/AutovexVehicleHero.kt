@@ -37,7 +37,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -192,11 +194,11 @@ fun AutovexVehicleHero(
                         text = "CONTROLE INTELIGENTE. DESEMPENHO ABSOLUTO.",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = InterFontFamily,
-                            fontSize = 8.5.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = TextSecondary.copy(alpha = 0.92f),
                             letterSpacing = 0.1.sp,
-                            lineHeight = 11.sp
+                            lineHeight = 12.5.sp
                         ),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -217,18 +219,18 @@ fun AutovexVehicleHero(
                                 accentIntensity = 0.65f
                             )
                         }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .padding(horizontal = 7.dp, vertical = 4.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
                                 text = "MONITORAMENTO",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.15.sp,
-                                    lineHeight = 9.5.sp,
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.25.sp,
+                                    lineHeight = 11.sp,
                                     color = Color.White
                                 ),
                                 maxLines = 1,
@@ -237,11 +239,11 @@ fun AutovexVehicleHero(
                             Text(
                                 text = "EM TEMPO REAL",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontSize = 8.sp,
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.15.sp,
-                                    lineHeight = 9.5.sp,
+                                    letterSpacing = 0.2.sp,
+                                    lineHeight = 11.sp,
                                     color = Color(0xE6FFFFFF)
                                 ),
                                 maxLines = 1,
@@ -250,9 +252,10 @@ fun AutovexVehicleHero(
                         }
                         Spacer(modifier = Modifier.width(5.dp))
                         val ledMotion = LocalMotionEnabled.current && rememberLifecycleActive()
-                        val ledAlpha = if (ledMotion) {
+                        val staticLedState = remember { mutableFloatStateOf(1.0f) }
+                        val ledAlphaState: State<Float> = if (ledMotion) {
                             val pulseTransition = rememberInfiniteTransition(label = "hero_led_pulse")
-                            val alpha by pulseTransition.animateFloat(
+                            pulseTransition.animateFloat(
                                 initialValue = 0.45f,
                                 targetValue = 1.0f,
                                 animationSpec = infiniteRepeatable(
@@ -261,17 +264,17 @@ fun AutovexVehicleHero(
                                 ),
                                 label = "hero_led_alpha"
                             )
-                            alpha
                         } else {
-                            1.0f
+                            staticLedState
                         }
                         Box(
                             modifier = Modifier
                                 .size(6.5.dp)
                                 .graphicsLayer {
-                                    alpha = ledAlpha
-                                    scaleX = 0.9f + 0.15f * ledAlpha
-                                    scaleY = 0.9f + 0.15f * ledAlpha
+                                    val currentAlpha = ledAlphaState.value
+                                    alpha = currentAlpha
+                                    scaleX = 0.9f + 0.15f * currentAlpha
+                                    scaleY = 0.9f + 0.15f * currentAlpha
                                 }
                                 .clip(CircleShape)
                                 .background(Color(0xFF2CE890))
@@ -298,10 +301,10 @@ fun AutovexVehicleHero(
                     Text(
                         text = "100% OFFLINE",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = InterFontFamily,
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.2.sp,
+                            fontFamily = RajdhaniFontFamily,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.3.sp,
                             color = Color.White
                         ),
                         maxLines = 1,

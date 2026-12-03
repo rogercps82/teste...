@@ -32,8 +32,8 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Publish
 import androidx.compose.material.icons.filled.SyncAlt
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import com.example.ui.components.AutovexDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.database.entity.AdxPackageHistoryEntity
 import com.example.ui.components.AutovexButton
+import com.example.ui.components.AutovexEmptyState
 import com.example.ui.components.AutovexGlassIconButton
 import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexMetallicCard
@@ -362,33 +364,13 @@ fun AdxSyncScreen(
 
                 if (uiState.packages.isEmpty()) {
                     item {
-                        Surface(
-                            color = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.55f),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, fuelTheme.primary.copy(alpha = 0.3f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(18.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.SyncAlt,
-                                    contentDescription = null,
-                                    tint = TextSecondary,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = "Nenhum pacote .adx gerado ainda.",
-                                    style = MaterialTheme.typography.bodyMedium.copy(color = TextSecondary)
-                                )
-                                Text(
-                                    text = "Comece gerando um pacote FULL inicial para o VexFin.",
-                                    style = MaterialTheme.typography.bodySmall.copy(color = TextMuted)
-                                )
-                            }
-                        }
+                        AutovexEmptyState(
+                            title = "Nenhum pacote .adx gerado ainda.",
+                            message = "Comece gerando um pacote FULL inicial para o VexFin.",
+                            icon = Icons.Filled.SyncAlt,
+                            accentColor = fuelTheme.primary,
+                            testTag = "adx_empty_packages"
+                        )
                     }
                 } else {
                     items(uiState.packages, key = { it.packageId }) { pkg ->
@@ -440,77 +422,38 @@ fun AdxSyncScreen(
         }
 
         if (uiState.pendingReplaceVexFinRequest != null) {
-            AlertDialog(
+            AutovexDialog(
                 onDismissRequest = onCancelReplaceVexFinKey,
-                containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-                title = {
-                    Text(
-                        text = "SUBSTITUIR CHAVE CONFIÁVEL DO VEXFIN?",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = RajdhaniFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
-                    )
-                },
-                text = {
-                    Text(
-                        text = "Já existe uma chave confiável do VexFin pareada. Confirmar esta substituição irá revogar permanentemente a chave anterior e aceitar apenas recibos assinados pela nova chave.",
-                        style = MaterialTheme.typography.bodyMedium.copy(color = TextSecondary)
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = onConfirmReplaceVexFinKey,
-                        modifier = Modifier.testTag("btn_adx_confirm_replace_vexfin")
-                    ) {
-                        Text("CONFIRMAR SUBSTITUIÇÃO", color = fuelTheme.primary)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = onCancelReplaceVexFinKey) {
-                        Text("CANCELAR", color = TextSecondary)
-                    }
-                }
+                title = "SUBSTITUIR CHAVE CONFIÁVEL DO VEXFIN?",
+                icon = Icons.Filled.SyncAlt,
+                message = "Já existe uma chave confiável do VexFin pareada. Confirmar esta substituição irá revogar permanentemente a chave anterior e aceitar apenas recibos assinados pela nova chave.",
+                confirmText = "CONFIRMAR SUBSTITUIÇÃO",
+                onConfirm = onConfirmReplaceVexFinKey,
+                dismissText = "CANCELAR",
+                onDismiss = onCancelReplaceVexFinKey,
+                accentColor = fuelTheme.primary,
+                testTag = "dialog_adx_replace_vexfin_key",
+                confirmButtonTestTag = "btn_adx_confirm_replace_vexfin"
             )
         }
 
         if (showRevokeConfirmDialog) {
-            AlertDialog(
+            AutovexDialog(
                 onDismissRequest = { showRevokeConfirmDialog = false },
-                containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-                title = {
-                    Text(
-                        text = "REVOGAR CHAVE DO VEXFIN?",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = RajdhaniFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
-                    )
+                title = "REVOGAR CHAVE DO VEXFIN?",
+                icon = Icons.Filled.CloudOff,
+                message = "Após a revogação, nenhum recibo assinado pela chave atual do VexFin será aceito até que um novo pareamento seja concluído.",
+                confirmText = "REVOGAR",
+                onConfirm = {
+                    showRevokeConfirmDialog = false
+                    onRevokeVexFinKey()
                 },
-                text = {
-                    Text(
-                        text = "Após a revogação, nenhum recibo assinado pela chave atual do VexFin será aceito até que um novo pareamento seja concluído.",
-                        style = MaterialTheme.typography.bodyMedium.copy(color = TextSecondary)
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            showRevokeConfirmDialog = false
-                            onRevokeVexFinKey()
-                        },
-                        modifier = Modifier.testTag("btn_adx_confirm_revoke_vexfin")
-                    ) {
-                        Text("REVOGAR", color = fuelTheme.primary)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showRevokeConfirmDialog = false }) {
-                        Text("CANCELAR", color = TextSecondary)
-                    }
-                }
+                dismissText = "CANCELAR",
+                onDismiss = { showRevokeConfirmDialog = false },
+                accentColor = fuelTheme.primary,
+                confirmAccentColor = Color(0xFFFF5252),
+                testTag = "dialog_adx_revoke_vexfin_key",
+                confirmButtonTestTag = "btn_adx_confirm_revoke_vexfin"
             )
         }
 

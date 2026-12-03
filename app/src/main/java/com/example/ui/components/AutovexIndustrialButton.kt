@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -93,10 +94,14 @@ fun AutovexIndustrialButton(
     val isLightNeutral = accentColor.luminance() > 0.44f
     val useDarkInk = enabled && isPrimary && !isLightNeutral && accentColor.luminance() >= 0.24f
 
+    val effectiveHeight = (height + 4.dp).coerceAtLeast(48.dp)
+    val scratchPaths = remember { AutovexButtonScratchPaths() }
+
     Box(
         modifier = modifier
             .testTag(testTag)
-            .height(height + 4.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .height(effectiveHeight)
             .drawBehind {
                 drawPremiumIndustrialButton3D(
                     topLeft = Offset.Zero,
@@ -106,7 +111,8 @@ fun AutovexIndustrialButton(
                     isPrimary = isPrimary,
                     isSelected = isSelected && !isPrimary,
                     enabled = enabled,
-                    pressProgress = pressGlow
+                    pressProgress = pressGlow,
+                    scratchPaths = scratchPaths
                 )
             }
             .clip(shape)

@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -41,12 +40,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import com.example.core.util.Formatters
 import com.example.database.entity.RevenueEntryEntity
 import com.example.domain.model.AmbiguousTollAlert
 import com.example.domain.model.BatchReimbursementPolicy
 import com.example.ui.components.AutovexCompactCardIconAction
+import com.example.ui.components.AutovexDialog
 import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexGlassTextField
 import com.example.ui.components.AutovexIndustrialButton
@@ -59,12 +58,14 @@ import com.example.ui.components.blendDarkCrystalTint
 import com.example.ui.components.formatCompactReimbursementCategoryLabel
 import com.example.ui.components.formatCompactReimbursementTitle
 import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.OxaniumFontFamily
 import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
+import com.example.ui.theme.StatusRed
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import java.util.Locale
@@ -282,11 +283,10 @@ fun TripReimbursementsSection(
                                         contentDescriptionText = "Selecionar todos os reembolsos pendentes",
                                         enabled = !uiState.isProcessingBatchPayment,
                                         visualSize = 16.dp,
-                                        touchWidth = 24.dp,
-                                        touchHeight = 34.dp,
+                                        touchWidth = 48.dp,
+                                        touchHeight = 48.dp,
                                         testTag = "checkbox_select_all_reimbursements"
                                     )
-                                    Spacer(modifier = Modifier.width(4.dp))
                                     Column {
                                         Text(
                                             text = "Selecionar todos",
@@ -396,8 +396,8 @@ fun TripReimbursementsSection(
                                                 contentDescriptionText = "Selecionar $categoryLabel ${rev.description}",
                                                 enabled = !uiState.isProcessingBatchPayment,
                                                 visualSize = 16.dp,
-                                                touchWidth = 22.dp,
-                                                touchHeight = 34.dp,
+                                                touchWidth = 48.dp,
+                                                touchHeight = 48.dp,
                                                 testTag = "checkbox_reimbursement_${rev.id}"
                                             )
                                         }
@@ -587,7 +587,6 @@ fun TripReimbursementsSection(
                                         )
                                     }
                                 }
-                                Spacer(modifier = Modifier.width(3.dp))
                                 AutovexCompactCardIconAction(
                                     icon = Icons.Outlined.Delete,
                                     contentDescriptionText = "Estornar recebimento",
@@ -595,8 +594,8 @@ fun TripReimbursementsSection(
                                     tint = Color(0xFFE29B9B),
                                     accentColor = Color(0xFFFF5252),
                                     visualSize = 24.dp,
-                                    touchWidth = 30.dp,
-                                    touchHeight = 32.dp,
+                                    touchWidth = 48.dp,
+                                    touchHeight = 48.dp,
                                     iconSize = 14.dp,
                                     testTag = "btn_delete_payment_${pay.id}"
                                 )
@@ -614,98 +613,79 @@ fun TripReimbursementsSection(
         val totalFormatted = Formatters.formatCurrency(uiState.selectedReimbursementsTotalAmount)
         val countLabel = if (selectedCount == 1) "1 reembolso selecionado" else "$selectedCount reembolsos selecionados"
 
-        AlertDialog(
+        AutovexDialog(
             onDismissRequest = {
                 if (!uiState.isProcessingBatchPayment) showBatchConfirmDialog = false
             },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 420.dp)
-                .testTag("dialog_confirm_batch_payment"),
-            title = {
-                Text(
-                    text = "CONFIRMAR RECEBIMENTO EM LOTE",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                )
+            title = "CONFIRMAR RECEBIMENTO EM LOTE",
+            icon = Icons.Filled.CheckCircle,
+            confirmText = if (uiState.isProcessingBatchPayment) "PROCESSANDO..." else "CONFIRMAR",
+            onConfirm = {
+                showBatchConfirmDialog = false
+                onConfirmBatchPayment(batchNotes)
             },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    AutovexInsetField(
-                        cutCornerSize = 6.dp,
-                        cornerRadius = 0.dp,
-                        accentColor = fuelTheme.primary,
-                        hasAccentSeam = true,
-                        contentPadding = PaddingValues(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = countLabel,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    color = TextSecondary,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                modifier = Modifier.testTag("dialog_batch_count")
-                            )
-                            Text(
-                                text = "Total a receber: $totalFormatted",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = OxaniumFontFamily,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = TextPrimary
-                                ),
-                                modifier = Modifier.testTag("dialog_batch_total")
-                            )
-                        }
-                    }
+            confirmEnabled = !uiState.isProcessingBatchPayment && selectedCount > 0,
+            confirmLoading = uiState.isProcessingBatchPayment,
+            dismissText = "CANCELAR",
+            onDismiss = {
+                if (!uiState.isProcessingBatchPayment) showBatchConfirmDialog = false
+            },
+            dismissEnabled = !uiState.isProcessingBatchPayment,
+            dismissOnBackPress = !uiState.isProcessingBatchPayment,
+            dismissOnClickOutside = !uiState.isProcessingBatchPayment,
+            accentColor = fuelTheme.primary,
+            testTag = "dialog_confirm_batch_payment",
+            confirmButtonTestTag = "btn_confirm_batch_payment",
+            dismissButtonTestTag = "btn_cancel_batch_payment"
+        ) {
+            AutovexInsetField(
+                cutCornerSize = 6.dp,
+                cornerRadius = 0.dp,
+                accentColor = fuelTheme.primary,
+                hasAccentSeam = true,
+                contentPadding = PaddingValues(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "Será registrado apenas o saldo pendente de cada item selecionado, preservando integralmente recebimentos parciais anteriores e vínculos financeiros.",
-                        style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 11.sp)
+                        text = countLabel,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = InterFontFamily,
+                            color = TextSecondary,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        modifier = Modifier.testTag("dialog_batch_count")
                     )
-                    AutovexGlassTextField(
-                        value = batchNotes,
-                        onValueChange = { batchNotes = it },
-                        label = { Text("Observação do lote (opcional)") },
-                        singleLine = true,
-                        accentColor = fuelTheme.primary,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("input_batch_payment_notes")
+                    Text(
+                        text = "Total a receber: $totalFormatted",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = OxaniumFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = TextPrimary
+                        ),
+                        modifier = Modifier.testTag("dialog_batch_total")
                     )
                 }
-            },
-            confirmButton = {
-                AutovexGlassActionButton(
-                    text = if (uiState.isProcessingBatchPayment) "PROCESSANDO..." else "CONFIRMAR",
-                    onClick = {
-                        showBatchConfirmDialog = false
-                        onConfirmBatchPayment(batchNotes)
-                    },
-                    enabled = !uiState.isProcessingBatchPayment && selectedCount > 0,
-                    accentColor = fuelTheme.primary,
-                    isPrimary = true,
-                    testTag = "btn_confirm_batch_payment"
-                )
-            },
-            dismissButton = {
-                AutovexGlassActionButton(
-                    text = "CANCELAR",
-                    onClick = { showBatchConfirmDialog = false },
-                    enabled = !uiState.isProcessingBatchPayment,
-                    accentColor = Color(0xFF9EADBD),
-                    testTag = "btn_cancel_batch_payment"
-                )
             }
-        )
+            Text(
+                text = "Será registrado apenas o saldo pendente de cada item selecionado, preservando integralmente recebimentos parciais anteriores e vínculos financeiros.",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = InterFontFamily,
+                    color = TextSecondary,
+                    fontSize = 11.sp
+                )
+            )
+            AutovexGlassTextField(
+                value = batchNotes,
+                onValueChange = { batchNotes = it },
+                label = { Text("Observação do lote (opcional)") },
+                singleLine = true,
+                accentColor = fuelTheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("input_batch_payment_notes")
+            )
+        }
     }
 
     // Diálogo de recebimento individual (preservado integralmente)
@@ -715,130 +695,144 @@ fun TripReimbursementsSection(
         var notesText by remember(rev.id) { mutableStateOf("") }
         var errorMsg by remember { mutableStateOf<String?>(null) }
 
-        AlertDialog(
+        AutovexDialog(
             onDismissRequest = { paymentDialogTarget = null },
-            containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-            title = {
-                Text(
-                    text = "REGISTRAR RECEBIMENTO",
-                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary)
-                )
+            title = "REGISTRAR RECEBIMENTO",
+            icon = Icons.Filled.AttachMoney,
+            confirmText = "CONFIRMAR",
+            onConfirm = {
+                val amt = amountText.replace(",", ".").toDoubleOrNull()
+                if (amt == null || !amt.isFinite() || amt <= 0.0) {
+                    errorMsg = "Informe um valor maior que zero."
+                    return@AutovexDialog
+                }
+                if (amt > pending + 0.01) {
+                    errorMsg = "Valor não pode exceder o saldo pendente (${Formatters.formatCurrency(pending)})."
+                    return@AutovexDialog
+                }
+                onRecordPayment(rev.id, amt, notesText)
+                paymentDialogTarget = null
             },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (errorMsg != null) {
-                        Text(errorMsg!!, color = TextPrimary, fontSize = 11.5.sp)
-                    }
+            dismissText = "CANCELAR",
+            onDismiss = { paymentDialogTarget = null },
+            accentColor = fuelTheme.primary,
+            testTag = "dialog_record_payment",
+            confirmButtonTestTag = "btn_confirm_record_payment",
+            dismissButtonTestTag = "btn_cancel_record_payment"
+        ) {
+            if (errorMsg != null) {
+                AutovexInsetField(
+                    modifier = Modifier.fillMaxWidth(),
+                    cutCornerSize = 6.dp,
+                    cornerRadius = 6.dp,
+                    accentColor = StatusRed,
+                    hasAccentSeam = true,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                ) {
                     Text(
-                        text = "${rev.description}\nSaldo pendente: ${Formatters.formatCurrency(pending)}",
-                        style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
-                    )
-                    AutovexGlassTextField(
-                        value = amountText,
-                        onValueChange = {
-                            amountText = it
-                            errorMsg = null
-                        },
-                        label = { Text("Valor recebido (R$) *") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        accentColor = fuelTheme.primary,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("input_payment_amount")
-                    )
-                    AutovexGlassTextField(
-                        value = notesText,
-                        onValueChange = { notesText = it },
-                        label = { Text("Observação (opcional)") },
-                        singleLine = true,
-                        accentColor = fuelTheme.primary,
-                        modifier = Modifier.fillMaxWidth()
+                        text = errorMsg!!,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary,
+                            fontSize = 11.5.sp
+                        ),
+                        modifier = Modifier.testTag("payment_dialog_error_text")
                     )
                 }
-            },
-            confirmButton = {
-                AutovexGlassActionButton(
-                    text = "CONFIRMAR",
-                    onClick = {
-                        val amt = amountText.replace(",", ".").toDoubleOrNull()
-                        if (amt == null || !amt.isFinite() || amt <= 0.0) {
-                            errorMsg = "Informe um valor maior que zero."
-                            return@AutovexGlassActionButton
-                        }
-                        if (amt > pending + 0.01) {
-                            errorMsg = "Valor não pode exceder o saldo pendente (${Formatters.formatCurrency(pending)})."
-                            return@AutovexGlassActionButton
-                        }
-                        onRecordPayment(rev.id, amt, notesText)
-                        paymentDialogTarget = null
-                    },
-                    accentColor = fuelTheme.primary,
-                    isPrimary = true,
-                    testTag = "btn_confirm_record_payment"
-                )
-            },
-            dismissButton = {
-                AutovexGlassActionButton(
-                    text = "CANCELAR",
-                    onClick = { paymentDialogTarget = null },
-                    accentColor = Color(0xFF9EADBD)
-                )
             }
-        )
+            Text(
+                text = "${rev.description}\nSaldo pendente: ${Formatters.formatCurrency(pending)}",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = InterFontFamily,
+                    color = TextSecondary
+                )
+            )
+            AutovexGlassTextField(
+                value = amountText,
+                onValueChange = {
+                    amountText = it
+                    errorMsg = null
+                },
+                label = { Text("Valor recebido (R$) *") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                accentColor = fuelTheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("input_payment_amount")
+            )
+            AutovexGlassTextField(
+                value = notesText,
+                onValueChange = { notesText = it },
+                label = { Text("Observação (opcional)") },
+                singleLine = true,
+                accentColor = fuelTheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("input_payment_notes")
+            )
+        }
     }
 
     ambiguousDialogTarget?.let { alert ->
-        AlertDialog(
+        AutovexDialog(
             onDismissRequest = { ambiguousDialogTarget = null },
-            containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-            title = {
-                Text(
-                    text = "VINCULAR PEDÁGIO AMBÍGUO",
-                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextPrimary)
+            title = "VINCULAR PEDÁGIO AMBÍGUO",
+            icon = Icons.Filled.Warning,
+            confirmText = "FECHAR",
+            onConfirm = { ambiguousDialogTarget = null },
+            dismissText = null,
+            onDismiss = null,
+            accentColor = fuelTheme.primary,
+            testTag = "dialog_ambiguous_toll",
+            confirmButtonTestTag = "btn_close_ambiguous_toll"
+        ) {
+            Text(
+                text = "${alert.toll.dateText} ${alert.toll.timeText} • ${alert.toll.concessionaire} (${Formatters.formatCurrency(alert.toll.amount)})\nEscolha o deslocamento correspondente:",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = InterFontFamily,
+                    color = TextSecondary
                 )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "${alert.toll.dateText} ${alert.toll.timeText} • ${alert.toll.concessionaire} (${Formatters.formatCurrency(alert.toll.amount)})\nEscolha o deslocamento correspondente:",
-                        style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
-                    )
-                    alert.candidateTrips.forEach { trip ->
-                        AutovexInsetField(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 48.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable {
-                                    onAssignAmbiguousToll(alert.toll.id, trip.id)
-                                    ambiguousDialogTarget = null
-                                },
-                            cutCornerSize = 0.dp,
-                            cornerRadius = 8.dp,
-                            accentColor = fuelTheme.primary,
-                            hasAccentSeam = true,
-                            contentPadding = PaddingValues(10.dp)
-                        ) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Text("${trip.origin} ➔ ${trip.destination}", style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
-                                Text(
-                                    text = "${Formatters.formatDate(trip.startTimestamp)} – ${trip.endTimestamp?.let { Formatters.formatDate(it) } ?: "—"}",
-                                    style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp)
-                                )
-                            }
-                        }
+            )
+            alert.candidateTrips.forEach { trip ->
+                AutovexInsetField(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("btn_assign_ambiguous_trip_${trip.id}")
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            onAssignAmbiguousToll(alert.toll.id, trip.id)
+                            ambiguousDialogTarget = null
+                        },
+                    cutCornerSize = 0.dp,
+                    cornerRadius = 8.dp,
+                    accentColor = fuelTheme.primary,
+                    hasAccentSeam = true,
+                    contentPadding = PaddingValues(10.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "${trip.origin} ➔ ${trip.destination}",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = InterFontFamily,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                        Text(
+                            text = "${Formatters.formatDate(trip.startTimestamp)} – ${trip.endTimestamp?.let { Formatters.formatDate(it) } ?: "—"}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                color = TextSecondary,
+                                fontSize = 10.sp
+                            )
+                        )
                     }
                 }
-            },
-            confirmButton = {
-                AutovexGlassActionButton(
-                    text = "FECHAR",
-                    onClick = { ambiguousDialogTarget = null },
-                    accentColor = Color(0xFF9EADBD)
-                )
             }
-        )
+        }
     }
 }
 

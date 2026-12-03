@@ -4,8 +4,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -32,26 +35,35 @@ fun AutovexMetallicPanel(
 ) {
     val isHeaderPlate = cutCornerSize <= 0.dp
     val effectiveCutDp = if (isHeaderPlate) 8.dp else cutCornerSize.coerceIn(8.dp, 15.dp)
+    val scratchPaths = remember { AutovexPanelScratchPaths() }
+    val currentAccent by rememberUpdatedState(accentColor)
+    val currentBottomGlow by rememberUpdatedState(hasOrangeBottomGlow)
+    val currentRivets by rememberUpdatedState(hasRivets && !isHeaderPlate)
 
     Box(
         modifier = modifier
             .testTag(testTag)
             .fillMaxWidth()
-            .drawBehind {
+            .drawWithCache {
                 val cutPx = effectiveCutDp.toPx().coerceAtMost(minOf(size.width, size.height) * 0.30f)
-
-                drawOpticalLiquidGlassPanel(
-                    topLeft = Offset.Zero,
-                    glassSize = size,
-                    cornerRadius = CornerRadius(cutPx, cutPx),
-                    accentColor = accentColor,
-                    drawDropShadow = true,
-                    bottomCyanGlowAlpha = if (hasOrangeBottomGlow) 0.42f else 0.24f,
-                    shimmerProgress = null,
-                    cutCornerPx = cutPx,
-                    hasRivets = hasRivets && !isHeaderPlate,
-                    accentPerimeterGlow = hasOrangeBottomGlow
-                )
+                val resolvedAccent = currentAccent
+                val resolvedBottomGlow = currentBottomGlow
+                val resolvedRivets = currentRivets
+                onDrawBehind {
+                    drawOpticalLiquidGlassPanel(
+                        topLeft = Offset.Zero,
+                        glassSize = size,
+                        cornerRadius = CornerRadius(cutPx, cutPx),
+                        accentColor = resolvedAccent,
+                        drawDropShadow = true,
+                        bottomCyanGlowAlpha = if (resolvedBottomGlow) 0.42f else 0.24f,
+                        shimmerProgress = null,
+                        cutCornerPx = cutPx,
+                        hasRivets = resolvedRivets,
+                        accentPerimeterGlow = resolvedBottomGlow,
+                        scratchPaths = scratchPaths
+                    )
+                }
             }
             .padding(
                 horizontal = if (hasRivets && !isHeaderPlate) 16.dp else 14.dp,

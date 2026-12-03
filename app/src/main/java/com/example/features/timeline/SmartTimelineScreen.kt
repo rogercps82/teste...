@@ -39,7 +39,6 @@ import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Timeline
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -73,6 +72,7 @@ import com.example.domain.model.SmartTimelineSentiment
 import com.example.domain.model.SmartTimelineSortOrder
 import com.example.features.charts.FilterChipButton
 import com.example.ui.components.AutovexDatePickerDialog
+import com.example.ui.components.AutovexDialog
 import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexGlassIconButton
 import com.example.ui.components.AutovexHudBackground
@@ -84,8 +84,9 @@ import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.AutovexFuelPalette
-import com.example.ui.theme.OrbitronFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
@@ -382,7 +383,11 @@ private fun TimelineFilterControlsPanel(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "ORDEM",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, color = TextMuted)
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontSize = 10.sp,
+                                    color = TextMuted
+                                )
                             )
                             Text(
                                 text = uiState.sortOrder.label,
@@ -472,7 +477,7 @@ private fun TimelineFilterControlsPanel(
                         text = "PERÍODO (${uiState.report.periodLabel})",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = RajdhaniFontFamily,
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             color = TextMuted
                         )
                     )
@@ -514,7 +519,7 @@ private fun TimelineFilterControlsPanel(
                             text = "COMBUSTÍVEL",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = RajdhaniFontFamily,
-                                fontSize = 9.5.sp,
+                                fontSize = 10.sp,
                                 color = TextMuted
                             )
                         )
@@ -544,7 +549,7 @@ private fun TimelineFilterControlsPanel(
                             text = "CATEGORIA FINANCEIRA",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = RajdhaniFontFamily,
-                                fontSize = 9.5.sp,
+                                fontSize = 10.sp,
                                 color = TextMuted
                             )
                         )
@@ -586,20 +591,25 @@ private fun TimelineFilterControlsPanel(
                     )
                 )
                 if (hasAnyFilter) {
-                    Text(
-                        text = "Limpar filtros",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = RajdhaniFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.5.sp,
-                            color = TextPrimary
-                        ),
+                    Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .defaultMinSize(minHeight = 32.dp)
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .clip(RoundedCornerShape(6.dp))
                             .clickable(onClick = onClearAllFilters)
-                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                             .testTag("btn_timeline_clear_all")
-                    )
+                    ) {
+                        Text(
+                            text = "Limpar filtros",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                color = TextPrimary
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -632,7 +642,7 @@ private fun TimelineDateChip(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
-                Text(text = label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextMuted))
+                Text(text = label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted))
                 Text(
                     text = dateText,
                     style = MaterialTheme.typography.labelMedium.copy(
@@ -715,7 +725,7 @@ private fun TimelineEventRowCard(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = OrbitronFontFamily,
                             fontFeatureSettings = "tnum",
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             color = TextSecondary
                         )
                     )
@@ -731,7 +741,7 @@ private fun TimelineEventRowCard(
                                 text = event.badgeText,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = RajdhaniFontFamily,
-                                    fontSize = 8.5.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White
                                 ),
@@ -782,7 +792,7 @@ private fun TimelineEventRowCard(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = OrbitronFontFamily,
                             fontFeatureSettings = "tnum",
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             color = TextMuted
                         )
                     )
@@ -853,82 +863,51 @@ private fun TimelineEventDetailDialog(
     onNavigateToOrigin: () -> Unit
 ) {
     val fuelTheme = LocalFuelVisualTheme.current
-    AlertDialog(
+    val isCorrective = event.badgeText.equals("CORRETIVA", ignoreCase = true)
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        title = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (event.badgeText.equals("CORRETIVA", ignoreCase = true)) {
-                    com.example.ui.components.AutovexCorrectiveBadge(label = event.badgeText)
-                } else {
+        title = event.title,
+        subtitle = if (isCorrective) null else event.badgeText,
+        icon = Icons.Filled.Timeline,
+        confirmText = event.originButtonLabel.uppercase(),
+        onConfirm = onNavigateToOrigin,
+        dismissText = "FECHAR",
+        onDismiss = onDismiss,
+        accentColor = fuelTheme.primary,
+        testTag = "dialog_timeline_event_detail",
+        confirmButtonTestTag = "btn_timeline_open_origin",
+        dismissButtonTestTag = "btn_timeline_close_detail"
+    ) {
+        if (isCorrective) {
+            com.example.ui.components.AutovexCorrectiveBadge(label = event.badgeText)
+        }
+        event.detailRows.forEach { row ->
+            AutovexInsetField(
+                cutCornerSize = 0.dp,
+                cornerRadius = 6.dp,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
                     Text(
-                        text = event.badgeText,
+                        text = row.label.uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = RajdhaniFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            color = TextSecondary
+                            fontSize = 10.sp,
+                            color = TextMuted
+                        )
+                    )
+                    Text(
+                        text = row.value,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            color = TextPrimary
                         )
                     )
                 }
-                Text(
-                    text = event.title,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        color = TextPrimary
-                    )
-                )
             }
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                event.detailRows.forEach { row ->
-                    AutovexInsetField(
-                        cutCornerSize = 0.dp,
-                        cornerRadius = 6.dp,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column {
-                            Text(
-                                text = row.label.uppercase(),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = RajdhaniFontFamily,
-                                    fontSize = 9.sp,
-                                    color = TextMuted
-                                )
-                            )
-                            Text(
-                                text = row.value,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 12.sp,
-                                    color = TextPrimary
-                                )
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            AutovexIndustrialButton(
-                text = event.originButtonLabel.uppercase(),
-                type = IndustrialButtonType.ORANGE_PRIMARY,
-                onClick = onNavigateToOrigin,
-                testTag = "btn_timeline_open_origin"
-            )
-        },
-        dismissButton = {
-            AutovexGlassActionButton(
-                text = "FECHAR",
-                onClick = onDismiss,
-                accentColor = fuelTheme.primary,
-                testTag = "btn_timeline_close_detail"
-            )
         }
-    )
+    }
 }

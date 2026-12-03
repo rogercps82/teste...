@@ -27,8 +27,8 @@ import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import com.example.ui.components.AutovexDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -65,6 +65,7 @@ import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexInsetFormTextField
 import com.example.ui.components.AutovexMetallicCard
 import com.example.ui.components.AutovexMetallicPanel
+import com.example.ui.components.AutovexScreenHeader
 import com.example.ui.components.blendDarkCrystalTint
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.BrushedMetalBorder
@@ -143,42 +144,15 @@ fun VehicleProfileScreen(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Header em Liquid Glass 3D
-            AutovexMetallicPanel(
-                modifier = Modifier.fillMaxWidth(),
-                cutCornerSize = 0.dp,
-                hasRivets = false,
-                hasOrangeBottomGlow = true
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AutovexGlassIconButton(
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Voltar",
-                        onClick = onNavigateBack,
-                        tint = TextPrimary,
-                        testTag = "btn_back_vehicle"
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = "CADASTRO DO VEÍCULO ÚNICO",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary
-                            )
-                        )
-                        Text(
-                            text = "Apenas um veículo ativo gerenciado pelo AUTOVEX 2.0",
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 11.sp,
-                                color = TextMuted
-                            )
-                        )
-                    }
-                }
-            }
+            AutovexScreenHeader(
+                title = "CADASTRO DO VEÍCULO ÚNICO",
+                subtitle = "Apenas um veículo ativo gerenciado pelo AUTOVEX 2.0",
+                icon = Icons.Filled.DirectionsCar,
+                onNavigateBack = onNavigateBack,
+                accentColor = fuelTheme.primary,
+                backTestTag = "btn_back_vehicle",
+                headerTestTag = "vehicle_header_panel"
+            )
 
             LazyColumn(
                 modifier = Modifier
@@ -457,65 +431,44 @@ fun VehicleProfileScreen(
     }
 
     if (uiState.showOdometerConfirmation) {
-        AlertDialog(
+        AutovexDialog(
             onDismissRequest = onCancelOdometerUpdate,
-            title = {
+            title = "CONFIRMAR ALTERAÇÃO DO ODÔMETRO?",
+            icon = Icons.Filled.DirectionsCar,
+            confirmText = "CONFIRMAR",
+            onConfirm = onConfirmOdometerUpdate,
+            dismissText = "CANCELAR",
+            onDismiss = onCancelOdometerUpdate,
+            accentColor = fuelTheme.primary,
+            testTag = "dialog_vehicle_odometer_confirmation",
+            confirmButtonTestTag = "btn_confirm_odometer_dialog",
+            dismissButtonTestTag = "btn_cancel_odometer_dialog"
+        ) {
+            val currentKm = uiState.vehicle?.currentOdometer ?: 0.0
+            val newKm = uiState.pendingCurrentOdometer ?: 0.0
+            Text(
+                text = "Quilometragem atual: ${Formatters.formatNumber(currentKm, 0)} km",
+                style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary)
+            )
+            Text(
+                text = "Nova quilometragem: ${Formatters.formatNumber(newKm, 0)} km",
+                style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary, fontWeight = FontWeight.Bold)
+            )
+            if (uiState.inconsistencyMessage != null) {
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "CONFIRMAR ALTERAÇÃO DO ODÔMETRO?",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
+                    text = uiState.inconsistencyMessage!!,
+                    color = TextPrimary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
                 )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val currentKm = uiState.vehicle?.currentOdometer ?: 0.0
-                    val newKm = uiState.pendingCurrentOdometer ?: 0.0
-                    Text(
-                        text = "Quilometragem atual: ${Formatters.formatNumber(currentKm, 0)} km",
-                        style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary)
-                    )
-                    Text(
-                        text = "Nova quilometragem: ${Formatters.formatNumber(newKm, 0)} km",
-                        style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary, fontWeight = FontWeight.Bold)
-                    )
-                    if (uiState.inconsistencyMessage != null) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = uiState.inconsistencyMessage!!,
-                            color = TextPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Deseja realmente alterar a quilometragem atual do veículo?",
-                        style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary)
-                    )
-                }
-            },
-            confirmButton = {
-                AutovexGlassActionButton(
-                    text = "CONFIRMAR",
-                    onClick = onConfirmOdometerUpdate,
-                    accentColor = fuelTheme.primary,
-                    isPrimary = true,
-                    testTag = "btn_confirm_odometer_dialog"
-                )
-            },
-            dismissButton = {
-                AutovexGlassActionButton(
-                    text = "CANCELAR",
-                    onClick = onCancelOdometerUpdate,
-                    accentColor = fuelTheme.highlight,
-                    testTag = "btn_cancel_odometer_dialog"
-                )
-            },
-            containerColor = blendDarkCrystalTint(fuelTheme.primary, mix = 0.14f, alpha = 0.96f),
-            shape = RoundedCornerShape(20.dp)
-        )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Deseja realmente alterar a quilometragem atual do veículo?",
+                style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary)
+            )
+        }
     }
 }
 

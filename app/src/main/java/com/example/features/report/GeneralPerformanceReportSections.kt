@@ -129,7 +129,7 @@ internal fun ReportSectionHeader(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = TextSecondary,
-                        fontSize = 9.5.sp
+                        fontSize = 10.sp
                     ),
                     maxLines = 1,
                     softWrap = false,
@@ -142,7 +142,7 @@ internal fun ReportSectionHeader(
                 text = actionLabel,
                 onClick = onActionClick,
                 accentColor = accent,
-                minHeight = 40.dp
+                minHeight = 44.dp
             )
         }
     }
@@ -299,7 +299,7 @@ private fun FuelSummaryBlock(summary: GeneralReportFuelSummary) {
                 Text(
                     text = summary.trendLabel,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     ),
@@ -336,7 +336,7 @@ private fun FuelSummaryBlock(summary: GeneralReportFuelSummary) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
                         text = "Ciclos puros: ${summary.validCyclesCount} (${Formatters.formatNumber(summary.totalCycleDistanceKm, 0)} km)",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
@@ -345,7 +345,7 @@ private fun FuelSummaryBlock(summary: GeneralReportFuelSummary) {
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = summary.avgPricePerLiter?.let { "Preço médio R$ ${Formatters.formatNumber(it, 2)}/L" } ?: "",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
@@ -484,7 +484,7 @@ internal fun ReportFinancialSectionCard(
                         if (section.linkedMirrorsExcludedCount > 0) {
                             Text(
                                 text = "${section.linkedMirrorsExcludedCount} espelho(s) de manutenção filtrado(s) para evitar dupla contagem.",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted)
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted)
                             )
                         }
                     }
@@ -590,7 +590,7 @@ private fun MonthlyStackedCostChart(points: List<MonthlyCostEvolutionPoint>) {
             val step = ((points.size - 1) / 4).coerceAtLeast(1)
             points.forEachIndexed { idx, pt ->
                 if (idx == 0 || idx == points.lastIndex || idx % step == 0) {
-                    Text(pt.label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, color = TextMuted))
+                    Text(pt.label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted))
                 }
             }
         }
@@ -601,7 +601,7 @@ private fun MonthlyStackedCostChart(points: List<MonthlyCostEvolutionPoint>) {
 private fun LegendDot(label: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(modifier = Modifier.size(8.dp).background(color, RoundedCornerShape(2.dp)))
-        Text(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary))
+        Text(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary))
     }
 }
 
@@ -647,7 +647,7 @@ internal fun ReportMaintenanceSectionCard(
                     ) {
                         Text(
                             text = "Prev.: ${Formatters.formatCurrency(section.preventivePaid)}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextPrimary),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextPrimary),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
@@ -658,7 +658,7 @@ internal fun ReportMaintenanceSectionCard(
                         )
                         Text(
                             text = "Out.: ${Formatters.formatCurrency(section.otherServicesPaid)}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextSecondary),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
@@ -720,7 +720,7 @@ internal fun ReportMaintenanceSectionCard(
                                 Text(
                                     text = "${Formatters.formatShortDate(item.timestamp)} • ${item.workshop}" +
                                         if (item.odometer > 0.0) " • ${Formatters.formatNumber(item.odometer, 0)} km" else "",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1038,7 +1038,7 @@ internal fun ReportComparisonSectionCard(
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = OxaniumFontFamily,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 9.5.sp,
+                                            fontSize = 10.sp,
                                             color = deltaColor
                                         ),
                                         maxLines = 1,
@@ -1088,7 +1088,7 @@ internal fun ReportComparisonSectionCard(
                                     text = "A (${fd.cyclesCountA}c): ${fd.avgKmLA?.let { "${Formatters.formatNumber(it, 2)} km/L" } ?: "--"}  |  B (${fd.cyclesCountB}c): ${fd.avgKmLB?.let { "${Formatters.formatNumber(it, 2)} km/L" } ?: "--"}",
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary)
                                 )
-                                Text(fd.statusNote, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted))
+                                Text(fd.statusNote, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted))
                             }
                         }
                     }

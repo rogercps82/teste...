@@ -28,10 +28,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Validação da Identidade Tipográfica Automotiva Premium do AUTOVEX 2.0
- * (Oxanium + Rajdhani + Orbitron + Inter para cavidades de baixo-relevo):
+ * Validação da Identidade Tipográfica Automotiva Premium do AUTOVEX 2.0 (Fase 1 — P0-01):
+ * (Oxanium + Rajdhani + Inter para textos globais e cavidades + Orbitron tabular aprovado):
  * - Confirma empacotamento 100% offline dos 20 arquivos .ttf em res/font com cabeçalho TrueType válido.
  * - Confirma cobertura integral dos 15 slots Material 3 em [AutovexTypography] sem fallback para Roboto.
+ * - Confirma Inter em bodyLarge, bodyMedium, bodySmall, labelMedium e labelSmall.
  * - Confirma mapeamento exato de pesos em Oxanium, Rajdhani, Orbitron e Inter (400/500/600).
  * - Confirma escalas refinadas de leitura, estilos numéricos e tipografia de cavidades [AutovexCavityTypography].
  * - Valida renderização no Compose sob [AutovexTheme] em perfil compacto 360dp (Android 11 / API 30).
@@ -100,12 +101,12 @@ class AutovexTypographyTest {
             "titleLarge" to (AutovexTypography.titleLarge to RajdhaniFontFamily),
             "titleMedium" to (AutovexTypography.titleMedium to RajdhaniFontFamily),
             "titleSmall" to (AutovexTypography.titleSmall to RajdhaniFontFamily),
-            "bodyLarge" to (AutovexTypography.bodyLarge to OrbitronFontFamily),
-            "bodyMedium" to (AutovexTypography.bodyMedium to OrbitronFontFamily),
-            "bodySmall" to (AutovexTypography.bodySmall to OrbitronFontFamily),
+            "bodyLarge" to (AutovexTypography.bodyLarge to InterFontFamily),
+            "bodyMedium" to (AutovexTypography.bodyMedium to InterFontFamily),
+            "bodySmall" to (AutovexTypography.bodySmall to InterFontFamily),
             "labelLarge" to (AutovexTypography.labelLarge to RajdhaniFontFamily),
-            "labelMedium" to (AutovexTypography.labelMedium to OrbitronFontFamily),
-            "labelSmall" to (AutovexTypography.labelSmall to OrbitronFontFamily)
+            "labelMedium" to (AutovexTypography.labelMedium to InterFontFamily),
+            "labelSmall" to (AutovexTypography.labelSmall to InterFontFamily)
         )
 
         assertEquals(15, slots.size)
@@ -224,7 +225,7 @@ class AutovexTypographyTest {
 
         assertEquals(OxaniumFontFamily, resolvedDisplayFamily)
         assertEquals(RajdhaniFontFamily, resolvedTitleFamily)
-        assertEquals(OrbitronFontFamily, resolvedBodyFamily)
+        assertEquals(InterFontFamily, resolvedBodyFamily)
         assertEquals(RajdhaniFontFamily, resolvedLabelLargeFamily)
 
         composeRule.onNodeWithTag("typo_odometer_sample").assertIsDisplayed()

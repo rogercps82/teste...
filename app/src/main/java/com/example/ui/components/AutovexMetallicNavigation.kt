@@ -68,6 +68,7 @@ import com.example.ui.animations.autovexPressScale
 import com.example.ui.theme.AutovexMotionTokens
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.RajdhaniFontFamily
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -392,9 +393,10 @@ private fun AutovexNavItemButton(
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.5.sp,
+                    fontFamily = RajdhaniFontFamily,
+                    fontSize = 10.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                    letterSpacing = 0.15.sp,
+                    letterSpacing = 0.2.sp,
                     color = labelTint,
                     shadow = null
                 )

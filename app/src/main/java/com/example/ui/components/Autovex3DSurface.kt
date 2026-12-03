@@ -4,8 +4,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -126,21 +129,29 @@ fun Autovex3DTile(
     contentPadding: Dp = 12.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val scratchPaths = remember { AutovexPanelScratchPaths() }
+    val currentAccent by rememberUpdatedState(accentColor)
+    val currentWarmGlow by rememberUpdatedState(hasWarmBottomGlow)
     Box(
         modifier = modifier
-            .drawBehind {
+            .drawWithCache {
                 val cutPx = cutCornerSize.coerceIn(7.dp, 12.dp).toPx()
                     .coerceAtMost(minOf(size.width, size.height) * 0.30f)
-                drawOpticalLiquidGlassPanel(
-                    topLeft = Offset.Zero,
-                    glassSize = size,
-                    cornerRadius = CornerRadius(cutPx, cutPx),
-                    accentColor = accentColor,
-                    drawDropShadow = true,
-                    bottomCyanGlowAlpha = if (hasWarmBottomGlow) 0.36f else 0.22f,
-                    cutCornerPx = cutPx,
-                    hasRivets = false
-                )
+                val resolvedAccent = currentAccent
+                val resolvedWarm = currentWarmGlow
+                onDrawBehind {
+                    drawOpticalLiquidGlassPanel(
+                        topLeft = Offset.Zero,
+                        glassSize = size,
+                        cornerRadius = CornerRadius(cutPx, cutPx),
+                        accentColor = resolvedAccent,
+                        drawDropShadow = true,
+                        bottomCyanGlowAlpha = if (resolvedWarm) 0.36f else 0.22f,
+                        cutCornerPx = cutPx,
+                        hasRivets = false,
+                        scratchPaths = scratchPaths
+                    )
+                }
             }
             .padding(contentPadding),
         content = content

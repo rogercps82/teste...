@@ -46,8 +46,8 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timeline
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import com.example.ui.components.AutovexDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -1928,46 +1928,24 @@ private fun DeleteConfirmationDialog(
     val fuelTheme = LocalFuelVisualTheme.current
     val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(entry.timestamp))
 
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = { if (!isDeleting) onDismiss() },
-        title = {
-            Text(
-                text = "EXCLUIR ABASTECIMENTO",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = RajdhaniFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-            )
-        },
-        text = {
-            Text(
-                text = "Deseja realmente excluir o abastecimento de ${Formatters.formatCurrency(entry.totalPrice)} (${Formatters.formatNumber(entry.liters, 1)} L) realizado em $dateStr?\n\nEsta ação não poderá ser desfeita.",
-                style = MaterialTheme.typography.bodyMedium.copy(color = TextSecondary)
-            )
-        },
-        confirmButton = {
-            AutovexIndustrialButton(
-                text = "CONFIRMAR",
-                type = IndustrialButtonType.ORANGE_PRIMARY,
-                accentColor = Color(0xFFFF5252),
-                enabled = !isDeleting,
-                isLoading = isDeleting,
-                onClick = onConfirm,
-                height = 42.dp,
-                testTag = "fuel_confirm_delete_btn"
-            )
-        },
-        dismissButton = {
-            AutovexGlassActionButton(
-                text = "CANCELAR",
-                onClick = onDismiss,
-                enabled = !isDeleting,
-                accentColor = fuelTheme.highlight
-            )
-        },
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, mix = 0.14f, alpha = 0.96f),
-        shape = RoundedCornerShape(20.dp)
+        title = "EXCLUIR ABASTECIMENTO",
+        icon = Icons.Filled.Delete,
+        message = "Deseja realmente excluir o abastecimento de ${Formatters.formatCurrency(entry.totalPrice)} (${Formatters.formatNumber(entry.liters, 1)} L) realizado em $dateStr?\n\nEsta ação não poderá ser desfeita.",
+        confirmText = "CONFIRMAR",
+        onConfirm = onConfirm,
+        dismissText = "CANCELAR",
+        onDismiss = onDismiss,
+        confirmEnabled = !isDeleting,
+        confirmLoading = isDeleting,
+        dismissEnabled = !isDeleting,
+        dismissOnBackPress = !isDeleting,
+        dismissOnClickOutside = !isDeleting,
+        accentColor = fuelTheme.primary,
+        confirmAccentColor = Color(0xFFFF5252),
+        testTag = "dialog_delete_fuel_entry",
+        confirmButtonTestTag = "fuel_confirm_delete_btn"
     )
 }
 
@@ -1980,59 +1958,33 @@ private fun FuelDetailModal(
     val fuelTheme = LocalFuelVisualTheme.current
     val dateStr = SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.getDefault()).format(Date(entry.timestamp))
 
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Filled.LocalGasStation,
-                    contentDescription = null,
-                    tint = fuelTheme.highlight,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "DETALHES DO ABASTECIMENTO",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        letterSpacing = 0.4.sp,
-                        color = TextPrimary
-                    )
-                )
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                DetailRow(label = "Data e Hora", value = dateStr)
-                DetailRow(label = "Combustível", value = entry.fuelType)
-                DetailRow(label = "Posto", value = entry.gasStation.ifBlank { "Não informado" })
-                DetailRow(label = "Quilometragem", value = "${Formatters.formatNumber(entry.odometer, 0)} km")
-                DetailRow(label = "Litros Abastecidos", value = "${Formatters.formatNumber(entry.liters, 2)} L")
-                DetailRow(label = "Preço por Litro", value = Formatters.formatCurrency(entry.pricePerLiter))
-                DetailRow(label = "Valor Total Gasto", value = Formatters.formatCurrency(entry.totalPrice))
-                DetailRow(label = "Tipo de Tanque", value = if (entry.isFullTank) "Tanque Cheio" else "Abastecimento Parcial")
-                DetailRow(
-                    label = "Consumo Real do Ciclo",
-                    value = cycleKmL?.let { "${Formatters.formatNumber(it, 1)} km/L" } ?: "Insuficiente (Aguardando novo Tanque Cheio)"
-                )
-                if (entry.notes.isNotBlank()) {
-                    DetailRow(label = "Observações", value = entry.notes)
-                }
-            }
-        },
-        confirmButton = {
-            AutovexGlassActionButton(
-                text = "FECHAR",
-                onClick = onDismiss,
-                accentColor = fuelTheme.primary,
-                isPrimary = true
-            )
-        },
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, mix = 0.14f, alpha = 0.96f),
-        shape = RoundedCornerShape(20.dp)
-    )
+        title = "DETALHES DO ABASTECIMENTO",
+        icon = Icons.Filled.LocalGasStation,
+        confirmText = "FECHAR",
+        onConfirm = onDismiss,
+        dismissText = null,
+        onDismiss = null,
+        accentColor = fuelTheme.primary,
+        testTag = "dialog_fuel_detail"
+    ) {
+        DetailRow(label = "Data e Hora", value = dateStr)
+        DetailRow(label = "Combustível", value = entry.fuelType)
+        DetailRow(label = "Posto", value = entry.gasStation.ifBlank { "Não informado" })
+        DetailRow(label = "Quilometragem", value = "${Formatters.formatNumber(entry.odometer, 0)} km")
+        DetailRow(label = "Litros Abastecidos", value = "${Formatters.formatNumber(entry.liters, 2)} L")
+        DetailRow(label = "Preço por Litro", value = Formatters.formatCurrency(entry.pricePerLiter))
+        DetailRow(label = "Valor Total Gasto", value = Formatters.formatCurrency(entry.totalPrice))
+        DetailRow(label = "Tipo de Tanque", value = if (entry.isFullTank) "Tanque Cheio" else "Abastecimento Parcial")
+        DetailRow(
+            label = "Consumo Real do Ciclo",
+            value = cycleKmL?.let { "${Formatters.formatNumber(it, 1)} km/L" } ?: "Insuficiente (Aguardando novo Tanque Cheio)"
+        )
+        if (entry.notes.isNotBlank()) {
+            DetailRow(label = "Observações", value = entry.notes)
+        }
+    }
 }
 
 @Composable

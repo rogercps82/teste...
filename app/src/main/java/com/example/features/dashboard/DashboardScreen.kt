@@ -62,7 +62,6 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -94,7 +93,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import com.example.features.backup.BackupFreshnessCompactBanner
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -118,6 +116,7 @@ import com.example.domain.model.MaintenanceDueStatus
 import com.example.features.fuel.FuelViewModel
 import com.example.ui.animations.autovexPressScale
 import com.example.ui.animations.rememberAnimatedCounterText
+import com.example.ui.components.AutovexDialog
 import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexGlassTextField
 import com.example.ui.components.AutovexHudBackground
@@ -1957,79 +1956,58 @@ private fun OdometerUpdateDialog(
     var textValue by remember { mutableStateOf(initialValue) }
     var inputError by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier
-            .fillMaxWidth(0.92f)
-            .widthIn(max = 420.dp),
-        containerColor = Color(0xFF141920),
-        shape = CutCornerShape(12.dp),
-        title = {
-            Text(
-                text = "ATUALIZAR ODÔMETRO",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = RajdhaniFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-            )
-        },
-        text = {
-            Column {
-                Text(
-                    text = "Odômetro atual registrado: ${Formatters.formatKm(currentKm)}",
-                    style = MaterialTheme.typography.bodyMedium.copy(color = TextSecondary)
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-
-                AutovexGlassTextField(
-                    value = textValue,
-                    onValueChange = {
-                        textValue = it
-                        inputError = null
-                    },
-                    label = { Text("Novo Odômetro (KM)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    isError = inputError != null,
-                    supportingText = inputError?.let { { Text(it, color = TextPrimary) } },
-                    accentColor = fuelTheme.primary,
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("input_new_odometer")
-                )
+        title = "ATUALIZAR ODÔMETRO",
+        icon = Icons.Filled.Speed,
+        confirmText = "GRAVAR KM",
+        onConfirm = {
+            val parsed = FuelViewModel.parseOdometerInput(textValue)
+            if (parsed == null || !parsed.isFinite()) {
+                inputError = "Insira um valor numérico válido."
+            } else if (parsed < currentKm) {
+                inputError = "O novo KM deve ser igual ou maior que ${Formatters.formatKm(currentKm)}."
+            } else {
+                onConfirm(parsed)
             }
         },
-        confirmButton = {
-            AutovexIndustrialButton(
-                text = "GRAVAR KM",
-                enabled = !isSubmitting,
-                isLoading = isSubmitting,
-                accentColor = fuelTheme.primary,
-                onClick = {
-                    val parsed = FuelViewModel.parseOdometerInput(textValue)
-                    if (parsed == null || !parsed.isFinite()) {
-                        inputError = "Insira um valor numérico válido."
-                    } else if (parsed < currentKm) {
-                        inputError = "O novo KM deve ser igual ou maior que ${Formatters.formatKm(currentKm)}."
-                    } else {
-                        onConfirm(parsed)
-                    }
-                },
-                type = IndustrialButtonType.ORANGE_PRIMARY,
-                testTag = "btn_confirm_odometer"
+        dismissText = "CANCELAR",
+        onDismiss = onDismiss,
+        confirmEnabled = !isSubmitting,
+        confirmLoading = isSubmitting,
+        dismissEnabled = !isSubmitting,
+        dismissOnBackPress = !isSubmitting,
+        dismissOnClickOutside = !isSubmitting,
+        accentColor = fuelTheme.primary,
+        testTag = "dialog_update_odometer",
+        confirmButtonTestTag = "btn_confirm_odometer",
+        dismissButtonTestTag = "btn_cancel_odometer"
+    ) {
+        Text(
+            text = "Odômetro atual registrado: ${Formatters.formatKm(currentKm)}",
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = InterFontFamily,
+                color = TextSecondary
             )
-        },
-        dismissButton = {
-            AutovexGlassActionButton(
-                text = "CANCELAR",
-                onClick = onDismiss,
-                enabled = !isSubmitting,
-                accentColor = fuelTheme.highlight
-            )
-        }
-    )
+        )
+
+        AutovexGlassTextField(
+            value = textValue,
+            onValueChange = {
+                textValue = it
+                inputError = null
+            },
+            label = { Text("Novo Odômetro (KM)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            isError = inputError != null,
+            supportingText = inputError?.let { { Text(it, color = Color(0xFFFF6B7A)) } },
+            accentColor = fuelTheme.primary,
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_new_odometer")
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -2074,307 +2052,296 @@ internal fun QuickFuelDialog(
     } else null
 
     CompositionLocalProvider(LocalFuelVisualTheme provides dialogFuelTheme) {
-        AlertDialog(
+        AutovexDialog(
             onDismissRequest = { if (!isSubmitting) onDismiss() },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            containerColor = Color(0xFF141920),
-            shape = CutCornerShape(12.dp),
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 420.dp)
-                .testTag("dialog_quick_fuel"),
-            title = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "+ REGISTRAR ABASTECIMENTO",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = RajdhaniFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(CutCornerShape(5.dp))
-                            .drawBehind {
-                                drawMachinedRecessedCavity(
-                                    cutPx = 5.dp.toPx(),
-                                    accentColor = dialogFuelTheme.primary,
-                                    isFocused = true,
-                                    accentIntensity = 0.75f
-                                )
-                            }
-                            .semantics(mergeDescendants = true) {}
-                            .testTag("quick_fuel_dialog_fuel_badge")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(dialogFuelTheme.highlight)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = dialogFuelTheme.source.badgeLabel.uppercase(Locale("pt", "BR")),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = RajdhaniFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 9.5.sp,
-                                    letterSpacing = 0.5.sp,
-                                    color = TextPrimary
-                                ),
-                                maxLines = 1
-                            )
-                        }
-                    }
+            title = "+ REGISTRAR ABASTECIMENTO",
+            icon = Icons.Filled.LocalGasStation,
+            confirmText = "SALVAR NO BANCO",
+            onConfirm = {
+                val odo = FuelViewModel.parseOdometerInput(odometerText)
+                val l = litersText.trim().replace(",", ".").toDoubleOrNull()
+                val p = priceText.trim().replace(",", ".").toDoubleOrNull()
+                val effectiveFuel = if (selectedFuelOption.equals(FuelTypeCatalog.OUTROS, ignoreCase = true)) {
+                    customFuelText.trim()
+                } else {
+                    selectedFuelOption
+                }
+                val total = if (l != null && p != null) FuelCalculationUtils.roundDecimal(l * p, 2) else null
+                val validation = FuelCalculationUtils.validateFuelEntry(
+                    odometer = odo,
+                    liters = l,
+                    pricePerLiter = p,
+                    totalPrice = total,
+                    fuelType = effectiveFuel,
+                    lastKnownOdometer = currentOdometer,
+                    isEditMode = false,
+                    tankCapacityLiters = tankCapacityLiters ?: -1.0
+                )
+                if (validation is FuelCalculationUtils.ValidationResult.Error) {
+                    inputError = validation.message
+                } else if (odo != null && l != null && p != null) {
+                    onConfirm(odo, l, p, effectiveFuel, isFullTank)
                 }
             },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+            dismissText = "CANCELAR",
+            onDismiss = onDismiss,
+            confirmEnabled = !isSubmitting,
+            confirmLoading = isSubmitting,
+            dismissEnabled = !isSubmitting,
+            dismissOnBackPress = !isSubmitting,
+            dismissOnClickOutside = !isSubmitting,
+            accentColor = dialogFuelTheme.primary,
+            testTag = "dialog_quick_fuel",
+            confirmButtonTestTag = "btn_save_quick_fuel",
+            dismissButtonTestTag = "btn_cancel_quick_fuel"
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(CutCornerShape(5.dp))
+                    .drawBehind {
+                        drawMachinedRecessedCavity(
+                            cutPx = 5.dp.toPx(),
+                            accentColor = dialogFuelTheme.primary,
+                            isFocused = true,
+                            accentIntensity = 0.75f
+                        )
+                    }
+                    .semantics(mergeDescendants = true) {}
+                    .testTag("quick_fuel_dialog_fuel_badge")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.5.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(dialogFuelTheme.highlight)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "TIPO DE COMBUSTÍVEL",
-                        style = MaterialTheme.typography.labelLarge.copy(
+                        text = dialogFuelTheme.source.badgeLabel.uppercase(Locale("pt", "BR")),
+                        style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 11.5.sp,
+                            fontSize = 9.5.sp,
                             letterSpacing = 0.5.sp,
+                            color = TextPrimary
+                        ),
+                        maxLines = 1
+                    )
+                }
+            }
+
+            Text(
+                text = "TIPO DE COMBUSTÍVEL",
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.5.sp,
+                    letterSpacing = 0.5.sp,
+                    color = dialogFuelTheme.highlight
+                )
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FuelTypeCatalog.selectorOptions.forEach { fuel ->
+                    val isSelected = selectedFuelOption.equals(fuel, ignoreCase = true)
+                    val chipAccent = if (isSelected) {
+                        dialogFuelTheme.primary
+                    } else {
+                        FuelVisualTheme.fromFuelName(fuel).primary
+                    }
+                    val optionTagSlug = fuel
+                        .lowercase(Locale.US)
+                        .replace(" ", "_")
+                    Box(
+                        modifier = Modifier
+                            .testTag("quick_fuel_option_$optionTagSlug")
+                            .defaultMinSize(minHeight = 48.dp)
+                            .opticalLiquidGlassChip(
+                                isSelected = isSelected,
+                                accentColor = chipAccent,
+                                cornerRadius = 14.dp
+                            )
+                            .clickable {
+                                selectedFuelOption = fuel
+                                inputError = null
+                            }
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = fuel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) TextPrimary else Color(0xEBFFFFFF)
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            if (selectedFuelOption.equals(FuelTypeCatalog.OUTROS, ignoreCase = true)) {
+                AutovexGlassTextField(
+                    value = customFuelText,
+                    onValueChange = {
+                        customFuelText = it
+                        inputError = null
+                    },
+                    label = { Text("Especificar Combustível") },
+                    accentColor = dialogFuelTheme.primary,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            AutovexGlassTextField(
+                value = odometerText,
+                onValueChange = {
+                    odometerText = it
+                    inputError = null
+                },
+                label = { Text("Odômetro Atual (km)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                accentColor = dialogFuelTheme.primary,
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("quick_fuel_odometer_input")
+            )
+
+            AutovexGlassTextField(
+                value = litersText,
+                onValueChange = {
+                    litersText = it
+                    val candidateLiters = it.trim().replace(",", ".").toDoubleOrNull()
+                    val capError = if (candidateLiters != null && candidateLiters > 0 && tankCapacityLiters != null) {
+                        (FuelCalculationUtils.validateTankCapacityForSingleFill(candidateLiters, tankCapacityLiters)
+                            as? FuelCalculationUtils.ValidationResult.Error)?.message
+                    } else null
+                    inputError = capError
+                },
+                label = { Text("Litros Abastecidos (L)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                accentColor = dialogFuelTheme.primary,
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("quick_fuel_liters_input")
+            )
+
+            AutovexGlassTextField(
+                value = priceText,
+                onValueChange = {
+                    priceText = it
+                    inputError = null
+                },
+                label = { Text("Preço por Litro (R$/L)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                accentColor = dialogFuelTheme.primary,
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("quick_fuel_price_input")
+            )
+
+            if (previewTotal != null) {
+                AutovexInsetField(
+                    modifier = Modifier.fillMaxWidth(),
+                    cutCornerSize = 6.dp,
+                    accentColor = dialogFuelTheme.primary,
+                    hasAccentSeam = true,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = "Valor Total Estimado: ${Formatters.formatCurrency(previewTotal)}",
+                        style = AutovexNumericTypography.tabularAmount.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
                             color = dialogFuelTheme.highlight
                         )
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        FuelTypeCatalog.selectorOptions.forEach { fuel ->
-                            val isSelected = selectedFuelOption.equals(fuel, ignoreCase = true)
-                            val chipAccent = if (isSelected) {
-                                dialogFuelTheme.primary
-                            } else {
-                                FuelVisualTheme.fromFuelName(fuel).primary
-                            }
-                            val optionTagSlug = fuel
-                                .lowercase(Locale.US)
-                                .replace(" ", "_")
-                            Box(
-                                modifier = Modifier
-                                    .testTag("quick_fuel_option_$optionTagSlug")
-                                    .defaultMinSize(minHeight = 44.dp)
-                                    .opticalLiquidGlassChip(
-                                        isSelected = isSelected,
-                                        accentColor = chipAccent,
-                                        cornerRadius = 14.dp
-                                    )
-                                    .clickable {
-                                        selectedFuelOption = fuel
-                                        inputError = null
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = fuel,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) TextPrimary else Color(0xEBFFFFFF)
-                                    ),
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
+                }
+            }
 
-                    if (selectedFuelOption.equals(FuelTypeCatalog.OUTROS, ignoreCase = true)) {
-                        AutovexGlassTextField(
-                            value = customFuelText,
-                            onValueChange = {
-                                customFuelText = it
-                                inputError = null
-                            },
-                            label = { Text("Especificar Combustível") },
-                            accentColor = dialogFuelTheme.primary,
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-
-                    AutovexGlassTextField(
-                        value = odometerText,
-                        onValueChange = {
-                            odometerText = it
-                            inputError = null
-                        },
-                        label = { Text("Odômetro Atual (km)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        accentColor = dialogFuelTheme.primary,
-                        singleLine = true,
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("quick_fuel_odometer_input")
-                    )
-
-                    AutovexGlassTextField(
-                        value = litersText,
-                        onValueChange = {
-                            litersText = it
-                            val candidateLiters = it.trim().replace(",", ".").toDoubleOrNull()
-                            val capError = if (candidateLiters != null && candidateLiters > 0 && tankCapacityLiters != null) {
-                                (FuelCalculationUtils.validateTankCapacityForSingleFill(candidateLiters, tankCapacityLiters)
-                                    as? FuelCalculationUtils.ValidationResult.Error)?.message
-                            } else null
-                            inputError = capError
-                        },
-                        label = { Text("Litros Abastecidos (L)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        accentColor = dialogFuelTheme.primary,
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    AutovexGlassTextField(
-                        value = priceText,
-                        onValueChange = {
-                            priceText = it
-                            inputError = null
-                        },
-                        label = { Text("Preço por Litro (R$/L)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        accentColor = dialogFuelTheme.primary,
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    if (previewTotal != null) {
-                        AutovexInsetField(
-                            modifier = Modifier.fillMaxWidth(),
-                            cutCornerSize = 6.dp,
-                            accentColor = dialogFuelTheme.primary,
-                            hasAccentSeam = true,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
-                        ) {
-                            Text(
-                                text = "Valor Total Estimado: ${Formatters.formatCurrency(previewTotal)}",
-                                style = AutovexNumericTypography.tabularAmount.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    color = dialogFuelTheme.highlight
-                                )
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("quick_fuel_full_tank_chip")
+                            .opticalLiquidGlassChip(
+                                isSelected = isFullTank,
+                                accentColor = dialogFuelTheme.primary,
+                                cornerRadius = 14.dp
                             )
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .opticalLiquidGlassChip(
-                                        isSelected = isFullTank,
-                                        accentColor = dialogFuelTheme.primary,
-                                        cornerRadius = 14.dp
-                                    )
-                                    .clickable { isFullTank = true }
-                                    .padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "Tanque Cheio",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isFullTank) TextPrimary else TextSecondary
-                                    )
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .opticalLiquidGlassChip(
-                                        isSelected = !isFullTank,
-                                        accentColor = dialogFuelTheme.primary,
-                                        cornerRadius = 14.dp
-                                    )
-                                    .clickable { isFullTank = false }
-                                    .padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "Parcial",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (!isFullTank) TextPrimary else TextSecondary
-                                    )
-                                )
-                            }
-                        }
+                            .clickable { isFullTank = true }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
-                            text = "Marque somente quando completar o tanque.",
+                            text = "Tanque Cheio",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                color = TextSecondary
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isFullTank) TextPrimary else TextSecondary
                             )
                         )
                     }
-
-                    if (inputError != null) {
-                        Text(text = inputError!!, color = Color(0xFFFF6B7A), fontSize = 11.5.sp)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("quick_fuel_partial_chip")
+                            .opticalLiquidGlassChip(
+                                isSelected = !isFullTank,
+                                accentColor = dialogFuelTheme.primary,
+                                cornerRadius = 14.dp
+                            )
+                            .clickable { isFullTank = false }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Parcial",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = if (!isFullTank) TextPrimary else TextSecondary
+                            )
+                        )
                     }
                 }
-            },
-            confirmButton = {
-                AutovexIndustrialButton(
-                    text = "SALVAR NO BANCO",
-                    enabled = !isSubmitting,
-                    isLoading = isSubmitting,
-                    accentColor = dialogFuelTheme.primary,
-                    onClick = {
-                        val odo = FuelViewModel.parseOdometerInput(odometerText)
-                        val l = litersText.trim().replace(",", ".").toDoubleOrNull()
-                        val p = priceText.trim().replace(",", ".").toDoubleOrNull()
-                        val effectiveFuel = if (selectedFuelOption.equals(FuelTypeCatalog.OUTROS, ignoreCase = true)) {
-                            customFuelText.trim()
-                        } else {
-                            selectedFuelOption
-                        }
-                        val total = if (l != null && p != null) FuelCalculationUtils.roundDecimal(l * p, 2) else null
-                        val validation = FuelCalculationUtils.validateFuelEntry(
-                            odometer = odo,
-                            liters = l,
-                            pricePerLiter = p,
-                            totalPrice = total,
-                            fuelType = effectiveFuel,
-                            lastKnownOdometer = currentOdometer,
-                            isEditMode = false,
-                            tankCapacityLiters = tankCapacityLiters ?: -1.0
-                        )
-                        if (validation is FuelCalculationUtils.ValidationResult.Error) {
-                            inputError = validation.message
-                        } else if (odo != null && l != null && p != null) {
-                            onConfirm(odo, l, p, effectiveFuel, isFullTank)
-                        }
-                    },
-                    type = IndustrialButtonType.ORANGE_PRIMARY
-                )
-            },
-            dismissButton = {
-                AutovexGlassActionButton(
-                    text = "CANCELAR",
-                    onClick = onDismiss,
-                    enabled = !isSubmitting,
-                    accentColor = dialogFuelTheme.highlight
+                Text(
+                    text = "Marque somente quando completar o tanque.",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = InterFontFamily,
+                        fontSize = 10.5.sp,
+                        color = TextSecondary
+                    )
                 )
             }
-        )
+
+            if (inputError != null) {
+                Text(
+                    text = inputError!!,
+                    color = Color(0xFFFF6B7A),
+                    fontFamily = InterFontFamily,
+                    fontSize = 11.5.sp,
+                    modifier = Modifier.testTag("quick_fuel_error_text")
+                )
+            }
+        }
     }
 }
 
@@ -2395,93 +2362,86 @@ private fun CockpitMaintenanceConfirmDialog(
     var notesText by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
-        containerColor = Color(0xFF141920),
-        shape = CutCornerShape(12.dp),
-        title = {
-            Text(
-                text = "CONFIRMAR MANUTENÇÃO",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = RajdhaniFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = plan.name,
-                    style = MaterialTheme.typography.titleSmall.copy(color = TextPrimary)
-                )
-                AutovexGlassTextField(
-                    value = kmText,
-                    onValueChange = { kmText = it; errorMsg = null },
-                    label = { Text("Quilometragem Realizada (km)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    accentColor = fuelTheme.primary,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                AutovexGlassTextField(
-                    value = valueText,
-                    onValueChange = { valueText = it; errorMsg = null },
-                    label = { Text("Valor Pago (R$) — Opcional") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    accentColor = fuelTheme.primary,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                AutovexGlassTextField(
-                    value = workshopText,
-                    onValueChange = { workshopText = it },
-                    label = { Text("Oficina (Opcional)") },
-                    accentColor = fuelTheme.primary,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                AutovexGlassTextField(
-                    value = notesText,
-                    onValueChange = { notesText = it },
-                    label = { Text("Observações (Opcional)") },
-                    accentColor = fuelTheme.primary,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (errorMsg != null) {
-                    Text(text = errorMsg!!, color = Color(0xFFFF6B7A), fontSize = 11.5.sp)
-                }
+        title = "CONFIRMAR MANUTENÇÃO",
+        subtitle = plan.name,
+        icon = Icons.Filled.Build,
+        confirmText = "CONFIRMAR",
+        onConfirm = {
+            val km = kmText.trim().replace(",", ".").toDoubleOrNull()
+            val paid = if (valueText.isBlank()) null else valueText.trim().replace(",", ".").toDoubleOrNull()
+            if (km == null || !km.isFinite() || km < 0.0) {
+                errorMsg = "Quilometragem inválida."
+            } else if (valueText.isNotBlank() && (paid == null || !paid.isFinite() || paid < 0.0)) {
+                errorMsg = "Valor pago inválido."
+            } else {
+                onConfirm(km, paid, workshopText, notesText)
             }
         },
-        confirmButton = {
-            AutovexIndustrialButton(
-                text = "CONFIRMAR",
-                type = IndustrialButtonType.ORANGE_PRIMARY,
-                accentColor = fuelTheme.primary,
-                enabled = !isSubmitting,
-                isLoading = isSubmitting,
-                onClick = {
-                    val km = kmText.trim().replace(",", ".").toDoubleOrNull()
-                    val paid = if (valueText.isBlank()) null else valueText.trim().replace(",", ".").toDoubleOrNull()
-                    if (km == null || !km.isFinite() || km < 0.0) {
-                        errorMsg = "Quilometragem inválida."
-                    } else if (valueText.isNotBlank() && (paid == null || !paid.isFinite() || paid < 0.0)) {
-                        errorMsg = "Valor pago inválido."
-                    } else {
-                        onConfirm(km, paid, workshopText, notesText)
-                    }
-                }
-            )
-        },
-        dismissButton = {
-            AutovexGlassActionButton(
-                text = "CANCELAR",
-                onClick = onDismiss,
-                enabled = !isSubmitting,
-                accentColor = fuelTheme.highlight
+        dismissText = "CANCELAR",
+        onDismiss = onDismiss,
+        confirmEnabled = !isSubmitting,
+        confirmLoading = isSubmitting,
+        dismissEnabled = !isSubmitting,
+        dismissOnBackPress = !isSubmitting,
+        dismissOnClickOutside = !isSubmitting,
+        accentColor = fuelTheme.primary,
+        testTag = "dialog_cockpit_maintenance_confirm",
+        confirmButtonTestTag = "btn_confirm_cockpit_maintenance",
+        dismissButtonTestTag = "btn_cancel_cockpit_maintenance"
+    ) {
+        AutovexGlassTextField(
+            value = kmText,
+            onValueChange = { kmText = it; errorMsg = null },
+            label = { Text("Quilometragem Realizada (km)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            accentColor = fuelTheme.primary,
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_cockpit_maintenance_km")
+        )
+        AutovexGlassTextField(
+            value = valueText,
+            onValueChange = { valueText = it; errorMsg = null },
+            label = { Text("Valor Pago (R$) — Opcional") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            accentColor = fuelTheme.primary,
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_cockpit_maintenance_value")
+        )
+        AutovexGlassTextField(
+            value = workshopText,
+            onValueChange = { workshopText = it },
+            label = { Text("Oficina (Opcional)") },
+            accentColor = fuelTheme.primary,
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_cockpit_maintenance_workshop")
+        )
+        AutovexGlassTextField(
+            value = notesText,
+            onValueChange = { notesText = it },
+            label = { Text("Observações (Opcional)") },
+            accentColor = fuelTheme.primary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_cockpit_maintenance_notes")
+        )
+        if (errorMsg != null) {
+            Text(
+                text = errorMsg!!,
+                color = Color(0xFFFF6B7A),
+                fontFamily = InterFontFamily,
+                fontSize = 11.5.sp,
+                modifier = Modifier.testTag("cockpit_maintenance_error_text")
             )
         }
-    )
+    }
 }
 
 @Composable

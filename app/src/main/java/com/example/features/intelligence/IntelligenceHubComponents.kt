@@ -143,7 +143,7 @@ internal fun LazyListScope.intelligenceHubTabItems(
                             text = "CENTRAL AUTOVEX INTELLIGENCE",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = RajdhaniFontFamily,
-                                fontSize = 9.5.sp,
+                                fontSize = 10.sp,
                                 color = TextMuted
                             )
                         )
@@ -166,7 +166,7 @@ internal fun LazyListScope.intelligenceHubTabItems(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 9.sp,
+                                fontSize = 10.sp,
                                 color = TextPrimary
                             ),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
@@ -219,7 +219,7 @@ internal fun LazyListScope.intelligenceHubTabItems(
                     text = "PERÍODO ANALISADO",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = RajdhaniFontFamily,
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         color = TextMuted
                     )
                 )
@@ -240,7 +240,7 @@ internal fun LazyListScope.intelligenceHubTabItems(
                         text = "COMBUSTÍVEL (CONSUMO E EVOLUÇÃO)",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = RajdhaniFontFamily,
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             color = TextMuted
                         )
                     )
@@ -267,7 +267,7 @@ internal fun LazyListScope.intelligenceHubTabItems(
                     text = "FILTRAR PILAR DE INTELIGÊNCIA",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = RajdhaniFontFamily,
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         color = TextMuted
                     )
                 )
@@ -403,7 +403,7 @@ internal fun ConsumptionFinancialImpactPanel(
                     text = "CICLOS FECHADOS",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = RajdhaniFontFamily,
-                        fontSize = 9.sp,
+                        fontSize = 10.sp,
                         color = TextMuted
                     )
                 )
@@ -477,7 +477,7 @@ internal fun ConsumptionFinancialImpactPanel(
                                     text = "CONF. ${impact.confidence.label.uppercase()} • ${impact.cyclesUsedCount}c",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = RajdhaniFontFamily,
-                                        fontSize = 8.5.sp,
+                                        fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary
                                     ),
@@ -521,7 +521,7 @@ internal fun ConsumptionFinancialImpactPanel(
                         Text(
                             text = impact.methodologyNote,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.5.sp,
+                                fontSize = 10.sp,
                                 color = TextMuted
                             )
                         )
@@ -589,7 +589,7 @@ private fun HubStructuredInsightCard(
                                 text = insight.category.shortLabel.uppercase(),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = RajdhaniFontFamily,
-                                    fontSize = 9.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
                                 ),
@@ -605,7 +605,7 @@ private fun HubStructuredInsightCard(
                                 text = "CONF. ${insight.confidence.label.uppercase()}",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = RajdhaniFontFamily,
-                                    fontSize = 8.5.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
                                 ),
@@ -732,7 +732,7 @@ private fun HubStructuredInsightCard(
                     text = "TOQUE PARA VER DADOS, COMPARAÇÃO, CONFIANÇA E RECOMENDAÇÃO ›",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = RajdhaniFontFamily,
-                        fontSize = 9.sp,
+                        fontSize = 10.sp,
                         color = TextMuted
                     )
                 )
@@ -761,7 +761,7 @@ private fun HubInsightDetailBlock(
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 9.sp,
+                    fontSize = 10.sp,
                     color = TextMuted
                 )
             )

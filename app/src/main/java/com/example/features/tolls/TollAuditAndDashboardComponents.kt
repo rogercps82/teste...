@@ -35,8 +35,8 @@ import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import com.example.ui.components.AutovexDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -826,95 +826,76 @@ internal fun TollPassageOriginDialog(
     onDismiss: () -> Unit
 ) {
     val fuelTheme = LocalFuelVisualTheme.current
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.testTag("dialog_passage_origin"),
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Filled.Info, contentDescription = null, tint = TextPrimary)
-                Text(
-                    text = "ORIGEM DA PASSAGEM",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                )
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val isManual = origin.entry.entryOrigin == "MANUAL"
-                Text(
-                    text = "${origin.entry.concessionaire} • ${Formatters.formatCurrency(origin.entry.amount)}",
-                    style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary, fontWeight = FontWeight.Bold)
-                )
-                val locationLine = listOfNotNull(
-                    "${origin.entry.dateText} ${origin.entry.timeText}",
-                    origin.entry.highway.takeIf { it.isNotBlank() && it != "Não informada" },
-                    origin.entry.plaza.takeIf { it.isNotBlank() },
-                    origin.entry.municipality.takeIf { it.isNotBlank() && it != "Não informado" }
-                ).joinToString(" • ")
-                Text(
-                    text = locationLine,
-                    style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
-                )
-                AutovexInsetField(
-                    modifier = Modifier.fillMaxWidth(),
-                    cutCornerSize = 0.dp,
-                    cornerRadius = 8.dp,
-                    accentColor = fuelTheme.primary,
-                    hasAccentSeam = false,
-                    contentPadding = PaddingValues(10.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        if (isManual) {
-                            Text("Origem: ${origin.sourcePdfName}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
-                            if (origin.entry.plaza.isNotBlank()) {
-                                Text("Praça de pedágio: ${origin.entry.plaza}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary))
-                            }
-                            if (origin.entry.paymentMethod.isNotBlank()) {
-                                Text("Forma de pagamento: ${origin.entry.paymentMethod}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
-                            }
-                            Text(
-                                text = "Registrado em: ${origin.importedAt?.let(Formatters::formatDate) ?: Formatters.formatDate(origin.entry.createdAt)}",
-                                style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary)
-                            )
-                        } else {
-                            Text("PDF de origem: ${origin.sourcePdfName}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
-                            Text("Lote vinculado: ${origin.batchCode}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary))
-                            Text("Período/Referência: ${origin.periodLabel}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
-                            Text(
-                                text = "Data de importação: ${origin.importedAt?.let(Formatters::formatDate) ?: "Não registrada"}",
-                                style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary)
-                            )
-                        }
-                        val reimbDateLabel = when {
-                            !origin.entry.isReimbursable -> "Não reembolsável"
-                            !origin.entry.isReimbursed -> "Pendente de reembolso"
-                            origin.entry.reimbursedAt != null -> "Reembolsado em ${Formatters.formatDate(origin.entry.reimbursedAt)}"
-                            else -> "Reembolsado (data não registrada)"
-                        }
-                        Text("Situação: $reimbDateLabel", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
+        title = "ORIGEM DA PASSAGEM",
+        icon = Icons.Filled.Info,
+        confirmText = "FECHAR",
+        onConfirm = onDismiss,
+        dismissText = null,
+        onDismiss = null,
+        accentColor = fuelTheme.primary,
+        testTag = "dialog_passage_origin",
+        confirmButtonTestTag = "btn_close_passage_origin"
+    ) {
+        val isManual = origin.entry.entryOrigin == "MANUAL"
+        Text(
+            text = "${origin.entry.concessionaire} • ${Formatters.formatCurrency(origin.entry.amount)}",
+            style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary, fontWeight = FontWeight.Bold)
+        )
+        val locationLine = listOfNotNull(
+            "${origin.entry.dateText} ${origin.entry.timeText}",
+            origin.entry.highway.takeIf { it.isNotBlank() && it != "Não informada" },
+            origin.entry.plaza.takeIf { it.isNotBlank() },
+            origin.entry.municipality.takeIf { it.isNotBlank() && it != "Não informado" }
+        ).joinToString(" • ")
+        Text(
+            text = locationLine,
+            style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
+        )
+        AutovexInsetField(
+            modifier = Modifier.fillMaxWidth(),
+            cutCornerSize = 0.dp,
+            cornerRadius = 8.dp,
+            accentColor = fuelTheme.primary,
+            hasAccentSeam = false,
+            contentPadding = PaddingValues(10.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (isManual) {
+                    Text("Origem: ${origin.sourcePdfName}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
+                    if (origin.entry.plaza.isNotBlank()) {
+                        Text("Praça de pedágio: ${origin.entry.plaza}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary))
                     }
+                    if (origin.entry.paymentMethod.isNotBlank()) {
+                        Text("Forma de pagamento: ${origin.entry.paymentMethod}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
+                    }
+                    Text(
+                        text = "Registrado em: ${origin.importedAt?.let(Formatters::formatDate) ?: Formatters.formatDate(origin.entry.createdAt)}",
+                        style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary)
+                    )
+                } else {
+                    Text("PDF de origem: ${origin.sourcePdfName}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
+                    Text("Lote vinculado: ${origin.batchCode}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary))
+                    Text("Período/Referência: ${origin.periodLabel}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
+                    Text(
+                        text = "Data de importação: ${origin.importedAt?.let(Formatters::formatDate) ?: "Não registrada"}",
+                        style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary)
+                    )
                 }
+                val reimbDateLabel = when {
+                    !origin.entry.isReimbursable -> "Não reembolsável"
+                    !origin.entry.isReimbursed -> "Pendente de reembolso"
+                    origin.entry.reimbursedAt != null -> "Reembolsado em ${Formatters.formatDate(origin.entry.reimbursedAt)}"
+                    else -> "Reembolsado (data não registrada)"
+                }
+                Text("Situação: $reimbDateLabel", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
             }
-        },
-        confirmButton = {
-            AutovexGlassActionButton(
-                text = "FECHAR",
-                onClick = onDismiss,
-                accentColor = fuelTheme.primary,
-                isPrimary = true,
-                testTag = "btn_close_passage_origin"
-            )
         }
-    )
+    }
 }
 
 @Composable
@@ -923,71 +904,45 @@ internal fun TollDuplicatePdfDialog(
     onCancelDuplicate: () -> Unit,
     onProceedAnyway: () -> Unit
 ) {
-    val fuelTheme = LocalFuelVisualTheme.current
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = onProceedAnyway,
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.testTag("dialog_duplicate_pdf_alert"),
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Filled.Warning, contentDescription = null, tint = TextPrimary)
-                Text(
-                    text = "PDF POSSIVELMENTE DUPLICADO",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Black,
-                        color = TextPrimary
-                    )
-                )
+        title = "PDF POSSIVELMENTE DUPLICADO",
+        icon = Icons.Filled.Warning,
+        confirmText = "PROSSEGUIR NA PRÉVIA",
+        onConfirm = onProceedAnyway,
+        dismissText = "CANCELAR IMPORTAÇÃO",
+        onDismiss = onCancelDuplicate,
+        accentColor = StatusAmber,
+        confirmAccentColor = StatusAmber,
+        testTag = "dialog_duplicate_pdf_alert",
+        confirmButtonTestTag = "btn_proceed_duplicate_pdf",
+        dismissButtonTestTag = "btn_cancel_duplicate_pdf"
+    ) {
+        Text(
+            text = prompt.matchReason,
+            style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontWeight = FontWeight.SemiBold)
+        )
+        AutovexInsetField(
+            modifier = Modifier.fillMaxWidth(),
+            cutCornerSize = 0.dp,
+            cornerRadius = 8.dp,
+            accentColor = StatusAmber,
+            hasAccentSeam = true,
+            contentPadding = PaddingValues(10.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text("PDF selecionado: ${prompt.incomingFileName}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
+                Text("PDF já cadastrado: ${prompt.existingFileName}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
+                Text("Lote correspondente: ${prompt.existingBatchCode}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary))
+                Text("Importado em: ${Formatters.formatDate(prompt.existingImportedAt)}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
+                Text("Período/Referência: ${prompt.existingWeekLabel}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
+                Text("Passagens no lote: ${prompt.existingPassagesCount}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
             }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = prompt.matchReason,
-                    style = MaterialTheme.typography.bodySmall.copy(color = TextPrimary, fontWeight = FontWeight.SemiBold)
-                )
-                AutovexInsetField(
-                    modifier = Modifier.fillMaxWidth(),
-                    cutCornerSize = 0.dp,
-                    cornerRadius = 8.dp,
-                    accentColor = StatusAmber,
-                    hasAccentSeam = true,
-                    contentPadding = PaddingValues(10.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text("PDF selecionado: ${prompt.incomingFileName}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
-                        Text("PDF já cadastrado: ${prompt.existingFileName}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
-                        Text("Lote correspondente: ${prompt.existingBatchCode}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary))
-                        Text("Importado em: ${Formatters.formatDate(prompt.existingImportedAt)}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
-                        Text("Período/Referência: ${prompt.existingWeekLabel}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
-                        Text("Passagens no lote: ${prompt.existingPassagesCount}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            AutovexGlassActionButton(
-                text = "PROSSEGUIR NA PRÉVIA",
-                onClick = onProceedAnyway,
-                accentColor = StatusAmber,
-                isPrimary = true,
-                testTag = "btn_proceed_duplicate_pdf"
-            )
-        },
-        dismissButton = {
-            AutovexGlassActionButton(
-                text = "CANCELAR IMPORTAÇÃO",
-                onClick = onCancelDuplicate,
-                accentColor = StatusRed,
-                testTag = "btn_cancel_duplicate_pdf"
-            )
         }
-    )
+    }
 }
 
 @Composable
@@ -996,68 +951,45 @@ internal fun TollDeleteBatchConfirmDialog(
     onDismiss: () -> Unit,
     onConfirmDelete: () -> Unit
 ) {
-    val fuelTheme = LocalFuelVisualTheme.current
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.testTag("dialog_delete_toll_batch"),
-        title = {
-            Text(
-                "EXCLUIR RELATÓRIO DE PEDÁGIOS",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = RajdhaniFontFamily,
-                    fontWeight = FontWeight.Black,
-                    color = TextPrimary
-                )
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        title = "EXCLUIR RELATÓRIO DE PEDÁGIOS",
+        icon = Icons.Filled.Warning,
+        confirmText = "EXCLUIR RELATÓRIO",
+        onConfirm = onConfirmDelete,
+        dismissText = "CANCELAR",
+        onDismiss = onDismiss,
+        accentColor = StatusRed,
+        confirmAccentColor = StatusRed,
+        testTag = "dialog_delete_toll_batch",
+        confirmButtonTestTag = "btn_confirm_delete_toll_batch",
+        dismissButtonTestTag = "btn_cancel_delete_toll_batch"
+    ) {
+        Text(
+            text = "Esta ação removerá o relatório, todas as passagens vinculadas e seu histórico local de reembolso, sem gerar registros órfãos.",
+            style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
+        )
+        AutovexInsetField(
+            modifier = Modifier.fillMaxWidth(),
+            cutCornerSize = 0.dp,
+            cornerRadius = 8.dp,
+            accentColor = StatusRed,
+            hasAccentSeam = true,
+            contentPadding = PaddingValues(10.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text("Arquivo PDF: ${summary.batch.sourceFileName}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
+                Text("Lote / Período: ${summary.batch.batchCode} (${summary.batch.weekLabel})", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary))
+                Text("Passagens vinculadas: ${summary.passagesCount}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
+                Text("Valor total: ${Formatters.formatCurrency(summary.totalAmount)}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
                 Text(
-                    text = "Esta ação removerá o relatório, todas as passagens vinculadas e seu histórico local de reembolso, sem gerar registros órfãos.",
-                    style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
+                    text = "Status do reembolso: ${summary.reimbursementStatus.label} (${Formatters.formatCurrency(summary.reimbursedAmount)} pago / ${Formatters.formatCurrency(summary.pendingReimbursementAmount)} pendente)",
+                    style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary)
                 )
-                AutovexInsetField(
-                    modifier = Modifier.fillMaxWidth(),
-                    cutCornerSize = 0.dp,
-                    cornerRadius = 8.dp,
-                    accentColor = StatusRed,
-                    hasAccentSeam = true,
-                    contentPadding = PaddingValues(10.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text("Arquivo PDF: ${summary.batch.sourceFileName}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
-                        Text("Lote / Período: ${summary.batch.batchCode} (${summary.batch.weekLabel})", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary))
-                        Text("Passagens vinculadas: ${summary.passagesCount}", style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary))
-                        Text("Valor total: ${Formatters.formatCurrency(summary.totalAmount)}", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
-                        Text(
-                            text = "Status do reembolso: ${summary.reimbursementStatus.label} (${Formatters.formatCurrency(summary.reimbursedAmount)} pago / ${Formatters.formatCurrency(summary.pendingReimbursementAmount)} pendente)",
-                            style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary)
-                        )
-                    }
-                }
             }
-        },
-        confirmButton = {
-            AutovexGlassActionButton(
-                text = "EXCLUIR RELATÓRIO",
-                onClick = onConfirmDelete,
-                accentColor = StatusRed,
-                isPrimary = true,
-                testTag = "btn_confirm_delete_toll_batch"
-            )
-        },
-        dismissButton = {
-            AutovexGlassActionButton(
-                text = "CANCELAR",
-                onClick = onDismiss,
-                accentColor = TextMuted,
-                testTag = "btn_cancel_delete_toll_batch"
-            )
         }
-    )
+    }
 }

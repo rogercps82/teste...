@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -28,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.ui.animations.autovexPressScale
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
@@ -777,18 +779,21 @@ fun AutovexMachinedCheckbox(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     visualSize: Dp = 16.dp,
-    touchWidth: Dp = 22.dp,
-    touchHeight: Dp = 34.dp,
+    touchWidth: Dp = 48.dp,
+    touchHeight: Dp = 48.dp,
     testTag: String? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val boxPath = remember { Path() }
     val checkPath = remember { Path() }
+    val effectiveTouchWidth = touchWidth.coerceAtLeast(48.dp)
+    val effectiveTouchHeight = touchHeight.coerceAtLeast(48.dp)
 
     Box(
         modifier = modifier
-            .size(width = touchWidth, height = touchHeight)
+            .size(width = effectiveTouchWidth, height = effectiveTouchHeight)
             .let { if (testTag != null) it.testTag(testTag) else it }
+            .autovexPressScale(interactionSource)
             .semantics {
                 role = Role.Checkbox
                 contentDescription = contentDescriptionText
@@ -797,7 +802,7 @@ fun AutovexMachinedCheckbox(
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
-                indication = null,
+                indication = if (enabled) ripple(bounded = false, radius = 24.dp, color = accentColor) else null,
                 onClick = onCheckedChange
             ),
         contentAlignment = Alignment.Center
@@ -888,18 +893,21 @@ fun AutovexCompactCardIconAction(
     accentColor: Color = Color(0xFF7B8C9E),
     enabled: Boolean = true,
     visualSize: Dp = 24.dp,
-    touchWidth: Dp = 30.dp,
-    touchHeight: Dp = 32.dp,
+    touchWidth: Dp = 48.dp,
+    touchHeight: Dp = 48.dp,
     iconSize: Dp = 14.dp,
     testTag: String? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val framePath = remember { Path() }
+    val effectiveTouchWidth = touchWidth.coerceAtLeast(48.dp)
+    val effectiveTouchHeight = touchHeight.coerceAtLeast(48.dp)
 
     Box(
         modifier = modifier
-            .size(width = touchWidth, height = touchHeight)
+            .size(width = effectiveTouchWidth, height = effectiveTouchHeight)
             .let { if (testTag != null) it.testTag(testTag) else it }
+            .autovexPressScale(interactionSource)
             .semantics {
                 role = Role.Button
                 contentDescription = contentDescriptionText
@@ -907,7 +915,7 @@ fun AutovexCompactCardIconAction(
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
-                indication = null,
+                indication = if (enabled) ripple(bounded = false, radius = 24.dp, color = accentColor) else null,
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center

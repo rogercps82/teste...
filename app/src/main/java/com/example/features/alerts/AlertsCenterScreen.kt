@@ -37,7 +37,6 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,6 +66,7 @@ import com.example.domain.model.AlertCategory
 import com.example.domain.model.AlertSeverity
 import com.example.features.charts.FilterChipButton
 import com.example.maintenance.MaintenanceNotificationHelper
+import com.example.ui.components.AutovexDialog
 import com.example.ui.components.AutovexGlassIconButton
 import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexIndustrialButton
@@ -74,16 +74,17 @@ import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexLoadingState
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
+import com.example.ui.components.blendDarkCrystalTint
 import com.example.ui.components.opticalLiquidGlassChip
-import com.example.ui.theme.OrbitronFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.OxaniumFontFamily
 import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import com.example.ui.components.blendDarkCrystalTint
 
 @Composable
 fun AlertsCenterScreen(
@@ -806,180 +807,158 @@ private fun AlertDetailDialog(
         else -> "MÓDULO RELACIONADO"
     }
 
-    AlertDialog(
+    val statusIcon = when {
+        uiModel.entity.isResolved -> Icons.Filled.CheckCircle
+        uiModel.severity == AlertSeverity.INFO -> Icons.Filled.Info
+        else -> Icons.Filled.Warning
+    }
+
+    AutovexDialog(
         onDismissRequest = onDismiss,
-        confirmButton = {},
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-        shape = RoundedCornerShape(12.dp),
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+        title = uiModel.title,
+        icon = statusIcon,
+        confirmText = if (uiModel.entity.isResolved) "REABRIR ALERTA" else "MARCAR COMO RESOLVIDO",
+        onConfirm = {
+            onToggleResolved()
+            onDismiss()
+        },
+        dismissText = "FECHAR",
+        onDismiss = onDismiss,
+        accentColor = accentColor,
+        confirmAccentColor = if (uiModel.entity.isResolved) accentColor else fuelTheme.primary,
+        testTag = "dialog_alert_detail",
+        confirmButtonTestTag = "btn_modal_toggle_resolved",
+        dismissButtonTestTag = "btn_modal_dismiss"
+    ) {
+        // Header interno do Modal com status, categoria e botão rápido de fechamento (>= 48dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                // Header do Modal com status e fechar
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    color = accentColor.copy(alpha = 0.22f),
+                    shape = RoundedCornerShape(6.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, accentColor.copy(alpha = 0.65f))
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Surface(
-                            color = accentColor.copy(alpha = 0.22f),
-                            shape = RoundedCornerShape(6.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, accentColor.copy(alpha = 0.65f))
-                        ) {
-                            Text(
-                                text = uiModel.lifecycleStatus.label.uppercase(),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
-                                ),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                        Surface(
-                            color = blendDarkCrystalTint(fuelTheme.primary, 0.20f, alpha = 0.72f),
-                            shape = RoundedCornerShape(6.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, fuelTheme.highlight.copy(alpha = 0.45f))
-                        ) {
-                            Text(
-                                text = uiModel.category.label.uppercase(),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
-                                ),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-
-                    AutovexGlassIconButton(
-                        icon = Icons.Filled.Close,
-                        contentDescription = "Fechar detalhes",
-                        onClick = onDismiss,
-                        tint = TextPrimary,
-                        accentColor = fuelTheme.primary,
-                        size = 36.dp,
-                        testTag = "btn_close_alert_detail"
-                    )
-                }
-
-                // Título e data
-                Column {
                     Text(
-                        text = uiModel.title,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Black,
-                            color = TextPrimary
-                        )
-                    )
-                    Text(
-                        text = "Identificado em ${Formatters.formatShortDate(uiModel.identificationDateMs)} • Severidade: ${uiModel.severity.label}",
+                        text = uiModel.lifecycleStatus.label.uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.sp,
-                            color = TextMuted,
-                            fontFamily = OrbitronFontFamily,
-                            fontFeatureSettings = "tnum"
-                        )
+                            fontFamily = RajdhaniFontFamily,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        ),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
-
-                // O que foi identificado
-                DetailSectionBox(title = "O QUE FOI DETECTADO") {
+                Surface(
+                    color = blendDarkCrystalTint(fuelTheme.primary, 0.20f, alpha = 0.72f),
+                    shape = RoundedCornerShape(6.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, fuelTheme.highlight.copy(alpha = 0.45f))
+                ) {
                     Text(
-                        text = uiModel.cleanDescription,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            color = TextSecondary,
-                            fontSize = 12.sp
-                        )
+                        text = uiModel.category.label.uppercase(),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        ),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
+            }
 
-                // Métricas e parâmetros observados
-                DetailSectionBox(title = "MÉTRICAS DO VEÍCULO") {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        uiModel.observedValue?.let {
-                            MetricParamRow("Valor Observado", it, TextPrimary)
-                        }
-                        uiModel.referenceValue?.let {
-                            MetricParamRow("Valor de Referência", it, TextSecondary)
-                        }
-                        uiModel.differencePercent?.let { diff ->
-                            val diffText = if (diff > 0.0) "+${Formatters.formatNumber(diff, 1)}%" else "${Formatters.formatNumber(diff, 1)}%"
-                            MetricParamRow("Diferença Percentual", diffText, TextPrimary)
-                        }
-                        uiModel.relatedFuel?.let {
-                            MetricParamRow("Combustível Analisado", it, TextPrimary)
-                        }
-                        uiModel.relatedKm?.let { km ->
-                            MetricParamRow("Odômetro Registrado", "${Formatters.formatNumber(km, 0)} km", TextSecondary)
-                        }
-                        uiModel.analyzedPeriod?.let { period ->
-                            MetricParamRow("Período Analisado", period, TextMuted)
-                        }
-                    }
+            AutovexGlassIconButton(
+                icon = Icons.Filled.Close,
+                contentDescription = "Fechar detalhes",
+                onClick = onDismiss,
+                tint = TextPrimary,
+                accentColor = fuelTheme.primary,
+                size = 48.dp,
+                testTag = "btn_close_alert_detail"
+            )
+        }
+
+        // Data e severidade tabular em Orbitron
+        Text(
+            text = "Identificado em ${Formatters.formatShortDate(uiModel.identificationDateMs)} • Severidade: ${uiModel.severity.label}",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.sp,
+                color = TextMuted,
+                fontFamily = OrbitronFontFamily,
+                fontFeatureSettings = "tnum"
+            )
+        )
+
+        // O que foi identificado
+        DetailSectionBox(title = "O QUE FOI DETECTADO") {
+            Text(
+                text = uiModel.cleanDescription,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = InterFontFamily,
+                    color = TextSecondary,
+                    fontSize = 12.sp
+                )
+            )
+        }
+
+        // Métricas e parâmetros observados
+        DetailSectionBox(title = "MÉTRICAS DO VEÍCULO") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                uiModel.observedValue?.let {
+                    MetricParamRow("Valor Observado", it, TextPrimary)
                 }
-
-                // Recomendação prática
-                if (uiModel.recommendation.isNotBlank()) {
-                    DetailSectionBox(title = "ORIENTAÇÃO PRÁTICA") {
-                        Text(
-                            text = uiModel.recommendation,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                color = TextSecondary,
-                                fontSize = 12.sp
-                            )
-                        )
-                    }
+                uiModel.referenceValue?.let {
+                    MetricParamRow("Valor de Referência", it, TextSecondary)
                 }
-
-                // Botões de Ação no Modal
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    uiModel.targetModuleRoute?.let { route ->
-                        AutovexIndustrialButton(
-                            text = "IR PARA $moduleName",
-                            icon = Icons.AutoMirrored.Filled.OpenInNew,
-                            type = IndustrialButtonType.ORANGE_PRIMARY,
-                            onClick = { onNavigateToModule(route) },
-                            height = 44.dp,
-                            testTag = "btn_modal_navigate_module"
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AutovexIndustrialButton(
-                            text = if (uiModel.entity.isResolved) "REABRIR ALERTA" else "MARCAR COMO RESOLVIDO",
-                            type = if (uiModel.entity.isResolved) IndustrialButtonType.STEEL_SECONDARY else IndustrialButtonType.ORANGE_PRIMARY,
-                            onClick = {
-                                onToggleResolved()
-                                onDismiss()
-                            },
-                            height = 42.dp,
-                            modifier = Modifier.weight(1f),
-                            testTag = "btn_modal_toggle_resolved"
-                        )
-
-                        AutovexIndustrialButton(
-                            text = "FECHAR",
-                            type = IndustrialButtonType.STEEL_SECONDARY,
-                            onClick = onDismiss,
-                            height = 42.dp,
-                            modifier = Modifier.weight(0.7f),
-                            testTag = "btn_modal_dismiss"
-                        )
-                    }
+                uiModel.differencePercent?.let { diff ->
+                    val diffText = if (diff > 0.0) "+${Formatters.formatNumber(diff, 1)}%" else "${Formatters.formatNumber(diff, 1)}%"
+                    MetricParamRow("Diferença Percentual", diffText, TextPrimary)
+                }
+                uiModel.relatedFuel?.let {
+                    MetricParamRow("Combustível Analisado", it, TextPrimary)
+                }
+                uiModel.relatedKm?.let { km ->
+                    MetricParamRow("Odômetro Registrado", "${Formatters.formatNumber(km, 0)} km", TextSecondary)
+                }
+                uiModel.analyzedPeriod?.let { period ->
+                    MetricParamRow("Período Analisado", period, TextMuted)
                 }
             }
         }
-    )
+
+        // Recomendação prática
+        if (uiModel.recommendation.isNotBlank()) {
+            DetailSectionBox(title = "ORIENTAÇÃO PRÁTICA") {
+                Text(
+                    text = uiModel.recommendation,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = InterFontFamily,
+                        color = TextSecondary,
+                        fontSize = 12.sp
+                    )
+                )
+            }
+        }
+
+        // Ação direta para o módulo relacionado
+        uiModel.targetModuleRoute?.let { route ->
+            AutovexIndustrialButton(
+                text = "IR PARA $moduleName",
+                icon = Icons.AutoMirrored.Filled.OpenInNew,
+                type = IndustrialButtonType.ORANGE_PRIMARY,
+                onClick = { onNavigateToModule(route) },
+                height = 44.dp,
+                testTag = "btn_modal_navigate_module"
+            )
+        }
+    }
 }
 
 @Composable
@@ -1025,6 +1004,7 @@ private fun MetricParamRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall.copy(
+                fontFamily = InterFontFamily,
                 color = TextSecondary,
                 fontSize = 11.5.sp
             )

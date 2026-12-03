@@ -75,6 +75,7 @@ import com.example.ui.animations.rememberAutovexAnimatedDouble
 import com.example.ui.charts.AutovexCinematicHorizontalBar
 import com.example.ui.charts.AutovexCinematicLineChart
 import com.example.ui.charts.CinematicPoint
+import com.example.ui.components.AutovexEmptyState
 import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexGlassTextField
 import com.example.ui.components.AutovexInsetField
@@ -797,20 +798,13 @@ private fun TollPeriodComparisonCard(comparison: TollPeriodComparisonReport?) {
 @Composable
 private fun TollChartEmptyState() {
     val fuelTheme = LocalFuelVisualTheme.current
-    Surface(
-        color = blendDarkCrystalTint(fuelTheme.primary, 0.18f, alpha = 0.65f),
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, fuelTheme.primary.copy(alpha = 0.38f)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("toll_chart_empty_state")
-    ) {
-        Text(
-            text = "Sem dados reais neste recorte para gerar o gráfico.",
-            style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 11.sp),
-            modifier = Modifier.padding(14.dp)
-        )
-    }
+    AutovexEmptyState(
+        title = "Gráfico indisponível",
+        message = "Sem dados reais neste recorte para gerar o gráfico.",
+        icon = Icons.Filled.BarChart,
+        accentColor = fuelTheme.primary,
+        testTag = "toll_chart_empty_state"
+    )
 }
 
 @Composable

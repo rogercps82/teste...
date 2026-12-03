@@ -7,14 +7,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -22,13 +18,11 @@ import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,10 +36,11 @@ import com.example.adx.HistoricalImportCommitResult
 import com.example.adx.HistoricalImportDryRunReport
 import com.example.adx.HistoricalImportPhase
 import com.example.ui.components.AutovexButton
+import com.example.ui.components.AutovexDialog
 import com.example.ui.components.AutovexInsetField
-import com.example.ui.components.blendDarkCrystalTint
-import com.example.ui.theme.OrbitronFontFamily
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
+import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.OxaniumFontFamily
 import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.StatusGreen
@@ -77,40 +72,44 @@ internal fun HistoricalAdxImportDialog(
         HistoricalImportPhase.COMPLETED -> StatusGreen
         HistoricalImportPhase.FAILED -> HistRed
     }
+    val isCompleted = state.phase == HistoricalImportPhase.COMPLETED
+    val canConfirm = state.phase == HistoricalImportPhase.READY_FOR_CONFIRMATION &&
+        state.dryRunReport?.canConfirm == true &&
+        !state.isWorking
 
-    AlertDialog(
+    AutovexDialog(
         onDismissRequest = { if (!state.isWorking) onDismiss() },
-        containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.97f),
-        modifier = Modifier.testTag("historical_import_dialog"),
-        title = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Icon(
-                            imageVector = Icons.Filled.History,
-                            contentDescription = "Conversor histórico PORTABLE_SAF",
-                            tint = fuelTheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "IMPORTAR BACKUP HISTÓRICO",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = RajdhaniFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary
-                            )
-                        )
-                    }
-                    AdxStatusChip(
-                        label = "ETAPA ${state.phase.stepNumber}/9",
-                        accent = phaseAccent
-                    )
-                }
+        title = "IMPORTAR BACKUP HISTÓRICO",
+        icon = Icons.Filled.History,
+        confirmText = if (isCompleted) "CONCLUIR" else "CONFIRMAR IMPORTAÇÃO",
+        onConfirm = if (isCompleted) onDismiss else onConfirmImport,
+        confirmEnabled = if (isCompleted) !state.isWorking else canConfirm,
+        dismissText = if (isCompleted) null else "CANCELAR",
+        onDismiss = if (isCompleted) null else {
+            { if (!state.isWorking) onDismiss() }
+        },
+        dismissEnabled = !state.isWorking,
+        dismissOnBackPress = !state.isWorking,
+        dismissOnClickOutside = !state.isWorking,
+        accentColor = phaseAccent,
+        confirmAccentColor = if (isCompleted || canConfirm) StatusGreen else fuelTheme.primary,
+        testTag = "historical_import_dialog",
+        confirmButtonTestTag = if (isCompleted) "btn_historical_done" else "btn_historical_confirm",
+        dismissButtonTestTag = "btn_historical_cancel"
+    ) {
+        AutovexInsetField(
+            cutCornerSize = 6.dp,
+            cornerRadius = 6.dp,
+            accentColor = phaseAccent,
+            hasAccentSeam = true,
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
                     text = "Estado: ${state.phase.label}",
                     style = MaterialTheme.typography.labelMedium.copy(
@@ -118,174 +117,138 @@ internal fun HistoricalAdxImportDialog(
                         fontWeight = FontWeight.Bold,
                         color = phaseAccent
                     ),
-                    modifier = Modifier.testTag("historical_import_phase_label")
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("historical_import_phase_label")
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                AdxStatusChip(
+                    label = "ETAPA ${state.phase.stepNumber}/9",
+                    accent = phaseAccent
                 )
             }
-        },
-        text = {
-            Column(
+        }
+
+        Text(
+            text = "Importa backups PORTABLE_SAF v9 (ou v10) via Android SAF, prepara identidades syncUuid no Room v12 sem alterar o arquivo original e habilita exportação imediata pelo Transmissor ADX 1.0.",
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontFamily = InterFontFamily,
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp,
+                color = TextSecondary
+            )
+        )
+
+        if (state.isWorking) {
+            LinearProgressIndicator(
+                color = phaseAccent,
+                trackColor = phaseAccent.copy(alpha = 0.2f),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 460.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .testTag("historical_import_progress")
+            )
+        }
+
+        if (state.selectedFileName != null) {
+            AutovexInsetField(
+                cutCornerSize = 0.dp,
+                cornerRadius = 8.dp,
+                accentColor = phaseAccent,
+                hasAccentSeam = false,
+                contentPadding = PaddingValues(10.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = "Importa backups PORTABLE_SAF v9 (ou v10) via Android SAF, prepara identidades syncUuid no Room v12 sem alterar o arquivo original e habilita exportação imediata pelo Transmissor ADX 1.0.",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 11.5.sp,
-                        color = TextSecondary
-                    )
-                )
-
-                if (state.isWorking) {
-                    LinearProgressIndicator(
-                        color = phaseAccent,
-                        trackColor = phaseAccent.copy(alpha = 0.2f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("historical_import_progress")
-                    )
-                }
-
-                if (state.selectedFileName != null) {
-                    AutovexInsetField(
-                        cutCornerSize = 0.dp,
-                        cornerRadius = 8.dp,
-                        accentColor = phaseAccent,
-                        hasAccentSeam = false,
-                        contentPadding = PaddingValues(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "ARQUIVO SELECIONADO (SOMENTE LEITURA)",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = RajdhaniFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 9.5.sp,
-                                    color = TextMuted
-                                )
-                            )
-                            Text(
-                                text = state.selectedFileName,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = OrbitronFontFamily,
-                                    fontFeatureSettings = "tnum",
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
-                                ),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    AutovexButton(
-                        text = if (state.selectedUri == null) "SELECIONAR .JSON" else "OUTRO ARQUIVO",
-                        onClick = onPickFile,
-                        enabled = !state.isWorking,
-                        icon = Icons.Filled.FileOpen,
-                        isPrimary = state.selectedUri == null,
-                        modifier = Modifier.weight(1f),
-                        testTag = "btn_historical_select_file"
-                    )
-                    if (state.selectedUri != null) {
-                        AutovexButton(
-                            text = "SIMULAR",
-                            onClick = onResimulate,
-                            enabled = !state.isWorking,
-                            icon = Icons.Filled.PlayArrow,
-                            isPrimary = false,
-                            modifier = Modifier.weight(1f),
-                            testTag = "btn_historical_simulate"
-                        )
-                    }
-                }
-
-                state.dryRunReport?.let { report ->
-                    HistoricalDryRunSummarySection(report = report)
-                }
-
-                state.commitResult?.let { commit ->
-                    HistoricalCommitSuccessSection(commit = commit)
-                }
-
-                if (state.errorDiagnostic != null) {
-                    Surface(
-                        color = HistRed.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, HistRed.copy(alpha = 0.55f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("historical_import_error_box")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.ErrorOutline,
-                                contentDescription = "Erro na importação histórica",
-                                tint = HistRed,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = state.errorDiagnostic,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 11.5.sp,
-                                    color = HistRed
-                                )
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            if (state.phase == HistoricalImportPhase.COMPLETED) {
-                TextButton(
-                    onClick = onDismiss,
-                    enabled = !state.isWorking,
-                    modifier = Modifier.testTag("btn_historical_done")
-                ) {
-                    Text("CONCLUIR", color = StatusGreen, fontWeight = FontWeight.Bold)
-                }
-            } else {
-                val canConfirm = state.phase == HistoricalImportPhase.READY_FOR_CONFIRMATION &&
-                    state.dryRunReport?.canConfirm == true &&
-                    !state.isWorking
-                TextButton(
-                    onClick = onConfirmImport,
-                    enabled = canConfirm,
-                    modifier = Modifier.testTag("btn_historical_confirm")
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "CONFIRMAR IMPORTAÇÃO",
-                        color = if (canConfirm) StatusGreen else TextMuted,
-                        fontWeight = FontWeight.Bold
+                        text = "ARQUIVO SELECIONADO (SOMENTE LEITURA)",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.5.sp,
+                            color = TextMuted
+                        )
                     )
-                }
-            }
-        },
-        dismissButton = {
-            if (state.phase != HistoricalImportPhase.COMPLETED) {
-                TextButton(
-                    onClick = onDismiss,
-                    enabled = !state.isWorking,
-                    modifier = Modifier.testTag("btn_historical_cancel")
-                ) {
-                    Text("CANCELAR", color = TextSecondary)
+                    Text(
+                        text = state.selectedFileName,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = OrbitronFontFamily,
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        ),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
-    )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            AutovexButton(
+                text = if (state.selectedUri == null) "SELECIONAR .JSON" else "OUTRO ARQUIVO",
+                onClick = onPickFile,
+                enabled = !state.isWorking,
+                icon = Icons.Filled.FileOpen,
+                isPrimary = state.selectedUri == null,
+                modifier = Modifier.weight(1f),
+                testTag = "btn_historical_select_file"
+            )
+            if (state.selectedUri != null) {
+                AutovexButton(
+                    text = "SIMULAR",
+                    onClick = onResimulate,
+                    enabled = !state.isWorking,
+                    icon = Icons.Filled.PlayArrow,
+                    isPrimary = false,
+                    modifier = Modifier.weight(1f),
+                    testTag = "btn_historical_simulate"
+                )
+            }
+        }
+
+        state.dryRunReport?.let { report ->
+            HistoricalDryRunSummarySection(report = report)
+        }
+
+        state.commitResult?.let { commit ->
+            HistoricalCommitSuccessSection(commit = commit)
+        }
+
+        if (state.errorDiagnostic != null) {
+            Surface(
+                color = HistRed.copy(alpha = 0.14f),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, HistRed.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("historical_import_error_box")
+            ) {
+                Row(
+                    modifier = Modifier.padding(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ErrorOutline,
+                        contentDescription = "Erro na importação histórica",
+                        tint = HistRed,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = state.errorDiagnostic,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontSize = 11.5.sp,
+                            color = HistRed
+                        )
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

@@ -30,13 +30,11 @@ import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,12 +59,13 @@ import com.example.domain.model.TripPeriodFilter
 import com.example.domain.model.ProfessionalFinanceReport
 import com.example.domain.model.TripAnalyticsEngine
 import com.example.domain.model.TripEnrichedItem
-import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexDialog
 import com.example.ui.components.AutovexIndustrialButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.OxaniumFontFamily
@@ -74,7 +73,6 @@ import com.example.ui.theme.RajdhaniFontFamily
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import com.example.ui.components.blendDarkCrystalTint
 
 @Composable
 fun TripReportsSection(
@@ -275,83 +273,88 @@ fun TripReportsSection(
 
     // Modal de confirmação / ações após geração do PDF (Abrir, Compartilhar, Salvar)
     uiState.generatedPdf?.let { pdf ->
-        AlertDialog(
+        AutovexDialog(
             onDismissRequest = onDismissGeneratedPdf,
-            containerColor = blendDarkCrystalTint(fuelTheme.primary, 0.14f, alpha = 0.96f),
-            title = {
-                Text(
-                    text = "PDF PRONTO: ${pdf.modality.title.uppercase()}",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            title = "PDF PRONTO: ${pdf.modality.title.uppercase()}",
+            icon = Icons.Filled.PictureAsPdf,
+            confirmText = "FECHAR",
+            onConfirm = onDismissGeneratedPdf,
+            dismissText = null,
+            onDismiss = null,
+            accentColor = fuelTheme.primary,
+            testTag = "dialog_generated_pdf",
+            confirmButtonTestTag = "btn_close_generated_pdf"
+        ) {
+            AutovexInsetField(
+                cutCornerSize = 6.dp,
+                cornerRadius = 0.dp,
+                accentColor = fuelTheme.primary,
+                hasAccentSeam = true,
+                contentPadding = PaddingValues(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = "Arquivo: ${pdf.file.name}\nPáginas: ${pdf.pageCount} • Registros incluídos: ${pdf.recordCount}",
-                        style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = InterFontFamily,
+                            color = TextPrimary
+                        )
                     )
                     if (pdf.recordCount == 0) {
                         Text(
                             text = "Obs.: nenhum registro correspondia aos filtros; o PDF foi gerado com resumo informativo de período vazio.",
-                            style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary)
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                color = TextSecondary
+                            )
                         )
                     }
-                    AutovexIndustrialButton(
-                        text = "ABRIR PDF",
-                        icon = Icons.Filled.OpenInNew,
-                        onClick = {
-                            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-                                setDataAndType(pdf.contentUri, "application/pdf")
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            runCatching {
-                                context.startActivity(Intent.createChooser(viewIntent, "Abrir relatório PDF"))
-                            }
-                        },
-                        type = IndustrialButtonType.ORANGE_PRIMARY,
-                        modifier = Modifier.fillMaxWidth(),
-                        testTag = "btn_open_generated_pdf"
-                    )
-                    AutovexIndustrialButton(
-                        text = "COMPARTILHAR",
-                        icon = Icons.Filled.Share,
-                        onClick = {
-                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "application/pdf"
-                                putExtra(Intent.EXTRA_STREAM, pdf.contentUri)
-                                putExtra(Intent.EXTRA_SUBJECT, "AUTOVEX 2.0 - ${pdf.modality.title}")
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            runCatching {
-                                context.startActivity(Intent.createChooser(shareIntent, "Compartilhar PDF"))
-                            }
-                        },
-                        type = IndustrialButtonType.STEEL_SECONDARY,
-                        modifier = Modifier.fillMaxWidth(),
-                        testTag = "btn_share_generated_pdf"
-                    )
-                    AutovexIndustrialButton(
-                        text = "SALVAR NO DISPOSITIVO",
-                        icon = Icons.Filled.Download,
-                        onClick = { savePdfLauncher.launch(pdf.file.name) },
-                        type = IndustrialButtonType.STEEL_SECONDARY,
-                        modifier = Modifier.fillMaxWidth(),
-                        testTag = "btn_save_generated_pdf_saf"
-                    )
                 }
-            },
-            confirmButton = {
-                AutovexGlassActionButton(
-                    text = "FECHAR",
-                    onClick = onDismissGeneratedPdf,
-                    accentColor = Color(0xFF9EADBD)
-                )
             }
-        )
+            AutovexIndustrialButton(
+                text = "ABRIR PDF",
+                icon = Icons.Filled.OpenInNew,
+                onClick = {
+                    val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(pdf.contentUri, "application/pdf")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    runCatching {
+                        context.startActivity(Intent.createChooser(viewIntent, "Abrir relatório PDF"))
+                    }
+                },
+                type = IndustrialButtonType.ORANGE_PRIMARY,
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "btn_open_generated_pdf"
+            )
+            AutovexIndustrialButton(
+                text = "COMPARTILHAR",
+                icon = Icons.Filled.Share,
+                onClick = {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/pdf"
+                        putExtra(Intent.EXTRA_STREAM, pdf.contentUri)
+                        putExtra(Intent.EXTRA_SUBJECT, "AUTOVEX 2.0 - ${pdf.modality.title}")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    runCatching {
+                        context.startActivity(Intent.createChooser(shareIntent, "Compartilhar PDF"))
+                    }
+                },
+                type = IndustrialButtonType.STEEL_SECONDARY,
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "btn_share_generated_pdf"
+            )
+            AutovexIndustrialButton(
+                text = "SALVAR NO DISPOSITIVO",
+                icon = Icons.Filled.Download,
+                onClick = { savePdfLauncher.launch(pdf.file.name) },
+                type = IndustrialButtonType.STEEL_SECONDARY,
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "btn_save_generated_pdf_saf"
+            )
+        }
     }
 }
 

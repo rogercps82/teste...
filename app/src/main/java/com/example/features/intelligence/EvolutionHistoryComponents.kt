@@ -159,7 +159,7 @@ internal fun LazyListScope.evolutionHistoryTabItems(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 9.sp,
+                                fontSize = 10.sp,
                                 color = TextPrimary
                             ),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -189,7 +189,7 @@ internal fun LazyListScope.evolutionHistoryTabItems(
                     text = "PERÍODO ANALISADO",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = RajdhaniFontFamily,
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         color = TextMuted
                     )
                 )
@@ -231,7 +231,7 @@ internal fun LazyListScope.evolutionHistoryTabItems(
                         text = "COMBUSTÍVEL (SEPARAÇÃO ISOLADA)",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = RajdhaniFontFamily,
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             color = TextMuted
                         )
                     )
@@ -447,7 +447,7 @@ private fun EvolutionDateChipButton(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
-                Text(text = label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextMuted))
+                Text(text = label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted))
                 Text(
                     text = dateText,
                     style = MaterialTheme.typography.labelMedium.copy(
@@ -514,7 +514,7 @@ private fun EvolutionInterpretationsCard(interpretations: List<EvolutionInterpre
                         )
                         Text(
                             text = item.basisNote,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted)
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted)
                         )
                     }
                 }
@@ -596,7 +596,7 @@ private fun EvolutionConsumptionSection(seriesList: List<FuelConsumptionEvolutio
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 9.sp,
+                                        fontSize = 10.sp,
                                         color = TextPrimary
                                     ),
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -668,17 +668,17 @@ private fun FuelConsumptionTrendChart(
         ) {
             Text(
                 text = "${points.first().label}: ${Formatters.formatNumber(points.first().kmPerLiter, 2)} km/L",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted)
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted)
             )
             if (historicalAvg != null) {
                 Text(
-                    text = "Tracejado: média histórica",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextMuted)
+                    text = "Tracejado: média hist.",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted)
                 )
             }
             Text(
                 text = "${points.last().label}: ${Formatters.formatNumber(points.last().kmPerLiter, 2)} km/L",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextPrimary, fontWeight = FontWeight.Bold)
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextPrimary, fontWeight = FontWeight.Bold)
             )
         }
     }
@@ -746,7 +746,7 @@ private fun EvolutionCostPerKmCard(summary: EvolutionCostPerKmSummary) {
             if (summary.monthsWithoutReliableKmCount > 0) {
                 Text(
                     text = "${summary.monthsWithoutReliableKmCount} mês(es) omitido(s) do gráfico por ausência de intervalo confiável de odômetro.",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted)
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted)
                 )
             }
 
@@ -806,11 +806,11 @@ private fun MonthlyCostPerKmChart(points: List<MonthlyCostEvolutionPoint>) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
                 text = "${points.first().label}: R$ ${Formatters.formatNumber(points.first().monthCostPerKm ?: 0.0, 2)}/km",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted)
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted)
             )
             Text(
                 text = "${points.last().label}: R$ ${Formatters.formatNumber(points.last().monthCostPerKm ?: 0.0, 2)}/km",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextPrimary, fontWeight = FontWeight.Bold)
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextPrimary, fontWeight = FontWeight.Bold)
             )
         }
     }
@@ -882,14 +882,22 @@ private fun EvolutionSpendingCard(summary: EvolutionSpendingSummary) {
                         canvasTestTag = "evo_monthly_spending_stacked_canvas"
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        visibleMonths.forEach { m ->
-                            Text(
-                                text = m.label,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, color = TextMuted)
-                            )
+                        val step = ((visibleMonths.size - 1) / 4).coerceAtLeast(1)
+                        visibleMonths.forEachIndexed { idx, m ->
+                            if (idx == 0 || idx == visibleMonths.lastIndex || idx % step == 0) {
+                                Text(
+                                    text = m.label,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
                         LegendDot(colorFuel, "Comb.")
                         LegendDot(ColorPreventive, "Prev.")
                         LegendDot(ColorCorrective, "Corret.")
@@ -952,7 +960,7 @@ private fun EvolutionSpendingCard(summary: EvolutionSpendingSummary) {
             if (summary.linkedMirrorsExcludedCount > 0 || summary.periodPendingCount > 0) {
                 Text(
                     text = "Sem dupla contagem (${summary.linkedMirrorsExcludedCount} espelho(s) de manutenção filtrado(s)) • ${summary.periodPendingCount} pendente(s) fora do total pago.",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted)
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted)
                 )
             }
         }
@@ -963,7 +971,12 @@ private fun EvolutionSpendingCard(summary: EvolutionSpendingSummary) {
 private fun LegendDot(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         Box(modifier = Modifier.size(7.dp).clip(RoundedCornerShape(2.dp)).background(color))
-        Text(text = label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, color = TextSecondary))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary),
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
@@ -1016,7 +1029,7 @@ private fun EvolutionPeriodComparisonCard(
                     text = "PERÍODO B DE REFERÊNCIA",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = RajdhaniFontFamily,
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         color = TextMuted
                     )
                 )
@@ -1068,7 +1081,7 @@ private fun EvolutionPeriodComparisonCard(
                 )
                 Text(
                     text = "A: ${comparison.periodALabel}\nB: ${comparison.periodBLabel}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted)
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted)
                 )
 
                 comparison.compatibilityNotes.forEach { note ->
@@ -1119,7 +1132,7 @@ private fun EvolutionPeriodComparisonCard(
                         text = "CONSUMO POR COMBUSTÍVEL (A vs B)",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = RajdhaniFontFamily,
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             color = TextPrimary
                         )
                     )
@@ -1133,7 +1146,7 @@ private fun EvolutionPeriodComparisonCard(
                         if (!fc.isComparable) {
                             Text(
                                 text = fc.note,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextMuted)
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextMuted)
                             )
                         }
                     }
@@ -1145,7 +1158,7 @@ private fun EvolutionPeriodComparisonCard(
                         text = "GASTOS PAGOS POR CATEGORIA (A vs B)",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = RajdhaniFontFamily,
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             color = TextPrimary
                         )
                     )
@@ -1240,7 +1253,7 @@ private fun EvolutionTimelineItemCard(event: VehicleEvolutionTimelineItem) {
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = OrbitronFontFamily,
                             fontFeatureSettings = "tnum",
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             color = TextSecondary
                         )
                     )
@@ -1254,7 +1267,7 @@ private fun EvolutionTimelineItemCard(event: VehicleEvolutionTimelineItem) {
                                 text = badge,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = RajdhaniFontFamily,
-                                    fontSize = 8.5.sp,
+                                    fontSize = 10.sp,
                                     color = TextPrimary
                                 ),
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
