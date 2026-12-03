@@ -115,6 +115,10 @@ internal fun SportPremiumGaugeBaseCanvas(
 
         val needleKmL = controller.needleKmL
         val ledPower = controller.ledPower
+        val ignitionPulseProgress = controller.ignitionPulseProgress
+        val scaleWakeProgress = controller.scaleWakeProgress
+        val displayWakeProgress = controller.displayWakeProgress
+        val ignitionPulse = SportGaugeLighting.resolveIgnitionPulse(ignitionPulseProgress)
         val markerPrimary = controller.markerPrimaryColorState.value
         val markerGlow = controller.markerGlowColorState.value
         val phase = controller.phase
@@ -131,6 +135,8 @@ internal fun SportPremiumGaugeBaseCanvas(
             isDiagnosticSweep = isDiagnosticSweep,
             hasActiveMeasurement = hasMeasuredFlow
         )
+        val hudPower = (ledPower * (0.20f + 0.80f * scaleWakeProgress)).coerceIn(0f, 1f)
+        val displayHudPower = (ledPower * (0.16f + 0.84f * displayWakeProgress)).coerceIn(0f, 1f)
         // Toque sutil do combustível preservado apenas como nuance secundária discreta
         val ambientReflectionColor = lerp(
             hybrid.metallicReflectionColor,
@@ -530,7 +536,21 @@ internal fun SportPremiumGaugeBaseCanvas(
             )
         }
 
-        // Marcações de 0 a 30 km/L com subdivisões de 1 km/L e micro-barreiras de 0,5 km/L
+        // =========================================================================
+        // 4B. PRECISION HUD EXTERNO E RADIAL (Microdivisões, referências e pontos azul-ciano)
+        // =========================================================================
+        drawPrecisionHudDetails(
+            center = center,
+            radius = radius,
+            innerRingOuterR = innerRingOuterR,
+            liveNeedleTenths = SportGaugeMath.roundToTenths(needleKmL.toDouble()),
+            techCyanCore = hybrid.techCyanCore,
+            techCyanBright = hybrid.techCyanBright,
+            arcCrestHighlight = hybrid.arcCrestHighlight,
+            hudPower = hudPower
+        )
+
+        // Marcações de 0 a 30 km/L com subdivisões de 1 km/L e micro-barreiras de 0,5 km/L em alto-relevo 3D
         val totalHalfSteps = (SportGaugeConstants.MAX_KML.roundToInt()) * 2 // 60 divisões uniformes de 4,5° cada
         val textSizePx = (radius * 0.138f).coerceIn(12.5.sp.toPx(), 19.sp.toPx())
         numeralShadowPaint.textSize = textSizePx
@@ -559,6 +579,15 @@ internal fun SportPremiumGaugeBaseCanvas(
             val isPassed = liveNeedleTenths > 0.0 && liveNeedleTenths + 1e-4 >= tickKmL
             val passedTickGlow = lerp(CoolWhiteLedBright, hybrid.arcCrestHighlight, 0.58f)
 
+            // Acendimento progressivo sequencial (0 -> 30) durante o Electronic Startup
+            val tickFrac = (tickKmL / SportGaugeConstants.MAX_KML).toFloat().coerceIn(0f, 1f)
+            val tickWake = if (scaleWakeProgress >= 0.999f) {
+                1f
+            } else {
+                ((scaleWakeProgress * 1.20f - tickFrac * 0.92f) / 0.24f).coerceIn(0.16f, 1f)
+            }
+            val effectiveTickPower = (ledPower * tickWake).coerceIn(0.12f, 1f)
+
             when {
                 isMajor -> {
                     val pIn = Offset(center.x + ux * majorTickInnerR, center.y + uy * majorTickInnerR)
@@ -572,7 +601,7 @@ internal fun SportPremiumGaugeBaseCanvas(
                         isPassed = isPassed,
                         passedGlowColor = passedTickGlow,
                         techCyanCore = hybrid.techCyanCore,
-                        ledPower = ledPower
+                        ledPower = effectiveTickPower
                     )
 
                     // Número metálico prateado (0, 5, 10, 15, 20, 25, 30)
@@ -582,9 +611,9 @@ internal fun SportPremiumGaugeBaseCanvas(
                     drawContext.canvas.nativeCanvas.drawText(label, lx, ly, numeralShadowPaint)
                     numeralFillPaint.color = if (isPassed) {
                         lerp(Color.White, hybrid.arcCrestHighlight, 0.22f)
-                            .copy(alpha = (0.99f * ledPower).coerceIn(0.55f, 1f)).toArgb()
+                            .copy(alpha = (0.99f * effectiveTickPower).coerceIn(0.45f, 1f)).toArgb()
                     } else {
-                        Color(0xFFD2DCE8).copy(alpha = (0.90f * ledPower).coerceIn(0.48f, 0.92f)).toArgb()
+                        Color(0xFFD6E0EC).copy(alpha = (0.92f * effectiveTickPower).coerceIn(0.32f, 0.94f)).toArgb()
                     }
                     drawContext.canvas.nativeCanvas.drawText(label, lx, ly, numeralFillPaint)
                 }
@@ -602,12 +631,12 @@ internal fun SportPremiumGaugeBaseCanvas(
                         isPassed = isPassed,
                         passedGlowColor = passedTickGlow,
                         techCyanCore = hybrid.techCyanCore,
-                        ledPower = ledPower
+                        ledPower = effectiveTickPower
                     )
                 }
 
                 else -> {
-                    // Subdivisão fina uniforme de 0,5 km/L em alto-relevo discreto acompanhando a curvatura
+                    // Subdivisão fina uniforme de 0,5 km/L em alto-relevo 3D discreto
                     val pIn = Offset(center.x + ux * halfTickInnerR, center.y + uy * halfTickInnerR)
                     val pOut = Offset(center.x + ux * tickOuterR, center.y + uy * tickOuterR)
 
@@ -619,7 +648,7 @@ internal fun SportPremiumGaugeBaseCanvas(
                         isPassed = isPassed,
                         passedGlowColor = passedTickGlow,
                         techCyanCore = hybrid.techCyanCore,
-                        ledPower = ledPower
+                        ledPower = effectiveTickPower
                     )
                 }
             }
@@ -627,7 +656,7 @@ internal fun SportPremiumGaugeBaseCanvas(
 
         // Unidade "KM/L" limpa na base inferior do mostrador (substituindo km/h da referência)
         bottomUnitPaint.textSize = (radius * 0.082f).coerceIn(9.5.sp.toPx(), 13.sp.toPx())
-        bottomUnitPaint.color = Color(0xFFC5D0DC).copy(alpha = 0.84f * ledPower).toArgb()
+        bottomUnitPaint.color = Color(0xFFC5D0DC).copy(alpha = 0.84f * hudPower).toArgb()
         drawContext.canvas.nativeCanvas.drawText(
             "KM/L",
             center.x,
@@ -732,8 +761,21 @@ internal fun SportPremiumGaugeBaseCanvas(
             )
         }
 
+        // Pulso de ignição azul-ciano percorrendo o aro interno UMA ÚNICA VEZ durante o Electronic Startup
+        if (ignitionPulse.isActive) {
+            drawInnerRingIgnitionPulse(
+                center = center,
+                innerRingOuterR = innerRingOuterR,
+                innerRingMidR = innerRingMidR,
+                innerRingStrokeW = innerRingStrokeW,
+                pulse = ignitionPulse,
+                techCyanCore = hybrid.techCyanCore,
+                techCyanBright = hybrid.techCyanBright
+            )
+        }
+
         // =========================================================================
-        // 6. DISPLAY DIGITAL CIRCULAR CENTRAL + 4 MARCADORES LED DE CLASSIFICAÇÃO
+        // 6. DISPLAY DIGITAL CIRCULAR CENTRAL + PRECISION HUD + 4 MARCADORES LED
         //    (Superior 270°, Inferior 90°, Esquerda 180°, Direita 0°)
         // =========================================================================
         oledClipPath.reset()
@@ -764,22 +806,22 @@ internal fun SportPremiumGaugeBaseCanvas(
 
             // Halo azul-ciano tecnológico discreto no perímetro do display digital central
             drawCircle(
-                color = hybrid.techCyanCore.copy(alpha = 0.26f * ledPower),
+                color = hybrid.techCyanCore.copy(alpha = 0.26f * displayHudPower),
                 radius = oledR - 1.5.dp.toPx(),
                 center = center,
                 style = Stroke(width = 2.4.dp.toPx())
             )
             drawCircle(
-                color = lerp(CoolWhiteLed, hybrid.techCyanBright, 0.55f).copy(alpha = 0.44f * ledPower),
+                color = lerp(CoolWhiteLed, hybrid.techCyanBright, 0.55f).copy(alpha = 0.44f * displayHudPower),
                 radius = oledR - 1.2.dp.toPx(),
                 center = center,
                 style = Stroke(width = 1.0.dp.toPx())
             )
 
-            // Contorno técnico HUD interno + 4 micro-marcas diagonais de precisão (45°, 135°, 225°, 315°)
+            // Contorno técnico HUD interno + 4 micro-marcas diagonais + pontos azul-ciano + retículos horizontais
             val markerOrbitR = oledR * 0.855f
             drawCircle(
-                color = hybrid.techCyanCore.copy(alpha = 0.24f * ledPower),
+                color = hybrid.techCyanCore.copy(alpha = 0.24f * displayHudPower),
                 radius = markerOrbitR,
                 center = center,
                 style = Stroke(width = 0.85.dp.toPx())
@@ -789,14 +831,38 @@ internal fun SportPremiumGaugeBaseCanvas(
                 val dRad = Math.toRadians(diagDeg.toDouble())
                 val dux = cos(dRad).toFloat()
                 val duy = sin(dRad).toFloat()
+                val innerPt = Offset(center.x + dux * (markerOrbitR * 0.88f), center.y + duy * (markerOrbitR * 0.88f))
+                val outerPt = Offset(center.x + dux * (markerOrbitR * 1.02f), center.y + duy * (markerOrbitR * 1.02f))
                 drawLine(
-                    color = hybrid.techCyanBright.copy(alpha = 0.36f * ledPower),
-                    start = Offset(center.x + dux * (markerOrbitR * 0.90f), center.y + duy * (markerOrbitR * 0.90f)),
-                    end = Offset(center.x + dux * (markerOrbitR * 1.03f), center.y + duy * (markerOrbitR * 1.03f)),
+                    color = hybrid.techCyanBright.copy(alpha = 0.42f * displayHudPower),
+                    start = innerPt,
+                    end = outerPt,
                     strokeWidth = 1.0.dp.toPx(),
                     cap = StrokeCap.Round
                 )
+                drawCircle(
+                    color = hybrid.techCyanBright.copy(alpha = 0.62f * displayHudPower),
+                    radius = 1.15.dp.toPx(),
+                    center = Offset(center.x + dux * (markerOrbitR * 1.07f), center.y + duy * (markerOrbitR * 1.07f))
+                )
             }
+            // Duas micro-linhas técnicas horizontais laterais enquadrando o display central
+            val horizonStartR = oledR * 0.58f
+            val horizonEndR = oledR * 0.72f
+            drawLine(
+                color = hybrid.techCyanCore.copy(alpha = 0.34f * displayHudPower),
+                start = Offset(center.x - horizonEndR, center.y),
+                end = Offset(center.x - horizonStartR, center.y),
+                strokeWidth = 0.85.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = hybrid.techCyanCore.copy(alpha = 0.34f * displayHudPower),
+                start = Offset(center.x + horizonStartR, center.y),
+                end = Offset(center.x + horizonEndR, center.y),
+                strokeWidth = 0.85.dp.toPx(),
+                cap = StrokeCap.Round
+            )
 
             // 4 MARCADORES LED SEGMENTADOS SIMÉTRICOS DE CLASSIFICAÇÃO DO CONSUMO
             // Todos exibem a mesma classificação ativa (Vermelho / Laranja / Verde / Azul / Standby)
@@ -809,7 +875,7 @@ internal fun SportPremiumGaugeBaseCanvas(
                     isActive = isMeasurementActive,
                     primaryColor = markerPrimary,
                     glowColor = markerGlow,
-                    ledPower = ledPower
+                    ledPower = displayHudPower
                 )
             }
         }
@@ -1085,11 +1151,12 @@ internal fun SportPremiumGaugeNeedleOverlayCanvas(
 }
 
 /**
- * Desenha uma marcação da escala (0 a 30 km/L) em alto-relevo metálico 3D elegante:
- * - Sombra projetada direcional (penumbra + núcleo nítido) descolando fisicamente a barra do grafite;
- * - Parede lateral chanfrada escura para volume metálico real;
- * - Corpo usinado metálico com gradiente coerente com Sport Hybrid Performance;
- * - Iluminação direcional discreta na borda superior (luz vinda do quadrante superior esquerdo).
+ * Desenha uma marcação da escala (0 a 30 km/L) como peça física metálica usinada em alto-relevo 3D:
+ * - Penumbra + sombra projetada reforçada para baixo e para a direita (separação clara do fundo grafite);
+ * - Sulco de contato escuro sob a peça;
+ * - Parede lateral chanfrada inferior-direita em aço escuro + chanfro superior-esquerdo iluminado;
+ * - Face metálica em aço escovado com gradiente controlado Sport Hybrid Performance;
+ * - Reflexo metálico direcional nítido na aresta superior-esquerda.
  */
 private fun DrawScope.drawRaised3DMetallicTick(
     pIn: Offset,
@@ -1102,6 +1169,7 @@ private fun DrawScope.drawRaised3DMetallicTick(
     ledPower: Float
 ) {
     val bodyW = spec.bodyWidthDp.dp.toPx()
+    val bevelPx = spec.bevelDepthDp.dp.toPx()
     val highlightW = spec.highlightWidthDp.dp.toPx()
     val shadowW = spec.shadowWidthDp.dp.toPx()
     val shadowDx = spec.shadowOffsetXDp.dp.toPx()
@@ -1109,24 +1177,24 @@ private fun DrawScope.drawRaised3DMetallicTick(
     val hiDx = spec.highlightOffsetXDp.dp.toPx()
     val hiDy = spec.highlightOffsetYDp.dp.toPx()
 
-    // 1. Penumbra + sombra projetada nítida (altura física sobre o fundo grafite)
-    val penumbraScale = 1.28f
+    // 1. Penumbra + sombra projetada reforçada (baixo/direita) destacando altura física sobre o grafite
+    val penumbraScale = 1.34f
     drawLine(
         color = when (tier) {
-            ScaleTickTier.MAJOR -> Color(0x4A000000)
-            ScaleTickTier.UNIT -> Color(0x3E000000)
-            ScaleTickTier.HALF_UNIT -> Color(0x30000000)
+            ScaleTickTier.MAJOR -> Color(0x5E000000)
+            ScaleTickTier.UNIT -> Color(0x4E000000)
+            ScaleTickTier.HALF_UNIT -> Color(0x3C000000)
         },
         start = Offset(pIn.x + shadowDx * penumbraScale, pIn.y + shadowDy * penumbraScale),
         end = Offset(pOut.x + shadowDx * penumbraScale, pOut.y + shadowDy * penumbraScale),
-        strokeWidth = shadowW + 0.65.dp.toPx(),
+        strokeWidth = shadowW + 0.95.dp.toPx(),
         cap = StrokeCap.Butt
     )
     drawLine(
         color = when (tier) {
-            ScaleTickTier.MAJOR -> Color(0xDC020408)
-            ScaleTickTier.UNIT -> Color(0xCA020408)
-            ScaleTickTier.HALF_UNIT -> Color(0xA6020408)
+            ScaleTickTier.MAJOR -> Color(0xEC010205)
+            ScaleTickTier.UNIT -> Color(0xDC010205)
+            ScaleTickTier.HALF_UNIT -> Color(0xBA010205)
         },
         start = Offset(pIn.x + shadowDx, pIn.y + shadowDy),
         end = Offset(pOut.x + shadowDx, pOut.y + shadowDy),
@@ -1134,54 +1202,81 @@ private fun DrawScope.drawRaised3DMetallicTick(
         cap = StrokeCap.Butt
     )
 
-    // 2. Chanfro inferior-direito escuro (parede lateral metálica usinada)
-    val wallDx = (shadowDx * 0.30f)
-    val wallDy = (shadowDy * 0.30f)
+    // 2. Separação de contato (sulco escuro justo sob a base da peça metálica)
     drawLine(
-        color = Color(0xBA090E15),
+        color = Color(0xE0020408),
+        start = Offset(pIn.x + 0.25.dp.toPx(), pIn.y + 0.30.dp.toPx()),
+        end = Offset(pOut.x + 0.25.dp.toPx(), pOut.y + 0.30.dp.toPx()),
+        strokeWidth = bodyW + 0.65.dp.toPx(),
+        cap = StrokeCap.Butt
+    )
+
+    // 3. Parede lateral chanfrada visível (lado sombreado inferior-direito em aço escuro usinado)
+    val wallDx = bevelPx * 0.68f
+    val wallDy = bevelPx * 0.78f
+    drawLine(
+        brush = Brush.linearGradient(
+            colors = listOf(Color(0xFF333F4D), Color(0xFF121821)),
+            start = pOut,
+            end = pIn
+        ),
         start = Offset(pIn.x + wallDx, pIn.y + wallDy),
         end = Offset(pOut.x + wallDx, pOut.y + wallDy),
         strokeWidth = bodyW,
         cap = StrokeCap.Butt
     )
 
-    // 3. Reflexo híbrido discreto sob a barra quando alcançada (ou sutil nos marcos principais)
+    // 4. Chanfro superior-esquerdo refletindo a luz metálica direcional
+    val catchDx = -bevelPx * 0.36f
+    val catchDy = -bevelPx * 0.42f
+    val alphaScale = ledPower.coerceIn(0.32f, 1f)
+    drawLine(
+        color = (if (isPassed) Color(0xFFF6FCFF) else Color(0xFFDCE7F3))
+            .copy(alpha = (if (tier == ScaleTickTier.MAJOR) 0.78f else 0.62f) * alphaScale),
+        start = Offset(pIn.x + catchDx, pIn.y + catchDy),
+        end = Offset(pOut.x + catchDx, pOut.y + catchDy),
+        strokeWidth = bodyW * 0.94f,
+        cap = StrokeCap.Butt
+    )
+
+    // 5. Reflexo híbrido controlado sob os marcos principais e barras alcançadas
     if (tier == ScaleTickTier.MAJOR) {
         drawLine(
             color = (if (isPassed) passedGlowColor else techCyanCore)
-                .copy(alpha = (if (isPassed) 0.44f else 0.16f) * ledPower),
+                .copy(alpha = (if (isPassed) 0.42f else 0.16f) * ledPower),
             start = pIn,
             end = pOut,
-            strokeWidth = bodyW + 1.55.dp.toPx(),
+            strokeWidth = bodyW + 1.45.dp.toPx(),
             cap = StrokeCap.Butt
         )
     } else if (tier == ScaleTickTier.UNIT && isPassed) {
         drawLine(
-            color = passedGlowColor.copy(alpha = 0.28f * ledPower),
+            color = passedGlowColor.copy(alpha = 0.26f * ledPower),
             start = pIn,
             end = pOut,
-            strokeWidth = bodyW + 1.05.dp.toPx(),
+            strokeWidth = bodyW + 0.95.dp.toPx(),
             cap = StrokeCap.Butt
         )
     }
 
-    // 4. Face superior metálica usinada (espessura elegante e nítida)
-    val alphaScale = ledPower.coerceIn(0.45f, 1f)
+    // 6. Face superior metálica em aço escovado (contraste longitudinal nítido)
     val bodyBrush = when (tier) {
         ScaleTickTier.MAJOR -> if (isPassed) {
             Brush.linearGradient(
-                colors = listOf(
-                    Color(0xFFFFFFFF).copy(alpha = 0.99f * alphaScale),
-                    lerp(Color(0xFFEAF6FF), passedGlowColor, 0.42f).copy(alpha = 0.96f * alphaScale)
+                colorStops = arrayOf(
+                    0.00f to Color(0xFFFFFFFF).copy(alpha = 0.99f * alphaScale),
+                    0.50f to lerp(Color(0xFFEAF6FF), passedGlowColor, 0.30f).copy(alpha = 0.97f * alphaScale),
+                    1.00f to lerp(Color(0xFFBBD2E4), passedGlowColor, 0.48f).copy(alpha = 0.94f * alphaScale)
                 ),
                 start = pOut,
                 end = pIn
             )
         } else {
             Brush.linearGradient(
-                colors = listOf(
-                    Color(0xFFEBF2FA).copy(alpha = 0.94f * alphaScale),
-                    Color(0xFFB3C0CF).copy(alpha = 0.88f * alphaScale)
+                colorStops = arrayOf(
+                    0.00f to Color(0xFFF1F6FC).copy(alpha = 0.96f * alphaScale),
+                    0.48f to Color(0xFFC3D0DE).copy(alpha = 0.92f * alphaScale),
+                    1.00f to Color(0xFF8C9AA9).copy(alpha = 0.88f * alphaScale)
                 ),
                 start = pOut,
                 end = pIn
@@ -1191,8 +1286,8 @@ private fun DrawScope.drawRaised3DMetallicTick(
         ScaleTickTier.UNIT -> if (isPassed) {
             Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFFF4FBFF).copy(alpha = 0.97f * alphaScale),
-                    passedGlowColor.copy(alpha = 0.92f * alphaScale)
+                    Color(0xFFF5FCFF).copy(alpha = 0.97f * alphaScale),
+                    passedGlowColor.copy(alpha = 0.90f * alphaScale)
                 ),
                 start = pOut,
                 end = pIn
@@ -1200,8 +1295,8 @@ private fun DrawScope.drawRaised3DMetallicTick(
         } else {
             Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFFD5E0EC).copy(alpha = 0.88f * alphaScale),
-                    Color(0xFF92A0B0).copy(alpha = 0.80f * alphaScale)
+                    Color(0xFFDCE6F1).copy(alpha = 0.90f * alphaScale),
+                    Color(0xFF8A98A8).copy(alpha = 0.82f * alphaScale)
                 ),
                 start = pOut,
                 end = pIn
@@ -1211,7 +1306,7 @@ private fun DrawScope.drawRaised3DMetallicTick(
         ScaleTickTier.HALF_UNIT -> if (isPassed) {
             Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFFE6F8FF).copy(alpha = 0.90f * alphaScale),
+                    Color(0xFFEAF9FF).copy(alpha = 0.92f * alphaScale),
                     passedGlowColor.copy(alpha = 0.82f * alphaScale)
                 ),
                 start = pOut,
@@ -1220,8 +1315,8 @@ private fun DrawScope.drawRaised3DMetallicTick(
         } else {
             Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFFB3C1D0).copy(alpha = 0.76f * alphaScale),
-                    Color(0xFF788697).copy(alpha = 0.68f * alphaScale)
+                    Color(0xFFBFCBD9).copy(alpha = 0.80f * alphaScale),
+                    Color(0xFF778595).copy(alpha = 0.72f * alphaScale)
                 ),
                 start = pOut,
                 end = pIn
@@ -1236,14 +1331,14 @@ private fun DrawScope.drawRaised3DMetallicTick(
         cap = StrokeCap.Butt
     )
 
-    // 5. Iluminação direcional discreta na borda superior (aresta chanfrada superior-esquerda)
+    // 7. Reflexo metálico direcional na borda superior-esquerda (aresta especular nítida)
     val highlightColor = when (tier) {
-        ScaleTickTier.MAJOR -> (if (isPassed) Color(0xFFFFFFFF) else Color(0xFFF2F8FF))
-            .copy(alpha = (if (isPassed) 0.94f else 0.78f) * alphaScale)
-        ScaleTickTier.UNIT -> (if (isPassed) Color(0xFFF5FCFF) else Color(0xFFE4EEF8))
-            .copy(alpha = (if (isPassed) 0.82f else 0.62f) * alphaScale)
-        ScaleTickTier.HALF_UNIT -> (if (isPassed) Color(0xFFEAF9FF) else Color(0xFFD4E0EE))
-            .copy(alpha = (if (isPassed) 0.68f else 0.48f) * alphaScale)
+        ScaleTickTier.MAJOR -> (if (isPassed) Color(0xFFFFFFFF) else Color(0xFFF5FAFF))
+            .copy(alpha = (if (isPassed) 0.96f else 0.84f) * alphaScale)
+        ScaleTickTier.UNIT -> (if (isPassed) Color(0xFFF7FDFF) else Color(0xFFEAF2FA))
+            .copy(alpha = (if (isPassed) 0.86f else 0.70f) * alphaScale)
+        ScaleTickTier.HALF_UNIT -> (if (isPassed) Color(0xFFECF9FF) else Color(0xFFDCE7F3))
+            .copy(alpha = (if (isPassed) 0.72f else 0.56f) * alphaScale)
     }
     drawLine(
         color = highlightColor,
@@ -1252,6 +1347,195 @@ private fun DrawScope.drawRaised3DMetallicTick(
         strokeWidth = highlightW,
         cap = StrokeCap.Butt
     )
+}
+
+/**
+ * Desenha o pulso luminoso azul-ciano de ignição percorrendo o aro interno metálico uma única vez
+ * durante o Electronic Startup (com entrada/saída progressivas e reflexo sutil no aço escovado).
+ */
+private fun DrawScope.drawInnerRingIgnitionPulse(
+    center: Offset,
+    innerRingOuterR: Float,
+    innerRingMidR: Float,
+    innerRingStrokeW: Float,
+    pulse: IgnitionPulseState,
+    techCyanCore: Color,
+    techCyanBright: Color
+) {
+    val alpha = pulse.alpha
+    if (alpha <= 0.01f) return
+
+    val headDeg = pulse.headAngleDeg
+    val trailDeg = pulse.trailSweepDeg
+    val outerTL = Offset(center.x - innerRingOuterR, center.y - innerRingOuterR)
+    val outerSize = Size(innerRingOuterR * 2f, innerRingOuterR * 2f)
+    val midTL = Offset(center.x - innerRingMidR, center.y - innerRingMidR)
+    val midSize = Size(innerRingMidR * 2f, innerRingMidR * 2f)
+
+    // Reflexo azul-ciano sutil varrendo a superfície escovada do anel metálico interno
+    drawArc(
+        color = techCyanCore.copy(alpha = 0.17f * alpha),
+        startAngle = headDeg - trailDeg,
+        sweepAngle = trailDeg,
+        useCenter = false,
+        topLeft = midTL,
+        size = midSize,
+        style = Stroke(width = innerRingStrokeW * 0.78f, cap = StrokeCap.Round)
+    )
+
+    // Halo óptico controlado na borda externa do aro interno
+    drawArc(
+        color = techCyanCore.copy(alpha = 0.25f * alpha),
+        startAngle = headDeg - trailDeg,
+        sweepAngle = trailDeg,
+        useCenter = false,
+        topLeft = outerTL,
+        size = outerSize,
+        style = Stroke(width = 7.0.dp.toPx(), cap = StrokeCap.Round)
+    )
+
+    // Cauda luminosa com decaimento progressivo em 4 segmentos leves (sem alocação de Shader por frame)
+    val segments = 4
+    val segSweep = trailDeg / segments.toFloat()
+    for (i in 0 until segments) {
+        val frac = (i + 1).toFloat() / segments.toFloat()
+        val segStart = headDeg - trailDeg + i * segSweep
+        drawArc(
+            color = lerp(techCyanCore, techCyanBright, frac * 0.85f).copy(alpha = (0.18f + 0.68f * frac) * alpha),
+            startAngle = segStart,
+            sweepAngle = segSweep + 1.5f,
+            useCenter = false,
+            topLeft = outerTL,
+            size = outerSize,
+            style = Stroke(width = (1.6f + 1.6f * frac).dp.toPx(), cap = StrokeCap.Round)
+        )
+    }
+
+    // Núcleo óptico de frente do pulso no aro interno
+    val headRad = Math.toRadians(headDeg.toDouble())
+    val headPt = Offset(
+        x = center.x + cos(headRad).toFloat() * innerRingOuterR,
+        y = center.y + sin(headRad).toFloat() * innerRingOuterR
+    )
+    drawCircle(
+        brush = Brush.radialGradient(
+            colorStops = arrayOf(
+                0.00f to Color.White.copy(alpha = 0.92f * alpha),
+                0.38f to techCyanBright.copy(alpha = 0.68f * alpha),
+                0.72f to techCyanCore.copy(alpha = 0.28f * alpha),
+                1.00f to Color.Transparent
+            ),
+            center = headPt,
+            radius = 5.8.dp.toPx()
+        ),
+        radius = 5.8.dp.toPx(),
+        center = headPt
+    )
+}
+
+/**
+ * Desenha os detalhes técnicos Precision HUD integrados à geometria circular do mostrador:
+ * - Microdivisões angulares precisas ao longo do perímetro externo da escala;
+ * - Linhas técnicas radiais + pontos de referência azul-ciano alinhados aos 7 marcos principais junto ao aro interno;
+ * - Segmentos luminosos simétricos e micro-marcas de calibração na base sem textos decorativos ou números fictícios.
+ */
+private fun DrawScope.drawPrecisionHudDetails(
+    center: Offset,
+    radius: Float,
+    innerRingOuterR: Float,
+    liveNeedleTenths: Double,
+    techCyanCore: Color,
+    techCyanBright: Color,
+    arcCrestHighlight: Color,
+    hudPower: Float
+) {
+    if (hudPower <= 0.02f) return
+
+    // 1. Microdivisões angulares externas de precisão (alinhadas à curvatura 0..30 km/L, discretas fora da canaleta)
+    val microOuterR = radius * 0.798f
+    val microInnerR = radius * 0.785f
+    val microSteps = 60 // 4,5° cada, mantendo simetria exata com a escala
+    for (idx in 0..microSteps) {
+        val deg = SportGaugeConstants.START_ANGLE_DEG + (SportGaugeConstants.SWEEP_ANGLE_DEG * idx / microSteps.toFloat())
+        val rad = Math.toRadians(deg.toDouble())
+        val ux = cos(rad).toFloat()
+        val uy = sin(rad).toFloat()
+        val isMajorIndex = idx % 10 == 0
+        drawLine(
+            color = (if (isMajorIndex) techCyanBright else techCyanCore)
+                .copy(alpha = (if (isMajorIndex) 0.44f else 0.20f) * hudPower),
+            start = Offset(center.x + ux * microInnerR, center.y + uy * microInnerR),
+            end = Offset(center.x + ux * microOuterR, center.y + uy * microOuterR),
+            strokeWidth = (if (isMajorIndex) 1.05f else 0.65f).dp.toPx(),
+            cap = StrokeCap.Butt
+        )
+    }
+
+    // 2. Linhas técnicas radiais + pontos de referência azul-ciano alinhados aos 7 marcos principais (0..30)
+    val radialStartR = innerRingOuterR + 3.2.dp.toPx()
+    val radialEndR = innerRingOuterR + 8.0.dp.toPx()
+    val dotR = innerRingOuterR + 10.2.dp.toPx()
+    for (majorValue in SportGaugeMath.majorScaleValues) {
+        val deg = SportGaugeMath.valueToAngleDeg(majorValue.toDouble())
+        val rad = Math.toRadians(deg.toDouble())
+        val ux = cos(rad).toFloat()
+        val uy = sin(rad).toFloat()
+        val isPassed = liveNeedleTenths > 0.0 && liveNeedleTenths + 1e-4 >= majorValue.toDouble()
+        val lineColor = if (isPassed) arcCrestHighlight else techCyanCore
+        val dotColor = if (isPassed) lerp(Color.White, arcCrestHighlight, 0.45f) else techCyanBright
+
+        drawLine(
+            color = lineColor.copy(alpha = (if (isPassed) 0.62f else 0.30f) * hudPower),
+            start = Offset(center.x + ux * radialStartR, center.y + uy * radialStartR),
+            end = Offset(center.x + ux * radialEndR, center.y + uy * radialEndR),
+            strokeWidth = 0.9.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+        drawCircle(
+            color = dotColor.copy(alpha = (if (isPassed) 0.88f else 0.46f) * hudPower),
+            radius = (if (isPassed) 1.35f else 1.05f).dp.toPx(),
+            center = Offset(center.x + ux * dotR, center.y + uy * dotR)
+        )
+    }
+
+    // 3. Pequenos segmentos luminosos técnicos junto ao aro interno (arcos simétricos flanqueando 12h + base 6h)
+    val collarR = innerRingOuterR + 2.8.dp.toPx()
+    val collarTL = Offset(center.x - collarR, center.y - collarR)
+    val collarSize = Size(collarR * 2f, collarR * 2f)
+    val hudArcSpans = arrayOf(
+        232f to 28f,
+        280f to 28f,
+        74f to 10f,
+        96f to 10f
+    )
+    for ((startDeg, sweepDeg) in hudArcSpans) {
+        drawArc(
+            color = techCyanCore.copy(alpha = 0.36f * hudPower),
+            startAngle = startDeg,
+            sweepAngle = sweepDeg,
+            useCenter = false,
+            topLeft = collarTL,
+            size = collarSize,
+            style = Stroke(width = 1.05.dp.toPx(), cap = StrokeCap.Round)
+        )
+    }
+
+    // 4. Micro-marcas geométricas de calibração na zona inferior (enquadrando "KM/L" com simetria)
+    val bottomCalInnerR = radius * 0.706f
+    val bottomCalOuterR = radius * 0.728f
+    val bottomCalAngles = floatArrayOf(72f, 78f, 84f, 96f, 102f, 108f)
+    for (calDeg in bottomCalAngles) {
+        val rad = Math.toRadians(calDeg.toDouble())
+        val ux = cos(rad).toFloat()
+        val uy = sin(rad).toFloat()
+        drawLine(
+            color = techCyanCore.copy(alpha = 0.28f * hudPower),
+            start = Offset(center.x + ux * bottomCalInnerR, center.y + uy * bottomCalInnerR),
+            end = Offset(center.x + ux * bottomCalOuterR, center.y + uy * bottomCalOuterR),
+            strokeWidth = 0.85.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+    }
 }
 
 /**

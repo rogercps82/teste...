@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -313,7 +314,11 @@ fun FuelEfficiencySpeedometerCard(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.offset(y = -(dialSize * 0.088f))
+                        modifier = Modifier
+                            .offset(y = -(dialSize * 0.088f))
+                            .graphicsLayer {
+                                alpha = (0.14f + 0.86f * controller.displayWakeProgress).coerceIn(0f, 1f)
+                            }
                     ) {
                         Text(
                             text = digitalValueText,
@@ -364,6 +369,9 @@ fun FuelEfficiencySpeedometerCard(
                         softWrap = false,
                         modifier = Modifier
                             .offset(y = dialSize * 0.095f)
+                            .graphicsLayer {
+                                alpha = (0.18f + 0.82f * controller.displayWakeProgress).coerceIn(0f, 1f)
+                            }
                             .testTag("speedometer_classification_badge")
                     )
 

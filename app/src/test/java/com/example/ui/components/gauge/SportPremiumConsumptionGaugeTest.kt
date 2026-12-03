@@ -132,7 +132,7 @@ class SportPremiumConsumptionGaugeTest {
     }
 
     @Test
-    fun coordinatedAnimation_executes0To30To0ToTarget_andSyncsPointerDigitalAndFourMarkers() {
+    fun coordinatedAnimation_executesElectronicStartupAnd0To30To0ToTarget_andSyncsPointerDigitalAndFourMarkers() {
         composeRule.mainClock.autoAdvance = false
 
         var observedController: SportGaugeAnimationController? = null
@@ -151,47 +151,63 @@ class SportPremiumConsumptionGaugeTest {
             }
         }
 
-        // Início da Etapa 1: ponteiro começa próximo de 0, digital em 0,0 e indicadores ainda em NO_MEASUREMENT
-        composeRule.mainClock.advanceTimeBy(64L)
+        // ETAPA 0 — Electronic Startup (~460 ms): pulso azul-ciano ativo no aro interno, escala acendendo, ponteiro em 0
+        composeRule.mainClock.advanceTimeBy(460L)
         composeRule.waitForIdle()
-        val startCtrl = requireNotNull(observedController)
-        assertEquals(SportGaugeAnimationPhase.STAGE_1_SWEEP_TO_MAX, startCtrl.phase)
-        assertEquals("0,0", startCtrl.formattedDigitalValue)
-        assertEquals(ConsumptionClassificationBand.NO_MEASUREMENT, startCtrl.activeClassificationBand)
+        val ctrl = requireNotNull(observedController)
+        assertEquals(SportGaugeAnimationPhase.STAGE_0_ELECTRONIC_STARTUP, ctrl.phase)
+        assertEquals(0f, ctrl.needleKmL, 0.001f)
+        assertEquals("0,0", ctrl.formattedDigitalValue)
+        assertEquals(ConsumptionClassificationBand.NO_MEASUREMENT, ctrl.activeClassificationBand)
+        assertTrue("Pulso azul-ciano deveria estar ativo durante Electronic Startup", ctrl.ignitionPulseProgress > 0.05f && ctrl.ignitionPulseProgress < 0.98f)
+        assertTrue("Pulso resolvido deveria estar ativo durante a partida", SportGaugeLighting.resolveIgnitionPulse(ctrl.ignitionPulseProgress).isActive)
+        assertTrue("Iluminação progressiva da escala deveria estar em curso", ctrl.scaleWakeProgress > 0.05f)
 
-        // Pico da Etapa 1 (~860ms): ponteiro alcança 30 km/L
-        composeRule.mainClock.advanceTimeBy(840L)
+        // ETAPA 1 — Início da varredura 0 -> 30 (após ~1.080 ms de Startup): pulso encerrado definitivamente
+        composeRule.mainClock.advanceTimeBy(760L) // t = 1.220 ms
+        composeRule.waitForIdle()
+        assertEquals(SportGaugeAnimationPhase.STAGE_1_SWEEP_TO_MAX, ctrl.phase)
+        assertEquals(0f, ctrl.ignitionPulseProgress, 0.001f)
+        assertEquals(1f, ctrl.scaleWakeProgress, 0.001f)
+        assertEquals(1f, ctrl.displayWakeProgress, 0.001f)
+        assertEquals("0,0", ctrl.formattedDigitalValue)
+        assertEquals(ConsumptionClassificationBand.NO_MEASUREMENT, ctrl.activeClassificationBand)
+
+        // Pico da Etapa 1 (1.080 + 2.200 = 3.280 ms): ponteiro alcança 30 km/L
+        composeRule.mainClock.advanceTimeBy(2100L) // t = 3.320 ms
         composeRule.waitForIdle()
         assertTrue(
-            "Esperava ponteiro perto do topo (30 km/L), mas estava em ${startCtrl.needleKmL}",
-            startCtrl.needleKmL >= 29.0f
+            "Esperava ponteiro perto do topo (30 km/L), mas estava em ${ctrl.needleKmL}",
+            ctrl.needleKmL >= 29.0f
         )
 
-        // Etapa 2 (~1760ms): ponteiro retorna ao 0
-        composeRule.mainClock.advanceTimeBy(920L)
+        // Etapa 2 — Retorno suave 30 -> 0 (3.280 + 120 + 2.800 = 6.200 ms) + pausa de 350 ms em zero
+        composeRule.mainClock.advanceTimeBy(2950L) // t = 6.270 ms (dentro da pausa de 350 ms em zero)
         composeRule.waitForIdle()
         assertTrue(
-            "Esperava ponteiro retornado próximo de 0 km/L, mas estava em ${startCtrl.needleKmL}",
-            startCtrl.needleKmL <= 1.0f
+            "Esperava ponteiro retornado ao zero durante a pausa de 350 ms, mas estava em ${ctrl.needleKmL}",
+            ctrl.needleKmL <= 0.5f
         )
 
-        // Meio da Etapa 3: ponteiro e digital sobem juntos em sincronia 1:1
-        composeRule.mainClock.advanceTimeBy(620L)
+        // Meio da Etapa 3 — Subida sincronizada 1:1 de 1.600 ms (inicia em ~6.550 ms)
+        composeRule.mainClock.advanceTimeBy(1050L) // t = 7.320 ms (~770 ms dentro dos 1.600 ms)
         composeRule.waitForIdle()
-        assertEquals(SportGaugeAnimationPhase.STAGE_3_COORDINATED_RISE, startCtrl.phase)
-        val midDigital = startCtrl.currentDigitalKmL ?: 0.0
+        assertEquals(SportGaugeAnimationPhase.STAGE_3_COORDINATED_RISE, ctrl.phase)
+        val midDigital = ctrl.currentDigitalKmL ?: 0.0
         assertTrue("Digital deveria estar contando progressivamente entre 0 e 15, atual=$midDigital", midDigital > 0.5 && midDigital < 15.0)
-        assertEquals(midDigital, startCtrl.needleKmL.toDouble(), 0.15)
+        assertEquals(midDigital, ctrl.needleKmL.toDouble(), 0.15)
+        assertEquals(0f, ctrl.ignitionPulseProgress, 0.001f)
 
-        // Conclusão da animação: ponteiro e digital travam exatamente em 15,0 km/L + classificação Verde (Normal)
-        composeRule.mainClock.advanceTimeBy(1500L)
+        // Conclusão da animação (~8.150 ms): ponteiro e digital travam em 15,0 + classificação Verde (Normal), sem animações residuais
+        composeRule.mainClock.advanceTimeBy(1200L) // t = 8.520 ms
         composeRule.waitForIdle()
-        assertEquals(SportGaugeAnimationPhase.SETTLED, startCtrl.phase)
-        assertEquals(15.0f, startCtrl.needleKmL, 0.001f)
-        assertEquals(15.0, startCtrl.currentDigitalKmL ?: -1.0, 0.001)
-        assertEquals("15,0", startCtrl.formattedDigitalValue)
-        assertEquals(ConsumptionClassificationBand.NORMAL_CONSUMPTION, startCtrl.activeClassificationBand)
-        assertEquals(1, startCtrl.animationRunCount)
+        assertEquals(SportGaugeAnimationPhase.SETTLED, ctrl.phase)
+        assertEquals(15.0f, ctrl.needleKmL, 0.001f)
+        assertEquals(15.0, ctrl.currentDigitalKmL ?: -1.0, 0.001)
+        assertEquals("15,0", ctrl.formattedDigitalValue)
+        assertEquals(ConsumptionClassificationBand.NORMAL_CONSUMPTION, ctrl.activeClassificationBand)
+        assertEquals(0f, ctrl.ignitionPulseProgress, 0.001f)
+        assertEquals(1, ctrl.animationRunCount)
     }
 
     @Test
@@ -224,13 +240,13 @@ class SportPremiumConsumptionGaugeTest {
             .config[SemanticsProperties.Text]
             .joinToString("") { it.text }
 
-        // Durante a Etapa 1 (varredura 0 -> 30), o visor digital inicia em 0,0
-        composeRule.mainClock.advanceTimeBy(64L)
+        // Durante Startup + Etapa 1 (varredura 0 -> 30), o visor digital permanece em 0,0
+        composeRule.mainClock.advanceTimeBy(1400L)
         composeRule.waitForIdle()
         assertEquals("0,0", readDigitalText())
 
-        // Avança até o meio da Etapa 3 (após 860 + 110 + 780 + 110 = 1860ms + ~500ms = 2360ms)
-        composeRule.mainClock.advanceTimeBy(2300L)
+        // Avança até o meio da Etapa 3 (Startup 1080 + 2200 + 120 + 2800 + 350 = 6550 ms; +750 ms = 7300 ms)
+        composeRule.mainClock.advanceTimeBy(5900L)
         composeRule.waitForIdle()
         val midText = readDigitalText()
         assertTrue(
@@ -239,7 +255,7 @@ class SportPremiumConsumptionGaugeTest {
         )
 
         // Avança até concluir a Etapa 3: trava exatamente em 15,0
-        composeRule.mainClock.advanceTimeBy(1600L)
+        composeRule.mainClock.advanceTimeBy(1400L)
         composeRule.waitForIdle()
         assertEquals("15,0", readDigitalText())
     }
@@ -516,7 +532,7 @@ class SportPremiumConsumptionGaugeTest {
     }
 
     @Test
-    fun noMeasurement_executesDiagnosticSweep0To30To0Only_andSettlesAtZeroWithoutFakeValues() {
+    fun noMeasurement_executesElectronicStartupAndDiagnosticSweep0To30To0Only_andSettlesAtZeroWithoutFakeValues() {
         composeRule.mainClock.autoAdvance = false
 
         var observedController: SportGaugeAnimationController? = null
@@ -535,17 +551,27 @@ class SportPremiumConsumptionGaugeTest {
             }
         }
 
-        // Etapa 1 diagnóstica: ponteiro inicia varredura 0 -> 30, visor permanece em "--,-" e 4 indicadores em NO_MEASUREMENT
-        composeRule.mainClock.advanceTimeBy(64L)
+        // Etapa 0 — Electronic Startup sem medição: pulso azul-ciano ativo, visor em "--,-" e 4 indicadores em NO_MEASUREMENT
+        composeRule.mainClock.advanceTimeBy(460L)
         composeRule.waitForIdle()
         val ctrl = requireNotNull(observedController)
-        assertEquals(SportGaugeAnimationPhase.STAGE_1_SWEEP_TO_MAX, ctrl.phase)
+        assertEquals(SportGaugeAnimationPhase.STAGE_0_ELECTRONIC_STARTUP, ctrl.phase)
+        assertTrue("Pulso azul-ciano deveria estar ativo no Startup sem medição", ctrl.ignitionPulseProgress > 0.05f)
         assertEquals(null, ctrl.currentDigitalKmL)
         assertEquals("--,-", ctrl.formattedDigitalValue)
         assertEquals(ConsumptionClassificationBand.NO_MEASUREMENT, ctrl.activeClassificationBand)
 
-        // Pico da varredura diagnóstica (~860ms): ponteiro alcança 30 km/L, sem contagem digital nem classificação acesa
-        composeRule.mainClock.advanceTimeBy(840L)
+        // Etapa 1 diagnóstica: ponteiro sobe 0 -> 30 (2.200 ms), pulso encerrado, visor permanece em "--,-"
+        composeRule.mainClock.advanceTimeBy(760L) // t = 1.220 ms
+        composeRule.waitForIdle()
+        assertEquals(SportGaugeAnimationPhase.STAGE_1_SWEEP_TO_MAX, ctrl.phase)
+        assertEquals(0f, ctrl.ignitionPulseProgress, 0.001f)
+        assertEquals(null, ctrl.currentDigitalKmL)
+        assertEquals("--,-", ctrl.formattedDigitalValue)
+        assertEquals(ConsumptionClassificationBand.NO_MEASUREMENT, ctrl.activeClassificationBand)
+
+        // Pico da varredura diagnóstica (1.080 + 2.200 = 3.280 ms): ponteiro alcança 30 km/L
+        composeRule.mainClock.advanceTimeBy(2100L) // t = 3.320 ms
         composeRule.waitForIdle()
         assertTrue(
             "Esperava ponteiro perto do topo (30 km/L) na varredura sem medição, mas estava em ${ctrl.needleKmL}",
@@ -555,21 +581,23 @@ class SportPremiumConsumptionGaugeTest {
         assertEquals("--,-", ctrl.formattedDigitalValue)
         assertEquals(ConsumptionClassificationBand.NO_MEASUREMENT, ctrl.activeClassificationBand)
 
-        // Etapa 2 diagnóstica: retorna até 0 km/L e encerra diretamente em NO_MEASUREMENT (sem Etapa 3)
-        composeRule.mainClock.advanceTimeBy(960L)
+        // Etapa 2 diagnóstica (30 -> 0 em 2.800 ms): encerra diretamente em NO_MEASUREMENT em zero (sem Etapa 3)
+        composeRule.mainClock.advanceTimeBy(3100L) // t = 6.420 ms
         composeRule.waitForIdle()
         assertEquals(SportGaugeAnimationPhase.NO_MEASUREMENT, ctrl.phase)
         assertEquals(0f, ctrl.needleKmL, 0.001f)
+        assertEquals(0f, ctrl.ignitionPulseProgress, 0.001f)
         assertEquals(null, ctrl.currentDigitalKmL)
         assertEquals("--,-", ctrl.formattedDigitalValue)
         assertEquals(ConsumptionClassificationBand.NO_MEASUREMENT, ctrl.activeClassificationBand)
         assertEquals(1, ctrl.animationRunCount)
 
-        // Avança tempo extra para confirmar que NÃO há Etapa 3 nem contagem fictícia posterior
-        composeRule.mainClock.advanceTimeBy(1600L)
+        // Avança tempo extra para confirmar que NÃO há Etapa 3, contagem fictícia nem pulso residual
+        composeRule.mainClock.advanceTimeBy(2500L)
         composeRule.waitForIdle()
         assertEquals(SportGaugeAnimationPhase.NO_MEASUREMENT, ctrl.phase)
         assertEquals(0f, ctrl.needleKmL, 0.001f)
+        assertEquals(0f, ctrl.ignitionPulseProgress, 0.001f)
         assertEquals(null, ctrl.currentDigitalKmL)
         assertEquals("--,-", ctrl.formattedDigitalValue)
         assertEquals(ConsumptionClassificationBand.NO_MEASUREMENT, ctrl.activeClassificationBand)
@@ -591,15 +619,15 @@ class SportPremiumConsumptionGaugeTest {
             }
         }
 
-        // Durante a varredura diagnóstica (meio da subida 0 -> 30)
-        composeRule.mainClock.advanceTimeBy(450L)
+        // Durante Electronic Startup + varredura diagnóstica (0 -> 30)
+        composeRule.mainClock.advanceTimeBy(2000L)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("speedometer_efficiency_value").assertTextContains("--,-")
         composeRule.onNodeWithTag("speedometer_classification_badge").assertTextContains("STANDBY")
         composeRule.onNodeWithTag("speedometer_efficiency_status").assertTextContains("STANDBY")
 
-        // Após encerrar a varredura diagnóstica 0 -> 30 -> 0
-        composeRule.mainClock.advanceTimeBy(2000L)
+        // Após encerrar completamente Startup + varredura diagnóstica 0 -> 30 -> 0
+        composeRule.mainClock.advanceTimeBy(5500L)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("speedometer_efficiency_value").assertTextContains("--,-")
         composeRule.onNodeWithTag("speedometer_classification_badge").assertTextContains("STANDBY")
@@ -607,26 +635,47 @@ class SportPremiumConsumptionGaugeTest {
     }
 
     @Test
-    fun scaleTick3DReliefAndHybridLighting_differentiateTiersWithDirectionalShadowHighlightAndCyanIntegration() {
+    fun scaleTick3DReliefIgnitionPulseAndHybridLighting_validatePhysicalHierarchyAndSinglePassPulse() {
         val major = SportGaugeLighting.resolveScaleTickRelief(ScaleTickTier.MAJOR)
         val unit = SportGaugeLighting.resolveScaleTickRelief(ScaleTickTier.UNIT)
         val half = SportGaugeLighting.resolveScaleTickRelief(ScaleTickTier.HALF_UNIT)
 
-        // Diferenciação clara entre principal, secundária (1 km/L) e subdivisão (0,5 km/L) sem engrossar demais
+        // Diferenciação clara entre principal, secundária (1 km/L) e microdivisão (0,5 km/L) com relevo metálico 3D perceptível
         assertTrue(major.bodyWidthDp > unit.bodyWidthDp)
         assertTrue(unit.bodyWidthDp > half.bodyWidthDp)
-        assertTrue(major.bodyWidthDp <= 2.6f)
-        assertTrue(unit.bodyWidthDp <= 1.6f)
-        assertTrue(half.bodyWidthDp <= 1.05f)
+        assertTrue(major.bodyWidthDp in 3.0f..3.6f)
+        assertTrue(unit.bodyWidthDp in 1.9f..2.3f)
+        assertTrue(half.bodyWidthDp in 1.2f..1.5f)
+        assertTrue(major.bevelDepthDp > unit.bevelDepthDp)
+        assertTrue(unit.bevelDepthDp > half.bevelDepthDp)
 
-        // Sombra projetada coerente para baixo/direita (+X, +Y) e iluminação direcional na borda superior (-X, -Y)
+        // Sombra projetada reforçada para baixo/direita (+X, +Y) e iluminação direcional superior-esquerda (-X, -Y)
         listOf(major, unit, half).forEach { spec ->
             assertTrue(spec.shadowOffsetXDp > 0f && spec.shadowOffsetYDp > 0f)
             assertTrue(spec.highlightOffsetXDp < 0f && spec.highlightOffsetYDp < 0f)
             assertTrue(spec.highlightWidthDp > 0f && spec.highlightWidthDp < spec.bodyWidthDp)
+            assertTrue(spec.bevelDepthDp > 0f)
         }
         assertTrue(major.shadowOffsetYDp > unit.shadowOffsetYDp)
         assertTrue(unit.shadowOffsetYDp > half.shadowOffsetYDp)
+
+        // Pulso de ignição azul-ciano: inativo em 0 e 1 (sem loop permanente), ativo e suave no meio da partida
+        val pulseStart = SportGaugeLighting.resolveIgnitionPulse(0f)
+        val pulseMid = SportGaugeLighting.resolveIgnitionPulse(0.5f)
+        val pulseEnd = SportGaugeLighting.resolveIgnitionPulse(1f)
+        assertFalse(pulseStart.isActive)
+        assertEquals(0f, pulseStart.alpha, 0.001f)
+        assertTrue(pulseMid.isActive)
+        assertTrue(pulseMid.alpha > 0.8f)
+        assertEquals(SportGaugeConstants.START_ANGLE_DEG + 180f, pulseMid.headAngleDeg, 0.01f)
+        assertFalse(pulseEnd.isActive)
+        assertEquals(0f, pulseEnd.alpha, 0.001f)
+
+        // Temporizações oficiais verificadas
+        assertEquals(2200, SportGaugeConstants.SWEEP_TO_MAX_DURATION_MS)
+        assertEquals(2800, SportGaugeConstants.RETURN_TO_ZERO_DURATION_MS)
+        assertEquals(350L, SportGaugeConstants.ZERO_PAUSE_DURATION_MS)
+        assertEquals(1600, SportGaugeConstants.FINAL_RISE_DURATION_MS)
 
         // Paleta híbrida Sport Hybrid Performance: varredura azul-ciano vs. medição classificada vs. ausência de medição
         val diagnostic = SportGaugeLighting.resolveHybridLighting(

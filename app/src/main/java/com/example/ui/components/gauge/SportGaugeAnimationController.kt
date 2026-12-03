@@ -27,37 +27,43 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Estágios da animação coordenada única do Sport Premium 3D Consumption Gauge.
+ * Estágios da animação coordenada única do Sport Hybrid Performance Consumption Gauge.
  */
 enum class SportGaugeAnimationPhase {
     OFFSCREEN_ARMED,
     NO_MEASUREMENT,
+    STAGE_0_ELECTRONIC_STARTUP,
     STAGE_1_SWEEP_TO_MAX,
     STAGE_2_RETURN_TO_ZERO,
     STAGE_3_COORDINATED_RISE,
     SETTLED
 }
 
-// Curvas automotivas suaves: aceleração inicial natural, contagem legível e desaceleração precisa
-private val SweepUpEasing = CubicBezierEasing(0.36f, 0.00f, 0.22f, 1.00f)
-private val SweepDownEasing = CubicBezierEasing(0.34f, 0.00f, 0.22f, 1.00f)
-private val CoordinatedRiseEasing = CubicBezierEasing(0.24f, 0.04f, 0.20f, 1.00f)
+// Curvas automotivas suaves: aceleração progressiva, controle eletrônico e desaceleração precisa sem saltos
+private val IgnitionPulseEasing = CubicBezierEasing(0.30f, 0.02f, 0.24f, 1.00f)
+private val SweepUpEasing = CubicBezierEasing(0.32f, 0.00f, 0.18f, 1.00f)
+private val SweepDownEasing = CubicBezierEasing(0.30f, 0.00f, 0.16f, 1.00f)
+private val CoordinatedRiseEasing = CubicBezierEasing(0.22f, 0.04f, 0.18f, 1.00f)
 
 /**
- * Controlador único de animação do velocímetro Sport Premium 3D.
+ * Controlador único de animação do velocímetro Sport Hybrid Performance.
  *
- * Coordena simultaneamente em um único frame clock:
- * 1. Ponteiro analógico vermelho (0 -> 30 -> 0 -> média real)
- * 2. Iluminação interna sutil na cor do combustível acompanhando a varredura do ponteiro
- * 3. Display digital central tipo cronômetro (0,0 -> média real em sincronia 1:1 com o ponteiro)
- * 4. Quatro marcadores LED coloridos de classificação do consumo (com transição suave)
+ * Coordena em um único controlador sem concorrência nem duplicação de lógica:
+ * 0. Electronic Startup: iluminação interna gradual -> pulso azul-ciano único no aro interno ->
+ *    acendimento progressivo da escala -> ativação do display digital central
+ * 1. Varredura diagnóstica suave 0 -> 30 km/L (2.200 ms) e retorno 30 -> 0 km/L (2.800 ms)
+ * 2. Sem medição válida: encerra em zero, sem Etapa 3, sem contagem digital ("--,-") e 4 indicadores em NO_MEASUREMENT
+ * 3. Com medição válida: pausa em zero (350 ms) e subida sincronizada 1:1 (1.600 ms) até o consumo médio real
  *
- * Sem loops infinitos, sem timers permanentes e sem reinicializações em recomposições.
+ * Sem loops infinitos, sem animações permanentes após a partida e sem reinicializações em recomposições.
  */
 @Stable
 class SportGaugeAnimationController(
     private val needleKmLAnimatable: Animatable<Float, *>,
     private val ledPowerAnimatable: Animatable<Float, *>,
+    private val ignitionPulseAnimatable: Animatable<Float, *>,
+    private val scaleWakeAnimatable: Animatable<Float, *>,
+    private val displayWakeAnimatable: Animatable<Float, *>,
     val currentDigitalKmLState: State<Double?>,
     val formattedDigitalValueState: State<String>,
     val activeClassificationBandState: State<ConsumptionClassificationBand>,
@@ -86,6 +92,25 @@ class SportGaugeAnimationController(
      */
     val ledPower: Float
         get() = ledPowerAnimatable.value.coerceIn(0f, 1f)
+
+    /**
+     * Progresso do pulso azul-ciano único no aro interno durante o Electronic Startup [0f..1f].
+     * Permanece em 0f fora da partida eletrônica.
+     */
+    val ignitionPulseProgress: Float
+        get() = ignitionPulseAnimatable.value.coerceIn(0f, 1f)
+
+    /**
+     * Progresso de acendimento sequencial das marcações da escala 0..30 km/L durante o Startup [0f..1f].
+     */
+    val scaleWakeProgress: Float
+        get() = scaleWakeAnimatable.value.coerceIn(0f, 1f)
+
+    /**
+     * Progresso de energização suave do display digital central durante o Startup [0f..1f].
+     */
+    val displayWakeProgress: Float
+        get() = displayWakeAnimatable.value.coerceIn(0f, 1f)
 
     /**
      * Valor digital atual em km/L sincronizado frame a frame com o ponteiro (null quando sem medição).
@@ -135,8 +160,11 @@ fun rememberSportGaugeAnimationController(
         )
     }
     val ledPowerAnimatable = remember {
-        Animatable(if (!motionEnabled || isVisibleInViewport) 1f else 0.25f)
+        Animatable(if (!motionEnabled || isVisibleInViewport) 1f else 0.20f)
     }
+    val ignitionPulseAnimatable = remember { Animatable(0f) }
+    val scaleWakeAnimatable = remember { Animatable(if (!motionEnabled) 1f else 0f) }
+    val displayWakeAnimatable = remember { Animatable(if (!motionEnabled) 1f else 0f) }
 
     var phase by remember {
         mutableStateOf(
@@ -169,6 +197,7 @@ fun rememberSportGaugeAnimationController(
             when (phase) {
                 SportGaugeAnimationPhase.NO_MEASUREMENT -> null
                 SportGaugeAnimationPhase.OFFSCREEN_ARMED,
+                SportGaugeAnimationPhase.STAGE_0_ELECTRONIC_STARTUP,
                 SportGaugeAnimationPhase.STAGE_1_SWEEP_TO_MAX,
                 SportGaugeAnimationPhase.STAGE_2_RETURN_TO_ZERO -> 0.0
                 SportGaugeAnimationPhase.STAGE_3_COORDINATED_RISE -> liveDigitalKmLState.value ?: 0.0
@@ -190,6 +219,7 @@ fun rememberSportGaugeAnimationController(
             when (phase) {
                 SportGaugeAnimationPhase.NO_MEASUREMENT,
                 SportGaugeAnimationPhase.OFFSCREEN_ARMED,
+                SportGaugeAnimationPhase.STAGE_0_ELECTRONIC_STARTUP,
                 SportGaugeAnimationPhase.STAGE_1_SWEEP_TO_MAX,
                 SportGaugeAnimationPhase.STAGE_2_RETURN_TO_ZERO -> ConsumptionClassificationBand.NO_MEASUREMENT
                 SportGaugeAnimationPhase.STAGE_3_COORDINATED_RISE -> {
@@ -217,13 +247,16 @@ fun rememberSportGaugeAnimationController(
         label = "sport_gauge_marker_glow"
     )
 
-    // Controlador reativo de entrada/saída do scroll + atualização real de média
+    // Controlador reativo único de entrada/saída do scroll + Electronic Startup + varredura diagnóstica + medição real
     LaunchedEffect(isVisibleInViewport, isLoading, settledTargetKmL, motionEnabled) {
-        // 1. Fora da área visível: cancela qualquer animação em curso e rearma para a próxima entrada
+        // 1. Fora da área visível: interrompe efeitos e rearma para a próxima entrada real
         if (!isVisibleInViewport) {
             armedForViewportEntry = true
             needleAnimatable.snapTo(0f)
-            ledPowerAnimatable.snapTo(0.25f)
+            ledPowerAnimatable.snapTo(0.20f)
+            ignitionPulseAnimatable.snapTo(0f)
+            scaleWakeAnimatable.snapTo(0f)
+            displayWakeAnimatable.snapTo(0f)
             liveDigitalKmLState.value = if (settledTargetKmL == null) null else 0.0
             phase = if (settledTargetKmL == null) {
                 SportGaugeAnimationPhase.NO_MEASUREMENT
@@ -237,88 +270,36 @@ fun rememberSportGaugeAnimationController(
         if (isLoading) {
             needleAnimatable.snapTo(0f)
             ledPowerAnimatable.snapTo(0.35f)
+            ignitionPulseAnimatable.snapTo(0f)
+            scaleWakeAnimatable.snapTo(0.35f)
+            displayWakeAnimatable.snapTo(0.35f)
             liveDigitalKmLState.value = null
             return@LaunchedEffect
         }
 
-        // 3. Sem medição válida (estado real dos dados):
-        //    executa apenas a varredura diagnóstica 0 -> 30 -> 0, encerra em zero, sem contagem digital,
-        //    sem valores fictícios e mantendo os 4 indicadores cardinais em NO_MEASUREMENT.
-        if (settledTargetKmL == null) {
-            val hadPreviousMeasurement = lastCompletedTargetKmL != null
-            lastCompletedTargetKmL = null
-            lastObservedTarget = -1.0
-            liveDigitalKmLState.value = null
-
-            if (!motionEnabled) {
-                armedForViewportEntry = false
-                needleAnimatable.snapTo(0f)
-                ledPowerAnimatable.snapTo(1f)
-                phase = SportGaugeAnimationPhase.NO_MEASUREMENT
-                return@LaunchedEffect
-            }
-
-            if (!armedForViewportEntry) {
-                if (hadPreviousMeasurement) {
-                    needleAnimatable.snapTo(0f)
-                    ledPowerAnimatable.snapTo(1f)
-                    phase = SportGaugeAnimationPhase.NO_MEASUREMENT
-                }
-                return@LaunchedEffect
-            }
-
-            try {
-                armedForViewportEntry = false
-                animationRunCount += 1
-
-                needleAnimatable.snapTo(0f)
-                liveDigitalKmLState.value = null
-                ledPowerAnimatable.snapTo(0.28f)
-
-                val ledJob = launch {
-                    ledPowerAnimatable.animateTo(
-                        targetValue = 1f,
-                        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
-                    )
-                }
-
-                // VARREDURA DIAGNÓSTICA SEM MEDIÇÃO: 0 -> 30 -> 0 (sem Etapa 3, sem contagem digital)
-                phase = SportGaugeAnimationPhase.STAGE_1_SWEEP_TO_MAX
-                needleAnimatable.animateTo(
-                    targetValue = SportGaugeConstants.MAX_KML.toFloat(),
-                    animationSpec = tween(durationMillis = 860, easing = SweepUpEasing)
-                )
-                delay(110L)
-
-                phase = SportGaugeAnimationPhase.STAGE_2_RETURN_TO_ZERO
-                needleAnimatable.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(durationMillis = 780, easing = SweepDownEasing)
-                )
-
-                ledJob.join()
-
-                // Encerramento limpo em zero com estado visual de ausência de medição
-                needleAnimatable.snapTo(0f)
-                liveDigitalKmLState.value = null
-                ledPowerAnimatable.snapTo(1f)
-                phase = SportGaugeAnimationPhase.NO_MEASUREMENT
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            }
-            return@LaunchedEffect
-        }
-
-        val clampedScaleTarget = SportGaugeMath.clampToScale(settledTargetKmL).toFloat()
-
-        // 4. Redução de animações ativada no sistema: posicionamento instantâneo e exato
+        // 3. Redução de animações ativada no sistema: posicionamento instantâneo e exato
         if (!motionEnabled) {
+            ignitionPulseAnimatable.snapTo(0f)
+            ledPowerAnimatable.snapTo(1f)
+            scaleWakeAnimatable.snapTo(1f)
+            displayWakeAnimatable.snapTo(1f)
+
+            if (settledTargetKmL == null) {
+                armedForViewportEntry = false
+                lastCompletedTargetKmL = null
+                lastObservedTarget = -1.0
+                needleAnimatable.snapTo(0f)
+                liveDigitalKmLState.value = null
+                phase = SportGaugeAnimationPhase.NO_MEASUREMENT
+                return@LaunchedEffect
+            }
+
+            val clampedScaleTarget = SportGaugeMath.clampToScale(settledTargetKmL).toFloat()
             val shouldCountRun = armedForViewportEntry ||
                 !hasEverSettledWithMeasurement ||
                 lastObservedTarget != settledTargetKmL
             armedForViewportEntry = false
             needleAnimatable.snapTo(clampedScaleTarget)
-            ledPowerAnimatable.snapTo(1f)
             liveDigitalKmLState.value = settledTargetKmL
             phase = SportGaugeAnimationPhase.SETTLED
             if (shouldCountRun) {
@@ -330,13 +311,33 @@ fun rememberSportGaugeAnimationController(
             return@LaunchedEffect
         }
 
-        // 5. Verifica se deve executar a animação completa (nova entrada no scroll OU alteração real relevante da média)
+        // 4. Verifica se deve executar a sequência (nova entrada real no scroll OU atualização real da média)
         val previous = lastCompletedTargetKmL
-        val transitionedFromEmpty = previous == null
-        val relevantAverageUpdate = previous != null && abs(settledTargetKmL - previous) >= 0.1
-        val shouldExecuteFullSequence = armedForViewportEntry || transitionedFromEmpty || relevantAverageUpdate
+        val shouldExecuteSequence = if (settledTargetKmL == null) {
+            if (!armedForViewportEntry) {
+                if (previous != null) {
+                    // Dados foram limpos enquanto visível: retorna suavemente ao estado de espera sem inventar valores
+                    lastCompletedTargetKmL = null
+                    lastObservedTarget = -1.0
+                    needleAnimatable.snapTo(0f)
+                    ignitionPulseAnimatable.snapTo(0f)
+                    ledPowerAnimatable.snapTo(1f)
+                    scaleWakeAnimatable.snapTo(1f)
+                    displayWakeAnimatable.snapTo(1f)
+                    liveDigitalKmLState.value = null
+                    phase = SportGaugeAnimationPhase.NO_MEASUREMENT
+                }
+                false
+            } else {
+                true
+            }
+        } else {
+            val transitionedFromEmpty = previous == null
+            val relevantAverageUpdate = previous != null && abs(settledTargetKmL - previous) >= 0.1
+            armedForViewportEntry || transitionedFromEmpty || relevantAverageUpdate
+        }
 
-        if (!shouldExecuteFullSequence) {
+        if (!shouldExecuteSequence) {
             // Já visível e sem mudança real relevante: preserva estabilidade absoluta sem reiniciar em recomposições
             return@LaunchedEffect
         }
@@ -345,46 +346,125 @@ fun rememberSportGaugeAnimationController(
             armedForViewportEntry = false
             animationRunCount += 1
 
-            // Preparação inicial exatamente em zero (ponteiro e display em 0,0)
+            // Preparação inicial exatamente em zero (sem valores fictícios quando sem medição)
             needleAnimatable.snapTo(0f)
-            liveDigitalKmLState.value = 0.0
-            ledPowerAnimatable.snapTo(0.28f)
+            liveDigitalKmLState.value = if (settledTargetKmL == null) null else 0.0
+            ledPowerAnimatable.snapTo(0.08f)
+            ignitionPulseAnimatable.snapTo(0f)
+            scaleWakeAnimatable.snapTo(0f)
+            displayWakeAnimatable.snapTo(0f)
 
-            val ledJob = launch {
+            // =========================================================================
+            // ETAPA 0 — ELECTRONIC STARTUP (Energização coordenada do cockpit)
+            // 1. Iluminação interna gradual
+            // 2. Pulso luminoso azul-ciano percorrendo o aro interno uma única vez
+            // 3. Acendimento progressivo das marcações da escala 0 -> 30
+            // 4. Ativação do display digital central
+            // =========================================================================
+            phase = SportGaugeAnimationPhase.STAGE_0_ELECTRONIC_STARTUP
+
+            val internalLightJob = launch {
                 ledPowerAnimatable.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
+                    animationSpec = tween(
+                        durationMillis = SportGaugeConstants.STARTUP_INTERNAL_LIGHT_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                )
+            }
+            val ignitionPulseJob = launch {
+                delay(SportGaugeConstants.STARTUP_PULSE_DELAY_MS)
+                ignitionPulseAnimatable.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = SportGaugeConstants.STARTUP_PULSE_DURATION_MS,
+                        easing = IgnitionPulseEasing
+                    )
+                )
+            }
+            val scaleWakeJob = launch {
+                delay(SportGaugeConstants.STARTUP_SCALE_DELAY_MS)
+                scaleWakeAnimatable.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = SportGaugeConstants.STARTUP_SCALE_DURATION_MS,
+                        easing = FastOutSlowInEasing
+                    )
+                )
+            }
+            val displayWakeJob = launch {
+                delay(SportGaugeConstants.STARTUP_DISPLAY_DELAY_MS)
+                displayWakeAnimatable.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = SportGaugeConstants.STARTUP_DISPLAY_DURATION_MS,
+                        easing = FastOutSlowInEasing
+                    )
                 )
             }
 
-            // ETAPA 1 — VARREDURA: ponteiro e iluminação interna sobem de 0 até o topo (30 km/L)
+            internalLightJob.join()
+            ignitionPulseJob.join()
+            scaleWakeJob.join()
+            displayWakeJob.join()
+
+            // Garante encerramento definitivo do pulso azul-ciano após a partida eletrônica
+            ignitionPulseAnimatable.snapTo(0f)
+            ledPowerAnimatable.snapTo(1f)
+            scaleWakeAnimatable.snapTo(1f)
+            displayWakeAnimatable.snapTo(1f)
+
+            // =========================================================================
+            // ETAPA 1 — VARREDURA DIAGNÓSTICA SUAVE: 0 -> 30 km/L (2.200 ms)
+            // =========================================================================
             phase = SportGaugeAnimationPhase.STAGE_1_SWEEP_TO_MAX
             needleAnimatable.animateTo(
                 targetValue = SportGaugeConstants.MAX_KML.toFloat(),
-                animationSpec = tween(durationMillis = 860, easing = SweepUpEasing)
+                animationSpec = tween(
+                    durationMillis = SportGaugeConstants.SWEEP_TO_MAX_DURATION_MS,
+                    easing = SweepUpEasing
+                )
             )
-            delay(110L)
+            delay(SportGaugeConstants.APEX_HOLD_DURATION_MS)
 
-            // ETAPA 2 — RETORNO: ponteiro e iluminação interna retornam suavemente de 30 até 0 km/L
+            // =========================================================================
+            // ETAPA 2 — RETORNO SUAVE AO ZERO: 30 -> 0 km/L (2.800 ms)
+            // =========================================================================
             phase = SportGaugeAnimationPhase.STAGE_2_RETURN_TO_ZERO
             needleAnimatable.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(durationMillis = 780, easing = SweepDownEasing)
+                animationSpec = tween(
+                    durationMillis = SportGaugeConstants.RETURN_TO_ZERO_DURATION_MS,
+                    easing = SweepDownEasing
+                )
             )
-            delay(110L)
 
-            // ETAPA 3 — SUBIDA SINCRONIZADA 1:1 (PONTEIRO + ILUMINAÇÃO INTERNA + CRONÔMETRO DIGITAL)
-            // Um único Animatable atualiza o ponteiro e o número digital no mesmo frame, sem desvio.
+            // =========================================================================
+            // AUSÊNCIA REAL DE MEDIÇÃO: encerra em zero, sem Etapa 3, sem contagem digital
+            // =========================================================================
+            if (settledTargetKmL == null) {
+                needleAnimatable.snapTo(0f)
+                liveDigitalKmLState.value = null
+                phase = SportGaugeAnimationPhase.NO_MEASUREMENT
+                lastCompletedTargetKmL = null
+                lastObservedTarget = -1.0
+                return@LaunchedEffect
+            }
+
+            // =========================================================================
+            // ETAPA 3 — PAUSA EM ZERO (350 ms) + SUBIDA SINCRONIZADA 1:1 (1.600 ms)
+            // Um único Animatable atualiza ponteiro, arco luminoso e número digital no mesmo frame.
+            // =========================================================================
+            delay(SportGaugeConstants.ZERO_PAUSE_DURATION_MS)
             phase = SportGaugeAnimationPhase.STAGE_3_COORDINATED_RISE
             liveDigitalKmLState.value = 0.0
-            val targetFraction = SportGaugeMath.valueToFraction(settledTargetKmL)
-            val riseDurationMs = (1150 + (targetFraction * 400f).roundToInt()).coerceIn(1150, 1550)
 
+            val clampedScaleTarget = SportGaugeMath.clampToScale(settledTargetKmL).toFloat()
             if (clampedScaleTarget > 0f) {
                 needleAnimatable.animateTo(
                     targetValue = clampedScaleTarget,
                     animationSpec = tween(
-                        durationMillis = riseDurationMs,
+                        durationMillis = SportGaugeConstants.FINAL_RISE_DURATION_MS,
                         easing = CoordinatedRiseEasing
                     )
                 ) {
@@ -395,12 +475,13 @@ fun rememberSportGaugeAnimationController(
                 }
             }
 
-            ledJob.join()
-
-            // Travamento final de precisão absoluta: ponteiro e digital garantidamente idênticos
+            // Travamento final de precisão absoluta: ponteiro, arco e digital garantidamente idênticos
             needleAnimatable.snapTo(clampedScaleTarget)
             liveDigitalKmLState.value = settledTargetKmL
             ledPowerAnimatable.snapTo(1f)
+            ignitionPulseAnimatable.snapTo(0f)
+            scaleWakeAnimatable.snapTo(1f)
+            displayWakeAnimatable.snapTo(1f)
             phase = SportGaugeAnimationPhase.SETTLED
             hasEverSettledWithMeasurement = true
             lastCompletedTargetKmL = settledTargetKmL
@@ -411,10 +492,19 @@ fun rememberSportGaugeAnimationController(
         }
     }
 
-    return remember(needleAnimatable, ledPowerAnimatable) {
+    return remember(
+        needleAnimatable,
+        ledPowerAnimatable,
+        ignitionPulseAnimatable,
+        scaleWakeAnimatable,
+        displayWakeAnimatable
+    ) {
         SportGaugeAnimationController(
             needleKmLAnimatable = needleAnimatable,
             ledPowerAnimatable = ledPowerAnimatable,
+            ignitionPulseAnimatable = ignitionPulseAnimatable,
+            scaleWakeAnimatable = scaleWakeAnimatable,
+            displayWakeAnimatable = displayWakeAnimatable,
             currentDigitalKmLState = currentDigitalKmLState,
             formattedDigitalValueState = formattedDigitalValueState,
             activeClassificationBandState = activeClassificationBandState,

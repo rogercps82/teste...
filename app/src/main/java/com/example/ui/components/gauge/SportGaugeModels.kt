@@ -28,6 +28,21 @@ object SportGaugeConstants {
 
     const val DEFAULT_ENTER_VISIBILITY_THRESHOLD: Float = 0.25f
     const val DEFAULT_EXIT_VISIBILITY_THRESHOLD: Float = 0.01f
+
+    // Temporizações oficiais Sport Hybrid Performance (Electronic Startup + Varredura Suave)
+    const val STARTUP_INTERNAL_LIGHT_MS: Int = 520
+    const val STARTUP_PULSE_DELAY_MS: Long = 120L
+    const val STARTUP_PULSE_DURATION_MS: Int = 860
+    const val STARTUP_SCALE_DELAY_MS: Long = 260L
+    const val STARTUP_SCALE_DURATION_MS: Int = 640
+    const val STARTUP_DISPLAY_DELAY_MS: Long = 640L
+    const val STARTUP_DISPLAY_DURATION_MS: Int = 440
+
+    const val SWEEP_TO_MAX_DURATION_MS: Int = 2200
+    const val APEX_HOLD_DURATION_MS: Long = 120L
+    const val RETURN_TO_ZERO_DURATION_MS: Int = 2800
+    const val ZERO_PAUSE_DURATION_MS: Long = 350L
+    const val FINAL_RISE_DURATION_MS: Int = 1600
 }
 
 /**
@@ -218,11 +233,12 @@ enum class ScaleTickTier {
 
 /**
  * Especificação geométrica do alto-relevo 3D metálico das marcações da escala:
- * espessura elegante preservada + sombra projetada sutil/nítida + iluminação direcional na borda superior.
+ * espessura metálica perceptível + altura de chanfro visível + sombra projetada reforçada + reflexo superior-esquerdo.
  */
 @Immutable
 data class ScaleTickReliefSpec(
     val bodyWidthDp: Float,
+    val bevelDepthDp: Float,
     val highlightWidthDp: Float,
     val shadowWidthDp: Float,
     val shadowOffsetXDp: Float,
@@ -232,7 +248,19 @@ data class ScaleTickReliefSpec(
 )
 
 /**
- * Helpers puros de iluminação híbrida, ambiente por combustível, alto-relevo da escala e direção de sombra do ponteiro.
+ * Estado calculado do pulso circular de ignição azul-ciano no aro interno durante o Electronic Startup.
+ * Inativo (alpha = 0) fora do intervalo (0..1), garantindo ausência de animação contínua após a partida.
+ */
+@Immutable
+data class IgnitionPulseState(
+    val isActive: Boolean,
+    val headAngleDeg: Float,
+    val trailSweepDeg: Float,
+    val alpha: Float
+)
+
+/**
+ * Helpers puros de iluminação híbrida, pulso de ignição, ambiente por combustível, alto-relevo da escala e direção de sombra do ponteiro.
  */
 object SportGaugeLighting {
 
@@ -240,36 +268,64 @@ object SportGaugeLighting {
     val HybridCyanBright = Color(0xFF88ECFF)
 
     /**
-     * Resolve a especificação de alto-relevo 3D para cada nível de marcação da escala (0 a 30 km/L),
-     * mantendo espessuras elegantes e diferenciando claramente marcos principais, unitários e subdivisões.
+     * Resolve a especificação de alto-relevo 3D usinado para cada nível da escala (0 a 30 km/L),
+     * entregando peças metálicas claramente elevadas sem transformar as marcas em blocos grosseiros.
      */
     fun resolveScaleTickRelief(tier: ScaleTickTier): ScaleTickReliefSpec = when (tier) {
         ScaleTickTier.MAJOR -> ScaleTickReliefSpec(
-            bodyWidthDp = 2.45f,
-            highlightWidthDp = 0.85f,
-            shadowWidthDp = 2.70f,
-            shadowOffsetXDp = 1.35f,
-            shadowOffsetYDp = 1.60f,
-            highlightOffsetXDp = -0.48f,
-            highlightOffsetYDp = -0.56f
+            bodyWidthDp = 3.35f,
+            bevelDepthDp = 1.05f,
+            highlightWidthDp = 1.15f,
+            shadowWidthDp = 3.80f,
+            shadowOffsetXDp = 2.10f,
+            shadowOffsetYDp = 2.45f,
+            highlightOffsetXDp = -0.68f,
+            highlightOffsetYDp = -0.78f
         )
         ScaleTickTier.UNIT -> ScaleTickReliefSpec(
-            bodyWidthDp = 1.50f,
-            highlightWidthDp = 0.56f,
-            shadowWidthDp = 1.72f,
-            shadowOffsetXDp = 0.96f,
-            shadowOffsetYDp = 1.15f,
-            highlightOffsetXDp = -0.34f,
-            highlightOffsetYDp = -0.40f
+            bodyWidthDp = 2.10f,
+            bevelDepthDp = 0.72f,
+            highlightWidthDp = 0.76f,
+            shadowWidthDp = 2.45f,
+            shadowOffsetXDp = 1.48f,
+            shadowOffsetYDp = 1.72f,
+            highlightOffsetXDp = -0.46f,
+            highlightOffsetYDp = -0.54f
         )
         ScaleTickTier.HALF_UNIT -> ScaleTickReliefSpec(
-            bodyWidthDp = 0.95f,
-            highlightWidthDp = 0.40f,
-            shadowWidthDp = 1.12f,
-            shadowOffsetXDp = 0.66f,
-            shadowOffsetYDp = 0.80f,
-            highlightOffsetXDp = -0.24f,
-            highlightOffsetYDp = -0.28f
+            bodyWidthDp = 1.32f,
+            bevelDepthDp = 0.46f,
+            highlightWidthDp = 0.50f,
+            shadowWidthDp = 1.58f,
+            shadowOffsetXDp = 1.00f,
+            shadowOffsetYDp = 1.18f,
+            highlightOffsetXDp = -0.32f,
+            highlightOffsetYDp = -0.38f
+        )
+    }
+
+    /**
+     * Resolve posição angular, cauda e intensidade controlada do pulso azul-ciano de ignição.
+     * Percorre 360° uma única vez com entrada e saída progressivas e zera completamente em 0 e 1.
+     */
+    fun resolveIgnitionPulse(progress: Float): IgnitionPulseState {
+        val p = progress.coerceIn(0f, 1f)
+        if (p <= 0.001f || p >= 0.999f) {
+            return IgnitionPulseState(
+                isActive = false,
+                headAngleDeg = SportGaugeConstants.START_ANGLE_DEG,
+                trailSweepDeg = 0f,
+                alpha = 0f
+            )
+        }
+        val fadeIn = (p / 0.16f).coerceIn(0f, 1f)
+        val fadeOut = ((1f - p) / 0.22f).coerceIn(0f, 1f)
+        val envelope = (fadeIn * fadeOut).coerceIn(0f, 1f)
+        return IgnitionPulseState(
+            isActive = envelope > 0.01f,
+            headAngleDeg = SportGaugeConstants.START_ANGLE_DEG + p * 360f,
+            trailSweepDeg = 54f + 26f * envelope,
+            alpha = envelope
         )
     }
 
