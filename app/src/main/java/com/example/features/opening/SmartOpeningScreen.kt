@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
@@ -86,6 +87,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -123,6 +126,7 @@ import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.DynamicFuelArtwork
 import com.example.ui.components.FuelEfficiencySpeedometerCard
 import com.example.ui.components.drawMachinedRecessedCavity
+import com.example.ui.components.gauge.ScrollVisibilityHysteresis
 import com.example.ui.components.opticalLiquidGlassSurface
 import com.example.ui.theme.AnimatedFuelVisualTheme
 import com.example.ui.theme.FuelVisualTheme
@@ -147,13 +151,41 @@ fun SmartOpeningScreen(
     onConfirmFinishTrip: (tripId: Long, endOdometer: Double, closeDay: Boolean) -> Unit = { _, _, _ -> },
     onDismissFinishTrip: () -> Unit = {},
     onOpenTripsFromOpening: () -> Unit = onEnterCockpit,
-    onRetryEstimate: () -> Unit = {}
+    onRetryEstimate: () -> Unit = {},
+    scrollState: ScrollState = rememberScrollState(),
+    onGaugeAnimationRunCountChanged: ((Int) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val telemetry = uiState.telemetry
     val operational = uiState.tripOperational
     var showCrashDiagnosticDialog by remember { mutableStateOf(false) }
     var crashReportRefreshKey by remember { mutableStateOf(0) }
+    val gaugeVisibilityBounds = remember {
+        object {
+            var viewportTopPx: Float = 0f
+            var viewportHeightPx: Float = 0f
+            var gaugeTopPx: Float = 0f
+            var gaugeHeightPx: Float = 0f
+        }
+    }
+    var isGaugeVisibleInViewport by remember { mutableStateOf(false) }
+    fun recomputeGaugeVisibility() {
+        if (gaugeVisibilityBounds.viewportHeightPx > 0f && gaugeVisibilityBounds.gaugeHeightPx > 0f) {
+            val visibleFraction = ScrollVisibilityHysteresis.computeVisibleFraction(
+                itemTopInScrollPx = gaugeVisibilityBounds.gaugeTopPx,
+                itemHeightPx = gaugeVisibilityBounds.gaugeHeightPx,
+                scrollOffsetPx = gaugeVisibilityBounds.viewportTopPx,
+                viewportHeightPx = gaugeVisibilityBounds.viewportHeightPx
+            )
+            val nextVisible = ScrollVisibilityHysteresis.nextVisibilityState(
+                wasVisible = isGaugeVisibleInViewport,
+                visibleFraction = visibleFraction
+            )
+            if (nextVisible != isGaugeVisibleInViewport) {
+                isGaugeVisibleInViewport = nextVisible
+            }
+        }
+    }
     val crashReportMetadata = remember(crashReportRefreshKey) {
         CrashDiagnosticManager.getLatestReportMetadata(context)
     }
@@ -220,14 +252,19 @@ fun SmartOpeningScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .statusBarsPadding(),
+                        .statusBarsPadding()
+                        .onGloballyPositioned { coords ->
+                            gaugeVisibilityBounds.viewportTopPx = coords.positionInRoot().y
+                            gaugeVisibilityBounds.viewportHeightPx = coords.size.height.toFloat()
+                            recomputeGaugeVisibility()
+                        },
                     contentAlignment = Alignment.TopCenter
                 ) {
                     Column(
                         modifier = Modifier
                             .widthIn(max = 600.dp)
                             .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
+                            .verticalScroll(scrollState)
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -278,11 +315,19 @@ fun SmartOpeningScreen(
                             activeFuelTitle = telemetry.activeFuelType ?: "Nenhum ciclo ativo"
                         )
 
-                        // 3. Instrumento analógico-digital: EFICIÊNCIA ATUAL (km/L) imediatamente abaixo da imagem (Principal Card Sport Premium 3D)
+                        // 3. Sport Premium 3D Consumption Gauge posicionado logo abaixo da imagem do veículo,
+                        //    mantendo controle de visibilidade no scroll para reanimar ao sair e retornar à tela
                         FuelEfficiencySpeedometerCard(
                             gaugeState = telemetry.efficiencyGaugeState,
                             fuelTheme = animatedFuelTheme,
-                            isLoading = uiState.isLoading
+                            isLoading = uiState.isLoading,
+                            isVisibleInViewport = isGaugeVisibleInViewport,
+                            onAnimationRunCountChanged = onGaugeAnimationRunCountChanged,
+                            modifier = Modifier.onGloballyPositioned { coords ->
+                                gaugeVisibilityBounds.gaugeTopPx = coords.positionInRoot().y
+                                gaugeVisibilityBounds.gaugeHeightPx = coords.size.height.toFloat()
+                                recomputeGaugeVisibility()
+                            }
                         )
 
                         // 4. Grade de telemetria real e demais cards informativos do ciclo atual
