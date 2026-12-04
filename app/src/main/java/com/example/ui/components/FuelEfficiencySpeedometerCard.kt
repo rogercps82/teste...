@@ -63,17 +63,19 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
 /**
- * Card principal Sport Premium 3D do velocímetro de média de consumo (0 a 30 km/L).
+ * Card principal Sport Hybrid Performance do velocímetro de média de consumo (0 a 30 km/L).
  *
  * Estrutura visual e comportamental:
- * - Acabamento Sport Dark Brushed Steel + Fibra de Carbono 3D (iniciando na base de carbono).
+ * - Acabamento Sport Dark Brushed Steel + Fibra de Carbono 3D + Precision HUD.
  * - Escala fixa obrigatória de 0 a 30 km/L com marcos principais (0, 5, 10, 15, 20, 25, 30)
- *   e subdivisões uniformes de 1 km/L e 0,5 km/L.
- * - Ponteiro Sport Vermelho 3D com iluminação LED na extremidade e eixo metálico central.
- * - Display circular digital central com contagem tipo cronômetro e 4 marcadores LED coloridos
- *   de classificação (Vermelho 0–5, Laranja >5–10, Verde >10–15, Azul >15–30 km/L).
- * - Controlador único coordenado pela visibilidade real no scroll ([isVisibleInViewport]),
- *   sem timers permanentes e sem loops infinitos.
+ *   e subdivisões uniformes de 1 km/L e 0,5 km/L em alto-relevo metálico 3D.
+ * - Ponteiro Sport Vermelho 3D com iluminação LED contínua da base à ponta e eixo metálico central.
+ * - Painel central limpo (sem moldura ou caixa) com leitura digital em Oxanium + unidade km/L abaixo
+ *   e 4 marcadores LED coloridos de classificação (Vermelho 0–5, Laranja >5–10, Verde >10–15, Azul >15–30 km/L).
+ * - Classificação em Oxanium centralizada em largura e altura na abertura inferior entre 0 e 30 km/L
+ *   (ocultada quando não há medição válida).
+ * - Controlador único coordenado por visibilidade no scroll ([isVisibleInViewport]) e ciclo de vida
+ *   (Electronic Startup ~2.200 ms + varredura 0->30->0 + subida 1:1 ao retornar do segundo plano).
  */
 @Composable
 fun FuelEfficiencySpeedometerCard(

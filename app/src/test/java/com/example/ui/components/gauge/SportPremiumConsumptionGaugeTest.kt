@@ -774,12 +774,15 @@ class SportPremiumConsumptionGaugeTest {
         val classCenterX = classNode.positionInRoot.x + classNode.size.width * 0.5f
         val classTop = classNode.positionInRoot.y
         val classBottom = classTop + classNode.size.height
+        val classCenterY = (classTop + classBottom) * 0.5f
+        val lowerOpeningMidY = (bottomKmlBaselineY + bezelInnerBottomY) * 0.5f
 
         assertTrue("Valor digital (top=$valueTop) deve ficar abaixo do centro do eixo ($dialCenterY)", valueTop > dialCenterY)
         assertTrue("Unidade km/L (top=$unitTop) deve ficar imediatamente abaixo do valor digital", unitTop >= valueBottom - 2f)
         assertTrue("Classificação (top=$classTop) deve sair da região central e ficar abaixo do texto KM/L ($bottomKmlBaselineY)", classTop > bottomKmlBaselineY)
         assertTrue("Classificação (bottom=$classBottom) deve ficar dentro do mostrador acima do aro externo ($bezelInnerBottomY)", classBottom < bezelInnerBottomY)
-        assertTrue("Classificação deve ficar exatamente centralizada entre 0 e 30 (cx=$classCenterX vs dialCx=$dialCenterX)", abs(classCenterX - dialCenterX) <= 3f)
+        assertTrue("Classificação deve ficar exatamente centralizada na largura entre 0 e 30 (cx=$classCenterX vs dialCx=$dialCenterX)", abs(classCenterX - dialCenterX) <= 3f)
+        assertTrue("Classificação deve ficar centralizada na altura da abertura inferior (cy=$classCenterY vs midY=$lowerOpeningMidY)", abs(classCenterY - lowerOpeningMidY) <= 4f)
         assertTrue("Unidade central km/L (bottom=$unitBottom) deve ficar bem acima da classificação inferior (top=$classTop)", unitBottom < classTop)
 
         // Valida todas as categorias de consumo e posições do ponteiro (0, 3.2, 8.4, 12.5, 15.0, 18.4, 30.0 km/L)
@@ -915,5 +918,51 @@ class SportPremiumConsumptionGaugeTest {
         assertEquals(13.8f, ctrl.needleKmL, 0.05f)
         assertEquals("13,8", ctrl.formattedDigitalValue)
         assertEquals(4, ctrl.animationRunCount)
+    }
+
+    @Test
+    @Config(sdk = [34], application = Application::class, qualifiers = "w320dp-h720dp")
+    fun compactDial_centersElevatedClassificationWithinLowerOpeningWithoutOverflow() {
+        composeRule.setContent {
+            AutovexTheme {
+                CompositionLocalProvider(LocalMotionEnabled provides false) {
+                    FuelEfficiencySpeedometerCard(
+                        gaugeState = OpeningEfficiencyGaugeState.ValidMeasurement(
+                            kmPerLiter = 3.2,
+                            fuelName = "Etanol",
+                            cycleNumber = 2,
+                            distanceKm = 128.0,
+                            totalLiters = 40.0,
+                            scaleMaxKmL = 30.0
+                        ),
+                        isVisibleInViewport = true
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("speedometer_classification_badge").assertIsDisplayed().assertTextContains("ELEVADO")
+
+        val dialNode = composeRule.onNodeWithTag("speedometer_dial_canvas").fetchSemanticsNode()
+        val classNode = composeRule.onNodeWithTag("speedometer_classification_badge").fetchSemanticsNode()
+
+        val dialCenterX = dialNode.positionInRoot.x + dialNode.size.width * 0.5f
+        val dialCenterY = dialNode.positionInRoot.y + dialNode.size.height * 0.5f
+        val dialRadius = dialNode.size.height * 0.5f
+        val bottomKmlBaselineY = dialCenterY + dialRadius * 0.548f
+        val bezelInnerBottomY = dialCenterY + dialRadius * 0.812f
+        val lowerOpeningMidY = (bottomKmlBaselineY + bezelInnerBottomY) * 0.5f
+
+        val classTop = classNode.positionInRoot.y
+        val classBottom = classTop + classNode.size.height
+        val classCenterX = classNode.positionInRoot.x + classNode.size.width * 0.5f
+        val classCenterY = (classTop + classBottom) * 0.5f
+
+        assertTrue(classTop > bottomKmlBaselineY)
+        assertTrue(classBottom < bezelInnerBottomY)
+        assertTrue(abs(classCenterX - dialCenterX) <= 3f)
+        assertTrue(abs(classCenterY - lowerOpeningMidY) <= 4f)
+        assertTrue(classNode.size.width < dialNode.size.width * 0.45f)
     }
 }
