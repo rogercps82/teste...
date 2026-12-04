@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.FolderCopy
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Schedule
@@ -76,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import com.example.core.util.Formatters
 import com.example.database.entity.TollEntryEntity
 import com.example.database.entity.TollImportBatchEntity
+import com.example.database.entity.TripEntryEntity
 import com.example.domain.model.TollChartCategory
 import com.example.domain.model.TollPassageDraft
 import com.example.domain.model.TollPassageOriginInfo
@@ -181,7 +183,15 @@ fun TollManagementScreen(
         onUpdateSavedEntry(entry, d, t, c, h, m, a, p, r1, r2)
     },
     onShowOcrDetails: () -> Unit = {},
-    onDismissOcrDetails: () -> Unit = {}
+    onDismissOcrDetails: () -> Unit = {},
+    onOpenAssociateTripDialog: (TollEntryEntity) -> Unit = {},
+    onDismissAssociateTripDialog: () -> Unit = {},
+    onAssociationSearchQueryChanged: (String) -> Unit = {},
+    onToggleShowOnlySuggestionsInAssociation: (Boolean) -> Unit = {},
+    onSelectTripForAssociation: (Long) -> Unit = {},
+    onRequestConfirmTripAssociation: () -> Unit = {},
+    onCancelConfirmTripAssociation: () -> Unit = {},
+    onConfirmTripAssociation: () -> Unit = {}
 ) {
     BackHandler(onBack = onNavigateBack)
 
@@ -270,6 +280,9 @@ fun TollManagementScreen(
                         uiState.analyticsReport.auditOverview.reportAudits
                             .flatMap { it.flaggedEntryIds }
                             .toSet()
+                    }
+                    val tripsById = remember(uiState.allTrips) {
+                        uiState.allTrips.associateBy { it.id }
                     }
                     LazyColumn(
                         modifier = Modifier
@@ -389,8 +402,10 @@ fun TollManagementScreen(
                                         items(weekly.entries, key = { "weekly_${it.id}" }) { entry ->
                                             TollSavedPassageCard(
                                                 entry = entry,
+                                                linkedTrip = entry.tripId?.let { tripsById[it] },
                                                 isFlaggedInAudit = entry.id in allFlaggedIds,
                                                 onShowOrigin = { passageOriginToInspect = onResolvePassageOrigin(entry) },
+                                                onAssociateTrip = { onOpenAssociateTripDialog(entry) },
                                                 onEdit = { editingSavedEntry = entry },
                                                 onDelete = { entryToDelete = entry },
                                                 onToggleReimbursed = { onToggleReimbursed(entry) }
@@ -415,8 +430,10 @@ fun TollManagementScreen(
                                     items(manualEntries, key = { "weekly_manual_${it.id}" }) { entry ->
                                         TollSavedPassageCard(
                                             entry = entry,
+                                            linkedTrip = entry.tripId?.let { tripsById[it] },
                                             isFlaggedInAudit = entry.id in allFlaggedIds,
                                             onShowOrigin = { passageOriginToInspect = onResolvePassageOrigin(entry) },
+                                            onAssociateTrip = { onOpenAssociateTripDialog(entry) },
                                             onEdit = { editingSavedEntry = entry },
                                             onDelete = { entryToDelete = entry },
                                             onToggleReimbursed = { onToggleReimbursed(entry) }
@@ -495,8 +512,10 @@ fun TollManagementScreen(
                                 items(uiState.filteredEntries, key = { "hist_${it.id}" }) { entry ->
                                     TollSavedPassageCard(
                                         entry = entry,
+                                        linkedTrip = entry.tripId?.let { tripsById[it] },
                                         isFlaggedInAudit = entry.id in allFlaggedIds,
                                         onShowOrigin = { passageOriginToInspect = onResolvePassageOrigin(entry) },
+                                        onAssociateTrip = { onOpenAssociateTripDialog(entry) },
                                         onEdit = { editingSavedEntry = entry },
                                         onDelete = { entryToDelete = entry },
                                         onToggleReimbursed = { onToggleReimbursed(entry) }
@@ -681,9 +700,42 @@ fun TollManagementScreen(
 
     // Origem da passagem salva
     passageOriginToInspect?.let { origin ->
+        val linkedTrip = origin.entry.tripId?.let { id ->
+            uiState.allTrips.firstOrNull { it.id == id }
+        }
         TollPassageOriginDialog(
             origin = origin,
-            onDismiss = { passageOriginToInspect = null }
+            onDismiss = { passageOriginToInspect = null },
+            linkedTrip = linkedTrip,
+            onAssociateTrip = if (origin.entry.tripId == null) {
+                {
+                    val target = origin.entry
+                    passageOriginToInspect = null
+                    onOpenAssociateTripDialog(target)
+                }
+            } else {
+                null
+            }
+        )
+    }
+
+    if (uiState.tripAssociationState.isOpen && !uiState.tripAssociationState.isConfirmStep) {
+        TollAssociateTripDialog(
+            state = uiState.tripAssociationState,
+            onDismiss = onDismissAssociateTripDialog,
+            onSearchQueryChange = onAssociationSearchQueryChanged,
+            onToggleShowOnlySuggestions = onToggleShowOnlySuggestionsInAssociation,
+            onSelectTrip = onSelectTripForAssociation,
+            onRequestConfirm = onRequestConfirmTripAssociation
+        )
+    }
+
+    if (uiState.tripAssociationState.isOpen && uiState.tripAssociationState.isConfirmStep) {
+        TollConfirmTripAssociationDialog(
+            state = uiState.tripAssociationState,
+            onBack = onCancelConfirmTripAssociation,
+            onDismiss = onDismissAssociateTripDialog,
+            onConfirm = onConfirmTripAssociation
         )
     }
 
@@ -1053,8 +1105,10 @@ private fun TollWeeklySummaryCard(
 @Composable
 private fun TollSavedPassageCard(
     entry: TollEntryEntity,
+    linkedTrip: TripEntryEntity? = null,
     isFlaggedInAudit: Boolean = false,
     onShowOrigin: () -> Unit = {},
+    onAssociateTrip: () -> Unit = {},
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onToggleReimbursed: () -> Unit
@@ -1160,6 +1214,34 @@ private fun TollSavedPassageCard(
                             style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, fontSize = 10.sp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (entry.tripId != null) {
+                        val tripBadgeText = if (linkedTrip != null) {
+                            "Viagem: ${linkedTrip.origin} → ${linkedTrip.destination} • ${Formatters.formatShortDate(linkedTrip.startTimestamp)} ${Formatters.formatTimeOnly(linkedTrip.startTimestamp)}"
+                        } else {
+                            "Viagem vinculada"
+                        }
+                        Text(
+                            text = tripBadgeText,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = StatusGreen,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("txt_toll_trip_status_${entry.id}")
+                        )
+                    } else {
+                        Text(
+                            text = "Sem viagem vinculada",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = StatusAmber,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 10.sp
+                            ),
+                            modifier = Modifier.testTag("txt_toll_trip_status_${entry.id}")
                         )
                     }
                     if (entry.isReimbursable && entry.isReimbursed) {
@@ -1278,6 +1360,19 @@ private fun TollSavedPassageCard(
                         testTag = "btn_delete_toll_${entry.id}"
                     )
                 }
+            }
+
+            if (entry.tripId == null) {
+                AutovexIndustrialButton(
+                    text = "ASSOCIAR VIAGEM",
+                    icon = Icons.Filled.Link,
+                    type = IndustrialButtonType.STEEL_SECONDARY,
+                    accentColor = fuelTheme.primary,
+                    height = 48.dp,
+                    onClick = onAssociateTrip,
+                    modifier = Modifier.fillMaxWidth(),
+                    testTag = "btn_associate_trip_${entry.id}"
+                )
             }
         }
     }

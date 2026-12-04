@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import com.example.ui.components.AutovexDialog
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.util.Formatters
 import com.example.database.entity.TollReimbursementHistoryEntity
+import com.example.database.entity.TripEntryEntity
 import com.example.domain.model.TollAuditOverview
 import com.example.domain.model.TollDuplicatePdfPrompt
 import com.example.domain.model.TollMonthlyComparisonRow
@@ -68,8 +70,10 @@ import com.example.domain.model.TollSmartReimbursementDashboard
 import com.example.domain.model.TollTwoMonthsComparison
 import com.example.domain.model.TollWeeklySummary
 import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexIndustrialButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
+import com.example.ui.components.IndustrialButtonType
 import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.OxaniumFontFamily
@@ -823,7 +827,9 @@ internal fun TollReimbursementHistoryPanel(
 @Composable
 internal fun TollPassageOriginDialog(
     origin: TollPassageOriginInfo,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    linkedTrip: TripEntryEntity? = null,
+    onAssociateTrip: (() -> Unit)? = null
 ) {
     val fuelTheme = LocalFuelVisualTheme.current
     AutovexDialog(
@@ -893,7 +899,37 @@ internal fun TollPassageOriginDialog(
                     else -> "Reembolsado (data não registrada)"
                 }
                 Text("Situação: $reimbDateLabel", style = MaterialTheme.typography.labelSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
+
+                if (origin.entry.tripId != null) {
+                    val tripLabel = if (linkedTrip != null) {
+                        "Viagem vinculada: ${linkedTrip.origin} → ${linkedTrip.destination} (${formatTripDateTimeLabel(linkedTrip)})"
+                    } else {
+                        "Viagem vinculada (ID #${origin.entry.tripId})"
+                    }
+                    Text(
+                        text = tripLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(color = StatusGreen, fontWeight = FontWeight.Bold)
+                    )
+                } else {
+                    Text(
+                        text = "Viagem vinculada: Sem viagem vinculada",
+                        style = MaterialTheme.typography.labelSmall.copy(color = StatusAmber, fontWeight = FontWeight.Bold)
+                    )
+                }
             }
+        }
+
+        if (origin.entry.tripId == null && onAssociateTrip != null) {
+            AutovexIndustrialButton(
+                text = "ASSOCIAR VIAGEM",
+                icon = Icons.Filled.Link,
+                type = IndustrialButtonType.ORANGE_PRIMARY,
+                accentColor = fuelTheme.primary,
+                height = 48.dp,
+                onClick = onAssociateTrip,
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "btn_origin_associate_trip"
+            )
         }
     }
 }

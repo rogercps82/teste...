@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.core.ocr.TollTicketOcrProcessor
 import com.example.core.util.Formatters
+import com.example.database.TollAssociationStatus
 import com.example.database.entity.TollEntryEntity
 import com.example.database.entity.TollImportBatchEntity
 import com.example.database.entity.TollReimbursementHistoryEntity
@@ -28,6 +29,8 @@ import com.example.domain.model.TollPassageOriginInfo
 import com.example.domain.model.TollPaymentMethod
 import com.example.domain.model.TollPeriodFilter
 import com.example.domain.model.TollTicketOcrResult
+import com.example.domain.model.TollTripCandidate
+import com.example.domain.model.TollTripSuggestionEngine
 import com.example.domain.model.TollTwoMonthsComparison
 import com.example.domain.model.TollViewMode
 import com.example.domain.model.TollWeeklySummary
@@ -65,6 +68,23 @@ data class ManualTollEntryUiState(
     val isSaving: Boolean = false
 )
 
+data class ManualTollTripAssociationUiState(
+    val targetToll: TollEntryEntity? = null,
+    val selectedTripId: Long? = null,
+    val searchQuery: String = "",
+    val showOnlySuggestions: Boolean = false,
+    val isConfirmStep: Boolean = false,
+    val isSaving: Boolean = false,
+    val errorMessage: String? = null,
+    val filteredSuggestions: List<TollTripCandidate> = emptyList(),
+    val filteredOtherTrips: List<TollTripCandidate> = emptyList(),
+    val suggestionsCount: Int = 0,
+    val allTripsCount: Int = 0,
+    val selectedTrip: TripEntryEntity? = null
+) {
+    val isOpen: Boolean get() = targetToll != null
+}
+
 data class TollManagementUiState(
     val isLoading: Boolean = true,
     val isExtractingPdfs: Boolean = false,
@@ -86,8 +106,10 @@ data class TollManagementUiState(
     val multiImportSummary: TollMultiImportSummary = TollMultiImportSummary(),
     val activeDuplicatePdfPrompt: TollDuplicatePdfPrompt? = null,
     val finishedWorkTrips: List<TripEntryEntity> = emptyList(),
+    val allTrips: List<TripEntryEntity> = emptyList(),
     val manualEntryState: ManualTollEntryUiState = ManualTollEntryUiState(),
     val pendingManualDuplicateConflicts: List<TollDuplicateConflict> = emptyList(),
+    val tripAssociationState: ManualTollTripAssociationUiState = ManualTollTripAssociationUiState(),
     val statusMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -110,15 +132,20 @@ class TollManagementViewModel(
     private val _isOperating = MutableStateFlow(false)
     private val _manualEntryState = MutableStateFlow(ManualTollEntryUiState())
     private val _pendingManualDuplicates = MutableStateFlow<List<TollDuplicateConflict>>(emptyList())
+    private val _tripAssociationState = MutableStateFlow(ManualTollTripAssociationUiState())
     private val _finishedWorkTrips = MutableStateFlow<List<TripEntryEntity>>(emptyList())
+    private val _allTrips = MutableStateFlow<List<TripEntryEntity>>(emptyList())
     private val _messages = MutableStateFlow<Pair<String?, String?>>(null to null)
 
     init {
         viewModelScope.launch {
             (tripRepository?.getAllTrips() ?: flowOf(emptyList())).collect { trips ->
-                val workTrips = trips
-                    .filter { it.purpose == "TRABALHO" && it.endTimestamp != null && it.endOdometer != null }
+                val activeTrips = trips
+                    .filter { it.deletedAt == null }
                     .sortedByDescending { it.startTimestamp }
+                val workTrips = activeTrips
+                    .filter { it.purpose == "TRABALHO" && it.endTimestamp != null && it.endOdometer != null }
+                _allTrips.value = activeTrips
                 _finishedWorkTrips.value = workTrips
                 if (_manualEntryState.value.isOpen) {
                     _manualEntryState.update { current ->
@@ -133,9 +160,10 @@ class TollManagementViewModel(
         tollRepository.getAllBatches(),
         tollRepository.getAllEntries(),
         tollRepository.getAllReimbursementHistory(),
-        _finishedWorkTrips
-    ) { batches, entries, history, finishedWorkTrips ->
-        DbTollBundle(batches, entries, history, finishedWorkTrips)
+        _finishedWorkTrips,
+        _allTrips
+    ) { batches, entries, history, finishedWorkTrips, allTrips ->
+        DbTollBundle(batches, entries, history, finishedWorkTrips, allTrips)
     }
 
     private val uiControlsFlow = combine(
@@ -162,9 +190,10 @@ class TollManagementViewModel(
         _isOperating,
         _manualEntryState,
         _pendingManualDuplicates,
+        _tripAssociationState,
         _messages
-    ) { operating, manualState, manualDups, msgs ->
-        ManualAndOpsSlice(operating, manualState, manualDups, msgs)
+    ) { operating, manualState, manualDups, tripAssocState, msgs ->
+        ManualAndOpsSlice(operating, manualState, manualDups, tripAssocState, msgs)
     }
 
     val uiState: StateFlow<TollManagementUiState> = combine(
@@ -201,6 +230,10 @@ class TollManagementViewModel(
         } else {
             manualOps.manualState
         }
+        val resolvedAssociationState = resolveTripAssociationState(
+            state = manualOps.tripAssociationState,
+            allTrips = db.allTrips
+        )
 
         TollManagementUiState(
             isLoading = false,
@@ -227,8 +260,10 @@ class TollManagementViewModel(
                 drafts.any { it.draftId == prompt.draftId }
             },
             finishedWorkTrips = db.finishedWorkTrips,
+            allTrips = db.allTrips,
             manualEntryState = resolvedManualState,
             pendingManualDuplicateConflicts = manualOps.pendingDuplicates,
+            tripAssociationState = resolvedAssociationState,
             statusMessage = manualOps.messages.first,
             errorMessage = manualOps.messages.second
         )
@@ -1049,6 +1084,110 @@ class TollManagementViewModel(
         _messages.value = status to error
     }
 
+    fun openAssociateTripDialog(entry: TollEntryEntity) {
+        if (entry.tripId != null || entry.associationStatus == TollAssociationStatus.ASSOCIATED) {
+            _messages.value = null to "Este pedágio já está associado a uma viagem."
+            return
+        }
+        val ranked = TollTripSuggestionEngine.rankTripsForToll(entry, _allTrips.value)
+        val initialSelection = if (ranked.suggestions.size == 1) ranked.suggestions.first().trip.id else null
+        _tripAssociationState.value = ManualTollTripAssociationUiState(
+            targetToll = entry,
+            selectedTripId = initialSelection,
+            searchQuery = "",
+            showOnlySuggestions = false,
+            isConfirmStep = false,
+            isSaving = false,
+            errorMessage = null
+        )
+    }
+
+    fun dismissAssociateTripDialog() {
+        if (_tripAssociationState.value.isSaving) return
+        _tripAssociationState.value = ManualTollTripAssociationUiState()
+    }
+
+    fun onAssociationSearchQueryChanged(query: String) {
+        _tripAssociationState.update { current ->
+            current.copy(searchQuery = query, errorMessage = null)
+        }
+    }
+
+    fun toggleShowOnlySuggestionsInAssociation(onlySuggestions: Boolean) {
+        _tripAssociationState.update { current ->
+            current.copy(showOnlySuggestions = onlySuggestions, errorMessage = null)
+        }
+    }
+
+    fun selectTripForAssociation(tripId: Long) {
+        _tripAssociationState.update { current ->
+            current.copy(selectedTripId = tripId, errorMessage = null)
+        }
+    }
+
+    fun requestConfirmTripAssociation() {
+        val current = _tripAssociationState.value
+        val toll = current.targetToll ?: return
+        val tripId = current.selectedTripId
+        if (tripId == null) {
+            _tripAssociationState.update { it.copy(errorMessage = "Selecione uma viagem antes de continuar.") }
+            return
+        }
+        if (toll.tripId != null || toll.associationStatus == TollAssociationStatus.ASSOCIATED) {
+            _tripAssociationState.update { it.copy(errorMessage = "Este pedágio já está associado a uma viagem.") }
+            return
+        }
+        val selected = _allTrips.value.firstOrNull { it.id == tripId && it.deletedAt == null }
+        if (selected == null) {
+            _tripAssociationState.update { it.copy(errorMessage = "A viagem selecionada não foi encontrada.") }
+            return
+        }
+        _tripAssociationState.update {
+            it.copy(isConfirmStep = true, errorMessage = null)
+        }
+    }
+
+    fun cancelConfirmTripAssociation() {
+        if (_tripAssociationState.value.isSaving) return
+        _tripAssociationState.update {
+            it.copy(isConfirmStep = false, errorMessage = null)
+        }
+    }
+
+    fun confirmTripAssociation() {
+        val current = _tripAssociationState.value
+        val toll = current.targetToll ?: return
+        val tripId = current.selectedTripId ?: return
+        if (current.isSaving) return
+        val repo = tripRepository
+        if (repo == null) {
+            _tripAssociationState.update { it.copy(errorMessage = "Repositório de viagens indisponível.") }
+            return
+        }
+
+        _tripAssociationState.update { it.copy(isSaving = true, errorMessage = null) }
+        viewModelScope.launch {
+            val result = repo.assignTollToTripManually(tollId = toll.id, tripId = tripId)
+            result.fold(
+                onSuccess = {
+                    val linkedTrip = _allTrips.value.firstOrNull { it.id == tripId }
+                    _tripAssociationState.value = ManualTollTripAssociationUiState()
+                    val label = if (linkedTrip != null) {
+                        "Pedágio associado à viagem '${linkedTrip.origin} → ${linkedTrip.destination}'."
+                    } else {
+                        "Pedágio associado à viagem com sucesso!"
+                    }
+                    _messages.value = label to null
+                },
+                onFailure = { err ->
+                    val errText = err.message ?: "Não foi possível associar o pedágio à viagem."
+                    _tripAssociationState.update { it.copy(isSaving = false, errorMessage = errText) }
+                    _messages.value = null to errText
+                }
+            )
+        }
+    }
+
     fun clearMessages() {
         _messages.value = null to null
     }
@@ -1057,6 +1196,41 @@ class TollManagementViewModel(
         super.onCleared()
         tollRepository.cleanupTempFiles(_importDrafts.value)
         tollRepository.cleanupOcrTempFiles()
+    }
+
+    private fun resolveTripAssociationState(
+        state: ManualTollTripAssociationUiState,
+        allTrips: List<TripEntryEntity>
+    ): ManualTollTripAssociationUiState {
+        val toll = state.targetToll ?: return state
+        val ranked = TollTripSuggestionEngine.rankTripsForToll(toll, allTrips)
+        val q = state.searchQuery.trim()
+        fun matchesQuery(trip: TripEntryEntity): Boolean {
+            if (q.isEmpty()) return true
+            val dateStr = Formatters.formatShortDate(trip.startTimestamp)
+            val timeStr = Formatters.formatTimeOnly(trip.startTimestamp)
+            return trip.origin.contains(q, ignoreCase = true) ||
+                trip.destination.contains(q, ignoreCase = true) ||
+                trip.purpose.contains(q, ignoreCase = true) ||
+                trip.notes.contains(q, ignoreCase = true) ||
+                dateStr.contains(q, ignoreCase = true) ||
+                timeStr.contains(q, ignoreCase = true)
+        }
+
+        val suggestionIds = ranked.suggestions.map { it.trip.id }.toSet()
+        val filteredSuggestions = ranked.suggestions.filter { matchesQuery(it.trip) }
+        val filteredOthers = ranked.allTrips.filter { it.trip.id !in suggestionIds && matchesQuery(it.trip) }
+        val selectedTrip = state.selectedTripId?.let { selId ->
+            allTrips.firstOrNull { it.id == selId }
+        }
+
+        return state.copy(
+            filteredSuggestions = filteredSuggestions,
+            filteredOtherTrips = filteredOthers,
+            suggestionsCount = ranked.suggestions.size,
+            allTripsCount = ranked.allTrips.size,
+            selectedTrip = selectedTrip
+        )
     }
 
     private fun applyWorkTripMatches(
@@ -1129,7 +1303,8 @@ class TollManagementViewModel(
         val batches: List<TollImportBatchEntity>,
         val entries: List<TollEntryEntity>,
         val history: List<TollReimbursementHistoryEntity>,
-        val finishedWorkTrips: List<TripEntryEntity>
+        val finishedWorkTrips: List<TripEntryEntity>,
+        val allTrips: List<TripEntryEntity>
     )
 
     private data class UiControls(
@@ -1152,6 +1327,7 @@ class TollManagementViewModel(
         val isOperating: Boolean,
         val manualState: ManualTollEntryUiState,
         val pendingDuplicates: List<TollDuplicateConflict>,
+        val tripAssociationState: ManualTollTripAssociationUiState,
         val messages: Pair<String?, String?>
     )
 

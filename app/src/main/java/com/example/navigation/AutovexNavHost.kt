@@ -777,7 +777,15 @@ fun AutovexNavHost(
                             )
                         },
                         onShowOcrDetails = { vm.showOcrDetailsDialog() },
-                        onDismissOcrDetails = { vm.dismissOcrDetailsDialog() }
+                        onDismissOcrDetails = { vm.dismissOcrDetailsDialog() },
+                        onOpenAssociateTripDialog = { vm.openAssociateTripDialog(it) },
+                        onDismissAssociateTripDialog = { vm.dismissAssociateTripDialog() },
+                        onAssociationSearchQueryChanged = { vm.onAssociationSearchQueryChanged(it) },
+                        onToggleShowOnlySuggestionsInAssociation = { vm.toggleShowOnlySuggestionsInAssociation(it) },
+                        onSelectTripForAssociation = { vm.selectTripForAssociation(it) },
+                        onRequestConfirmTripAssociation = { vm.requestConfirmTripAssociation() },
+                        onCancelConfirmTripAssociation = { vm.cancelConfirmTripAssociation() },
+                        onConfirmTripAssociation = { vm.confirmTripAssociation() }
                     )
                 }
                 }

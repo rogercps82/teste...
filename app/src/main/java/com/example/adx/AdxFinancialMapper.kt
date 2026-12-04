@@ -3,6 +3,7 @@ package com.example.adx
 import com.example.database.AutovexDatabase
 import com.example.database.ExpenseScope
 import com.example.database.SyncUuidStrategy
+import com.example.database.TollAssociationStatus
 import com.example.database.entity.FinancialEntryEntity
 import com.example.database.entity.FuelEntryEntity
 import com.example.database.entity.KmRateConfigEntity
@@ -350,13 +351,19 @@ object AdxFinancialMapper {
             put("deletedAt", entity.deletedAt)
         }
 
-    fun mapTollEntry(entity: TollEntryEntity, snapshot: AdxRelationalSnapshot): AdxJsonValue.Obj =
-        AdxCanonicalJson.obj {
+    fun mapTollEntry(entity: TollEntryEntity, snapshot: AdxRelationalSnapshot): AdxJsonValue.Obj {
+        val resolvedTripUuid = entity.tripId?.let { snapshot.tripUuidById[it] }
+        val resolvedAssociationStatus = when {
+            resolvedTripUuid != null -> TollAssociationStatus.ASSOCIATED
+            entity.associationStatus == TollAssociationStatus.AMBIGUOUS -> TollAssociationStatus.AMBIGUOUS
+            else -> TollAssociationStatus.UNASSOCIATED
+        }
+        return AdxCanonicalJson.obj {
             put("syncUuid", entity.syncUuid)
             put("syncUuidStrategy", SyncUuidStrategy.normalize(entity.syncUuidStrategy))
             put("vehicleUuid", snapshot.vehicleUuidById[entity.vehicleId])
             put("batchUuid", entity.batchId?.let { snapshot.tollBatchUuidById[it] })
-            put("tripUuid", entity.tripId?.let { snapshot.tripUuidById[it] })
+            put("tripUuid", resolvedTripUuid)
             put("batchCode", entity.batchCode)
             put("sourcePdfName", entity.sourcePdfName)
             put("passageTimestamp", entity.passageTimestamp)
@@ -374,11 +381,12 @@ object AdxFinancialMapper {
             put("isReimbursed", entity.isReimbursed)
             put("reimbursedAt", entity.reimbursedAt)
             put("dedupKey", entity.dedupKey)
-            put("associationStatus", entity.associationStatus)
+            put("associationStatus", resolvedAssociationStatus)
             put("createdAt", entity.createdAt)
             put("updatedAt", entity.updatedAt)
             put("deletedAt", entity.deletedAt)
         }
+    }
 
     fun mapTollReimbursementHistory(
         entity: TollReimbursementHistoryEntity,

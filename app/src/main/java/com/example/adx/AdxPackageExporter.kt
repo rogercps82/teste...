@@ -133,8 +133,8 @@ class AdxPackageExporter(
                 }
             }
 
-            // Se uma receita de KM_REIMBURSEMENT ou pagamento de receita mudou, garante que a viagem vinculada
-            // (com kmReimbursement atualizado) também siga consistente no pacote incremental se existir.
+            // Se uma receita de KM_REIMBURSEMENT, pagamento de receita ou pedágio vinculado mudou, garante que a viagem vinculada
+            // também siga consistente no pacote incremental se existir.
             val touchedTripUuids = mutableSetOf<String>()
             includedUpsertUuids[AdxProtocol.ENTITY_REVENUE_ENTRIES]?.forEach { revUuid ->
                 snapshot.revenueEntries.firstOrNull { it.syncUuid == revUuid }?.tripId?.let { tripId ->
@@ -145,6 +145,11 @@ class AdxPackageExporter(
                 val payment = snapshot.revenuePayments.firstOrNull { it.syncUuid == payUuid }
                 val rev = payment?.let { p -> snapshot.revenueEntries.firstOrNull { it.id == p.revenueId } }
                 rev?.tripId?.let { tripId ->
+                    snapshot.tripUuidById[tripId]?.let { touchedTripUuids.add(it) }
+                }
+            }
+            includedUpsertUuids[AdxProtocol.ENTITY_TOLL_ENTRIES]?.forEach { tollUuid ->
+                snapshot.tollEntries.firstOrNull { it.syncUuid == tollUuid }?.tripId?.let { tripId ->
                     snapshot.tripUuidById[tripId]?.let { touchedTripUuids.add(it) }
                 }
             }

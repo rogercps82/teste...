@@ -276,6 +276,7 @@ class HistoricalAdxImportManager(
         var assignedNewSyncUuidsCount = 0
         var excludedLocalInsertedCount = 0
         val tollIdMapForPrefs = mutableMapOf<Long, Long>()
+        val outOfWindowLinkedTollIds = mutableSetOf<Long>()
 
         BackupManager.beginRestoreOperation()
         try {
@@ -769,6 +770,7 @@ class HistoricalAdxImportManager(
             val tollIdMap = mutableMapOf<Long, Long>()
             val consumedTolls = mutableSetOf<Long>()
             val tollsByUuid = db.tollEntries.associateBy { it.syncUuid.lowercase(Locale.US) }
+            val allTripsByIdAfterCommit = database.tripDao().getAllListSync().associateBy { it.id }
 
             for (item in bundle.tollEntries) {
                 val resolvedBatchId = item.refBatchId?.let { batchIdMap[it] }
@@ -836,6 +838,14 @@ class HistoricalAdxImportManager(
                     )
                     insertedCount++
                     newId
+                }
+                if (resolvedTripId != null) {
+                    val linkedTrip = allTripsByIdAfterCommit[resolvedTripId]
+                    val inTripWindow = linkedTrip?.endTimestamp != null &&
+                        item.entity.passageTimestamp in linkedTrip.startTimestamp..linkedTrip.endTimestamp
+                    if (!inTripWindow) {
+                        outOfWindowLinkedTollIds.add(realTollId)
+                    }
                 }
                 if (item.sourceLocalId > 0L) {
                     tollIdMap[item.sourceLocalId] = realTollId
@@ -1038,7 +1048,7 @@ class HistoricalAdxImportManager(
         }
 
             // Mescla preferências de forma não-destrutiva apenas após commit bem-sucedido no Room
-            mergePreferencesSafely(bundle.preferences, tollIdMapForPrefs)
+            mergePreferencesSafely(bundle.preferences, tollIdMapForPrefs, outOfWindowLinkedTollIds)
 
             // Reconcilia calibrações locais das 9 barras via syncUuid sem sobrescrever o histórico local
             reconcileExistingLocalBarCalibrationsSafely()
@@ -1080,40 +1090,47 @@ class HistoricalAdxImportManager(
 
     private suspend fun mergePreferencesSafely(
         prefs: HistoricalPreferencesData?,
-        tollIdMap: Map<Long, Long>
+        tollIdMap: Map<Long, Long>,
+        extraManualTollIds: Set<Long> = emptySet()
     ) {
-        if (prefs == null) return
+        if (prefs != null) {
+            val existingHome = preferencesManager.homeAddress.first()
+            val existingClosed = preferencesManager.closedDays.first()
+            val targetHome = if (existingHome.isBlank()) prefs.homeAddress else existingHome
+            val mergedClosed = (existingClosed + prefs.closedDays)
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .toSet()
 
-        val existingHome = preferencesManager.homeAddress.first()
-        val existingClosed = preferencesManager.closedDays.first()
-        val targetHome = if (existingHome.isBlank()) prefs.homeAddress else existingHome
-        val mergedClosed = (existingClosed + prefs.closedDays)
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .toSet()
+            if (targetHome != existingHome || mergedClosed != existingClosed) {
+                preferencesManager.restoreTripPreferences(targetHome, mergedClosed)
+            }
 
-        if (targetHome != existingHome || mergedClosed != existingClosed) {
-            preferencesManager.restoreTripPreferences(targetHome, mergedClosed)
-        }
-
-        if (prefs.manualTollIds.isNotEmpty()) {
-            val remappedTolls = prefs.manualTollIds.mapNotNull { tollIdMap[it] }.toSet()
-            if (remappedTolls.isNotEmpty()) {
-                val existingManual = preferencesManager.getManuallyAssignedTollIdsSync()
-                val mergedManual = existingManual + remappedTolls
-                if (mergedManual != existingManual) {
-                    preferencesManager.restoreManualTollAssignments(mergedManual)
+            if (prefs.manualTollIds.isNotEmpty() || extraManualTollIds.isNotEmpty()) {
+                val remappedTolls = prefs.manualTollIds.mapNotNull { tollIdMap[it] }.toSet() + extraManualTollIds
+                if (remappedTolls.isNotEmpty()) {
+                    val existingManual = preferencesManager.getManuallyAssignedTollIdsSync()
+                    val mergedManual = existingManual + remappedTolls
+                    if (mergedManual != existingManual) {
+                        preferencesManager.restoreManualTollAssignments(mergedManual)
+                    }
                 }
             }
-        }
 
-        if (prefs.telemetryLimitsJson != null) {
-            val existingLimits = preferencesManager.telemetryLimits.first()
-            if (existingLimits.isEmpty()) {
-                val parsed = preferencesManager.parseLimitsFromJsonObject(prefs.telemetryLimitsJson)
-                if (parsed.isNotEmpty()) {
-                    preferencesManager.saveAllLimits(parsed)
+            if (prefs.telemetryLimitsJson != null) {
+                val existingLimits = preferencesManager.telemetryLimits.first()
+                if (existingLimits.isEmpty()) {
+                    val parsed = preferencesManager.parseLimitsFromJsonObject(prefs.telemetryLimitsJson)
+                    if (parsed.isNotEmpty()) {
+                        preferencesManager.saveAllLimits(parsed)
+                    }
                 }
+            }
+        } else if (extraManualTollIds.isNotEmpty()) {
+            val existingManual = preferencesManager.getManuallyAssignedTollIdsSync()
+            val mergedManual = existingManual + extraManualTollIds
+            if (mergedManual != existingManual) {
+                preferencesManager.restoreManualTollAssignments(mergedManual)
             }
         }
     }
