@@ -554,6 +554,11 @@ fun AutovexNavHost(
                         onSelectHistoricalBackupUri = { uri, name -> vm.selectHistoricalBackupUri(uri, name) },
                         onResimulateHistoricalImport = { vm.resimulateHistoricalImport() },
                         onConfirmHistoricalImport = { vm.confirmHistoricalImport() },
+                        onOpenSelectiveRecovery = { vm.openSelectiveRecoveryPanel() },
+                        onDismissSelectiveRecovery = { vm.dismissSelectiveRecoveryPanel() },
+                        onSelectSelectiveRecoveryUri = { uri, name -> vm.selectSelectiveRecoveryUri(uri, name) },
+                        onReanalyzeSelectiveRecovery = { vm.reanalyzeSelectiveRecovery() },
+                        onConfirmSelectiveRecovery = { vm.confirmSelectiveRecovery() },
                         onNotifyInfo = { msg -> vm.notifyInfo(msg) },
                         onDismissMessage = { vm.clearMessages() },
                         onNavigateBack = { navController.popBackStack() }

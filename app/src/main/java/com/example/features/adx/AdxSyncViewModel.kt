@@ -11,6 +11,10 @@ import com.example.adx.AdxPackageExporter
 import com.example.adx.AdxPairingManager
 import com.example.adx.AdxProtocol
 import com.example.adx.AdxReceiptProcessor
+import com.example.adx.AdxSelectiveRecoveryManager
+import com.example.adx.AdxSelectiveRecoveryPhase
+import com.example.adx.AdxSelectiveRecoveryPreview
+import com.example.adx.AdxSelectiveRecoveryResult
 import com.example.adx.HistoricalAdxImportManager
 import com.example.adx.HistoricalImportCommitResult
 import com.example.adx.HistoricalImportDryRunReport
@@ -51,6 +55,17 @@ data class HistoricalImportUiState(
     val isWorking: Boolean = false
 )
 
+data class SelectiveRecoveryUiState(
+    val isDialogOpen: Boolean = false,
+    val phase: AdxSelectiveRecoveryPhase = AdxSelectiveRecoveryPhase.AWAITING_FILE,
+    val selectedUri: Uri? = null,
+    val selectedFileName: String? = null,
+    val preview: AdxSelectiveRecoveryPreview? = null,
+    val commitResult: AdxSelectiveRecoveryResult? = null,
+    val errorDiagnostic: String? = null,
+    val isWorking: Boolean = false
+)
+
 data class AdxSyncUiState(
     val isBusy: Boolean = false,
     val localIdentity: AdxLocalIdentity? = null,
@@ -63,6 +78,7 @@ data class AdxSyncUiState(
     val pendingSharePayload: AdxSharePayload? = null,
     val pendingReplaceVexFinRequest: PendingVexFinReplace? = null,
     val historicalImport: HistoricalImportUiState = HistoricalImportUiState(),
+    val selectiveRecovery: SelectiveRecoveryUiState = SelectiveRecoveryUiState(),
     val statusMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -72,7 +88,8 @@ class AdxSyncViewModel(
     private val pairingManager: AdxPairingManager,
     private val packageExporter: AdxPackageExporter,
     private val receiptProcessor: AdxReceiptProcessor,
-    private val historicalImportManager: HistoricalAdxImportManager
+    private val historicalImportManager: HistoricalAdxImportManager,
+    private val selectiveRecoveryManager: AdxSelectiveRecoveryManager? = null
 ) : ViewModel() {
 
     private val adxDao = database.adxDao()
@@ -270,6 +287,159 @@ class AdxSyncViewModel(
                         historicalImport = s.historicalImport.copy(
                             isDialogOpen = true,
                             phase = HistoricalImportPhase.FAILED,
+                            commitResult = null,
+                            errorDiagnostic = detail,
+                            isWorking = false
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun openSelectiveRecoveryPanel() {
+        if (_uiState.value.selectiveRecovery.isWorking) return
+        _uiState.update {
+            it.copy(
+                selectiveRecovery = SelectiveRecoveryUiState(
+                    isDialogOpen = true,
+                    phase = AdxSelectiveRecoveryPhase.AWAITING_FILE
+                )
+            )
+        }
+    }
+
+    fun dismissSelectiveRecoveryPanel() {
+        if (_uiState.value.selectiveRecovery.isWorking) return
+        _uiState.update {
+            it.copy(selectiveRecovery = SelectiveRecoveryUiState(isDialogOpen = false))
+        }
+    }
+
+    fun selectSelectiveRecoveryUri(uri: Uri, displayName: String) {
+        val manager = selectiveRecoveryManager ?: return
+        if (_uiState.value.selectiveRecovery.isWorking || _uiState.value.isBusy) return
+        val label = displayName.ifBlank { "pacote_adx_full.adx" }
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    selectiveRecovery = SelectiveRecoveryUiState(
+                        isDialogOpen = true,
+                        phase = AdxSelectiveRecoveryPhase.VALIDATING,
+                        selectedUri = uri,
+                        selectedFileName = label,
+                        preview = null,
+                        commitResult = null,
+                        errorDiagnostic = null,
+                        isWorking = true
+                    )
+                )
+            }
+            val result = manager.analyzeFromUri(
+                uri = uri,
+                displayName = label,
+                onPhase = { phase ->
+                    _uiState.update { s ->
+                        s.copy(selectiveRecovery = s.selectiveRecovery.copy(phase = phase))
+                    }
+                }
+            )
+            result.onSuccess { preview ->
+                _uiState.update { s ->
+                    s.copy(
+                        selectiveRecovery = s.selectiveRecovery.copy(
+                            isDialogOpen = true,
+                            phase = AdxSelectiveRecoveryPhase.READY_FOR_CONFIRMATION,
+                            preview = preview,
+                            commitResult = null,
+                            errorDiagnostic = null,
+                            isWorking = false
+                        )
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { s ->
+                    s.copy(
+                        selectiveRecovery = s.selectiveRecovery.copy(
+                            isDialogOpen = true,
+                            phase = AdxSelectiveRecoveryPhase.FAILED,
+                            preview = null,
+                            commitResult = null,
+                            errorDiagnostic = err.message ?: "Falha na validação do pacote .adx FULL.",
+                            isWorking = false
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun reanalyzeSelectiveRecovery() {
+        val current = _uiState.value.selectiveRecovery
+        val uri = current.selectedUri ?: return
+        selectSelectiveRecoveryUri(uri, current.selectedFileName ?: "pacote_adx_full.adx")
+    }
+
+    fun confirmSelectiveRecovery() {
+        val manager = selectiveRecoveryManager ?: return
+        val sel = _uiState.value.selectiveRecovery
+        val uri = sel.selectedUri ?: return
+        val preview = sel.preview ?: return
+        if (sel.isWorking || _uiState.value.isBusy) return
+        if (sel.phase != AdxSelectiveRecoveryPhase.READY_FOR_CONFIRMATION || !preview.canExecute) {
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { s ->
+                s.copy(
+                    isBusy = true,
+                    statusMessage = null,
+                    errorMessage = null,
+                    selectiveRecovery = s.selectiveRecovery.copy(
+                        phase = AdxSelectiveRecoveryPhase.COMMITTING,
+                        errorDiagnostic = null,
+                        isWorking = true
+                    )
+                )
+            }
+            val result = manager.executeFromUri(
+                uri = uri,
+                displayName = sel.selectedFileName ?: preview.packageMetadata.sourceLabel,
+                onPhase = { phase ->
+                    _uiState.update { s ->
+                        s.copy(selectiveRecovery = s.selectiveRecovery.copy(phase = phase))
+                    }
+                }
+            )
+            result.onSuccess { commit ->
+                val summary = if (commit.idempotentNoOp) {
+                    "Recuperação pontual verificada: todos os 8 registros de 04/12/2026 já estavam íntegros no banco."
+                } else {
+                    "Recuperação pontual 04/12/2026 concluída: ${commit.insertedTripsCount} viagens, ${commit.insertedTollsCount} pedágios, ${commit.insertedRevenuesCount} receitas."
+                }
+                _uiState.update { s ->
+                    s.copy(
+                        isBusy = false,
+                        statusMessage = summary,
+                        selectiveRecovery = s.selectiveRecovery.copy(
+                            isDialogOpen = true,
+                            phase = AdxSelectiveRecoveryPhase.COMPLETED,
+                            commitResult = commit,
+                            errorDiagnostic = null,
+                            isWorking = false
+                        )
+                    )
+                }
+            }.onFailure { err ->
+                val detail = err.message ?: "Erro transacional na recuperação pontual ADX."
+                _uiState.update { s ->
+                    s.copy(
+                        isBusy = false,
+                        errorMessage = detail,
+                        selectiveRecovery = s.selectiveRecovery.copy(
+                            isDialogOpen = true,
+                            phase = AdxSelectiveRecoveryPhase.FAILED,
                             commitResult = null,
                             errorDiagnostic = detail,
                             isWorking = false
@@ -629,7 +799,8 @@ class AdxSyncViewModel(
         private val pairingManager: AdxPairingManager,
         private val packageExporter: AdxPackageExporter,
         private val receiptProcessor: AdxReceiptProcessor,
-        private val historicalImportManager: HistoricalAdxImportManager
+        private val historicalImportManager: HistoricalAdxImportManager,
+        private val selectiveRecoveryManager: AdxSelectiveRecoveryManager? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -638,7 +809,8 @@ class AdxSyncViewModel(
                 pairingManager = pairingManager,
                 packageExporter = packageExporter,
                 receiptProcessor = receiptProcessor,
-                historicalImportManager = historicalImportManager
+                historicalImportManager = historicalImportManager,
+                selectiveRecoveryManager = selectiveRecoveryManager
             ) as T
         }
     }

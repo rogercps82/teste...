@@ -78,6 +78,13 @@ class AutovexApplication : Application() {
         )
     }
 
+    val adxSelectiveRecoveryManager: com.example.adx.AdxSelectiveRecoveryManager by lazy {
+        com.example.adx.AdxSelectiveRecoveryManager(
+            context = this,
+            database = database
+        )
+    }
+
     override fun onCreate() {
         super.onCreate()
         com.example.core.diagnostics.CrashDiagnosticManager.install(this)

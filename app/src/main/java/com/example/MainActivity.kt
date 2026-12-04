@@ -216,7 +216,8 @@ class MainActivity : ComponentActivity() {
             pairingManager = autovexApp.adxPairingManager,
             packageExporter = autovexApp.adxPackageExporter,
             receiptProcessor = autovexApp.adxReceiptProcessor,
-            historicalImportManager = autovexApp.historicalAdxImportManager
+            historicalImportManager = autovexApp.historicalAdxImportManager,
+            selectiveRecoveryManager = autovexApp.adxSelectiveRecoveryManager
         )
     }
 

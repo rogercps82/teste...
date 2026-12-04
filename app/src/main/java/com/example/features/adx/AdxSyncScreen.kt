@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Publish
+import androidx.compose.material.icons.filled.RestorePage
 import androidx.compose.material.icons.filled.SyncAlt
 import androidx.compose.material3.Icon
 import com.example.ui.components.AutovexDialog
@@ -89,6 +90,11 @@ fun AdxSyncScreen(
     onSelectHistoricalBackupUri: (Uri, String) -> Unit = { _, _ -> },
     onResimulateHistoricalImport: () -> Unit = {},
     onConfirmHistoricalImport: () -> Unit = {},
+    onOpenSelectiveRecovery: () -> Unit = {},
+    onDismissSelectiveRecovery: () -> Unit = {},
+    onSelectSelectiveRecoveryUri: (Uri, String) -> Unit = { _, _ -> },
+    onReanalyzeSelectiveRecovery: () -> Unit = {},
+    onConfirmSelectiveRecovery: () -> Unit = {},
     onNotifyInfo: (String) -> Unit,
     onDismissMessage: () -> Unit,
     onNavigateBack: () -> Unit,
@@ -114,6 +120,15 @@ fun AdxSyncScreen(
         if (uri != null) {
             val label = uri.lastPathSegment?.substringAfterLast('/') ?: "autovex_backup.json"
             onSelectHistoricalBackupUri(uri, label)
+        }
+    }
+
+    val selectiveRecoveryPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val label = uri.lastPathSegment?.substringAfterLast('/') ?: "pacote_adx_full.adx"
+            onSelectSelectiveRecoveryUri(uri, label)
         }
     }
 
@@ -315,6 +330,15 @@ fun AdxSyncScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 testTag = "btn_adx_import_historical_backup"
                             )
+                            AutovexButton(
+                                text = "RECUPERAÇÃO PONTUAL ADX (04/12/2026)",
+                                onClick = onOpenSelectiveRecovery,
+                                enabled = !uiState.isBusy && !uiState.selectiveRecovery.isWorking,
+                                icon = Icons.Filled.RestorePage,
+                                isPrimary = false,
+                                modifier = Modifier.fillMaxWidth(),
+                                testTag = "btn_adx_selective_recovery"
+                            )
                         }
                     }
                 }
@@ -466,6 +490,18 @@ fun AdxSyncScreen(
                 onResimulate = onResimulateHistoricalImport,
                 onConfirmImport = onConfirmHistoricalImport,
                 onDismiss = onDismissHistoricalImport
+            )
+        }
+
+        if (uiState.selectiveRecovery.isDialogOpen) {
+            AdxSelectiveRecoveryDialog(
+                state = uiState.selectiveRecovery,
+                onPickAdxFile = {
+                    selectiveRecoveryPickerLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+                },
+                onReanalyze = onReanalyzeSelectiveRecovery,
+                onConfirmRecovery = onConfirmSelectiveRecovery,
+                onDismiss = onDismissSelectiveRecovery
             )
         }
     }
