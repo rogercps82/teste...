@@ -295,8 +295,8 @@ fun FuelEfficiencySpeedometerCard(
                 val dialSize = minOf(maxWidth, 336.dp).coerceAtLeast(260.dp)
                 val valueFontSp = if (dialSize >= 300.dp) 22.sp else 19.sp
                 val unitFontSp = if (dialSize >= 300.dp) 9.5.sp else 8.5.sp
-                val classFontSp = if (dialSize >= 300.dp) 11.5.sp else 10.sp
-                val classDotSize = if (dialSize >= 300.dp) 5.5.dp else 5.dp
+                val classFontSp = if (dialSize >= 300.dp) 13.sp else 11.5.sp
+                val classDotSize = if (dialSize >= 300.dp) 6.dp else 5.dp
 
                 Box(
                     modifier = Modifier
@@ -378,18 +378,19 @@ fun FuelEfficiencySpeedometerCard(
                         }
                     }
 
-                    // Camada 3B — Classificação de Consumo na abertura inferior entre 0 e 30 km/L (exibida apenas com medição ativa)
+                    // Camada 3B — Classificação de Consumo centralizada em largura e altura na abertura inferior entre 0 e 30 km/L
                     if (activeBand != ConsumptionClassificationBand.NO_MEASUREMENT) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
-                                .padding(bottom = dialSize * 0.116f),
+                                .padding(bottom = dialSize * 0.094f)
+                                .height(dialSize * 0.132f),
                             contentAlignment = Alignment.Center
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.5.dp),
                                 modifier = Modifier
                                     .graphicsLayer {
                                         alpha = (0.18f + 0.82f * controller.displayWakeProgress).coerceIn(0f, 1f)
@@ -410,7 +411,7 @@ fun FuelEfficiencySpeedometerCard(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = classFontSp,
                                         lineHeight = classFontSp * 1.0f,
-                                        letterSpacing = 0.85.sp,
+                                        letterSpacing = 0.75.sp,
                                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                                         shadow = readoutTextShadow,
                                         color = controller.markerGlowColorState.value

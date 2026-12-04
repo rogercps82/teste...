@@ -764,7 +764,7 @@ class SportPremiumConsumptionGaugeTest {
         val dialCenterY = dialNode.positionInRoot.y + dialNode.size.height * 0.5f
         val dialRadius = dialNode.size.height * 0.5f
         val bezelInnerBottomY = dialCenterY + dialRadius * 0.812f
-        val bottomKmlBaselineY = dialCenterY + dialRadius * 0.538f
+        val bottomKmlBaselineY = dialCenterY + dialRadius * 0.548f
 
         val valueTop = valueNode.positionInRoot.y
         val valueBottom = valueTop + valueNode.size.height

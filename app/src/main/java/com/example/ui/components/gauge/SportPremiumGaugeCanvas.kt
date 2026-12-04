@@ -743,7 +743,7 @@ internal fun SportPremiumGaugeBaseCanvas(
         drawContext.canvas.nativeCanvas.drawText(
             "KM/L",
             center.x,
-            center.y + radius * 0.538f,
+            center.y + radius * 0.548f,
             bottomUnitPaint
         )
 
