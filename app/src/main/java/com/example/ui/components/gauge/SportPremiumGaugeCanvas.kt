@@ -115,6 +115,7 @@ internal fun SportPremiumGaugeBaseCanvas(
 
         val needleKmL = controller.needleKmL
         val ledPower = controller.ledPower
+        val hudWakeProgress = controller.hudWakeProgress
         val ignitionPulseProgress = controller.ignitionPulseProgress
         val scaleWakeProgress = controller.scaleWakeProgress
         val displayWakeProgress = controller.displayWakeProgress
@@ -135,7 +136,7 @@ internal fun SportPremiumGaugeBaseCanvas(
             isDiagnosticSweep = isDiagnosticSweep,
             hasActiveMeasurement = hasMeasuredFlow
         )
-        val hudPower = (ledPower * (0.20f + 0.80f * scaleWakeProgress)).coerceIn(0f, 1f)
+        val hudPower = (ledPower * (0.14f + 0.86f * hudWakeProgress)).coerceIn(0f, 1f)
         val displayHudPower = (ledPower * (0.16f + 0.84f * displayWakeProgress)).coerceIn(0f, 1f)
         // Toque sutil do combustível preservado apenas como nuance secundária discreta
         val ambientReflectionColor = lerp(
@@ -736,13 +737,13 @@ internal fun SportPremiumGaugeBaseCanvas(
             }
         }
 
-        // Unidade "KM/L" limpa na base inferior do mostrador (substituindo km/h da referência)
-        bottomUnitPaint.textSize = (radius * 0.082f).coerceIn(9.5.sp.toPx(), 13.sp.toPx())
+        // Unidade "KM/L" limpa na parte superior da abertura inferior entre 0 e 30, reservando a faixa inferior livre para a classificação
+        bottomUnitPaint.textSize = (radius * 0.068f).coerceIn(8.0.sp.toPx(), 10.5.sp.toPx())
         bottomUnitPaint.color = Color(0xFFC5D0DC).copy(alpha = 0.84f * hudPower).toArgb()
         drawContext.canvas.nativeCanvas.drawText(
             "KM/L",
             center.x,
-            center.y + radius * 0.635f,
+            center.y + radius * 0.538f,
             bottomUnitPaint
         )
 
@@ -1665,10 +1666,10 @@ private fun DrawScope.drawPrecisionHudDetails(
         )
     }
 
-    // 4. Micro-marcas geométricas de calibração na zona inferior (enquadrando "KM/L" com simetria)
-    val bottomCalInnerR = radius * 0.706f
-    val bottomCalOuterR = radius * 0.728f
-    val bottomCalAngles = floatArrayOf(72f, 78f, 84f, 96f, 102f, 108f)
+    // 4. Micro-marcas geométricas de calibração na zona inferior (flanqueando a abertura inferior sem cruzar a classificação nem KM/L)
+    val bottomCalInnerR = radius * 0.720f
+    val bottomCalOuterR = radius * 0.742f
+    val bottomCalAngles = floatArrayOf(58f, 64f, 116f, 122f)
     for (calDeg in bottomCalAngles) {
         val rad = Math.toRadians(calDeg.toDouble())
         val ux = cos(rad).toFloat()

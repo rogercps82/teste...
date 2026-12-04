@@ -27,8 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -291,9 +293,10 @@ fun FuelEfficiencySpeedometerCard(
                 contentAlignment = Alignment.Center
             ) {
                 val dialSize = minOf(maxWidth, 336.dp).coerceAtLeast(260.dp)
-                val valueFontSp = if (dialSize >= 300.dp) 21.sp else 18.sp
-                val unitFontSp = if (dialSize >= 300.dp) 9.sp else 8.sp
-                val classFontSp = if (dialSize >= 300.dp) 8.2.sp else 7.4.sp
+                val valueFontSp = if (dialSize >= 300.dp) 22.sp else 19.sp
+                val unitFontSp = if (dialSize >= 300.dp) 9.5.sp else 8.5.sp
+                val classFontSp = if (dialSize >= 300.dp) 11.5.sp else 10.sp
+                val classDotSize = if (dialSize >= 300.dp) 5.5.dp else 5.dp
 
                 Box(
                     modifier = Modifier
@@ -311,100 +314,33 @@ fun FuelEfficiencySpeedometerCard(
                     )
 
                     // Camada 2 — Ponteiro Sport Vermelho 3D + Eixo Central Metálico no centro geométrico exato
-                    // Posicionada sob as janelas OLED do visor para que a haste nunca encubra os dígitos durante a varredura
+                    // Posicionada sob o texto digital central para que a haste nunca encubra os algarismos em 0..30 km/L
                     SportPremiumGaugeNeedleOverlayCanvas(
                         controller = controller,
                         modifier = Modifier.fillMaxSize()
                     )
 
-                    // Camada 3A — Região Superior do Visor Central: Estado de Classificação discreto (ancorado acima do eixo metálico)
-                    val isStandbyBand = activeBand == ConsumptionClassificationBand.NO_MEASUREMENT
-                    val statusFrameAccent = if (isStandbyBand) {
-                        Color(0xFF425468)
-                    } else {
-                        controller.markerPrimaryColorState.value
-                    }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .height(dialSize * 0.5f)
-                            .padding(bottom = dialSize * 0.045f),
-                        contentAlignment = Alignment.BottomCenter
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .graphicsLayer {
-                                    alpha = (0.18f + 0.82f * controller.displayWakeProgress).coerceIn(0f, 1f)
-                                }
-                                .clip(CutCornerShape(4.dp))
-                                .background(Color(0xD807101C))
-                                .border(
-                                    width = 0.65.dp,
-                                    color = statusFrameAccent.copy(alpha = if (isStandbyBand) 0.45f else 0.70f),
-                                    shape = CutCornerShape(4.dp)
-                                )
-                                .padding(horizontal = 7.dp, vertical = 1.5.dp)
-                        ) {
-                            Text(
-                                text = activeBand.shortLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = RajdhaniFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = classFontSp,
-                                    lineHeight = classFontSp * 1.0f,
-                                    letterSpacing = 1.05.sp,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    color = if (isStandbyBand) {
-                                        TextMuted
-                                    } else {
-                                        controller.markerGlowColorState.value
-                                    }
-                                ),
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.testTag("speedometer_classification_badge")
-                            )
-                        }
-                    }
-
-                    // Camada 3B — Região Inferior do Visor Central: Consumo Digital em Destaque + Unidade km/L (ancorado abaixo do eixo metálico)
+                    // Camada 3A — Painel Central Limpo (sem moldura, borda ou fundo): apenas consumo real em destaque + unidade km/L abaixo
                     val digitalValueText = controller.formattedDigitalValueState.value
-                    val readoutBorderBrush = Brush.linearGradient(
-                        colors = listOf(
-                            Color(0x6600C8FF),
-                            if (isStandbyBand) Color(0x405A6D82) else controller.markerGlowColorState.value.copy(alpha = 0.55f),
-                            Color(0x400A1422)
-                        )
+                    val readoutTextShadow = Shadow(
+                        color = Color(0xF003060B),
+                        offset = Offset(0f, 1.5f),
+                        blurRadius = 10f
                     )
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .height(dialSize * 0.5f)
-                            .padding(top = dialSize * 0.038f),
+                            .padding(top = dialSize * 0.042f),
                         contentAlignment = Alignment.TopCenter
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
-                            modifier = Modifier
-                                .graphicsLayer {
-                                    alpha = (0.14f + 0.86f * controller.displayWakeProgress).coerceIn(0f, 1f)
-                                }
-                                .clip(CutCornerShape(6.dp))
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(Color(0xE6081220), Color(0xEE040911))
-                                    )
-                                )
-                                .border(
-                                    width = 0.75.dp,
-                                    brush = readoutBorderBrush,
-                                    shape = CutCornerShape(6.dp)
-                                )
-                                .padding(horizontal = 8.dp, vertical = 1.5.dp)
+                            modifier = Modifier.graphicsLayer {
+                                alpha = (0.14f + 0.86f * controller.displayWakeProgress).coerceIn(0f, 1f)
+                            }
                         ) {
                             Text(
                                 text = digitalValueText,
@@ -416,6 +352,7 @@ fun FuelEfficiencySpeedometerCard(
                                     letterSpacing = 0.7.sp,
                                     fontFeatureSettings = "tnum",
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    shadow = readoutTextShadow,
                                     color = if (isActiveMeasurement) Color(0xFFFFFFFF) else Color(0xFF97A7BA)
                                 ),
                                 maxLines = 1,
@@ -431,12 +368,57 @@ fun FuelEfficiencySpeedometerCard(
                                     lineHeight = unitFontSp * 0.96f,
                                     letterSpacing = 0.95.sp,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    shadow = readoutTextShadow,
                                     color = if (isActiveMeasurement) Color(0xFFA8ECFF) else Color(0xFF839BB2)
                                 ),
                                 maxLines = 1,
                                 softWrap = false,
                                 modifier = Modifier.testTag("speedometer_efficiency_unit")
                             )
+                        }
+                    }
+
+                    // Camada 3B — Classificação de Consumo na abertura inferior entre 0 e 30 km/L (exibida apenas com medição ativa)
+                    if (activeBand != ConsumptionClassificationBand.NO_MEASUREMENT) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .padding(bottom = dialSize * 0.116f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier
+                                    .graphicsLayer {
+                                        alpha = (0.18f + 0.82f * controller.displayWakeProgress).coerceIn(0f, 1f)
+                                    }
+                                    .semantics(mergeDescendants = true) {}
+                                    .testTag("speedometer_classification_badge")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(classDotSize)
+                                        .clip(CircleShape)
+                                        .background(controller.markerPrimaryColorState.value)
+                                )
+                                Text(
+                                    text = activeBand.shortLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = OxaniumFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = classFontSp,
+                                        lineHeight = classFontSp * 1.0f,
+                                        letterSpacing = 0.85.sp,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        shadow = readoutTextShadow,
+                                        color = controller.markerGlowColorState.value
+                                    ),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                 }

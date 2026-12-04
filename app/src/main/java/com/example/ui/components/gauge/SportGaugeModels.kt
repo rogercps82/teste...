@@ -29,14 +29,18 @@ object SportGaugeConstants {
     const val DEFAULT_ENTER_VISIBILITY_THRESHOLD: Float = 0.25f
     const val DEFAULT_EXIT_VISIBILITY_THRESHOLD: Float = 0.01f
 
-    // Temporizações oficiais Sport Hybrid Performance (Electronic Startup + Varredura Suave)
-    const val STARTUP_INTERNAL_LIGHT_MS: Int = 520
-    const val STARTUP_PULSE_DELAY_MS: Long = 120L
-    const val STARTUP_PULSE_DURATION_MS: Int = 860
-    const val STARTUP_SCALE_DELAY_MS: Long = 260L
-    const val STARTUP_SCALE_DURATION_MS: Int = 640
-    const val STARTUP_DISPLAY_DELAY_MS: Long = 640L
-    const val STARTUP_DISPLAY_DURATION_MS: Int = 440
+    // Temporizações oficiais Sport Hybrid Performance (Electronic Startup ~2.200 ms + Varredura Suave)
+    const val STARTUP_INTERNAL_LIGHT_MS: Int = 900
+    const val STARTUP_HUD_DELAY_MS: Long = 220L
+    const val STARTUP_HUD_DURATION_MS: Int = 820
+    const val STARTUP_PULSE_DELAY_MS: Long = 420L
+    const val STARTUP_PULSE_DURATION_MS: Int = 1280
+    const val STARTUP_SCALE_DELAY_MS: Long = 680L
+    const val STARTUP_SCALE_DURATION_MS: Int = 1120
+    const val STARTUP_DISPLAY_DELAY_MS: Long = 1250L
+    const val STARTUP_DISPLAY_DURATION_MS: Int = 750
+    const val STARTUP_POST_SETTLE_MS: Long = 200L
+    const val STARTUP_TOTAL_DURATION_MS: Long = 2200L
 
     const val SWEEP_TO_MAX_DURATION_MS: Int = 2200
     const val APEX_HOLD_DURATION_MS: Long = 120L

@@ -19,9 +19,14 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.domain.model.OpeningEfficiencyGaugeState
 import com.example.domain.model.SmartOpeningTelemetry
 import com.example.features.opening.SmartOpeningScreen
@@ -32,6 +37,7 @@ import com.example.ui.theme.AutovexTheme
 import com.example.ui.theme.FuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
 import kotlinx.coroutines.runBlocking
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -151,46 +157,54 @@ class SportPremiumConsumptionGaugeTest {
             }
         }
 
-        // ETAPA 0 — Electronic Startup (~460 ms): pulso azul-ciano ativo no aro interno, escala acendendo, ponteiro em 0
-        composeRule.mainClock.advanceTimeBy(460L)
+        // ETAPA 0 — Electronic Startup (~2.200 ms): iluminação interna, HUD, pulso ciano e escala acendendo com ponteiro em 0
+        composeRule.mainClock.advanceTimeBy(950L)
         composeRule.waitForIdle()
         val ctrl = requireNotNull(observedController)
         assertEquals(SportGaugeAnimationPhase.STAGE_0_ELECTRONIC_STARTUP, ctrl.phase)
         assertEquals(0f, ctrl.needleKmL, 0.001f)
         assertEquals("0,0", ctrl.formattedDigitalValue)
         assertEquals(ConsumptionClassificationBand.NO_MEASUREMENT, ctrl.activeClassificationBand)
+        assertTrue("Elementos HUD deveriam estar acendendo suavemente no Electronic Startup", ctrl.hudWakeProgress > 0.25f)
         assertTrue("Pulso azul-ciano deveria estar ativo durante Electronic Startup", ctrl.ignitionPulseProgress > 0.05f && ctrl.ignitionPulseProgress < 0.98f)
         assertTrue("Pulso resolvido deveria estar ativo durante a partida", SportGaugeLighting.resolveIgnitionPulse(ctrl.ignitionPulseProgress).isActive)
         assertTrue("Iluminação progressiva da escala deveria estar em curso", ctrl.scaleWakeProgress > 0.05f)
 
-        // ETAPA 1 — Início da varredura 0 -> 30 (após ~1.080 ms de Startup): pulso encerrado definitivamente
-        composeRule.mainClock.advanceTimeBy(760L) // t = 1.220 ms
+        // Ainda dentro do Electronic Startup em t = 1.900 ms (ponteiro ainda não iniciou varredura)
+        composeRule.mainClock.advanceTimeBy(950L) // t = 1.900 ms
+        composeRule.waitForIdle()
+        assertEquals(SportGaugeAnimationPhase.STAGE_0_ELECTRONIC_STARTUP, ctrl.phase)
+        assertEquals(0f, ctrl.needleKmL, 0.001f)
+
+        // ETAPA 1 — Início da varredura 0 -> 30 (após 2.200 ms de Startup): pulso encerrado definitivamente
+        composeRule.mainClock.advanceTimeBy(450L) // t = 2.350 ms
         composeRule.waitForIdle()
         assertEquals(SportGaugeAnimationPhase.STAGE_1_SWEEP_TO_MAX, ctrl.phase)
         assertEquals(0f, ctrl.ignitionPulseProgress, 0.001f)
+        assertEquals(1f, ctrl.hudWakeProgress, 0.001f)
         assertEquals(1f, ctrl.scaleWakeProgress, 0.001f)
         assertEquals(1f, ctrl.displayWakeProgress, 0.001f)
         assertEquals("0,0", ctrl.formattedDigitalValue)
         assertEquals(ConsumptionClassificationBand.NO_MEASUREMENT, ctrl.activeClassificationBand)
 
-        // Pico da Etapa 1 (1.080 + 2.200 = 3.280 ms): ponteiro alcança 30 km/L
-        composeRule.mainClock.advanceTimeBy(2100L) // t = 3.320 ms
+        // Pico da Etapa 1 (2.200 + 2.200 = 4.400 ms): ponteiro alcança 30 km/L
+        composeRule.mainClock.advanceTimeBy(2100L) // t = 4.450 ms
         composeRule.waitForIdle()
         assertTrue(
             "Esperava ponteiro perto do topo (30 km/L), mas estava em ${ctrl.needleKmL}",
             ctrl.needleKmL >= 29.0f
         )
 
-        // Etapa 2 — Retorno suave 30 -> 0 (3.280 + 120 + 2.800 = 6.200 ms) + pausa de 350 ms em zero
-        composeRule.mainClock.advanceTimeBy(2950L) // t = 6.270 ms (dentro da pausa de 350 ms em zero)
+        // Etapa 2 — Retorno suave 30 -> 0 (4.400 + 120 + 2.800 = 7.320 ms) + pausa de 350 ms em zero
+        composeRule.mainClock.advanceTimeBy(2950L) // t = 7.400 ms (dentro da pausa de 350 ms em zero)
         composeRule.waitForIdle()
         assertTrue(
             "Esperava ponteiro retornado ao zero durante a pausa de 350 ms, mas estava em ${ctrl.needleKmL}",
             ctrl.needleKmL <= 0.5f
         )
 
-        // Meio da Etapa 3 — Subida sincronizada 1:1 de 1.600 ms (inicia em ~6.550 ms)
-        composeRule.mainClock.advanceTimeBy(1050L) // t = 7.320 ms (~770 ms dentro dos 1.600 ms)
+        // Meio da Etapa 3 — Subida sincronizada 1:1 de 1.600 ms (inicia em ~7.670 ms)
+        composeRule.mainClock.advanceTimeBy(1050L) // t = 8.450 ms (~780 ms dentro dos 1.600 ms)
         composeRule.waitForIdle()
         assertEquals(SportGaugeAnimationPhase.STAGE_3_COORDINATED_RISE, ctrl.phase)
         val midDigital = ctrl.currentDigitalKmL ?: 0.0
@@ -198,8 +212,8 @@ class SportPremiumConsumptionGaugeTest {
         assertEquals(midDigital, ctrl.needleKmL.toDouble(), 0.15)
         assertEquals(0f, ctrl.ignitionPulseProgress, 0.001f)
 
-        // Conclusão da animação (~8.150 ms): ponteiro e digital travam em 15,0 + classificação Verde (Normal), sem animações residuais
-        composeRule.mainClock.advanceTimeBy(1200L) // t = 8.520 ms
+        // Conclusão da animação (~9.270 ms): ponteiro e digital travam em 15,0 + classificação Verde (Normal), sem animações residuais
+        composeRule.mainClock.advanceTimeBy(1200L) // t = 9.650 ms
         composeRule.waitForIdle()
         assertEquals(SportGaugeAnimationPhase.SETTLED, ctrl.phase)
         assertEquals(15.0f, ctrl.needleKmL, 0.001f)
@@ -240,13 +254,13 @@ class SportPremiumConsumptionGaugeTest {
             .config[SemanticsProperties.Text]
             .joinToString("") { it.text }
 
-        // Durante Startup + Etapa 1 (varredura 0 -> 30), o visor digital permanece em 0,0
-        composeRule.mainClock.advanceTimeBy(1400L)
+        // Durante Startup (2.200 ms) + início da Etapa 1 (varredura 0 -> 30), o visor digital permanece em 0,0
+        composeRule.mainClock.advanceTimeBy(2500L)
         composeRule.waitForIdle()
         assertEquals("0,0", readDigitalText())
 
-        // Avança até o meio da Etapa 3 (Startup 1080 + 2200 + 120 + 2800 + 350 = 6550 ms; +750 ms = 7300 ms)
-        composeRule.mainClock.advanceTimeBy(5900L)
+        // Avança até o meio da Etapa 3 (Startup 2200 + 2200 + 120 + 2800 + 350 = 7670 ms; +750 ms = 8420 ms)
+        composeRule.mainClock.advanceTimeBy(5920L)
         composeRule.waitForIdle()
         val midText = readDigitalText()
         assertTrue(
@@ -282,9 +296,12 @@ class SportPremiumConsumptionGaugeTest {
             }
         }
 
-        // Estado sem medição: exibe --,- e STANDBY, sem inventar valor nem executar contagem
+        // Estado sem medição: exibe --,- e NÃO exibe classificação de consumo nem contagem fictícia
         composeRule.onNodeWithTag("speedometer_efficiency_value").assertTextContains("--,-")
-        composeRule.onNodeWithTag("speedometer_classification_badge").assertTextContains("STANDBY")
+        assertTrue(
+            "Sem medição válida não deve exibir classificação de consumo no mostrador",
+            composeRule.onAllNodesWithTag("speedometer_classification_badge").fetchSemanticsNodes().isEmpty()
+        )
         assertEquals(0, latestRunCount)
 
         // Entra medição real de 18,4 km/L -> Ótimo consumo (Azul)
@@ -551,8 +568,8 @@ class SportPremiumConsumptionGaugeTest {
             }
         }
 
-        // Etapa 0 — Electronic Startup sem medição: pulso azul-ciano ativo, visor em "--,-" e 4 indicadores em NO_MEASUREMENT
-        composeRule.mainClock.advanceTimeBy(460L)
+        // Etapa 0 — Electronic Startup (~2.200 ms) sem medição: pulso ciano ativo, visor em "--,-" e 4 indicadores em NO_MEASUREMENT
+        composeRule.mainClock.advanceTimeBy(950L)
         composeRule.waitForIdle()
         val ctrl = requireNotNull(observedController)
         assertEquals(SportGaugeAnimationPhase.STAGE_0_ELECTRONIC_STARTUP, ctrl.phase)
@@ -561,8 +578,8 @@ class SportPremiumConsumptionGaugeTest {
         assertEquals("--,-", ctrl.formattedDigitalValue)
         assertEquals(ConsumptionClassificationBand.NO_MEASUREMENT, ctrl.activeClassificationBand)
 
-        // Etapa 1 diagnóstica: ponteiro sobe 0 -> 30 (2.200 ms), pulso encerrado, visor permanece em "--,-"
-        composeRule.mainClock.advanceTimeBy(760L) // t = 1.220 ms
+        // Etapa 1 diagnóstica: ponteiro sobe 0 -> 30 (após 2.200 ms de Startup), pulso encerrado, visor permanece em "--,-"
+        composeRule.mainClock.advanceTimeBy(1400L) // t = 2.350 ms
         composeRule.waitForIdle()
         assertEquals(SportGaugeAnimationPhase.STAGE_1_SWEEP_TO_MAX, ctrl.phase)
         assertEquals(0f, ctrl.ignitionPulseProgress, 0.001f)
@@ -570,8 +587,8 @@ class SportPremiumConsumptionGaugeTest {
         assertEquals("--,-", ctrl.formattedDigitalValue)
         assertEquals(ConsumptionClassificationBand.NO_MEASUREMENT, ctrl.activeClassificationBand)
 
-        // Pico da varredura diagnóstica (1.080 + 2.200 = 3.280 ms): ponteiro alcança 30 km/L
-        composeRule.mainClock.advanceTimeBy(2100L) // t = 3.320 ms
+        // Pico da varredura diagnóstica (2.200 + 2.200 = 4.400 ms): ponteiro alcança 30 km/L
+        composeRule.mainClock.advanceTimeBy(2100L) // t = 4.450 ms
         composeRule.waitForIdle()
         assertTrue(
             "Esperava ponteiro perto do topo (30 km/L) na varredura sem medição, mas estava em ${ctrl.needleKmL}",
@@ -582,7 +599,7 @@ class SportPremiumConsumptionGaugeTest {
         assertEquals(ConsumptionClassificationBand.NO_MEASUREMENT, ctrl.activeClassificationBand)
 
         // Etapa 2 diagnóstica (30 -> 0 em 2.800 ms): encerra diretamente em NO_MEASUREMENT em zero (sem Etapa 3)
-        composeRule.mainClock.advanceTimeBy(3100L) // t = 6.420 ms
+        composeRule.mainClock.advanceTimeBy(3100L) // t = 7.550 ms
         composeRule.waitForIdle()
         assertEquals(SportGaugeAnimationPhase.NO_MEASUREMENT, ctrl.phase)
         assertEquals(0f, ctrl.needleKmL, 0.001f)
@@ -619,19 +636,19 @@ class SportPremiumConsumptionGaugeTest {
             }
         }
 
-        // Durante Electronic Startup + varredura diagnóstica (0 -> 30)
-        composeRule.mainClock.advanceTimeBy(2000L)
+        // Durante Electronic Startup (2.200 ms) + varredura diagnóstica (0 -> 30): --,- e sem classificação
+        composeRule.mainClock.advanceTimeBy(3100L)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("speedometer_efficiency_value").assertTextContains("--,-")
-        composeRule.onNodeWithTag("speedometer_classification_badge").assertTextContains("STANDBY")
         composeRule.onNodeWithTag("speedometer_efficiency_status").assertTextContains("STANDBY")
+        assertTrue(composeRule.onAllNodesWithTag("speedometer_classification_badge").fetchSemanticsNodes().isEmpty())
 
         // Após encerrar completamente Startup + varredura diagnóstica 0 -> 30 -> 0
         composeRule.mainClock.advanceTimeBy(5500L)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("speedometer_efficiency_value").assertTextContains("--,-")
-        composeRule.onNodeWithTag("speedometer_classification_badge").assertTextContains("STANDBY")
         composeRule.onNodeWithTag("speedometer_efficiency_status").assertTextContains("STANDBY")
+        assertTrue(composeRule.onAllNodesWithTag("speedometer_classification_badge").fetchSemanticsNodes().isEmpty())
     }
 
     @Test
@@ -672,8 +689,10 @@ class SportPremiumConsumptionGaugeTest {
         assertFalse(pulseEnd.isActive)
         assertEquals(0f, pulseEnd.alpha, 0.001f)
 
-        // Temporizações oficiais verificadas
+        // Temporizações oficiais verificadas (Startup ~2.200 ms + varredura diagnóstica e subida)
+        assertEquals(2200L, SportGaugeConstants.STARTUP_TOTAL_DURATION_MS)
         assertEquals(2200, SportGaugeConstants.SWEEP_TO_MAX_DURATION_MS)
+        assertEquals(120L, SportGaugeConstants.APEX_HOLD_DURATION_MS)
         assertEquals(2800, SportGaugeConstants.RETURN_TO_ZERO_DURATION_MS)
         assertEquals(350L, SportGaugeConstants.ZERO_PAUSE_DURATION_MS)
         assertEquals(1600, SportGaugeConstants.FINAL_RISE_DURATION_MS)
@@ -707,7 +726,7 @@ class SportPremiumConsumptionGaugeTest {
     }
 
     @Test
-    fun centralDisplay_organizesStatusAboveValueAboveUnit_andPreservesReadabilityAcrossPointerPositions() {
+    fun classificationPositionedInLowerOpeningBetween0And30_andCentralReadoutCleanAcrossAllBands() {
         var currentState: OpeningEfficiencyGaugeState by mutableStateOf(
             OpeningEfficiencyGaugeState.ValidMeasurement(
                 kmPerLiter = 12.5,
@@ -730,31 +749,47 @@ class SportPremiumConsumptionGaugeTest {
             }
         }
 
-        // Valida a hierarquia vertical (NORMAL superior -> 12,5 inferior -> km/L logo abaixo) sem sobreposição com o centro do eixo
+        // Valida painel central limpo (consumo digital -> km/L logo abaixo) e classificação exclusiva na abertura inferior entre 0 e 30
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("speedometer_classification_badge").assertIsDisplayed().assertTextContains("NORMAL")
         composeRule.onNodeWithTag("speedometer_efficiency_value").assertIsDisplayed().assertTextContains("12,5")
         composeRule.onNodeWithTag("speedometer_efficiency_unit").assertIsDisplayed().assertTextContains("km/L")
 
         val dialNode = composeRule.onNodeWithTag("speedometer_dial_canvas").fetchSemanticsNode()
-        val statusNode = composeRule.onNodeWithTag("speedometer_classification_badge").fetchSemanticsNode()
+        val classNode = composeRule.onNodeWithTag("speedometer_classification_badge").fetchSemanticsNode()
         val valueNode = composeRule.onNodeWithTag("speedometer_efficiency_value").fetchSemanticsNode()
         val unitNode = composeRule.onNodeWithTag("speedometer_efficiency_unit").fetchSemanticsNode()
 
+        val dialCenterX = dialNode.positionInRoot.x + dialNode.size.width * 0.5f
         val dialCenterY = dialNode.positionInRoot.y + dialNode.size.height * 0.5f
-        val statusBottom = statusNode.positionInRoot.y + statusNode.size.height
+        val dialRadius = dialNode.size.height * 0.5f
+        val bezelInnerBottomY = dialCenterY + dialRadius * 0.812f
+        val bottomKmlBaselineY = dialCenterY + dialRadius * 0.538f
+
         val valueTop = valueNode.positionInRoot.y
         val valueBottom = valueTop + valueNode.size.height
         val unitTop = unitNode.positionInRoot.y
+        val unitBottom = unitTop + unitNode.size.height
 
-        assertTrue("Estado (bottom=$statusBottom) deve ficar na região superior acima do centro do eixo ($dialCenterY)", statusBottom < dialCenterY)
-        assertTrue("Valor digital (top=$valueTop) deve ficar na região inferior abaixo do centro do eixo ($dialCenterY)", valueTop > dialCenterY)
-        assertTrue("Unidade km/L (top=$unitTop) deve ficar imediatamente abaixo do valor digital (top=$valueTop)", unitTop >= valueBottom - 2f)
+        val classCenterX = classNode.positionInRoot.x + classNode.size.width * 0.5f
+        val classTop = classNode.positionInRoot.y
+        val classBottom = classTop + classNode.size.height
 
-        // Valida legibilidade e coerência com ponteiro em extremos e centro da escala (0 km/L, 15 km/L, 30 km/L)
+        assertTrue("Valor digital (top=$valueTop) deve ficar abaixo do centro do eixo ($dialCenterY)", valueTop > dialCenterY)
+        assertTrue("Unidade km/L (top=$unitTop) deve ficar imediatamente abaixo do valor digital", unitTop >= valueBottom - 2f)
+        assertTrue("Classificação (top=$classTop) deve sair da região central e ficar abaixo do texto KM/L ($bottomKmlBaselineY)", classTop > bottomKmlBaselineY)
+        assertTrue("Classificação (bottom=$classBottom) deve ficar dentro do mostrador acima do aro externo ($bezelInnerBottomY)", classBottom < bezelInnerBottomY)
+        assertTrue("Classificação deve ficar exatamente centralizada entre 0 e 30 (cx=$classCenterX vs dialCx=$dialCenterX)", abs(classCenterX - dialCenterX) <= 3f)
+        assertTrue("Unidade central km/L (bottom=$unitBottom) deve ficar bem acima da classificação inferior (top=$classTop)", unitBottom < classTop)
+
+        // Valida todas as categorias de consumo e posições do ponteiro (0, 3.2, 8.4, 12.5, 15.0, 18.4, 30.0 km/L)
         listOf(
             0.0 to ("0,0" to "ELEVADO"),
+            3.2 to ("3,2" to "ELEVADO"),
+            8.4 to ("8,4" to "MÉDIO"),
+            12.5 to ("12,5" to "NORMAL"),
             15.0 to ("15,0" to "NORMAL"),
+            18.4 to ("18,4" to "ÓTIMO"),
             30.0 to ("30,0" to "ÓTIMO")
         ).forEach { (kmL, expected) ->
             composeRule.runOnIdle {
@@ -772,5 +807,113 @@ class SportPremiumConsumptionGaugeTest {
             composeRule.onNodeWithTag("speedometer_classification_badge").assertIsDisplayed().assertTextContains(expected.second)
             composeRule.onNodeWithTag("speedometer_efficiency_unit").assertIsDisplayed().assertTextContains("km/L")
         }
+    }
+
+    @Test
+    fun lifecycleBackgroundToForeground_replaysFullSequenceWithoutDuplicates_andIgnoresBriefPause() {
+        composeRule.mainClock.autoAdvance = false
+
+        val fakeLifecycleOwner = object : LifecycleOwner {
+            val registry = LifecycleRegistry(this)
+            override val lifecycle: Lifecycle get() = registry
+        }
+        composeRule.runOnUiThread {
+            fakeLifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+            fakeLifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+            fakeLifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        }
+
+        var observedController: SportGaugeAnimationController? = null
+        composeRule.setContent {
+            AutovexTheme {
+                CompositionLocalProvider(
+                    LocalLifecycleOwner provides fakeLifecycleOwner,
+                    LocalMotionEnabled provides true
+                ) {
+                    val controller = rememberSportGaugeAnimationController(
+                        realAverageKmL = 13.8,
+                        isLoading = false,
+                        isVisibleInViewport = true,
+                        motionEnabled = true
+                    )
+                    observedController = controller
+                }
+            }
+        }
+
+        // 1. Execução inicial completa (~9.270 ms)
+        composeRule.mainClock.advanceTimeBy(9800L)
+        composeRule.waitForIdle()
+        val ctrl = requireNotNull(observedController)
+        assertEquals(SportGaugeAnimationPhase.SETTLED, ctrl.phase)
+        assertEquals(13.8f, ctrl.needleKmL, 0.05f)
+        assertEquals(1, ctrl.animationRunCount)
+
+        // 2. Breve ON_PAUSE -> ON_RESUME (sem ON_STOP, ex.: diálogo do sistema): NÃO deve reiniciar
+        composeRule.runOnUiThread {
+            fakeLifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+            fakeLifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        }
+        composeRule.mainClock.advanceTimeBy(500L)
+        composeRule.waitForIdle()
+        assertEquals(SportGaugeAnimationPhase.SETTLED, ctrl.phase)
+        assertEquals(1, ctrl.animationRunCount)
+
+        // 3. Saída real para segundo plano (ON_STOP) e retorno ao primeiro plano (ON_START -> ON_RESUME):
+        //    deve reproduzir toda a sequência do início (Electronic Startup + 0->30->0->13,8)
+        composeRule.runOnUiThread {
+            fakeLifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+            fakeLifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+        }
+        composeRule.mainClock.advanceTimeBy(200L)
+        composeRule.waitForIdle()
+        assertEquals(0f, ctrl.needleKmL, 0.001f)
+
+        composeRule.runOnUiThread {
+            fakeLifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+            fakeLifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        }
+        composeRule.mainClock.advanceTimeBy(900L)
+        composeRule.waitForIdle()
+        assertEquals(SportGaugeAnimationPhase.STAGE_0_ELECTRONIC_STARTUP, ctrl.phase)
+        assertEquals(2, ctrl.animationRunCount)
+
+        // Avança até concluir a 2ª execução por completo
+        composeRule.mainClock.advanceTimeBy(9000L)
+        composeRule.waitForIdle()
+        assertEquals(SportGaugeAnimationPhase.SETTLED, ctrl.phase)
+        assertEquals(13.8f, ctrl.needleKmL, 0.05f)
+        assertEquals(2, ctrl.animationRunCount)
+
+        // 4. Troca de app no meio da varredura (ON_STOP durante STAGE_1): cancela sem duplicar e reinicia limpa ao voltar
+        composeRule.runOnUiThread {
+            fakeLifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+            fakeLifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+            fakeLifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+            fakeLifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        }
+        composeRule.mainClock.advanceTimeBy(2900L) // meio da varredura 0 -> 30
+        composeRule.waitForIdle()
+        assertEquals(SportGaugeAnimationPhase.STAGE_1_SWEEP_TO_MAX, ctrl.phase)
+        assertEquals(3, ctrl.animationRunCount)
+
+        composeRule.runOnUiThread {
+            fakeLifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+            fakeLifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+        }
+        composeRule.mainClock.advanceTimeBy(150L)
+        composeRule.waitForIdle()
+        assertEquals(0f, ctrl.needleKmL, 0.001f)
+
+        composeRule.runOnUiThread {
+            fakeLifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+            fakeLifecycleOwner.registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        }
+        composeRule.mainClock.advanceTimeBy(9800L)
+        composeRule.waitForIdle()
+        assertEquals(SportGaugeAnimationPhase.SETTLED, ctrl.phase)
+        assertEquals(13.8f, ctrl.needleKmL, 0.05f)
+        assertEquals("13,8", ctrl.formattedDigitalValue)
+        assertEquals(4, ctrl.animationRunCount)
     }
 }
