@@ -131,6 +131,88 @@ class TripPerformanceGpsPhase2Test {
     }
 
     @Test
+    fun telemetry_averageSpeedUsesSameGpsDistanceShownAndStartsAtFirstGpsFix() {
+        val tripStart = 1_750_000_000_000L
+        val firstGpsFix = tripStart + 30 * 60_000L
+        val lastGpsFix = tripStart + 60 * 60_000L
+        val now = lastGpsFix + 5_000L
+        val trip = TripEntryEntity(
+            id = 901L,
+            startTimestamp = tripStart,
+            origin = "Base",
+            destination = "Destino",
+            startOdometer = 15_000.0,
+            purpose = "PESSOAL",
+            ratePerKm = 0.0
+        )
+        val telemetry = TripPerformanceLiveTelemetry(
+            activeTrip = trip,
+            tripDistanceKm = 25.0,
+            gpsSnapshot = TripGpsLiveSnapshot(
+                tripId = trip.id,
+                distanceKm = 10.0,
+                lastFixTimestampMs = lastGpsFix,
+                trackingStartedAtMs = tripStart,
+                distanceStartedAtMs = firstGpsFix
+            )
+        )
+
+        assertEquals(10.0, telemetry.resolveDisplayDistanceKm()!!, 0.001)
+        assertEquals(20.0, telemetry.computeAvgSpeedKmh(now)!!, 0.1)
+    }
+
+    @Test
+    fun telemetry_averageSpeedUsesOdometerWhenGpsHasNoMeasuredDistance() {
+        val tripStart = 1_750_000_000_000L
+        val trip = TripEntryEntity(
+            id = 902L,
+            startTimestamp = tripStart,
+            origin = "Base",
+            destination = "Destino",
+            startOdometer = 15_000.0,
+            purpose = "PESSOAL",
+            ratePerKm = 0.0
+        )
+        val telemetry = TripPerformanceLiveTelemetry(
+            activeTrip = trip,
+            tripDistanceKm = 20.0,
+            gpsSnapshot = TripGpsLiveSnapshot(tripId = trip.id)
+        )
+
+        assertEquals(20.0, telemetry.resolveDisplayDistanceKm()!!, 0.001)
+        assertEquals(10.0, telemetry.computeAvgSpeedKmh(tripStart + 2 * 60 * 60_000L)!!, 0.1)
+    }
+
+    @Test
+    fun telemetry_averageSpeedIsHiddenWhenGpsCoverageHasAnUnmeasuredGap() {
+        val tripStart = 1_750_000_000_000L
+        val lastGpsFix = tripStart + 60 * 60_000L
+        val trip = TripEntryEntity(
+            id = 903L,
+            startTimestamp = tripStart,
+            origin = "Base",
+            destination = "Destino",
+            startOdometer = 15_000.0,
+            purpose = "PESSOAL",
+            ratePerKm = 0.0
+        )
+        val telemetry = TripPerformanceLiveTelemetry(
+            activeTrip = trip,
+            tripDistanceKm = 25.0,
+            gpsSnapshot = TripGpsLiveSnapshot(
+                tripId = trip.id,
+                distanceKm = 10.0,
+                lastFixTimestampMs = lastGpsFix,
+                distanceStartedAtMs = tripStart + 30 * 60_000L,
+                hasUnmeasuredGpsGap = true
+            )
+        )
+
+        assertEquals(10.0, telemetry.resolveDisplayDistanceKm()!!, 0.001)
+        assertNull(telemetry.computeAvgSpeedKmh(lastGpsFix + 1_000L))
+    }
+
+    @Test
     fun gpsEngine_calculatesRealDistanceSpeedMaxAndMovingStoppedTimes_whileFilteringJitterAndTeleports() {
         val t0 = 1_750_000_000_000L
         var snap = TripGpsLiveSnapshot(tripId = 42L, trackingStartedAtMs = t0)
@@ -138,6 +220,7 @@ class TripPerformanceGpsPhase2Test {
         // 1. Primeiro ponto válido inicia captura
         snap = TripGpsMetricsEngine.processFix(snap, -23.5505, -46.6333, 8f, 0f, t0)
         assertEquals(TripGpsSignalStatus.ACTIVE, snap.status)
+        assertEquals(t0, snap.distanceStartedAtMs)
         assertEquals(0.0, snap.distanceKm, 0.0001)
 
         // 2. Oscilação parado (< 8m e velocidade 0.5 m/s) não soma distância nem conta como movimento
@@ -191,6 +274,12 @@ class TripPerformanceGpsPhase2Test {
         snap = TripGpsMetricsEngine.processFix(snap, currentLat + 0.0018, -46.6333, 6f, 18.0f, afterGapTime)
         assertEquals(15_000L, snap.stoppedTimeMs)
         assertEquals(TripGpsSignalStatus.ACTIVE, snap.status)
+        assertTrue("Long GPS gap must be marked as incomplete coverage", snap.hasUnmeasuredGpsGap)
+        val restoredAfterGap = TripGpsMetricsEngine.decodeSnapshotJson(
+            TripGpsMetricsEngine.encodeSnapshotJson(snap)
+        )
+        assertEquals(true, restoredAfterGap?.hasUnmeasuredGpsGap)
+        assertEquals(snap.distanceStartedAtMs, restoredAfterGap?.distanceStartedAtMs)
     }
 
     @Test

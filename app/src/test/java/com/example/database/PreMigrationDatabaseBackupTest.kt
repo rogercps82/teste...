@@ -309,15 +309,15 @@ class PreMigrationDatabaseBackupTest {
         assertEquals(expectedSha256, manifestJson.getString("integritySha256"))
         assertEquals(64, expectedSha256.length)
 
-        // Tamanho real, versão Room v12, appVersion e checks SQLite
+        // Tamanho real, versão Room v13, appVersion e checks SQLite
         assertEquals(created.backupFile.length(), created.manifest.databaseSizeBytes)
         assertEquals(created.backupFile.name, created.manifest.databaseFileName)
-        assertEquals(12, created.manifest.roomVersion)
+        assertEquals(13, created.manifest.roomVersion)
         assertEquals("2.0", created.manifest.appVersion)
         assertEquals("ok", created.manifest.sqliteIntegrityCheckResult)
         assertEquals("ok", created.manifest.foreignKeyCheckResult)
 
-        // Contagem exata das 20 tabelas do Room v12 lidas do próprio snapshot
+        // Contagem exata das 20 tabelas do Room v13 lidas do próprio snapshot
         val expectedTables = mapOf(
             "vehicles" to 1,
             "fuel_entries" to 1,

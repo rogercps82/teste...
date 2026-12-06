@@ -1,6 +1,7 @@
 package com.example.domain.repository
 
 import com.example.database.entity.TripEntryEntity
+import com.example.database.entity.TripHistoryTelemetry
 import kotlinx.coroutines.flow.Flow
 
 interface TripRepository {
@@ -23,6 +24,12 @@ interface TripRepository {
         endOdometer: Double,
         endTimestamp: Long
     ): Result<Unit>
+    suspend fun finishTripWithTelemetry(
+        tripId: Long,
+        endOdometer: Double,
+        endTimestamp: Long,
+        telemetry: TripHistoryTelemetry?
+    ): Result<Unit> = finishTrip(tripId, endOdometer, endTimestamp)
     suspend fun updateTrip(trip: TripEntryEntity): Result<Unit>
     suspend fun deleteTrip(id: Long): Result<Unit>
     suspend fun reassociateTollsRetroactively(): Result<Int>

@@ -43,6 +43,7 @@ import com.example.domain.repository.VehicleRepository
 import com.example.features.obd.ObdConnectionCoordinator
 import com.example.features.obd.ObdLiveSnapshot
 import com.example.features.trips.gps.TripGpsLiveSnapshot
+import com.example.features.trips.gps.TripHistoryTelemetryCalculator
 import com.example.features.trips.gps.TripGpsTrackingCoordinator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -541,10 +542,21 @@ class TripViewModel(
 
     fun finishActiveTrip(tripId: Long, endOdometer: Double, closeDay: Boolean) {
         viewModelScope.launch {
-            val res = tripRepository.finishTrip(
+            val endTimestamp = System.currentTimeMillis()
+            val gps = gpsTrackingCoordinator?.snapshot?.value
+            val activeTrip = tripRepository.getById(tripId)
+            val telemetry = TripHistoryTelemetryCalculator.capture(
+                snapshot = gps,
+                tripId = tripId,
+                startOdometer = activeTrip?.startOdometer,
+                endOdometer = endOdometer,
+                endTimestamp = endTimestamp
+            )
+            val res = tripRepository.finishTripWithTelemetry(
                 tripId = tripId,
                 endOdometer = endOdometer,
-                endTimestamp = System.currentTimeMillis()
+                endTimestamp = endTimestamp,
+                telemetry = telemetry
             )
             res.onSuccess {
                 if (closeDay) {

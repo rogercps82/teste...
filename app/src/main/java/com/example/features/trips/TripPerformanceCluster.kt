@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -85,7 +85,7 @@ fun TripPerformanceCluster(
     val fuelBlocksValue: Int?
     val fuelLitersValue: Double?
     val autonomyKmValue: Double?
-    val outsideTempStr: String
+    val batteryVoltageStr: String
     val navStatusText: String
 
     if (isDemoMode) {
@@ -107,7 +107,7 @@ fun TripPerformanceCluster(
         fuelBlocksValue = demoState.fuelBlocks
         fuelLitersValue = demoState.demoFuelLiters
         autonomyKmValue = demoState.autonomyKm.toDouble()
-        outsideTempStr = "${demoState.outsideTempC} °C"
+        batteryVoltageStr = TripPerformanceTelemetryBuilder.formatDecimalPtBr(demoState.demoBatteryVoltageV, 1, "V")
         navStatusText = "Sandero 1.0 • Modo Demonstração"
     } else {
         val elapsedMs = telemetry.computeElapsedMs(nowMillis)
@@ -147,7 +147,7 @@ fun TripPerformanceCluster(
         fuelBlocksValue = telemetry.fuelBlocksLit
         fuelLitersValue = telemetry.estimatedFuelLiters
         autonomyKmValue = telemetry.estimatedAutonomyKm
-        outsideTempStr = "-- °C"
+        batteryVoltageStr = telemetry.resolveBatteryVoltageV()?.let { TripPerformanceTelemetryBuilder.formatDecimalPtBr(it, 1, "V") } ?: "-- V"
         navStatusText = if (activeTrip != null) {
             "${activeTrip.origin} ➔ ${activeTrip.destination}"
         } else {
@@ -346,9 +346,9 @@ fun TripPerformanceCluster(
             NeonHorizontalDivider()
             Spacer(modifier = Modifier.height(7.dp))
 
-            // Barra Inferior (Rodapé): Temperatura Externa | Navegação / Rota Ativa | Relógio Digital
+            // Barra Inferior (Rodapé): Tensão elétrica | Navegação / Rota Ativa | Relógio Digital
             ClusterBottomFooterBar(
-                outsideTempStr = outsideTempStr,
+                batteryVoltageStr = batteryVoltageStr,
                 navStatusText = navStatusText,
                 clockStr = clockStr
             )
@@ -639,7 +639,7 @@ private fun ClusterModelBadge(modifier: Modifier = Modifier) {
 
 @Composable
 private fun ClusterBottomFooterBar(
-    outsideTempStr: String,
+    batteryVoltageStr: String,
     navStatusText: String,
     clockStr: String,
     modifier: Modifier = Modifier
@@ -662,13 +662,13 @@ private fun ClusterBottomFooterBar(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Thermostat,
-                    contentDescription = "Temperatura externa",
+                    imageVector = Icons.Filled.BatteryFull,
+                    contentDescription = "Tensão elétrica informada pelo ELM327",
                     tint = ClusterNeonOrange,
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
-                    text = outsideTempStr,
+                    text = batteryVoltageStr,
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFamily = OrbitronFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -677,7 +677,7 @@ private fun ClusterBottomFooterBar(
                         color = Color.White
                     ),
                     maxLines = 1,
-                    modifier = Modifier.testTag("cluster_outside_temp")
+                    modifier = Modifier.testTag("cluster_battery_voltage")
                 )
             }
 

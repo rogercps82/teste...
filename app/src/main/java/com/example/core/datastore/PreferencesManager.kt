@@ -2,6 +2,7 @@ package com.example.core.datastore
 
 import android.content.Context
 import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -67,6 +68,14 @@ data class ManualOdometerChangeRecord(
 )
 
 open class PreferencesManager(private val context: Context) {
+
+    /** Snapshot imutável para compensar falhas em restaurações coordenadas com o Room. */
+    suspend fun captureRestorePreferencesSnapshot(): Preferences = context.dataStore.data.first()
+
+    suspend fun restoreRestorePreferencesSnapshot(snapshot: Preferences) {
+        context.dataStore.updateData { snapshot }
+    }
+
 
     companion object {
         val KEY_LAST_BACKUP_TIMESTAMP = longPreferencesKey("key_last_backup_timestamp")

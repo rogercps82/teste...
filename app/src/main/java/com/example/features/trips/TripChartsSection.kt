@@ -277,7 +277,8 @@ fun TripChartsSection(
         "3. Rotas",
         "4. Operacional",
         "5. Financeiro",
-        "6. Comparativos"
+        "6. Comparativos",
+        "7. GPS & Tempos"
     )
 
     Column(
@@ -364,6 +365,7 @@ fun TripChartsSection(
                 3 -> Group4OperationalCard(bundle, uiState.selectedChartDetailBar, onSelectChartBar)
                 4 -> Group5FinancialCard(bundle, uiState.selectedChartDetailBar, onSelectChartBar)
                 5 -> Group6ComparisonsCard(bundle)
+                6 -> Group7GpsTelemetryCard(bundle)
             }
         }
 
@@ -1177,5 +1179,62 @@ private fun EmptyChartNotice(message: String) {
         contentAlignment = Alignment.Center
     ) {
         Text(message, style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary))
+    }
+}
+
+
+@Composable
+private fun Group7GpsTelemetryCard(bundle: TripChartsBundle) {
+    val hoursMoving = bundle.totalGpsMovingTimeMs / 3_600_000.0
+    val hoursStopped = bundle.totalGpsStoppedTimeMs / 3_600_000.0
+    fun duration(ms: Long): String {
+        val totalMinutes = (ms.coerceAtLeast(0L) / 60_000L)
+        val hours = totalMinutes / 60L
+        val minutes = totalMinutes % 60L
+        return if (hours > 0L) "${hours}h ${minutes}min" else "${minutes}min"
+    }
+    AutovexMetallicPanel(
+        modifier = Modifier.fillMaxWidth(),
+        hasOrangeBottomGlow = true,
+        testTag = "chart_group_gps_telemetry"
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                "7. GPS, DISTÂNCIA E TEMPO DE VIAGEM",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+            )
+            Text(
+                "Dados realmente registrados durante os deslocamentos. Viagens antigas sem essas medições não entram nos totais.",
+                style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary)
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TelemetryMetric("DISTÂNCIA GPS", "${Formatters.formatNumber(bundle.gpsMeasuredDistanceKm, 1)} km")
+                TelemetryMetric("RECUPERADO PELO ODÔMETRO", "${Formatters.formatNumber(bundle.odometerRecoveredDistanceKm, 1)} km")
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TelemetryMetric("VELOCIDADE MÁXIMA MÉDIA", bundle.avgGpsMaxSpeedKmh?.let { "${Formatters.formatNumber(it, 1)} km/h" } ?: "—")
+                TelemetryMetric("VIAGENS COM GPS", bundle.gpsTelemetryTripsCount.toString())
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TelemetryMetric("TEMPO EM MOVIMENTO", duration(bundle.totalGpsMovingTimeMs))
+                TelemetryMetric("TEMPO PARADO", duration(bundle.totalGpsStoppedTimeMs))
+            }
+            Text(
+                "Viagens com falha de sinal GPS: ${bundle.gpsGapTripsCount}",
+                style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary)
+            )
+        }
+    }
+}
+
+@Composable
+private fun TelemetryMetric(label: String, value: String) {
+    Column(modifier = Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.sp))
+        Text(value, style = MaterialTheme.typography.titleSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
     }
 }

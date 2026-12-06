@@ -551,6 +551,28 @@ class HistoricalAdxImportManager(
                     consumedTrips.add(existing.id)
                     reusedExistingCount++
                     preservedSyncUuidsCount++
+                    val incoming = item.entity
+                    if (incoming.gpsDistanceKm != null || incoming.gpsMaxSpeedKmh != null ||
+                        incoming.gpsMovingTimeMs != null || incoming.gpsStoppedTimeMs != null ||
+                        incoming.odometerRecoveredDistanceKm != null || incoming.gpsLastFixTimestampMs != null ||
+                        incoming.gpsLossDetectedAtMs != null || incoming.hasUnmeasuredGpsGap != null ||
+                        incoming.distanceSource != null
+                    ) {
+                        database.tripDao().update(
+                            existing.copy(
+                                gpsDistanceKm = existing.gpsDistanceKm ?: incoming.gpsDistanceKm,
+                                gpsMaxSpeedKmh = existing.gpsMaxSpeedKmh ?: incoming.gpsMaxSpeedKmh,
+                                gpsMovingTimeMs = existing.gpsMovingTimeMs ?: incoming.gpsMovingTimeMs,
+                                gpsStoppedTimeMs = existing.gpsStoppedTimeMs ?: incoming.gpsStoppedTimeMs,
+                                odometerRecoveredDistanceKm = existing.odometerRecoveredDistanceKm ?: incoming.odometerRecoveredDistanceKm,
+                                gpsLastFixTimestampMs = existing.gpsLastFixTimestampMs ?: incoming.gpsLastFixTimestampMs,
+                                gpsLossDetectedAtMs = existing.gpsLossDetectedAtMs ?: incoming.gpsLossDetectedAtMs,
+                                hasUnmeasuredGpsGap = existing.hasUnmeasuredGpsGap ?: incoming.hasUnmeasuredGpsGap,
+                                distanceSource = existing.distanceSource ?: incoming.distanceSource,
+                                updatedAt = maxOf(existing.updatedAt, incoming.updatedAt)
+                            )
+                        )
+                    }
                     existing.id
                 } else {
                     val (uuid, strat) = resolveNewUuid(item.rawSyncUuid, item.rawSyncUuidStrategy)
@@ -574,7 +596,16 @@ class HistoricalAdxImportManager(
                             syncUuidStrategy = strat,
                             createdAt = t.createdAt,
                             updatedAt = t.updatedAt,
-                            deletedAt = t.deletedAt
+                            deletedAt = t.deletedAt,
+                            gpsDistanceKm = t.gpsDistanceKm,
+                            gpsMaxSpeedKmh = t.gpsMaxSpeedKmh,
+                            gpsMovingTimeMs = t.gpsMovingTimeMs,
+                            gpsStoppedTimeMs = t.gpsStoppedTimeMs,
+                            odometerRecoveredDistanceKm = t.odometerRecoveredDistanceKm,
+                            gpsLastFixTimestampMs = t.gpsLastFixTimestampMs,
+                            gpsLossDetectedAtMs = t.gpsLossDetectedAtMs,
+                            hasUnmeasuredGpsGap = t.hasUnmeasuredGpsGap,
+                            distanceSource = t.distanceSource
                         )
                     )
                     insertedCount++

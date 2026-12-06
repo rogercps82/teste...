@@ -24,6 +24,7 @@ import com.example.database.entity.TollReimbursementHistoryEntity
 import com.example.database.entity.TripEntryEntity
 import com.example.database.entity.VehicleEntity
 import com.example.domain.model.DefaultMaintenanceCatalog
+import com.example.domain.model.BarAutonomySimulationRecord
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -67,6 +68,46 @@ class BackupManagerTest {
     }
 
     @Test
+    fun restore_rollsBackRoomWhenDataStoreWriteFails() = runBlocking {
+        database.vehicleDao().insertOrUpdate(
+            VehicleEntity(id = 1L, brand = "Marca", model = "Backup", year = 2011, plate = "ABC1234")
+        )
+        val backupFile = backupManager.createManualBackup().getOrThrow()
+
+        database.vehicleDao().insertOrUpdate(
+            VehicleEntity(id = 1L, brand = "Marca", model = "Estado atual", year = 2011, plate = "ABC1234")
+        )
+
+        val failingPreferences = object : PreferencesManager(context) {
+            override suspend fun saveBarAutonomySimulations(records: List<BarAutonomySimulationRecord>) {
+                throw IllegalStateException("Falha simulada no DataStore")
+            }
+        }
+        val failingBackupManager = BackupManager(context, database, failingPreferences)
+        val result = failingBackupManager.restoreBackup(backupFile)
+
+        assertTrue(result.isFailure)
+        assertEquals("Estado atual", database.vehicleDao().getVehicle()?.model)
+    }
+
+    @Test
+    fun oversizedBackupStreamsAndDirectJsonAreRejectedBeforeParsing() = runBlocking {
+        val oversized = ByteArray((BackupManager.MAX_BACKUP_JSON_BYTES + 1L).toInt())
+        val preview = backupManager.readBackupSummaryFromStream(ByteArrayInputStream(oversized))
+        assertTrue(preview.isFailure)
+        assertTrue(preview.exceptionOrNull()?.message.orEmpty().contains("32 MB"))
+
+        val import = backupManager.importBackupFromStream(ByteArrayInputStream(oversized))
+        assertTrue(import.isFailure)
+        assertTrue(import.exceptionOrNull()?.message.orEmpty().contains("32 MB"))
+
+        val directJson = " ".repeat((BackupManager.MAX_BACKUP_JSON_BYTES + 1L).toInt())
+        val directRestore = backupManager.restoreFromJsonString(directJson)
+        assertTrue(directRestore.isFailure)
+        assertTrue(directRestore.exceptionOrNull()?.message.orEmpty().contains("32 MB"))
+    }
+
+    @Test
     fun createManualBackup_exportsAllTablesIncludingMaintenancePlansToV3Json() = runBlocking {
         database.vehicleDao().insertOrUpdate(VehicleEntity(id = 1L, brand = "AUTOVEX", model = "Vex-X", year = 2026, plate = "AVX-9999", initialOdometer = 5000.0, currentOdometer = 5500.0))
         database.fuelDao().insert(FuelEntryEntity(id = 10L, vehicleId = 1L, timestamp = 1000L, odometer = 5500.0, liters = 45.0, pricePerLiter = 6.0, totalPrice = 270.0, fuelType = "Gasolina Comum", isFullTank = true))
@@ -99,7 +140,7 @@ class BackupManagerTest {
 
         val jsonText = backupFile!!.readText()
         assertTrue(jsonText.contains("\"schema_version\": 10"))
-        assertTrue(jsonText.contains("\"room_db_version\": 12"))
+        assertTrue(jsonText.contains("\"room_db_version\": 13"))
         assertTrue(jsonText.contains("\"maintenance_plans\""))
         assertTrue(jsonText.contains("\"alert_records\""))
         assertTrue(jsonText.contains("\"toll_import_batches\""))
@@ -1421,7 +1462,7 @@ class BackupManagerTest {
         val backupFile = backupManager.createManualBackup().getOrThrow()
         val json = JSONObject(backupFile.readText(Charsets.UTF_8))
         assertEquals(10, json.getInt("schema_version"))
-        assertEquals(12, json.getInt("room_db_version"))
+        assertEquals(13, json.getInt("room_db_version"))
         assertEquals(
             setOf("1", "99"),
             json.getJSONObject("preferences").getJSONArray("manual_toll_assignments").let { arr ->

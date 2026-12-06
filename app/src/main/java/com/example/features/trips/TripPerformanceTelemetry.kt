@@ -260,6 +260,15 @@ data class TripPerformanceLiveTelemetry(
         return obdSnapshot.coolantTempC
     }
 
+    /**
+     * Retorna a tensão reportada pela ECU/ELM327. O valor não representa percentual
+     * de carga da bateria e pode variar conforme a fonte disponibilizada pelo adaptador.
+     */
+    fun resolveBatteryVoltageV(): Double? {
+        if (!obdSnapshot.isConnected) return null
+        return obdSnapshot.batteryVoltageV?.takeIf { it.isFinite() && it in 5.0..20.0 }
+    }
+
     fun resolveGpsSpeedKmh(nowMillis: Long): Int? {
         if (!hasMatchingGpsFixes()) return null
         return gpsSnapshot.computeEffectiveSpeedKmh(nowMillis)?.roundToInt()
@@ -332,13 +341,32 @@ data class TripPerformanceLiveTelemetry(
     }
 
     fun computeAvgSpeedKmh(nowMillis: Long): Double? {
-        val elapsedMs = computeElapsedMs(nowMillis) ?: return null
-        if (hasMatchingGpsFixes()) {
-            return gpsSnapshot.computeAverageSpeedKmh(elapsedMs)
+        val trip = activeTrip ?: return null
+        val gpsDistanceIsDisplayed = hasMatchingGpsFixes() && gpsSnapshot.distanceKm > 0.0
+
+        if (gpsDistanceIsDisplayed) {
+            // A distância GPS começa no primeiro ponto válido, não no início do deslocamento.
+            // Se houve perda longa de sinal, parte do percurso pode não ter sido medida:
+            // nesse caso não exibimos uma média que pareça representar a viagem inteira.
+            if (gpsSnapshot.hasUnmeasuredGpsGap ||
+                resolveGpsStatus(nowMillis) != TripGpsSignalStatus.ACTIVE
+            ) {
+                return null
+            }
+            val distanceStart = gpsSnapshot.distanceStartedAtMs
+                ?: gpsSnapshot.trackingStartedAtMs
+                ?: trip.startTimestamp
+            val gpsElapsedMs = max(0L, nowMillis - distanceStart)
+            return gpsSnapshot.computeAverageSpeedKmh(gpsElapsedMs)
         }
-        val dist = tripDistanceKm ?: return null
-        if (dist <= 0.0 || elapsedMs < 60_000L) return null
-        return dist / (elapsedMs / 3_600_000.0)
+
+        // Sem distância GPS acumulada, usa apenas a distância do odômetro e o tempo
+        // total do deslocamento. As duas fontes nunca são somadas.
+        val elapsedMs = computeElapsedMs(nowMillis) ?: return null
+        val odometerDistance = tripDistanceKm ?: return null
+        if (!odometerDistance.isFinite() || odometerDistance <= 0.0 || elapsedMs < 60_000L) return null
+        return (odometerDistance / (elapsedMs / 3_600_000.0))
+            .takeIf { it.isFinite() && it <= 260.0 }
     }
 }
 
@@ -356,6 +384,7 @@ data class TripPerformanceDemoState(
         Sandero10TelemetryPhysics.calculateFuelLitersFrom8Blocks(5)
     ).roundToInt(),
     val outsideTempC: Int = 22,
+    val demoBatteryVoltageV: Double = 14.2,
     val demoDistanceKm: Double = 24.6,
     val demoTimeHours: Double = 0.5,
     val demoAvgSpeedKmh: Double = 49.2,

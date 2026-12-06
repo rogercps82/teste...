@@ -41,6 +41,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
@@ -108,6 +109,7 @@ class BackupManager(
         const val CURRENT_SCHEMA_VERSION = 10
         const val SUPPORTED_ROOM_VERSION = PreMigrationDatabaseBackup.CURRENT_SUPPORTED_ROOM_VERSION
         const val APP_NAME = "AUTOVEX 2.0"
+        internal const val MAX_BACKUP_JSON_BYTES = 32L * 1024L * 1024L
         const val RESTORE_WARNING_MESSAGE =
             "A restauração substituirá os dados atuais do aplicativo pelos dados contidos no backup selecionado. Faça uma cópia dos dados atuais antes de continuar."
 
@@ -366,6 +368,10 @@ class BackupManager(
             val json = buildBackupJsonObject(backupType = backupType, timestamp = timestamp)
                 .getOrElse { return@withContext Result.failure(it) }
             val serialized = json.toString(2)
+            val serializedBytes = serialized.toByteArray(Charsets.UTF_8)
+            if (serializedBytes.size.toLong() > MAX_BACKUP_JSON_BYTES) {
+                throw IllegalArgumentException("Backup gerado excede o limite seguro de 32 MB.")
+            }
 
             val timeString = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date(timestamp))
             var finalFile = File(backupDir, "autovex_backup_${timeString}.json")
@@ -379,7 +385,7 @@ class BackupManager(
             val stagingFile = File(backupDir, ".${finalFile.name}.tmp")
             tempFile = stagingFile
             FileOutputStream(stagingFile).use { out ->
-                out.write(serialized.toByteArray(Charsets.UTF_8))
+                out.write(serializedBytes)
                 out.flush()
                 runCatching { out.fd.sync() }
             }
@@ -425,11 +431,23 @@ class BackupManager(
     suspend fun exportBackupToStream(outputStream: OutputStream): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val timestamp = System.currentTimeMillis()
-            val maxChangeSeqAtSnapshot = database.adxDao().getMaxChangeSeqSync() ?: 0L
             val localChangeSeqAtSnapshot = preferencesManager.getCurrentLocalBackupChangeSeqSync()
-            val json = buildBackupJsonObject(backupType = "PORTABLE_SAF", timestamp = timestamp)
-                .getOrElse { return@withContext Result.failure(it) }
-            outputStream.write(json.toString(2).toByteArray(Charsets.UTF_8))
+            // O cursor ADX e as tabelas exportadas pertencem ao mesmo snapshot transacional do Room.
+            val roomSnapshot = database.withTransaction {
+                val changeSeq = database.adxDao().getMaxChangeSeqSync() ?: 0L
+                val snapshotJson = buildBackupJsonObjectFromConsistentSnapshot(
+                    backupType = "PORTABLE_SAF",
+                    timestamp = timestamp
+                ).getOrElse { throw it }
+                changeSeq to snapshotJson
+            }
+            val maxChangeSeqAtSnapshot = roomSnapshot.first
+            val json = roomSnapshot.second
+            val serializedBytes = json.toString(2).toByteArray(Charsets.UTF_8)
+            if (serializedBytes.size.toLong() > MAX_BACKUP_JSON_BYTES) {
+                throw IllegalArgumentException("Backup gerado excede o limite seguro de 32 MB.")
+            }
+            outputStream.write(serializedBytes)
             outputStream.flush()
             // Atualiza exclusivamente o marco de exportação portátil, changeSeq ADX e sequência local somente após escrita e flush bem-sucedidos
             preferencesManager.recordPortableExportSuccess(
@@ -443,12 +461,32 @@ class BackupManager(
         }
     }
 
+    private fun readBoundedBackupJson(inputStream: InputStream): String {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var totalBytes = 0L
+        while (true) {
+            val read = inputStream.read(buffer)
+            if (read < 0) break
+            if (read == 0) continue
+            totalBytes += read.toLong()
+            if (totalBytes > MAX_BACKUP_JSON_BYTES) {
+                throw IllegalArgumentException("Arquivo de backup excede o limite seguro de 32 MB.")
+            }
+            output.write(buffer, 0, read)
+        }
+        return String(output.toByteArray(), Charsets.UTF_8)
+    }
+
     suspend fun readBackupSummaryFromFile(file: File): Result<BackupPreviewSummary> = withContext(Dispatchers.IO) {
         try {
             if (!file.exists() || file.length() == 0L) {
                 return@withContext Result.failure(IllegalArgumentException("Arquivo de backup inválido ou vazio."))
             }
-            parseSummaryFromJsonString(file.readText(Charsets.UTF_8))
+            if (file.length() > MAX_BACKUP_JSON_BYTES) {
+                return@withContext Result.failure(IllegalArgumentException("Arquivo de backup excede o limite seguro de 32 MB."))
+            }
+            file.inputStream().use { input -> parseSummaryFromJsonString(readBoundedBackupJson(input)) }
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -468,7 +506,7 @@ class BackupManager(
 
     suspend fun readBackupSummaryFromStream(inputStream: InputStream): Result<BackupPreviewSummary> = withContext(Dispatchers.IO) {
         try {
-            val content = inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val content = readBoundedBackupJson(inputStream)
             parseSummaryFromJsonString(content)
         } catch (e: Exception) {
             Result.failure(e)
@@ -483,8 +521,12 @@ class BackupManager(
             if (!backupFile.exists() || backupFile.length() == 0L) {
                 return@withContext Result.failure(IllegalArgumentException("Arquivo de backup inválido ou vazio."))
             }
+            if (backupFile.length() > MAX_BACKUP_JSON_BYTES) {
+                return@withContext Result.failure(IllegalArgumentException("Arquivo de backup excede o limite seguro de 32 MB."))
+            }
+            val rawJson = backupFile.inputStream().use { readBoundedBackupJson(it) }
             restoreFromJsonString(
-                rawJson = backupFile.readText(Charsets.UTF_8),
+                rawJson = rawJson,
                 createSafetyBackupFirst = createSafetyBackupFirst
             )
         } catch (e: Exception) {
@@ -512,7 +554,7 @@ class BackupManager(
         createSafetyBackupFirst: Boolean = false
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val content = inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val content = readBoundedBackupJson(inputStream)
             restoreFromJsonString(
                 rawJson = content,
                 createSafetyBackupFirst = createSafetyBackupFirst
@@ -523,6 +565,13 @@ class BackupManager(
     }
 
     private suspend fun buildBackupJsonObject(
+        backupType: String,
+        timestamp: Long
+    ): Result<JSONObject> = database.withTransaction {
+        buildBackupJsonObjectFromConsistentSnapshot(backupType, timestamp)
+    }
+
+    private suspend fun buildBackupJsonObjectFromConsistentSnapshot(
         backupType: String,
         timestamp: Long
     ): Result<JSONObject> {
@@ -721,6 +770,15 @@ class BackupManager(
                         put("destination", t.destination)
                         put("startOdometer", t.startOdometer)
                         if (t.endOdometer != null) put("endOdometer", t.endOdometer)
+                        if (t.gpsDistanceKm != null) put("gpsDistanceKm", t.gpsDistanceKm)
+                        if (t.gpsMaxSpeedKmh != null) put("gpsMaxSpeedKmh", t.gpsMaxSpeedKmh)
+                        if (t.gpsMovingTimeMs != null) put("gpsMovingTimeMs", t.gpsMovingTimeMs)
+                        if (t.gpsStoppedTimeMs != null) put("gpsStoppedTimeMs", t.gpsStoppedTimeMs)
+                        if (t.odometerRecoveredDistanceKm != null) put("odometerRecoveredDistanceKm", t.odometerRecoveredDistanceKm)
+                        if (t.gpsLastFixTimestampMs != null) put("gpsLastFixTimestampMs", t.gpsLastFixTimestampMs)
+                        if (t.gpsLossDetectedAtMs != null) put("gpsLossDetectedAtMs", t.gpsLossDetectedAtMs)
+                        if (t.hasUnmeasuredGpsGap != null) put("hasUnmeasuredGpsGap", t.hasUnmeasuredGpsGap)
+                        if (t.distanceSource != null) put("distanceSource", t.distanceSource)
                         put("purpose", t.purpose)
                         put("ratePerKm", t.ratePerKm)
                         put("tollCost", t.tollCost)
@@ -1057,6 +1115,9 @@ class BackupManager(
     }
 
     private fun validateAndParseHeader(rawJson: String): Result<ValidatedBackupHeader> {
+        if (rawJson.toByteArray(Charsets.UTF_8).size.toLong() > MAX_BACKUP_JSON_BYTES) {
+            return Result.failure(IllegalArgumentException("Arquivo de backup excede o limite seguro de 32 MB."))
+        }
         if (rawJson.isBlank()) {
             return Result.failure(IllegalArgumentException("Arquivo de backup vazio."))
         }
@@ -1520,6 +1581,15 @@ class BackupManager(
                             destination = item.optString("destination", ""),
                             startOdometer = item.optDouble("startOdometer", 0.0),
                             endOdometer = if (!item.isNull("endOdometer")) item.optDouble("endOdometer") else null,
+                            gpsDistanceKm = if (item.has("gpsDistanceKm") && !item.isNull("gpsDistanceKm")) item.optDouble("gpsDistanceKm").takeIf { it.isFinite() && it >= 0.0 } else null,
+                            gpsMaxSpeedKmh = if (item.has("gpsMaxSpeedKmh") && !item.isNull("gpsMaxSpeedKmh")) item.optDouble("gpsMaxSpeedKmh").takeIf { it.isFinite() && it in 0.0..260.0 } else null,
+                            gpsMovingTimeMs = if (item.has("gpsMovingTimeMs") && !item.isNull("gpsMovingTimeMs")) item.optLong("gpsMovingTimeMs").coerceAtLeast(0L) else null,
+                            gpsStoppedTimeMs = if (item.has("gpsStoppedTimeMs") && !item.isNull("gpsStoppedTimeMs")) item.optLong("gpsStoppedTimeMs").coerceAtLeast(0L) else null,
+                            odometerRecoveredDistanceKm = if (item.has("odometerRecoveredDistanceKm") && !item.isNull("odometerRecoveredDistanceKm")) item.optDouble("odometerRecoveredDistanceKm").takeIf { it.isFinite() && it >= 0.0 } else null,
+                            gpsLastFixTimestampMs = if (item.has("gpsLastFixTimestampMs") && !item.isNull("gpsLastFixTimestampMs")) item.optLong("gpsLastFixTimestampMs") else null,
+                            gpsLossDetectedAtMs = if (item.has("gpsLossDetectedAtMs") && !item.isNull("gpsLossDetectedAtMs")) item.optLong("gpsLossDetectedAtMs") else null,
+                            hasUnmeasuredGpsGap = if (item.has("hasUnmeasuredGpsGap") && !item.isNull("hasUnmeasuredGpsGap")) item.optBoolean("hasUnmeasuredGpsGap") else null,
+                            distanceSource = item.optString("distanceSource").takeIf { it.isNotBlank() },
                             purpose = item.optString("purpose", "TRABALHO"),
                             ratePerKm = rate,
                             tollCost = item.optDouble("tollCost", 0.0),
@@ -1898,12 +1968,22 @@ class BackupManager(
                 )
             }
 
-            // Só gera backup de segurança após validar 100% o arquivo de entrada
+            // A restauração solicitada com cópia de segurança só pode prosseguir se ela for criada.
             if (createSafetyBackupFirst && database.vehicleDao().getVehicle() != null) {
-                createManualBackup()
+                val safetyBackupResult = createManualBackup()
+                if (safetyBackupResult.isFailure) {
+                    return@withContext Result.failure(
+                        IllegalStateException(
+                            "Restauração cancelada: não foi possível criar o backup de segurança dos dados atuais. " +
+                                (safetyBackupResult.exceptionOrNull()?.message ?: "Verifique o espaço disponível e tente novamente."),
+                            safetyBackupResult.exceptionOrNull()
+                        )
+                    )
+                }
             }
 
-            // Captura snapshot prévio do simulador para proteção contra falha de gravação no DataStore
+            // Snapshot do DataStore para compensar falhas depois que a restauração começar.
+            val previousPreferencesSnapshot = preferencesManager.captureRestorePreferencesSnapshot()
             val previousBarSnapshot = runCatching { preferencesManager.readBarAutonomySnapshotStrict() }.getOrNull()
 
             beginRestoreOperation()
@@ -2013,7 +2093,6 @@ class BackupManager(
                         deviceInstanceUuidFallback = deviceFallback,
                         newSyncEpochUuid = rotatedEpoch
                     )
-                }
 
                 val schemaVersion = json.optInt("schema_version", 1)
 
@@ -2196,11 +2275,9 @@ class BackupManager(
                 }
 
                 if (barRestoreFailure != null) {
-                    return@withContext Result.failure(
-                        IllegalStateException(
-                            "Falha ao restaurar ou validar a calibração das 9 barras no DataStore: ${barRestoreFailure.message}",
-                            barRestoreFailure
-                        )
+                    throw IllegalStateException(
+                        "Falha ao restaurar ou validar a calibração das 9 barras no DataStore: ${barRestoreFailure.message}",
+                        barRestoreFailure
                     )
                 }
 
@@ -2212,8 +2289,21 @@ class BackupManager(
                     adxChangeSeq = 0L,
                     localChangeSeq = postRestoreLocalSeq
                 )
+                } // Room só confirma depois que todas as preferências forem gravadas.
 
                 Result.success(Unit)
+            } catch (restoreError: Exception) {
+                val preferenceRollbackError = runCatching {
+                    preferencesManager.restoreRestorePreferencesSnapshot(previousPreferencesSnapshot)
+                }.exceptionOrNull()
+                if (preferenceRollbackError != null) {
+                    throw IllegalStateException(
+                        "A restauração falhou e também não foi possível reverter as preferências anteriores. " +
+                            "Mantenha o aplicativo instalado e procure suporte antes de tentar novamente.",
+                        restoreError
+                    ).also { it.addSuppressed(preferenceRollbackError) }
+                }
+                throw restoreError
             } finally {
                 endRestoreOperation()
             }

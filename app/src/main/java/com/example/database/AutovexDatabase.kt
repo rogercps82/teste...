@@ -71,7 +71,7 @@ import java.util.Locale
         AdxConsumedReceiptEntity::class,
         AdxPairingKeyEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = true
 )
 abstract class AutovexDatabase : RoomDatabase() {
@@ -681,6 +681,20 @@ abstract class AutovexDatabase : RoomDatabase() {
          * - Provisiona as 6 tabelas ADX 1.0 e inicializa o singleton `adx_cursor_state` (id = 1)
          *   sem gerar `adx_outbox_items` sintéticos para dados históricos.
          */
+        val MIGRATION_12_13 = object : androidx.room.migration.Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN gpsDistanceKm REAL")
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN gpsMaxSpeedKmh REAL")
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN gpsMovingTimeMs INTEGER")
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN gpsStoppedTimeMs INTEGER")
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN odometerRecoveredDistanceKm REAL")
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN gpsLastFixTimestampMs INTEGER")
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN gpsLossDetectedAtMs INTEGER")
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN hasUnmeasuredGpsGap INTEGER")
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN distanceSource TEXT")
+            }
+        }
+
         val MIGRATION_11_12 = object : androidx.room.migration.Migration(11, 12) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 migrate11To12(db)
@@ -970,7 +984,7 @@ abstract class AutovexDatabase : RoomDatabase() {
             val preBackupResult = PreMigrationDatabaseBackup.createBackupIfUpgradingFromLowerVersion(
                 context = appContext,
                 databaseName = databaseName,
-                targetVersion = 12,
+                targetVersion = 13,
                 backupDirOverride = backupDirOverride
             )
             if (preBackupResult.isFailure) {
@@ -1014,7 +1028,8 @@ abstract class AutovexDatabase : RoomDatabase() {
                     MIGRATION_8_9,
                     MIGRATION_9_10,
                     MIGRATION_10_11,
-                    MIGRATION_11_12
+                    MIGRATION_11_12,
+                    MIGRATION_12_13
                 )
             if (allowMainThreadQueries) {
                 builder.allowMainThreadQueries()

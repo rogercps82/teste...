@@ -539,6 +539,30 @@ private fun DetailedHistoryReportPanel(
                                 text = "Distância: ${Formatters.formatNumber(row.distanceKm, 1)} km • Pedágios: ${row.tollsCount} (${Formatters.formatCurrency(row.tollsAmount)}) • Prev.: ${Formatters.formatCurrency(row.expectedReimbursement)}",
                                 style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp)
                             )
+                            val trip = item?.trip
+                            val gpsDescription = trip?.let { savedTrip ->
+                                when (savedTrip.distanceSource) {
+                                    "GPS" -> "GPS mediu ${Formatters.formatNumber(savedTrip.gpsDistanceKm ?: 0.0, 1)} km"
+                                    "GPS_PLUS_ODOMETER_RECOVERY" -> "GPS ${Formatters.formatNumber(savedTrip.gpsDistanceKm ?: 0.0, 1)} km + odômetro recuperou ${Formatters.formatNumber(savedTrip.odometerRecoveredDistanceKm ?: 0.0, 1)} km"
+                                    "ODOMETER_ONLY" -> "Distância calculada pelo odômetro: ${Formatters.formatNumber(savedTrip.odometerRecoveredDistanceKm ?: row.distanceKm, 1)} km"
+                                    else -> "Telemetria GPS não registrada neste histórico"
+                                }
+                            } ?: "Telemetria GPS não registrada neste histórico"
+                            Text(
+                                text = gpsDescription,
+                                style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.5.sp)
+                            )
+                            trip?.let { savedTrip ->
+                                if (savedTrip.gpsMaxSpeedKmh != null || savedTrip.gpsMovingTimeMs != null || savedTrip.gpsStoppedTimeMs != null) {
+                                    val maxSpeed = savedTrip.gpsMaxSpeedKmh?.let { " • Máx. GPS: ${Formatters.formatNumber(it, 1)} km/h" }.orEmpty()
+                                    val moving = savedTrip.gpsMovingTimeMs?.let { " • Em movimento: ${TripAnalyticsEngine.formatDuration(it / 60_000L)}" }.orEmpty()
+                                    val stopped = savedTrip.gpsStoppedTimeMs?.let { " • Parado: ${TripAnalyticsEngine.formatDuration(it / 60_000L)}" }.orEmpty()
+                                    Text(
+                                        text = (maxSpeed + moving + stopped).removePrefix(" • "),
+                                        style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.5.sp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
