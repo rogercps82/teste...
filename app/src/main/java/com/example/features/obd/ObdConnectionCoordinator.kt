@@ -1,0 +1,739 @@
+package com.example.features.obd
+
+import com.example.core.datastore.PreferencesManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.io.IOException
+
+/**
+ * Coordenador central de conexão e telemetria real ELM327 (AUTOVEX OBD CONNECT).
+ *
+ * Responsabilidades:
+ * - Gerenciar busca, seleção, conexão, desconexão e reconexão controlada via Bluetooth Classic (SPP).
+ * - Auditar suporte real de PIDs da ECU via bitmaps (`0100`, `0120`, `0140`) sem presumir disponibilidade.
+ * - Consultar leituras em tempo real e códigos de falha em modo estritamente SOMENTE LEITURA.
+ * - Expor `snapshot: StateFlow<ObdLiveSnapshot>` para a tela AUTOVEX OBD CONNECT e o painel TRIP PERFORMANCE.
+ */
+class ObdConnectionCoordinator(
+    private val gateway: ObdBluetoothGateway,
+    private val preferencesManager: PreferencesManager? = null,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val nowProvider: () -> Long = { System.currentTimeMillis() },
+    private val pollIntervalMs: Long = 220L,
+    private val reconnectDelayMs: Long = 1_500L
+) {
+    private val _snapshot = MutableStateFlow(ObdLiveSnapshot())
+    val snapshot: StateFlow<ObdLiveSnapshot> = _snapshot.asStateFlow()
+
+    @Volatile
+    private var activeSession: ObdTransportSession? = null
+
+    @Volatile
+    private var connectionJob: Job? = null
+
+    @Volatile
+    private var userRequestedDisconnect = false
+
+    @Volatile
+    private var activeFuelType: String? = null
+
+    private var lastDeviceAddress: String? = null
+    private var lastDeviceName: String? = null
+
+    init {
+        preferencesManager?.let { prefs ->
+            scope.launch {
+                val saved = prefs.readObdLastDevice()
+                if (saved != null) {
+                    lastDeviceName = saved.first
+                    lastDeviceAddress = saved.second
+                    _snapshot.update { cur ->
+                        if (cur.selectedDeviceAddress == null) {
+                            cur.copy(
+                                selectedDeviceName = saved.first,
+                                selectedDeviceAddress = saved.second
+                            )
+                        } else {
+                            cur
+                        }
+                    }
+                }
+                refreshAvailabilityAndPairedDevices()
+            }
+        } ?: refreshAvailabilityAndPairedDevices()
+    }
+
+    fun updateActiveFuelType(fuelType: String?) {
+        activeFuelType = fuelType?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    fun refreshAvailabilityAndPairedDevices() {
+        val supported = gateway.isBluetoothSupported()
+        val enabled = gateway.isBluetoothEnabled()
+        val hasConnect = gateway.hasConnectPermission()
+        val paired = if (supported && hasConnect) gateway.getPairedDevices() else emptyList()
+
+        _snapshot.update { cur ->
+            val mergedDevices = mergeDeviceLists(paired, cur.availableDevices.filter { !it.isPaired })
+            val nextState = when {
+                cur.isConnected || cur.isConnectingOrInitializing -> cur.connectionState
+                !supported -> ObdConnectionState.ERROR
+                !hasConnect -> ObdConnectionState.PERMISSION_REQUIRED
+                !enabled -> ObdConnectionState.BLUETOOTH_DISABLED
+                cur.isScanning -> ObdConnectionState.SEARCHING_DEVICES
+                else -> ObdConnectionState.DISCONNECTED
+            }
+            val nextMessage = when {
+                cur.isConnected || cur.isConnectingOrInitializing -> cur.statusMessage
+                !supported -> "Este aparelho não possui hardware Bluetooth."
+                !hasConnect -> "Permissão Bluetooth necessária para localizar e conectar o adaptador ELM327."
+                !enabled -> "Bluetooth desativado. Ative o Bluetooth do celular para conectar ao ELM327."
+                paired.isEmpty() && !cur.isScanning -> "Nenhum adaptador pareado encontrado. Toque em Procurar para buscar."
+                !cur.isScanning -> cur.statusMessage.ifBlank { "Adaptador ELM327 desconectado." }
+                else -> cur.statusMessage
+            }
+            cur.copy(
+                connectionState = nextState,
+                statusMessage = nextMessage,
+                availableDevices = mergedDevices
+            )
+        }
+    }
+
+    fun startDeviceSearch() {
+        refreshAvailabilityAndPairedDevices()
+        if (!gateway.isBluetoothSupported()) return
+        if (!gateway.hasConnectPermission() || !gateway.hasScanPermission()) {
+            _snapshot.update {
+                it.copy(
+                    connectionState = ObdConnectionState.PERMISSION_REQUIRED,
+                    isScanning = false,
+                    statusMessage = "Conceda as permissões de Bluetooth/Localização para procurar o ELM327."
+                )
+            }
+            return
+        }
+        if (!gateway.isBluetoothEnabled()) {
+            _snapshot.update {
+                it.copy(
+                    connectionState = ObdConnectionState.BLUETOOTH_DISABLED,
+                    isScanning = false,
+                    statusMessage = "Ative o Bluetooth do celular antes de procurar o adaptador."
+                )
+            }
+            return
+        }
+
+        val paired = gateway.getPairedDevices()
+        _snapshot.update {
+            it.copy(
+                connectionState = if (it.isConnected) ObdConnectionState.CONNECTED else ObdConnectionState.SEARCHING_DEVICES,
+                isScanning = true,
+                availableDevices = paired,
+                lastErrorMessage = null,
+                statusMessage = "Procurando adaptadores Bluetooth ELM327 próximos..."
+            )
+        }
+
+        val started = gateway.startDiscovery(
+            onDeviceFound = { found ->
+                _snapshot.update { cur ->
+                    cur.copy(availableDevices = mergeDeviceLists(cur.availableDevices, listOf(found)))
+                }
+            },
+            onFinished = {
+                _snapshot.update { cur ->
+                    val finishedState = if (cur.isConnected) {
+                        ObdConnectionState.CONNECTED
+                    } else {
+                        ObdConnectionState.DISCONNECTED
+                    }
+                    cur.copy(
+                        connectionState = finishedState,
+                        isScanning = false,
+                        statusMessage = if (cur.isConnected) {
+                            cur.statusMessage
+                        } else if (cur.availableDevices.isEmpty()) {
+                            "Busca concluída sem encontrar dispositivos. Pareie o ELM327 nas configurações do Android se necessário."
+                        } else {
+                            "Busca concluída. Selecione o adaptador ELM327 para conectar."
+                        }
+                    )
+                }
+            }
+        )
+
+        if (!started) {
+            _snapshot.update { cur ->
+                cur.copy(
+                    connectionState = if (cur.isConnected) ObdConnectionState.CONNECTED else ObdConnectionState.DISCONNECTED,
+                    isScanning = false,
+                    statusMessage = if (paired.isNotEmpty()) {
+                        "Exibindo ${paired.size} dispositivo(s) pareado(s). Selecione seu ELM327."
+                    } else {
+                        "Não foi possível iniciar a busca Bluetooth no momento."
+                    }
+                )
+            }
+        }
+    }
+
+    fun stopDeviceSearch() {
+        gateway.stopDiscovery()
+        _snapshot.update { cur ->
+            cur.copy(
+                isScanning = false,
+                connectionState = if (cur.connectionState == ObdConnectionState.SEARCHING_DEVICES) {
+                    ObdConnectionState.DISCONNECTED
+                } else {
+                    cur.connectionState
+                }
+            )
+        }
+    }
+
+    fun selectDevice(device: ObdBluetoothDeviceItem) {
+        lastDeviceAddress = device.address
+        lastDeviceName = device.name
+        _snapshot.update {
+            it.copy(
+                selectedDeviceName = device.name,
+                selectedDeviceAddress = device.address,
+                lastErrorMessage = null,
+                statusMessage = "Adaptador selecionado: ${device.name}."
+            )
+        }
+        preferencesManager?.let { prefs ->
+            scope.launch { prefs.saveObdLastDevice(device.name, device.address) }
+        }
+    }
+
+    fun connect(device: ObdBluetoothDeviceItem? = null) {
+        val targetAddress = device?.address
+            ?: _snapshot.value.selectedDeviceAddress
+            ?: lastDeviceAddress
+        val targetName = device?.name
+            ?: _snapshot.value.selectedDeviceName
+            ?: lastDeviceName
+            ?: targetAddress
+
+        if (targetAddress.isNullOrBlank()) {
+            _snapshot.update {
+                it.copy(
+                    lastErrorMessage = "Selecione primeiro um adaptador ELM327 na lista de dispositivos.",
+                    statusMessage = "Nenhum adaptador selecionado."
+                )
+            }
+            return
+        }
+
+        if (!gateway.isBluetoothSupported()) {
+            _snapshot.update {
+                it.copy(
+                    connectionState = ObdConnectionState.ERROR,
+                    statusMessage = "Bluetooth indisponível neste dispositivo."
+                )
+            }
+            return
+        }
+        if (!gateway.hasConnectPermission()) {
+            _snapshot.update {
+                it.copy(
+                    connectionState = ObdConnectionState.PERMISSION_REQUIRED,
+                    statusMessage = "Permissão de Bluetooth necessária para conectar ao ELM327."
+                )
+            }
+            return
+        }
+        if (!gateway.isBluetoothEnabled()) {
+            _snapshot.update {
+                it.copy(
+                    connectionState = ObdConnectionState.BLUETOOTH_DISABLED,
+                    statusMessage = "Bluetooth desativado. Ative para conectar ao adaptador."
+                )
+            }
+            return
+        }
+
+        stopDeviceSearch()
+        userRequestedDisconnect = false
+        lastDeviceAddress = targetAddress
+        lastDeviceName = targetName
+        connectionJob?.cancel()
+        closeActiveSessionOnly()
+
+        _snapshot.update {
+            it.copy(
+                connectionState = ObdConnectionState.CONNECTING,
+                selectedDeviceName = targetName,
+                selectedDeviceAddress = targetAddress,
+                lastErrorMessage = null,
+                statusMessage = "Conectando ao adaptador $targetName..."
+            )
+        }
+
+        preferencesManager?.let { prefs ->
+            scope.launch { prefs.saveObdLastDevice(targetName ?: targetAddress, targetAddress) }
+        }
+
+        connectionJob = scope.launch {
+            connectAndPollLoop(
+                deviceName = targetName ?: targetAddress,
+                deviceAddress = targetAddress
+            )
+        }
+    }
+
+    fun reconnectLastOrSelected() {
+        val addr = _snapshot.value.selectedDeviceAddress ?: lastDeviceAddress
+        val name = _snapshot.value.selectedDeviceName ?: lastDeviceName
+        if (addr.isNullOrBlank()) {
+            _snapshot.update {
+                it.copy(statusMessage = "Selecione um adaptador ELM327 antes de reconectar.")
+            }
+            return
+        }
+        connect(
+            ObdBluetoothDeviceItem(
+                name = name ?: addr,
+                address = addr,
+                isPaired = true,
+                isLikelyObdAdapter = AndroidBluetoothObdManager.isLikelyObdName(name)
+            )
+        )
+    }
+
+    fun disconnect(userInitiated: Boolean = true) {
+        userRequestedDisconnect = userInitiated
+        connectionJob?.cancel()
+        connectionJob = null
+        closeActiveSessionOnly()
+        _snapshot.update { cur ->
+            cur.copy(
+                connectionState = ObdConnectionState.DISCONNECTED,
+                protocolName = null,
+                statusMessage = if (userInitiated) {
+                    "Desconectado do adaptador ELM327."
+                } else {
+                    cur.statusMessage
+                },
+                rpm = null,
+                coolantTempC = null,
+                vehicleSpeedKmh = null,
+                engineLoadPct = null,
+                throttlePositionPct = null,
+                intakeAirTempC = null,
+                manifoldPressureKpa = null,
+                mafGramsPerSec = null,
+                batteryVoltageV = null,
+                shortTermFuelTrimPct = null,
+                longTermFuelTrimPct = null,
+                instantConsumptionKmL = null,
+                instantConsumptionSource = null,
+                milActive = null,
+                ecuDtcCount = null,
+                supportedPids = emptyMap()
+            )
+        }
+    }
+
+    fun refreshDiagnosticsReadOnly() {
+        val session = activeSession
+        if (session == null || !session.isConnected) {
+            _snapshot.update {
+                it.copy(statusMessage = "Conecte-se ao ELM327 antes de consultar códigos de falha.")
+            }
+            return
+        }
+        scope.launch {
+            runCatching {
+                readDiagnosticsInternal(session)
+            }.onFailure { err ->
+                _snapshot.update {
+                    it.copy(lastErrorMessage = "Falha ao ler códigos de falha: ${err.message ?: "erro de comunicação"}")
+                }
+            }
+        }
+    }
+
+    fun release() {
+        disconnect(userInitiated = true)
+        gateway.release()
+        scope.cancel()
+    }
+
+    private suspend fun connectAndPollLoop(
+        deviceName: String,
+        deviceAddress: String
+    ) {
+        var attempt = 0
+        val maxReconnectAttempts = 3
+
+        while (scope.isActive && !userRequestedDisconnect) {
+            if (attempt > 0) {
+                _snapshot.update {
+                    it.copy(
+                        connectionState = ObdConnectionState.RECONNECTING,
+                        statusMessage = "Conexão perdida. Reconectando ao ELM327 ($attempt/$maxReconnectAttempts)..."
+                    )
+                }
+                delay(reconnectDelayMs)
+                if (userRequestedDisconnect) return
+            }
+
+            val openResult = gateway.openSession(deviceAddress)
+            val session = openResult.getOrNull()
+            if (session == null) {
+                val errMsg = openResult.exceptionOrNull()?.message
+                    ?: "Não foi possível abrir canal Bluetooth com $deviceName."
+                if (attempt == 0 || attempt >= maxReconnectAttempts) {
+                    _snapshot.update {
+                        it.copy(
+                            connectionState = ObdConnectionState.ERROR,
+                            lastErrorMessage = errMsg,
+                            statusMessage = "Falha ao conectar em $deviceName."
+                        )
+                    }
+                    return
+                }
+                attempt++
+                continue
+            }
+
+            activeSession = session
+            try {
+                _snapshot.update {
+                    it.copy(
+                        connectionState = ObdConnectionState.INITIALIZING_ECU,
+                        statusMessage = "Inicializando ELM327 e identificando parâmetros da ECU..."
+                    )
+                }
+
+                // 1. Handshake inicial seguro
+                for (cmd in Elm327ProtocolEngine.INIT_COMMANDS) {
+                    session.sendCommand(cmd, timeoutMs = if (cmd == "ATZ") 2_500L else 1_500L)
+                }
+
+                val protocolResp = session.sendCommand("ATDP", timeoutMs = 1_500L)
+                val protocolName = Elm327ProtocolEngine.parseProtocolDescription(protocolResp)
+
+                // 2. Descoberta real de PIDs suportados via bitmaps OBD-II (jamais presumir suporte)
+                val discoveredSupported = linkedSetOf<Int>()
+                val map0100 = Elm327ProtocolEngine.decodeSupportedPidsBitmap(
+                    session.sendCommand("0100", timeoutMs = 3_000L),
+                    basePid = 0x00
+                )
+                discoveredSupported.addAll(map0100)
+
+                if (0x20 in map0100) {
+                    val map0120 = Elm327ProtocolEngine.decodeSupportedPidsBitmap(
+                        session.sendCommand("0120", timeoutMs = 2_500L),
+                        basePid = 0x20
+                    )
+                    discoveredSupported.addAll(map0120)
+                    if (0x40 in map0120) {
+                        val map0140 = Elm327ProtocolEngine.decodeSupportedPidsBitmap(
+                            session.sendCommand("0140", timeoutMs = 2_500L),
+                            basePid = 0x40
+                        )
+                        discoveredSupported.addAll(map0140)
+                    }
+                }
+
+                val supportMap = Elm327ProtocolEngine.MONITORED_MODE_01_PIDS.associateWith { pid ->
+                    if (discoveredSupported.isEmpty()) {
+                        ObdPidSupportStatus.UNKNOWN
+                    } else if (pid in discoveredSupported) {
+                        ObdPidSupportStatus.SUPPORTED
+                    } else {
+                        ObdPidSupportStatus.UNSUPPORTED
+                    }
+                }
+
+                val initialVoltage = Elm327ProtocolEngine.parseAtRvVoltage(
+                    session.sendCommand("ATRV", timeoutMs = 1_500L)
+                )
+
+                _snapshot.update {
+                    it.copy(
+                        connectionState = ObdConnectionState.CONNECTED,
+                        protocolName = protocolName,
+                        supportedPids = supportMap,
+                        batteryVoltageV = initialVoltage ?: it.batteryVoltageV,
+                        lastErrorMessage = null,
+                        statusMessage = if (discoveredSupported.isNotEmpty()) {
+                            "Conectado ao ELM327 (${protocolName ?: "OBD-II"}) • ${supportMap.count { e -> e.value == ObdPidSupportStatus.SUPPORTED }} parâmetros suportados."
+                        } else {
+                            "Conectado ao ELM327 (${protocolName ?: "OBD-II"}). Aguardando resposta da central."
+                        },
+                        lastUpdatedMs = nowProvider()
+                    )
+                }
+
+                // 3. Leitura inicial de códigos de falha (SOMENTE LEITURA)
+                readDiagnosticsInternal(session)
+
+                // Reconexão bem-sucedida reinicia contador de tentativas
+                attempt = 0
+
+                // 4. Loop leve de polling respeitando os PIDs efetivamente suportados
+                runPollingLoop(session, discoveredSupported)
+
+                // Se saiu do loop sem cancelamento manual, tenta reconexão controlada
+                if (userRequestedDisconnect || !scope.isActive) return
+                closeActiveSessionOnly()
+                attempt++
+                if (attempt > maxReconnectAttempts) {
+                    _snapshot.update {
+                        it.copy(
+                            connectionState = ObdConnectionState.DISCONNECTED,
+                            lastErrorMessage = "Não foi possível reconectar ao adaptador ELM327.",
+                            statusMessage = "Conexão com ELM327 encerrada após tentativas de reconexão."
+                        )
+                    }
+                    return
+                }
+            } catch (ce: CancellationException) {
+                closeActiveSessionOnly()
+                throw ce
+            } catch (io: IOException) {
+                closeActiveSessionOnly()
+                if (userRequestedDisconnect) return
+                attempt++
+                if (attempt > maxReconnectAttempts) {
+                    _snapshot.update {
+                        it.copy(
+                            connectionState = ObdConnectionState.ERROR,
+                            lastErrorMessage = io.message ?: "Conexão Bluetooth perdida com o ELM327.",
+                            statusMessage = "Não foi possível reconectar ao adaptador ELM327."
+                        )
+                    }
+                    return
+                }
+            } catch (ex: Exception) {
+                closeActiveSessionOnly()
+                _snapshot.update {
+                    it.copy(
+                        connectionState = ObdConnectionState.ERROR,
+                        lastErrorMessage = ex.message ?: "Erro de comunicação com a central eletrônica.",
+                        statusMessage = "Erro na leitura OBD-II."
+                    )
+                }
+                return
+            }
+        }
+    }
+
+    private suspend fun runPollingLoop(
+        session: ObdTransportSession,
+        discoveredSupported: Set<Int>
+    ) {
+        val canQueryPid: (Int) -> Boolean = { pid ->
+            discoveredSupported.isEmpty() || pid in discoveredSupported
+        }
+        val slowPidsOrder = listOf(
+            Elm327ProtocolEngine.PID_COOLANT_TEMP,
+            Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP,
+            Elm327ProtocolEngine.PID_ENGINE_LOAD,
+            Elm327ProtocolEngine.PID_STFT_B1,
+            Elm327ProtocolEngine.PID_LTFT_B1,
+            Elm327ProtocolEngine.PID_MAF_FLOW,
+            Elm327ProtocolEngine.PID_CONTROL_MODULE_VOLTAGE
+        ).filter(canQueryPid)
+
+        var cycle = 0
+        var slowCursor = 0
+
+        while (scope.isActive && !userRequestedDisconnect && session.isConnected) {
+            if (canQueryPid(Elm327ProtocolEngine.PID_ENGINE_RPM)) {
+                val raw = session.sendCommand("010C")
+                val rpm = Elm327ProtocolEngine.decodeRpm(raw)
+                updatePidValueOrUnsupported(Elm327ProtocolEngine.PID_ENGINE_RPM, raw, rpm != null) { cur ->
+                    cur.copy(rpm = rpm)
+                }
+            }
+
+            if (canQueryPid(Elm327ProtocolEngine.PID_VEHICLE_SPEED)) {
+                val raw = session.sendCommand("010D")
+                val spd = Elm327ProtocolEngine.decodeVehicleSpeedKmh(raw)
+                updatePidValueOrUnsupported(Elm327ProtocolEngine.PID_VEHICLE_SPEED, raw, spd != null) { cur ->
+                    cur.copy(vehicleSpeedKmh = spd)
+                }
+            }
+
+            if (canQueryPid(Elm327ProtocolEngine.PID_INTAKE_MAP)) {
+                val raw = session.sendCommand("010B")
+                val mapKpa = Elm327ProtocolEngine.decodeManifoldPressureKpa(raw)
+                updatePidValueOrUnsupported(Elm327ProtocolEngine.PID_INTAKE_MAP, raw, mapKpa != null) { cur ->
+                    cur.copy(manifoldPressureKpa = mapKpa)
+                }
+            }
+
+            if (canQueryPid(Elm327ProtocolEngine.PID_THROTTLE_POS)) {
+                val raw = session.sendCommand("0111")
+                val tps = Elm327ProtocolEngine.decodeThrottlePositionPct(raw)
+                updatePidValueOrUnsupported(Elm327ProtocolEngine.PID_THROTTLE_POS, raw, tps != null) { cur ->
+                    cur.copy(throttlePositionPct = tps)
+                }
+            }
+
+            // A cada ciclo lento, lê um parâmetro térmico/mistura + tensão ATRV quando necessário
+            if (slowPidsOrder.isNotEmpty() && (cycle == 0 || cycle % 3 == 0)) {
+                val slowPid = slowPidsOrder[slowCursor % slowPidsOrder.size]
+                slowCursor++
+                querySlowPid(session, slowPid)
+            }
+            if (cycle == 0 || cycle % 8 == 0) {
+                if (!canQueryPid(Elm327ProtocolEngine.PID_CONTROL_MODULE_VOLTAGE)) {
+                    val v = Elm327ProtocolEngine.parseAtRvVoltage(session.sendCommand("ATRV"))
+                    if (v != null) {
+                        _snapshot.update { it.copy(batteryVoltageV = v) }
+                    }
+                }
+            }
+
+            // Atualiza consumo instantâneo apenas se calculável com dados reais confiáveis
+            _snapshot.update { cur ->
+                val calc = Elm327ProtocolEngine.computeReliableInstantConsumptionKmL(
+                    speedKmh = cur.vehicleSpeedKmh?.toDouble(),
+                    mafGramsPerSec = cur.mafGramsPerSec,
+                    rpm = cur.rpm,
+                    manifoldPressureKpa = cur.manifoldPressureKpa,
+                    intakeAirTempC = cur.intakeAirTempC,
+                    fuelType = activeFuelType,
+                    shortTermFuelTrimPct = cur.shortTermFuelTrimPct
+                )
+                cur.copy(
+                    instantConsumptionKmL = calc?.first,
+                    instantConsumptionSource = calc?.second,
+                    lastUpdatedMs = nowProvider()
+                )
+            }
+
+            cycle++
+            delay(pollIntervalMs)
+        }
+    }
+
+    private suspend fun querySlowPid(session: ObdTransportSession, pid: Int) {
+        val cmd = String.format("01%02X", pid)
+        val raw = session.sendCommand(cmd)
+        when (pid) {
+            Elm327ProtocolEngine.PID_COOLANT_TEMP -> {
+                val v = Elm327ProtocolEngine.decodeCoolantTempC(raw)
+                updatePidValueOrUnsupported(pid, raw, v != null) { it.copy(coolantTempC = v) }
+            }
+            Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP -> {
+                val v = Elm327ProtocolEngine.decodeIntakeAirTempC(raw)
+                updatePidValueOrUnsupported(pid, raw, v != null) { it.copy(intakeAirTempC = v) }
+            }
+            Elm327ProtocolEngine.PID_ENGINE_LOAD -> {
+                val v = Elm327ProtocolEngine.decodeEngineLoadPct(raw)
+                updatePidValueOrUnsupported(pid, raw, v != null) { it.copy(engineLoadPct = v) }
+            }
+            Elm327ProtocolEngine.PID_STFT_B1 -> {
+                val v = Elm327ProtocolEngine.decodeFuelTrimPct(raw, pid)
+                updatePidValueOrUnsupported(pid, raw, v != null) { it.copy(shortTermFuelTrimPct = v) }
+            }
+            Elm327ProtocolEngine.PID_LTFT_B1 -> {
+                val v = Elm327ProtocolEngine.decodeFuelTrimPct(raw, pid)
+                updatePidValueOrUnsupported(pid, raw, v != null) { it.copy(longTermFuelTrimPct = v) }
+            }
+            Elm327ProtocolEngine.PID_MAF_FLOW -> {
+                val v = Elm327ProtocolEngine.decodeMafGramsPerSec(raw)
+                updatePidValueOrUnsupported(pid, raw, v != null) { it.copy(mafGramsPerSec = v) }
+            }
+            Elm327ProtocolEngine.PID_CONTROL_MODULE_VOLTAGE -> {
+                val v = Elm327ProtocolEngine.decodeControlModuleVoltage(raw)
+                    ?: Elm327ProtocolEngine.parseAtRvVoltage(session.sendCommand("ATRV"))
+                updatePidValueOrUnsupported(pid, raw, v != null) { it.copy(batteryVoltageV = v) }
+            }
+        }
+    }
+
+    private suspend fun readDiagnosticsInternal(session: ObdTransportSession) {
+        val monitorRaw = session.sendCommand("0101", timeoutMs = 2_000L)
+        val monitorStatus = Elm327ProtocolEngine.decodeMonitorStatus0101(monitorRaw)
+
+        val confirmedRaw = session.sendCommand("03", timeoutMs = 3_000L)
+        val confirmedCodes = Elm327ProtocolEngine.decodeDtcCodes(confirmedRaw, isPending = false)
+
+        val pendingRaw = session.sendCommand("07", timeoutMs = 3_000L)
+        val pendingCodes = Elm327ProtocolEngine.decodeDtcCodes(pendingRaw, isPending = true)
+            .filter { it !in confirmedCodes }
+
+        val dtcList = buildList {
+            confirmedCodes.forEach { add(ObdDtcPortugueseCatalog.explain(it, isPending = false)) }
+            pendingCodes.forEach { add(ObdDtcPortugueseCatalog.explain(it, isPending = true)) }
+        }
+
+        _snapshot.update { cur ->
+            cur.copy(
+                milActive = monitorStatus?.first ?: (confirmedCodes.isNotEmpty()),
+                ecuDtcCount = monitorStatus?.second ?: dtcList.size,
+                dtcs = dtcList,
+                lastDtcReadTimestampMs = nowProvider()
+            )
+        }
+    }
+
+    private fun updatePidValueOrUnsupported(
+        pid: Int,
+        rawResponse: String,
+        decodedValid: Boolean,
+        updater: (ObdLiveSnapshot) -> ObdLiveSnapshot
+    ) {
+        _snapshot.update { cur ->
+            val updated = if (decodedValid) updater(cur) else cur
+            val nextSupport = updated.supportedPids.toMutableMap()
+            if (decodedValid) {
+                nextSupport[pid] = ObdPidSupportStatus.SUPPORTED
+            } else if (rawResponse.uppercase().contains("NO DATA") || rawResponse.trim() == "?") {
+                if (nextSupport[pid] != ObdPidSupportStatus.SUPPORTED) {
+                    nextSupport[pid] = ObdPidSupportStatus.UNSUPPORTED
+                }
+            }
+            updated.copy(
+                supportedPids = nextSupport,
+                lastUpdatedMs = nowProvider()
+            )
+        }
+    }
+
+    private fun closeActiveSessionOnly() {
+        runCatching { activeSession?.close() }
+        activeSession = null
+    }
+
+    private fun mergeDeviceLists(
+        primary: List<ObdBluetoothDeviceItem>,
+        secondary: List<ObdBluetoothDeviceItem>
+    ): List<ObdBluetoothDeviceItem> {
+        val byAddress = linkedMapOf<String, ObdBluetoothDeviceItem>()
+        primary.forEach { byAddress[it.address] = it }
+        secondary.forEach { item ->
+            val existing = byAddress[item.address]
+            if (existing == null) {
+                byAddress[item.address] = item
+            } else if (!existing.isPaired && item.isPaired) {
+                byAddress[item.address] = item
+            }
+        }
+        return byAddress.values.sortedWith(
+            compareByDescending<ObdBluetoothDeviceItem> { it.isLikelyObdAdapter }
+                .thenByDescending { it.isPaired }
+                .thenBy { it.name.lowercase() }
+        )
+    }
+}

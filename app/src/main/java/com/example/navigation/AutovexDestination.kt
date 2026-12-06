@@ -3,6 +3,7 @@ package com.example.navigation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Engineering
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Engineering
@@ -197,6 +199,13 @@ sealed class AutovexDestination(
         title = "ADX 1.0",
         selectedIcon = Icons.Filled.SyncAlt,
         unselectedIcon = Icons.Outlined.SyncAlt
+    )
+
+    object ObdConnect : AutovexDestination(
+        route = "autovex_obd_connect",
+        title = "OBD Connect",
+        selectedIcon = Icons.Filled.Bluetooth,
+        unselectedIcon = Icons.Outlined.Bluetooth
     )
 
     companion object {

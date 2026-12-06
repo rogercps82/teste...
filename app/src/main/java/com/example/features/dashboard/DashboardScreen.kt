@@ -44,6 +44,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
@@ -166,6 +167,7 @@ fun DashboardScreen(
     onNavigateToSmartTimeline: () -> Unit = {},
     onNavigateToGeneralReport: () -> Unit = {},
     onNavigateToTrips: () -> Unit = {},
+    onNavigateToObdConnect: () -> Unit = {},
     onNavigateToRevenues: () -> Unit = {},
     onSelectIntelligenceComparisonMode: (ComparisonWindowMode) -> Unit = {},
     onSelectIntelligenceFuelScope: (IntelligenceFuelScope) -> Unit = {},
@@ -265,6 +267,7 @@ fun DashboardScreen(
                         onNavigateToSmartTimeline = onNavigateToSmartTimeline,
                         onNavigateToGeneralReport = onNavigateToGeneralReport,
                         onNavigateToTrips = onNavigateToTrips,
+                        onNavigateToObdConnect = onNavigateToObdConnect,
                         onNavigateToRevenues = onNavigateToRevenues,
                         onNavigateToBackup = onNavigateToBackup,
                         modifier = Modifier.padding(horizontal = 14.dp)
@@ -994,6 +997,7 @@ private fun CockpitShortcutsPanel(
     onNavigateToSmartTimeline: () -> Unit,
     onNavigateToGeneralReport: () -> Unit,
     onNavigateToTrips: () -> Unit,
+    onNavigateToObdConnect: () -> Unit,
     onNavigateToRevenues: () -> Unit,
     onNavigateToBackup: () -> Unit,
     modifier: Modifier = Modifier
@@ -1217,6 +1221,74 @@ private fun CockpitShortcutsPanel(
                             )
                             Text(
                                 text = "Pessoal / Trabalho • Reembolsos • Odômetro",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Normal,
+                                    color = TextSecondary,
+                                    fontSize = 10.sp
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "ABRIR ➔",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            color = fuelTheme.highlight,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.5.sp,
+                            letterSpacing = 0.4.sp
+                        ),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+
+            AutovexRaisedButton(
+                onClick = onNavigateToObdConnect,
+                accentColor = panelAccent,
+                cutCornerSize = 7.dp,
+                extrudeX = 3.5.dp,
+                extrudeY = 4.5.dp,
+                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 13.dp),
+                showBorder = true,
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "btn_shortcut_obd_connect"
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Icon(
+                            imageVector = Icons.Filled.Bluetooth,
+                            contentDescription = null,
+                            tint = fuelTheme.highlight,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "AUTOVEX OBD CONNECT (ELM327)",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = RajdhaniFontFamily,
+                                    color = TextPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.5.sp,
+                                    letterSpacing = 0.5.sp
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Bluetooth • Telemetria ECU & Diagnóstico de Falhas",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.Normal,

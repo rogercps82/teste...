@@ -8,6 +8,7 @@ import com.example.database.AutovexDatabase
 import com.example.domain.repository.VehicleRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -48,6 +49,20 @@ class AutovexApplication : Application() {
 
     val tripOperationalCoordinator: com.example.features.trips.TripOperationalCoordinator by lazy {
         com.example.features.trips.TripOperationalCoordinator()
+    }
+
+    val tripGpsTrackingCoordinator: com.example.features.trips.gps.TripGpsTrackingCoordinator by lazy {
+        com.example.features.trips.gps.TripGpsTrackingCoordinator(
+            context = this,
+            preferencesManager = preferencesManager
+        )
+    }
+
+    val obdConnectionCoordinator: com.example.features.obd.ObdConnectionCoordinator by lazy {
+        com.example.features.obd.ObdConnectionCoordinator(
+            gateway = com.example.features.obd.AndroidBluetoothObdManager(this),
+            preferencesManager = preferencesManager
+        )
     }
 
     val adxPairingManager: com.example.adx.AdxPairingManager by lazy {
@@ -102,6 +117,20 @@ class AutovexApplication : Application() {
         kmRateConfigRepository = com.example.data.repository.KmRateConfigRepositoryImpl(database)
 
         val appScope = CoroutineScope(Dispatchers.IO)
+        appScope.launch {
+            tripRepository.getActiveTrip()
+                .distinctUntilChanged { old, new -> old?.id == new?.id }
+                .collect { activeTrip ->
+                    tripGpsTrackingCoordinator.handleActiveTripChanged(activeTrip)
+                }
+        }
+        appScope.launch {
+            fuelRepository.getAllEntries()
+                .collect { fuels ->
+                    val latestFuel = fuels.maxByOrNull { it.timestamp }?.fuelType
+                    obdConnectionCoordinator.updateActiveFuelType(latestFuel)
+                }
+        }
         appScope.launch {
             vehicleRepository.ensureDefaultVehicleCreated()
             maintenanceRepository.ensureDefaultPlansExist()

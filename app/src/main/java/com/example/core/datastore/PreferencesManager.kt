@@ -105,6 +105,9 @@ open class PreferencesManager(private val context: Context) {
         val KEY_LAST_RESTORE_TIMESTAMP = longPreferencesKey("key_last_restore_timestamp")
         val KEY_LAST_RESTORE_ADX_SEQ = longPreferencesKey("key_last_restore_adx_seq")
         val KEY_LAST_RESTORE_LOCAL_CHANGE_SEQ = longPreferencesKey("key_last_restore_local_change_seq")
+        val KEY_ACTIVE_TRIP_GPS_STATE_JSON = stringPreferencesKey("key_active_trip_gps_state_json")
+        val KEY_OBD_LAST_DEVICE_NAME = stringPreferencesKey("key_obd_last_device_name")
+        val KEY_OBD_LAST_DEVICE_ADDRESS = stringPreferencesKey("key_obd_last_device_address")
         private const val MAX_LOCAL_BACKUP_LOG_EVENTS = 100
     }
 
@@ -778,6 +781,53 @@ open class PreferencesManager(private val context: Context) {
             preferences[KEY_SESSION_START_KM] = 0.0
             preferences[KEY_SESSION_FUEL_COUNT] = 0
             preferences[KEY_SESSION_LITERS] = 0.0
+        }
+    }
+
+    suspend fun readActiveTripGpsSnapshotJson(): String? {
+        return context.dataStore.data
+            .catch { exception ->
+                if (exception is IOException) {
+                    emit(emptyPreferences())
+                } else {
+                    throw exception
+                }
+            }
+            .first()[KEY_ACTIVE_TRIP_GPS_STATE_JSON]
+    }
+
+    suspend fun saveActiveTripGpsSnapshotJson(json: String?) {
+        context.dataStore.edit { preferences ->
+            if (json.isNullOrBlank()) {
+                preferences.remove(KEY_ACTIVE_TRIP_GPS_STATE_JSON)
+            } else {
+                preferences[KEY_ACTIVE_TRIP_GPS_STATE_JSON] = json
+            }
+        }
+    }
+
+    open suspend fun readObdLastDevice(): Pair<String, String>? {
+        val prefs = context.dataStore.data
+            .catch { exception ->
+                if (exception is IOException) {
+                    emit(emptyPreferences())
+                } else {
+                    throw exception
+                }
+            }
+            .first()
+        val address = prefs[KEY_OBD_LAST_DEVICE_ADDRESS]?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val name = prefs[KEY_OBD_LAST_DEVICE_NAME]?.trim()?.takeIf { it.isNotEmpty() } ?: address
+        return name to address
+    }
+
+    open suspend fun saveObdLastDevice(name: String, address: String) {
+        val cleanAddress = address.trim()
+        if (cleanAddress.isEmpty()) return
+        val cleanName = name.trim().ifEmpty { cleanAddress }
+        context.dataStore.edit { preferences ->
+            preferences[KEY_OBD_LAST_DEVICE_NAME] = cleanName
+            preferences[KEY_OBD_LAST_DEVICE_ADDRESS] = cleanAddress
         }
     }
 

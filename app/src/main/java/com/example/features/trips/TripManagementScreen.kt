@@ -142,6 +142,8 @@ fun TripManagementScreen(
     onSavePdfToUri: (GeneratedTripPdf, Uri) -> Unit = { _, _ -> },
     onDismissGeneratedPdf: () -> Unit = {},
     onClearMessages: () -> Unit = {},
+    onRefreshGpsStatus: () -> Unit = {},
+    onOpenObdConnect: () -> Unit = {},
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -228,7 +230,7 @@ fun TripManagementScreen(
                     }
                 }
 
-                // 2. Barra fixa de 5 Abas (PAINEL | DESLOCAMENTOS | RELATÓRIOS | REEMBOLSOS | GRÁFICOS)
+                // 2. Barra fixa de Abas (PAINEL | TRIP PERFORMANCE | DESLOCAMENTOS | RELATÓRIOS | REEMBOLSOS | GRÁFICOS)
                 item {
                     TripModuleTabBar(
                         selectedTab = uiState.selectedTab,
@@ -353,6 +355,16 @@ fun TripManagementScreen(
                                     modifier = Modifier.padding(horizontal = 14.dp)
                                 )
                             }
+                        }
+                    }
+
+                    TripModuleTab.TRIP_PERFORMANCE -> {
+                        item {
+                            TripPerformanceSection(
+                                uiState = uiState,
+                                onRefreshGpsStatus = onRefreshGpsStatus,
+                                onOpenObdConnect = onOpenObdConnect
+                            )
                         }
                     }
 

@@ -348,7 +348,9 @@ class AutovexNavHostNavigationTest {
         assertEquals(AutovexDestination.FinancialModule.route, currentRoute())
 
         composeRule.onNodeWithTag("tab_financial_tolls").performClick()
-        composeRule.waitForIdle()
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodesWithTag("btn_open_tolls_from_financial").fetchSemanticsNodes().isNotEmpty()
+        }
 
         composeRule.onNodeWithTag("btn_open_tolls_from_financial").performClick()
         composeRule.waitForIdle()

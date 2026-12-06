@@ -52,6 +52,8 @@ import com.example.features.intelligence.VehicleIntelligenceScreen
 import com.example.features.intelligence.VehicleIntelligenceViewModel
 import com.example.features.maintenance.MaintenanceScreen
 import com.example.features.maintenance.MaintenanceViewModel
+import com.example.features.obd.AutovexObdConnectScreen
+import com.example.features.obd.ObdConnectViewModel
 import com.example.features.opening.SmartOpeningScreen
 import com.example.features.opening.SmartOpeningViewModel
 import com.example.features.performance.VehiclePerformanceScreen
@@ -100,6 +102,7 @@ fun AutovexNavHost(
     tripViewModel: TripViewModel? = null,
     revenueViewModel: RevenueViewModel? = null,
     adxSyncViewModel: AdxSyncViewModel? = null,
+    obdConnectViewModel: ObdConnectViewModel? = null,
     navController: NavHostController = rememberNavController(),
     initialOpenTrips: Boolean = false
 ) {
@@ -316,6 +319,9 @@ fun AutovexNavHost(
                     },
                     onNavigateToTrips = {
                         navController.navigate(AutovexDestination.TripManagement.route)
+                    },
+                    onNavigateToObdConnect = {
+                        navController.navigate(AutovexDestination.ObdConnect.route)
                     },
                     onNavigateToRevenues = {
                         navController.navigate(AutovexDestination.RevenueModule.route)
@@ -915,6 +921,28 @@ fun AutovexNavHost(
                         onSavePdfToUri = { pdf, uri -> vm.savePdfToUri(context, pdf.file, uri) },
                         onDismissGeneratedPdf = { vm.dismissGeneratedPdfPreview() },
                         onClearMessages = { vm.clearMessages() },
+                        onRefreshGpsStatus = { vm.refreshGpsStatus() },
+                        onOpenObdConnect = {
+                            navController.navigate(AutovexDestination.ObdConnect.route)
+                        },
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+            }
+
+            composable(AutovexDestination.ObdConnect.route) {
+                obdConnectViewModel?.let { vm ->
+                    val obdState by vm.uiState.collectAsStateWithLifecycle()
+                    AutovexObdConnectScreen(
+                        uiState = obdState,
+                        onRefreshDevices = { vm.refreshDevicesAndPermissions() },
+                        onStartSearch = { vm.startSearch() },
+                        onStopSearch = { vm.stopSearch() },
+                        onSelectDevice = { dev -> vm.selectDevice(dev) },
+                        onConnect = { dev -> vm.connect(dev) },
+                        onDisconnect = { vm.disconnect() },
+                        onReconnect = { vm.reconnect() },
+                        onRefreshDiagnostics = { vm.refreshDiagnosticsReadOnly() },
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }

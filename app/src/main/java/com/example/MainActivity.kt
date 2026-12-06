@@ -26,6 +26,7 @@ import com.example.features.fuel.FuelViewModel
 import com.example.features.integrity.DataIntegrityViewModel
 import com.example.features.intelligence.VehicleIntelligenceViewModel
 import com.example.features.maintenance.MaintenanceViewModel
+import com.example.features.obd.ObdConnectViewModel
 import com.example.features.opening.SmartOpeningScreen
 import com.example.features.opening.SmartOpeningViewModel
 import com.example.features.performance.VehiclePerformanceViewModel
@@ -199,7 +200,15 @@ class MainActivity : ComponentActivity() {
             revenueRepository = autovexApp.revenueRepository,
             fuelRepository = autovexApp.fuelRepository,
             operationalCoordinator = autovexApp.tripOperationalCoordinator,
-            maintenanceRepository = autovexApp.maintenanceRepository
+            maintenanceRepository = autovexApp.maintenanceRepository,
+            gpsTrackingCoordinator = autovexApp.tripGpsTrackingCoordinator,
+            obdConnectionCoordinator = autovexApp.obdConnectionCoordinator
+        )
+    }
+
+    private val obdConnectViewModel: ObdConnectViewModel by viewModels {
+        ObdConnectViewModel.Factory(
+            coordinator = autovexApp.obdConnectionCoordinator
         )
     }
 
@@ -219,6 +228,11 @@ class MainActivity : ComponentActivity() {
             historicalImportManager = autovexApp.historicalAdxImportManager,
             selectiveRecoveryManager = autovexApp.adxSelectiveRecoveryManager
         )
+    }
+
+    override fun onStart() {
+        super.onStart()
+        autovexApp.tripGpsTrackingCoordinator.refreshStatus()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -287,6 +301,7 @@ class MainActivity : ComponentActivity() {
                                 tripViewModel = tripViewModel,
                                 revenueViewModel = revenueViewModel,
                                 adxSyncViewModel = adxSyncViewModel,
+                                obdConnectViewModel = obdConnectViewModel,
                                 initialOpenTrips = pendingOpenTripsAfterOpening
                             )
                         }

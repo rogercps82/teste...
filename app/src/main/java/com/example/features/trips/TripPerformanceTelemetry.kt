@@ -1,0 +1,493 @@
+package com.example.features.trips
+
+import androidx.compose.ui.graphics.Color
+import com.example.core.constants.AppConstants
+import com.example.core.util.Formatters
+import com.example.database.entity.FuelEntryEntity
+import com.example.database.entity.TripEntryEntity
+import com.example.domain.model.BarAutonomyCalibrationEngine
+import com.example.domain.model.OpeningEfficiencyGaugeState
+import com.example.domain.model.OpeningEstimateState
+import com.example.domain.model.SmartOpeningConsumptionEvaluation
+import com.example.domain.model.SmartOpeningEstimator
+import com.example.domain.model.Vehicle
+import com.example.features.obd.Elm327ProtocolEngine
+import com.example.features.obd.ObdLiveSnapshot
+import com.example.features.trips.gps.TripGpsLiveSnapshot
+import com.example.features.trips.gps.TripGpsSignalStatus
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+enum class TripSpeedSource {
+    OBD_ELM327,
+    GPS,
+    NONE
+}
+
+enum class CoolantTempBand {
+    COLD_BLUE,
+    NORMAL_GREEN,
+    HOT_RED,
+    UNAVAILABLE
+}
+
+enum class InstantConsumptionBand {
+    HIGH_RED,
+    MODERATE_AMBER,
+    EFFICIENT_GREEN,
+    ECO_CYAN,
+    UNAVAILABLE
+}
+
+enum class FuelLevelBand {
+    RESERVE_RED,
+    MEDIUM_AMBER,
+    FULL_GREEN,
+    UNAVAILABLE
+}
+
+data class ClusterDynamicGradientSpec(
+    val colors: List<Color>,
+    val accentColor: Color
+)
+
+/**
+ * Regras físicas e de colorização dinâmica para o Renault Sandero 1.0 (tanque 50 L, 5 marchas)
+ * utilizadas no Digital Cluster do AUTOVEX.
+ */
+object Sandero10TelemetryPhysics {
+    const val TANK_CAPACITY_LITERS: Double = AppConstants.DEFAULT_VEHICLE_TANK_CAPACITY // 50.0 L
+    const val DEFAULT_BASELINE_KML: Double = 13.2
+    const val MAX_INSTANT_KML: Double = 25.0
+
+    /**
+     * Estima o consumo instantâneo (km/L) de um Sandero 1.0 12V com base em RPM, velocidade e marcha.
+     */
+    fun estimateInstantConsumptionKmL(
+        rpm: Float,
+        speedKmh: Int,
+        gear: Int
+    ): Double {
+        if (speedKmh <= 2) return 0.0
+        val effectiveGear = gear.coerceIn(1, 7)
+        val gearBonus = when (effectiveGear) {
+            1 -> 0.52
+            2 -> 0.72
+            3 -> 0.88
+            4 -> 1.00
+            else -> 1.08
+        }
+        val rpmLoad = ((rpm - 1800f) / 6500f).coerceIn(0f, 1.25f)
+        val aeroPenalty = ((speedKmh - 85f) / 140f).coerceAtLeast(0f)
+        val raw = (18.2 * gearBonus) - (rpmLoad * 9.8) - (aeroPenalty * 4.2)
+        val clamped = raw.coerceIn(3.5, 24.0)
+        return (clamped * 10.0).roundToInt() / 10.0
+    }
+
+    /**
+     * Calcula o volume aproximado em litros no tanque de 50 L do Sandero a partir dos 8 blocos do cluster.
+     */
+    fun calculateFuelLitersFrom8Blocks(
+        blocks: Int,
+        tankCapacityLiters: Double = TANK_CAPACITY_LITERS
+    ): Double {
+        val safeCap = tankCapacityLiters.takeIf { it.isFinite() && it > 0.0 } ?: TANK_CAPACITY_LITERS
+        val clamped = blocks.coerceIn(0, 8)
+        return (clamped / 8.0) * safeCap
+    }
+
+    /**
+     * Calcula a autonomia estimada (km) do Sandero 1.0 com base nos litros restantes e consumo médio.
+     */
+    fun calculateSanderoAutonomyKm(
+        litersRemaining: Double,
+        referenceKmL: Double = DEFAULT_BASELINE_KML
+    ): Double {
+        if (!litersRemaining.isFinite() || litersRemaining <= 0.0) return 0.0
+        val safeKmL = referenceKmL.takeIf { it.isFinite() && it > 0.0 } ?: DEFAULT_BASELINE_KML
+        return (litersRemaining * safeKmL).coerceAtLeast(0.0)
+    }
+
+    fun classifyCoolantTemp(tempC: Int?): CoolantTempBand {
+        if (tempC == null) return CoolantTempBand.UNAVAILABLE
+        return when {
+            tempC <= 50 -> CoolantTempBand.COLD_BLUE
+            tempC <= 90 -> CoolantTempBand.NORMAL_GREEN
+            else -> CoolantTempBand.HOT_RED
+        }
+    }
+
+    fun resolveCoolantTempGradient(tempC: Int?): ClusterDynamicGradientSpec {
+        return when (classifyCoolantTemp(tempC)) {
+            CoolantTempBand.COLD_BLUE -> ClusterDynamicGradientSpec(
+                colors = listOf(Color(0xFF0047B3), Color(0xFF0099FF), Color(0xFF38BDF8)),
+                accentColor = Color(0xFF38BDF8)
+            )
+            CoolantTempBand.NORMAL_GREEN -> ClusterDynamicGradientSpec(
+                colors = listOf(Color(0xFF15803D), Color(0xFF22C55E), Color(0xFF39FF14)),
+                accentColor = Color(0xFF39FF14)
+            )
+            CoolantTempBand.HOT_RED -> ClusterDynamicGradientSpec(
+                colors = listOf(Color(0xFFB71C1C), Color(0xFFFF2A2A), Color(0xFFFF6E40)),
+                accentColor = Color(0xFFFF3B3B)
+            )
+            CoolantTempBand.UNAVAILABLE -> ClusterDynamicGradientSpec(
+                colors = listOf(Color(0xFF3A414D), Color(0xFF525B6B)),
+                accentColor = Color(0xFF9EA7B5)
+            )
+        }
+    }
+
+    fun classifyInstantConsumption(kmPerLiter: Double?): InstantConsumptionBand {
+        if (kmPerLiter == null || !kmPerLiter.isFinite()) return InstantConsumptionBand.UNAVAILABLE
+        return when {
+            kmPerLiter <= 7.0 -> InstantConsumptionBand.HIGH_RED
+            kmPerLiter <= 10.5 -> InstantConsumptionBand.MODERATE_AMBER
+            kmPerLiter <= 14.5 -> InstantConsumptionBand.EFFICIENT_GREEN
+            else -> InstantConsumptionBand.ECO_CYAN
+        }
+    }
+
+    fun resolveInstantConsumptionGradient(kmPerLiter: Double?): ClusterDynamicGradientSpec {
+        return when (classifyInstantConsumption(kmPerLiter)) {
+            InstantConsumptionBand.HIGH_RED -> ClusterDynamicGradientSpec(
+                colors = listOf(Color(0xFFB71C1C), Color(0xFFFF2A2A), Color(0xFFFF5722)),
+                accentColor = Color(0xFFFF453A)
+            )
+            InstantConsumptionBand.MODERATE_AMBER -> ClusterDynamicGradientSpec(
+                colors = listOf(Color(0xFFE65100), Color(0xFFFF781F), Color(0xFFFFB800)),
+                accentColor = Color(0xFFFFA726)
+            )
+            InstantConsumptionBand.EFFICIENT_GREEN -> ClusterDynamicGradientSpec(
+                colors = listOf(Color(0xFF15803D), Color(0xFF22E27C), Color(0xFF39FF14)),
+                accentColor = Color(0xFF39FF14)
+            )
+            InstantConsumptionBand.ECO_CYAN -> ClusterDynamicGradientSpec(
+                colors = listOf(Color(0xFF00E676), Color(0xFF00D4FF), Color(0xFF1E90FF)),
+                accentColor = Color(0xFF00E5FF)
+            )
+            InstantConsumptionBand.UNAVAILABLE -> ClusterDynamicGradientSpec(
+                colors = listOf(Color(0xFF3A414D), Color(0xFF525B6B)),
+                accentColor = Color(0xFF9EA7B5)
+            )
+        }
+    }
+
+    fun classifyFuelLevel(litBlocks: Int?): FuelLevelBand {
+        if (litBlocks == null) return FuelLevelBand.UNAVAILABLE
+        return when {
+            litBlocks <= 2 -> FuelLevelBand.RESERVE_RED
+            litBlocks <= 4 -> FuelLevelBand.MEDIUM_AMBER
+            else -> FuelLevelBand.FULL_GREEN
+        }
+    }
+
+    fun resolveFuelGradient(litBlocks: Int?): ClusterDynamicGradientSpec {
+        return when (classifyFuelLevel(litBlocks)) {
+            FuelLevelBand.RESERVE_RED -> ClusterDynamicGradientSpec(
+                colors = listOf(Color(0xFFB71C1C), Color(0xFFFF2A2A), Color(0xFFFF6B4A)),
+                accentColor = Color(0xFFFF3B3B)
+            )
+            FuelLevelBand.MEDIUM_AMBER -> ClusterDynamicGradientSpec(
+                colors = listOf(Color(0xFFE65100), Color(0xFFFF781F), Color(0xFFFFB800)),
+                accentColor = Color(0xFFFFA726)
+            )
+            FuelLevelBand.FULL_GREEN -> ClusterDynamicGradientSpec(
+                colors = listOf(Color(0xFF15803D), Color(0xFF22E27C), Color(0xFF39FF14)),
+                accentColor = Color(0xFF39FF14)
+            )
+            FuelLevelBand.UNAVAILABLE -> ClusterDynamicGradientSpec(
+                colors = listOf(Color(0xFF3A414D), Color(0xFF525B6B)),
+                accentColor = Color(0xFF9EA7B5)
+            )
+        }
+    }
+}
+
+/**
+ * Telemetria real consolidada exclusivamente a partir de dados já existentes no AUTOVEX
+ * (viagem ativa, veículo Sandero 1.0, ciclos de abastecimento e calibração de barras),
+ * sem invenção de valores de sensores OBD/GPS.
+ */
+data class TripPerformanceLiveTelemetry(
+    val activeTrip: TripEntryEntity? = null,
+    val vehicleDisplayName: String = "Renault Sandero",
+    val tankCapacityLiters: Double = Sandero10TelemetryPhysics.TANK_CAPACITY_LITERS,
+    val currentOdometerKm: Double? = null,
+    val tripDistanceKm: Double? = null,
+    val avgConsumptionKmL: Double? = null,
+    val instantConsumptionKmL: Double? = null,
+    val estimatedAutonomyKm: Double? = null,
+    val estimatedFuelLiters: Double? = null,
+    val fuelBlocksLit: Int? = null,
+    val activeFuelLabel: String? = null,
+    val gpsSnapshot: TripGpsLiveSnapshot = TripGpsLiveSnapshot(),
+    val obdSnapshot: ObdLiveSnapshot = ObdLiveSnapshot()
+) {
+    val hasActiveTrip: Boolean get() = activeTrip != null
+
+    private fun hasMatchingGpsFixes(): Boolean {
+        val trip = activeTrip ?: return false
+        return gpsSnapshot.tripId == trip.id && gpsSnapshot.lastFixTimestampMs != null
+    }
+
+    fun computeElapsedMs(nowMillis: Long): Long? {
+        val trip = activeTrip ?: return null
+        return max(0L, nowMillis - trip.startTimestamp)
+    }
+
+    fun resolveGpsStatus(nowMillis: Long): TripGpsSignalStatus {
+        val trip = activeTrip ?: return TripGpsSignalStatus.INACTIVE
+        return if (gpsSnapshot.tripId == trip.id) {
+            gpsSnapshot.computeEffectiveStatus(nowMillis)
+        } else if (!gpsSnapshot.hasLocationPermission) {
+            TripGpsSignalStatus.PERMISSION_REQUIRED
+        } else if (!gpsSnapshot.isGpsProviderEnabled) {
+            TripGpsSignalStatus.GPS_DISABLED
+        } else {
+            TripGpsSignalStatus.SEARCHING
+        }
+    }
+
+    fun resolveRpm(): Float? {
+        if (!obdSnapshot.isConnected) return null
+        return obdSnapshot.rpm?.takeIf { it.isFinite() && it >= 0f }
+    }
+
+    fun resolveCoolantTempC(): Int? {
+        if (!obdSnapshot.isConnected) return null
+        return obdSnapshot.coolantTempC
+    }
+
+    fun resolveGpsSpeedKmh(nowMillis: Long): Int? {
+        if (!hasMatchingGpsFixes()) return null
+        return gpsSnapshot.computeEffectiveSpeedKmh(nowMillis)?.roundToInt()
+    }
+
+    /**
+     * Resolve a velocidade única sem duplicidade:
+     * prioriza a leitura real da ECU via ELM327 (`010D`), mantendo o GPS como fonte alternativa.
+     */
+    fun resolveUnifiedSpeedWithSource(nowMillis: Long): Pair<Int?, TripSpeedSource> {
+        if (obdSnapshot.isConnected && obdSnapshot.vehicleSpeedKmh != null) {
+            return obdSnapshot.vehicleSpeedKmh.coerceIn(0, 255) to TripSpeedSource.OBD_ELM327
+        }
+        val gpsSpeed = resolveGpsSpeedKmh(nowMillis)
+        if (gpsSpeed != null) {
+            return gpsSpeed to TripSpeedSource.GPS
+        }
+        return null to TripSpeedSource.NONE
+    }
+
+    fun resolveCurrentSpeedKmh(nowMillis: Long): Int? = resolveUnifiedSpeedWithSource(nowMillis).first
+
+    fun resolveInstantConsumptionWithSource(nowMillis: Long): Pair<Double, String>? {
+        if (!obdSnapshot.isConnected) return null
+        obdSnapshot.instantConsumptionKmL?.let { kmL ->
+            return kmL to (obdSnapshot.instantConsumptionSource ?: "ECU ELM327")
+        }
+        val speedForCalc = obdSnapshot.vehicleSpeedKmh?.toDouble()
+            ?: if (hasMatchingGpsFixes()) gpsSnapshot.computeEffectiveSpeedKmh(nowMillis) else null
+        return Elm327ProtocolEngine.computeReliableInstantConsumptionKmL(
+            speedKmh = speedForCalc,
+            mafGramsPerSec = obdSnapshot.mafGramsPerSec,
+            rpm = obdSnapshot.rpm,
+            manifoldPressureKpa = obdSnapshot.manifoldPressureKpa,
+            intakeAirTempC = obdSnapshot.intakeAirTempC,
+            fuelType = activeFuelLabel,
+            shortTermFuelTrimPct = obdSnapshot.shortTermFuelTrimPct
+        )?.let { (kmL, baseSource) ->
+            if (obdSnapshot.vehicleSpeedKmh == null) {
+                kmL to "$baseSource + Velocidade GPS"
+            } else {
+                kmL to baseSource
+            }
+        }
+    }
+
+    fun resolveDisplayDistanceKm(): Double? {
+        val trip = activeTrip ?: return null
+        if (hasMatchingGpsFixes()) {
+            if (gpsSnapshot.distanceKm > 0.0 || (tripDistanceKm ?: 0.0) <= 0.0) {
+                return gpsSnapshot.distanceKm
+            }
+        }
+        return tripDistanceKm
+    }
+
+    fun resolveMaxSpeedKmh(): Double? {
+        if (!hasMatchingGpsFixes()) return null
+        return gpsSnapshot.maxSpeedKmh?.takeIf { it.isFinite() && it >= 0.0 }
+    }
+
+    fun resolveMovingTimeMs(nowMillis: Long): Long? {
+        if (!hasMatchingGpsFixes()) return null
+        return gpsSnapshot.computeEffectiveMovingTimeMs(nowMillis)
+    }
+
+    fun resolveStoppedTimeMs(nowMillis: Long): Long? {
+        if (!hasMatchingGpsFixes()) return null
+        return gpsSnapshot.computeEffectiveStoppedTimeMs(nowMillis)
+    }
+
+    fun computeAvgSpeedKmh(nowMillis: Long): Double? {
+        val elapsedMs = computeElapsedMs(nowMillis) ?: return null
+        if (hasMatchingGpsFixes()) {
+            return gpsSnapshot.computeAverageSpeedKmh(elapsedMs)
+        }
+        val dist = tripDistanceKm ?: return null
+        if (dist <= 0.0 || elapsedMs < 60_000L) return null
+        return dist / (elapsedMs / 3_600_000.0)
+    }
+}
+
+/**
+ * Estado exclusivo do Modo Demonstração/Teste visual baseado em um Renault Sandero 1.0 (50 L).
+ */
+data class TripPerformanceDemoState(
+    val rpm: Float = 3400f,
+    val speedKmh: Int = 96,
+    val gear: Int = 5, // 0 = N, 1..5/7 = marchas
+    val instantConsumptionKmL: Double = Sandero10TelemetryPhysics.estimateInstantConsumptionKmL(3400f, 96, 5),
+    val coolantTempC: Int = 86,
+    val fuelBlocks: Int = 5,
+    val autonomyKm: Int = Sandero10TelemetryPhysics.calculateSanderoAutonomyKm(
+        Sandero10TelemetryPhysics.calculateFuelLitersFrom8Blocks(5)
+    ).roundToInt(),
+    val outsideTempC: Int = 22,
+    val demoDistanceKm: Double = 24.6,
+    val demoTimeHours: Double = 0.5,
+    val demoAvgSpeedKmh: Double = 49.2,
+    val demoAvgConsumptionKmL: Double = 13.2,
+    val demoOdometerKm: Double = 231_166.6,
+    val demoTripmeterKm: Double = 24.6,
+    val isAutoAnimating: Boolean = false
+) {
+    val gearDisplay: String
+        get() = if (gear <= 0) "N" else gear.toString()
+
+    val demoFuelLiters: Double
+        get() = Sandero10TelemetryPhysics.calculateFuelLitersFrom8Blocks(fuelBlocks)
+}
+
+object TripPerformanceTelemetryBuilder {
+
+    fun build(
+        activeTrip: TripEntryEntity?,
+        vehicle: Vehicle?,
+        fuelEntries: List<FuelEntryEntity>,
+        barLastSelection: Pair<Int?, String?> = null to null,
+        gpsSnapshot: TripGpsLiveSnapshot = TripGpsLiveSnapshot(),
+        obdSnapshot: ObdLiveSnapshot = ObdLiveSnapshot()
+    ): TripPerformanceLiveTelemetry {
+        val tankCapacity = vehicle?.tankCapacityLiters?.takeIf { it.isFinite() && it > 0.0 }
+            ?: Sandero10TelemetryPhysics.TANK_CAPACITY_LITERS
+        val currentOdo = vehicle?.currentOdometer?.takeIf { it.isFinite() && it >= 0.0 }
+        val tripDistanceKm = if (activeTrip != null && currentOdo != null) {
+            (currentOdo - activeTrip.startOdometer).coerceAtLeast(0.0)
+        } else {
+            null
+        }
+
+        val openingTelemetry = SmartOpeningEstimator.evaluate(
+            vehicle = vehicle,
+            fuelEntries = fuelEntries
+        )
+
+        val avgKmL = when (val eval = openingTelemetry.consumptionEvaluation) {
+            is SmartOpeningConsumptionEvaluation.Available -> eval.historicalAvgKmPerLiter
+            is SmartOpeningConsumptionEvaluation.Unavailable -> when (val gauge = openingTelemetry.efficiencyGaugeState) {
+                is OpeningEfficiencyGaugeState.ValidMeasurement -> gauge.kmPerLiter
+                is OpeningEfficiencyGaugeState.OngoingMeasurement -> gauge.lastCycleKmPerLiter
+                is OpeningEfficiencyGaugeState.InsufficientData -> null
+            }
+        }?.takeIf { it.isFinite() && it > 0.0 }
+
+        val bars9 = barLastSelection.first?.coerceIn(0, 9)
+        val fuelBlocks8 = bars9?.let { b ->
+            ((b / 9.0) * 8.0).roundToInt().coerceIn(0, 8)
+        }
+        val litersFromBars = bars9?.let { b ->
+            BarAutonomyCalibrationEngine.calculateInitialVolumeLiters(b, tankCapacity)
+        }
+
+        val estAutonomyKm = when (val est = openingTelemetry.estimateState) {
+            is OpeningEstimateState.Available -> est.estimatedRemainingDistanceKm.takeIf { it.isFinite() && it >= 0.0 }
+            else -> if (litersFromBars != null && avgKmL != null) {
+                BarAutonomyCalibrationEngine.calculateAutonomyKm(litersFromBars, avgKmL)
+            } else {
+                null
+            }
+        }
+
+        val vehicleLabel = vehicle?.let {
+            listOf(it.brand, it.model).filter { s -> s.isNotBlank() }.joinToString(" ").ifBlank { "Renault Sandero" }
+        } ?: "Renault Sandero"
+
+        val activeFuel = openingTelemetry.activeFuelType?.takeIf { it.isNotBlank() }
+            ?: barLastSelection.second?.takeIf { it.isNotBlank() }
+            ?: vehicle?.fuelType?.takeIf { it.isNotBlank() }
+
+        return TripPerformanceLiveTelemetry(
+            activeTrip = activeTrip,
+            vehicleDisplayName = vehicleLabel,
+            tankCapacityLiters = tankCapacity,
+            currentOdometerKm = currentOdo,
+            tripDistanceKm = tripDistanceKm,
+            avgConsumptionKmL = avgKmL,
+            instantConsumptionKmL = obdSnapshot.instantConsumptionKmL?.takeIf { obdSnapshot.isConnected },
+            estimatedAutonomyKm = estAutonomyKm,
+            estimatedFuelLiters = litersFromBars,
+            fuelBlocksLit = fuelBlocks8,
+            activeFuelLabel = activeFuel,
+            gpsSnapshot = gpsSnapshot,
+            obdSnapshot = obdSnapshot
+        )
+    }
+
+    fun formatDurationHoursPtBr(elapsedMs: Long?): String {
+        if (elapsedMs == null) return "--"
+        val minutes = elapsedMs / 60_000.0
+        val hours = minutes / 60.0
+        return if (elapsedMs < 60_000L) {
+            "< 1 min"
+        } else if (hours < 10.0) {
+            String.format(Locale("pt", "BR"), "%.1f h", hours)
+        } else {
+            String.format(Locale("pt", "BR"), "%.0f h", hours)
+        }
+    }
+
+    fun formatClockDurationPtBr(elapsedMs: Long?): String {
+        if (elapsedMs == null || elapsedMs < 0L) return "--:--"
+        val totalSeconds = elapsedMs / 1000L
+        val hours = totalSeconds / 3600L
+        val minutes = (totalSeconds % 3600L) / 60L
+        val seconds = totalSeconds % 60L
+        return if (hours > 0L) {
+            String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format(Locale.US, "%02d:%02d", minutes, seconds)
+        }
+    }
+
+    fun formatCompactDurationPtBr(durationMs: Long?): String {
+        if (durationMs == null || durationMs < 0L) return "--"
+        val totalSeconds = durationMs / 1000L
+        val hours = totalSeconds / 3600L
+        val minutes = (totalSeconds % 3600L) / 60L
+        val seconds = totalSeconds % 60L
+        return when {
+            hours > 0L -> "${hours}h${String.format(Locale.US, "%02d", minutes)}m"
+            minutes > 0L -> "${minutes}m${String.format(Locale.US, "%02d", seconds)}s"
+            else -> "${seconds}s"
+        }
+    }
+
+    fun formatDecimalPtBr(value: Double?, decimals: Int = 1, suffix: String = ""): String {
+        if (value == null || !value.isFinite()) return "--"
+        val num = Formatters.formatNumber(value, decimals)
+        return if (suffix.isEmpty()) num else "$num $suffix"
+    }
+}

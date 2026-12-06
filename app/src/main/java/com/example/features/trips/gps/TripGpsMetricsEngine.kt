@@ -1,0 +1,277 @@
+package com.example.features.trips.gps
+
+import org.json.JSONObject
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+enum class TripGpsSignalStatus {
+    INACTIVE,
+    PERMISSION_REQUIRED,
+    GPS_DISABLED,
+    SEARCHING,
+    ACTIVE,
+    SIGNAL_LOST
+}
+
+data class TripGpsLiveSnapshot(
+    val tripId: Long? = null,
+    val status: TripGpsSignalStatus = TripGpsSignalStatus.INACTIVE,
+    val hasLocationPermission: Boolean = true,
+    val isGpsProviderEnabled: Boolean = true,
+    val currentSpeedKmh: Double? = null,
+    val distanceKm: Double = 0.0,
+    val maxSpeedKmh: Double? = null,
+    val movingTimeMs: Long = 0L,
+    val stoppedTimeMs: Long = 0L,
+    val lastLatitude: Double? = null,
+    val lastLongitude: Double? = null,
+    val lastAnchorLatitude: Double? = null,
+    val lastAnchorLongitude: Double? = null,
+    val lastFixTimestampMs: Long? = null,
+    val trackingStartedAtMs: Long? = null
+) {
+    fun computeEffectiveStatus(nowMillis: Long): TripGpsSignalStatus {
+        if (tripId == null) return TripGpsSignalStatus.INACTIVE
+        if (!hasLocationPermission) return TripGpsSignalStatus.PERMISSION_REQUIRED
+        if (!isGpsProviderEnabled) return TripGpsSignalStatus.GPS_DISABLED
+        val lastFix = lastFixTimestampMs ?: return TripGpsSignalStatus.SEARCHING
+        return if ((nowMillis - lastFix) > TripGpsMetricsEngine.SIGNAL_LOSS_TIMEOUT_MS) {
+            TripGpsSignalStatus.SIGNAL_LOST
+        } else {
+            TripGpsSignalStatus.ACTIVE
+        }
+    }
+
+    fun computeEffectiveMovingTimeMs(nowMillis: Long): Long {
+        if (tripId == null) return 0L
+        val lastFix = lastFixTimestampMs ?: return movingTimeMs
+        val delta = (nowMillis - lastFix).coerceAtLeast(0L)
+        if (computeEffectiveStatus(nowMillis) != TripGpsSignalStatus.ACTIVE) return movingTimeMs
+        val isCurrentlyMoving = (currentSpeedKmh ?: 0.0) >= TripGpsMetricsEngine.MIN_MOVING_SPEED_KMH
+        return if (isCurrentlyMoving && delta <= TripGpsMetricsEngine.SIGNAL_LOSS_TIMEOUT_MS) {
+            movingTimeMs + delta
+        } else {
+            movingTimeMs
+        }
+    }
+
+    fun computeEffectiveStoppedTimeMs(nowMillis: Long): Long {
+        if (tripId == null) return 0L
+        val lastFix = lastFixTimestampMs ?: return stoppedTimeMs
+        val delta = (nowMillis - lastFix).coerceAtLeast(0L)
+        if (computeEffectiveStatus(nowMillis) != TripGpsSignalStatus.ACTIVE) return stoppedTimeMs
+        val isCurrentlyMoving = (currentSpeedKmh ?: 0.0) >= TripGpsMetricsEngine.MIN_MOVING_SPEED_KMH
+        return if (!isCurrentlyMoving && delta <= TripGpsMetricsEngine.SIGNAL_LOSS_TIMEOUT_MS) {
+            stoppedTimeMs + delta
+        } else {
+            stoppedTimeMs
+        }
+    }
+
+    fun computeEffectiveSpeedKmh(nowMillis: Long): Double? {
+        return when (computeEffectiveStatus(nowMillis)) {
+            TripGpsSignalStatus.ACTIVE -> currentSpeedKmh?.takeIf { it.isFinite() && it >= 0.0 }
+            else -> null
+        }
+    }
+
+    fun computeAverageSpeedKmh(totalElapsedMs: Long): Double? {
+        if (tripId == null || !distanceKm.isFinite() || distanceKm < 0.01) return null
+        if (totalElapsedMs < 5_000L) return null
+        val hours = totalElapsedMs / 3_600_000.0
+        if (hours <= 0.0) return null
+        return (distanceKm / hours).coerceIn(0.0, TripGpsMetricsEngine.MAX_VALID_SPEED_KMH)
+    }
+}
+
+object TripGpsMetricsEngine {
+    const val MAX_ACCEPTED_ACCURACY_METERS = 45f
+    const val MIN_SEGMENT_DISTANCE_METERS = 8.0
+    const val MIN_MOVING_SPEED_KMH = 3.0
+    const val MAX_VALID_SPEED_KMH = 260.0
+    const val SIGNAL_LOSS_TIMEOUT_MS = 15_000L
+    private const val EARTH_RADIUS_METERS = 6_371_000.0
+
+    fun processFix(
+        current: TripGpsLiveSnapshot,
+        latitude: Double,
+        longitude: Double,
+        accuracyMeters: Float?,
+        reportedSpeedMps: Float?,
+        timestampMs: Long
+    ): TripGpsLiveSnapshot {
+        if (current.tripId == null) return current
+        if (!latitude.isFinite() || !longitude.isFinite()) return current
+        if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return current
+        if (accuracyMeters != null && (!accuracyMeters.isFinite() || accuracyMeters < 0f || accuracyMeters > MAX_ACCEPTED_ACCURACY_METERS)) {
+            return current
+        }
+
+        val lastFixTs = current.lastFixTimestampMs
+        if (lastFixTs != null && timestampMs <= lastFixTs) {
+            return current
+        }
+
+        val validReportedSpeedKmh = reportedSpeedMps
+            ?.takeIf { it.isFinite() && it >= 0f }
+            ?.let { it * 3.6 }
+        if (validReportedSpeedKmh != null && validReportedSpeedKmh > MAX_VALID_SPEED_KMH) {
+            return current
+        }
+
+        if (lastFixTs == null || current.lastLatitude == null || current.lastLongitude == null) {
+            val initialSpeed = validReportedSpeedKmh?.takeIf { it >= MIN_MOVING_SPEED_KMH } ?: 0.0
+            val initialMax = if (initialSpeed > 0.0) initialSpeed else (current.maxSpeedKmh ?: 0.0)
+            return current.copy(
+                status = TripGpsSignalStatus.ACTIVE,
+                hasLocationPermission = true,
+                isGpsProviderEnabled = true,
+                currentSpeedKmh = initialSpeed,
+                maxSpeedKmh = initialMax,
+                lastLatitude = latitude,
+                lastLongitude = longitude,
+                lastAnchorLatitude = latitude,
+                lastAnchorLongitude = longitude,
+                lastFixTimestampMs = timestampMs,
+                trackingStartedAtMs = current.trackingStartedAtMs ?: timestampMs
+            )
+        }
+
+        val deltaMs = (timestampMs - lastFixTs).coerceAtLeast(1L)
+        val stepDistMeters = haversineMeters(
+            lat1 = current.lastLatitude,
+            lon1 = current.lastLongitude,
+            lat2 = latitude,
+            lon2 = longitude
+        )
+        val segmentSpeedKmh = (stepDistMeters / (deltaMs / 1000.0)) * 3.6
+        if (segmentSpeedKmh > MAX_VALID_SPEED_KMH && deltaMs < 30_000L) {
+            // Rejeita salto irreal / teleporte de GPS
+            return current
+        }
+
+        val anchorLat = current.lastAnchorLatitude ?: current.lastLatitude
+        val anchorLon = current.lastAnchorLongitude ?: current.lastLongitude
+        val anchorDistMeters = haversineMeters(
+            lat1 = anchorLat,
+            lon1 = anchorLon,
+            lat2 = latitude,
+            lon2 = longitude
+        )
+
+        val anchorExceeded = anchorDistMeters >= MIN_SEGMENT_DISTANCE_METERS
+        val speedIndicatesMovement = (validReportedSpeedKmh != null &&
+            validReportedSpeedKmh >= MIN_MOVING_SPEED_KMH &&
+            anchorDistMeters >= 2.0) ||
+            (validReportedSpeedKmh == null && anchorExceeded && segmentSpeedKmh >= MIN_MOVING_SPEED_KMH)
+
+        val isMoving = anchorExceeded || speedIndicatesMovement
+
+        val addedDistanceKm = if (anchorExceeded && segmentSpeedKmh <= MAX_VALID_SPEED_KMH) {
+            anchorDistMeters / 1000.0
+        } else {
+            0.0
+        }
+        val nextAnchorLat = if (anchorExceeded) latitude else anchorLat
+        val nextAnchorLon = if (anchorExceeded) longitude else anchorLon
+
+        val nextMovingMs: Long
+        val nextStoppedMs: Long
+        if (deltaMs <= SIGNAL_LOSS_TIMEOUT_MS) {
+            if (isMoving) {
+                nextMovingMs = current.movingTimeMs + deltaMs
+                nextStoppedMs = current.stoppedTimeMs
+            } else {
+                nextMovingMs = current.movingTimeMs
+                nextStoppedMs = current.stoppedTimeMs + deltaMs
+            }
+        } else {
+            // Intervalo longo sem sinal GPS válido não deve ser contabilizado como parada confirmada
+            nextMovingMs = current.movingTimeMs
+            nextStoppedMs = current.stoppedTimeMs
+        }
+
+        val resolvedSpeedKmh = if (isMoving) {
+            (validReportedSpeedKmh ?: segmentSpeedKmh).coerceIn(0.0, MAX_VALID_SPEED_KMH)
+        } else {
+            0.0
+        }
+        val nextMaxSpeed = maxOf(current.maxSpeedKmh ?: 0.0, resolvedSpeedKmh)
+
+        return current.copy(
+            status = TripGpsSignalStatus.ACTIVE,
+            hasLocationPermission = true,
+            isGpsProviderEnabled = true,
+            currentSpeedKmh = resolvedSpeedKmh,
+            distanceKm = current.distanceKm + addedDistanceKm,
+            maxSpeedKmh = nextMaxSpeed,
+            movingTimeMs = nextMovingMs,
+            stoppedTimeMs = nextStoppedMs,
+            lastLatitude = latitude,
+            lastLongitude = longitude,
+            lastAnchorLatitude = nextAnchorLat,
+            lastAnchorLongitude = nextAnchorLon,
+            lastFixTimestampMs = timestampMs
+        )
+    }
+
+    fun haversineMeters(
+        lat1: Double,
+        lon1: Double,
+        lat2: Double,
+        lon2: Double
+    ): Double {
+        val dLat = Math.toRadians(lat2 - lat1)
+        val dLon = Math.toRadians(lon2 - lon1)
+        val rLat1 = Math.toRadians(lat1)
+        val rLat2 = Math.toRadians(lat2)
+        val a = sin(dLat / 2.0).pow(2.0) +
+            cos(rLat1) * cos(rLat2) * sin(dLon / 2.0).pow(2.0)
+        val c = 2.0 * asin(sqrt(a.coerceIn(0.0, 1.0)))
+        return EARTH_RADIUS_METERS * c
+    }
+
+    fun encodeSnapshotJson(snapshot: TripGpsLiveSnapshot): String {
+        val obj = JSONObject()
+        snapshot.tripId?.let { obj.put("tripId", it) }
+        obj.put("distanceKm", snapshot.distanceKm)
+        snapshot.maxSpeedKmh?.let { obj.put("maxSpeedKmh", it) }
+        obj.put("movingTimeMs", snapshot.movingTimeMs)
+        obj.put("stoppedTimeMs", snapshot.stoppedTimeMs)
+        snapshot.lastLatitude?.let { obj.put("lastLatitude", it) }
+        snapshot.lastLongitude?.let { obj.put("lastLongitude", it) }
+        snapshot.lastAnchorLatitude?.let { obj.put("lastAnchorLatitude", it) }
+        snapshot.lastAnchorLongitude?.let { obj.put("lastAnchorLongitude", it) }
+        snapshot.lastFixTimestampMs?.let { obj.put("lastFixTimestampMs", it) }
+        snapshot.trackingStartedAtMs?.let { obj.put("trackingStartedAtMs", it) }
+        return obj.toString()
+    }
+
+    fun decodeSnapshotJson(raw: String?): TripGpsLiveSnapshot? {
+        if (raw.isNullOrBlank()) return null
+        return try {
+            val obj = JSONObject(raw)
+            if (!obj.has("tripId")) return null
+            val tripId = obj.getLong("tripId")
+            TripGpsLiveSnapshot(
+                tripId = tripId,
+                status = TripGpsSignalStatus.SEARCHING,
+                distanceKm = obj.optDouble("distanceKm", 0.0).takeIf { it.isFinite() && it >= 0.0 } ?: 0.0,
+                maxSpeedKmh = if (obj.has("maxSpeedKmh")) obj.optDouble("maxSpeedKmh").takeIf { it.isFinite() && it >= 0.0 } else null,
+                movingTimeMs = obj.optLong("movingTimeMs", 0L).coerceAtLeast(0L),
+                stoppedTimeMs = obj.optLong("stoppedTimeMs", 0L).coerceAtLeast(0L),
+                lastLatitude = if (obj.has("lastLatitude")) obj.optDouble("lastLatitude").takeIf { it.isFinite() } else null,
+                lastLongitude = if (obj.has("lastLongitude")) obj.optDouble("lastLongitude").takeIf { it.isFinite() } else null,
+                lastAnchorLatitude = if (obj.has("lastAnchorLatitude")) obj.optDouble("lastAnchorLatitude").takeIf { it.isFinite() } else null,
+                lastAnchorLongitude = if (obj.has("lastAnchorLongitude")) obj.optDouble("lastAnchorLongitude").takeIf { it.isFinite() } else null,
+                lastFixTimestampMs = if (obj.has("lastFixTimestampMs")) obj.optLong("lastFixTimestampMs") else null,
+                trackingStartedAtMs = if (obj.has("trackingStartedAtMs")) obj.optLong("trackingStartedAtMs") else null
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+}

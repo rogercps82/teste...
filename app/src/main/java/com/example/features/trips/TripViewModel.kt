@@ -40,12 +40,17 @@ import com.example.domain.repository.RevenueRepository
 import com.example.domain.repository.TollRepository
 import com.example.domain.repository.TripRepository
 import com.example.domain.repository.VehicleRepository
+import com.example.features.obd.ObdConnectionCoordinator
+import com.example.features.obd.ObdLiveSnapshot
+import com.example.features.trips.gps.TripGpsLiveSnapshot
+import com.example.features.trips.gps.TripGpsTrackingCoordinator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
@@ -58,6 +63,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 enum class TripModuleTab(val label: String, val testTag: String) {
     PAINEL("PAINEL", "tab_trips_painel"),
+    TRIP_PERFORMANCE("TRIP PERFORMANCE", "tab_trips_performance"),
     DESLOCAMENTOS("DESLOCAMENTOS", "tab_trips_deslocamentos"),
     RELATORIOS("RELATÓRIOS", "tab_trips_relatorios"),
     REEMBOLSOS("REEMBOLSOS", "tab_trips_reembolsos"),
@@ -110,7 +116,8 @@ data class TripUiState(
     val isGeneratingPdf: Boolean = false,
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
-    val successMessage: String? = null
+    val successMessage: String? = null,
+    val performanceTelemetry: TripPerformanceLiveTelemetry = TripPerformanceLiveTelemetry()
 )
 
 private data class TripRawInputs(
@@ -123,7 +130,10 @@ private data class TripRawInputs(
     val revenues: List<RevenueEntryEntity>,
     val payments: List<RevenuePaymentEntity>,
     val fuels: List<FuelEntryEntity>,
-    val maintenances: List<MaintenanceEntryEntity>
+    val maintenances: List<MaintenanceEntryEntity>,
+    val barLastSelection: Pair<Int?, String?> = null to null,
+    val gpsSnapshot: TripGpsLiveSnapshot = TripGpsLiveSnapshot(),
+    val obdSnapshot: ObdLiveSnapshot = ObdLiveSnapshot()
 )
 
 private data class TripUiControls(
@@ -150,7 +160,9 @@ class TripViewModel(
     private val revenueRepository: RevenueRepository? = null,
     private val fuelRepository: FuelRepository? = null,
     private val operationalCoordinator: TripOperationalCoordinator = TripOperationalCoordinator(),
-    private val maintenanceRepository: MaintenanceRepository? = null
+    private val maintenanceRepository: MaintenanceRepository? = null,
+    private val gpsTrackingCoordinator: TripGpsTrackingCoordinator? = null,
+    private val obdConnectionCoordinator: ObdConnectionCoordinator? = null
 ) : ViewModel() {
 
     private val _selectedTab = MutableStateFlow(TripModuleTab.PAINEL)
@@ -174,6 +186,15 @@ class TripViewModel(
                 _defaultRatePerKm.value = rate
             } catch (_: Exception) {}
         }
+        gpsTrackingCoordinator?.let { coordinator ->
+            viewModelScope.launch {
+                tripRepository.getActiveTrip()
+                    .distinctUntilChanged { old, new -> old?.id == new?.id }
+                    .collect { activeTrip ->
+                        coordinator.handleActiveTripChanged(activeTrip)
+                    }
+            }
+        }
     }
 
     private val rawInputsFlow: Flow<TripRawInputs> = combine(
@@ -190,10 +211,26 @@ class TripViewModel(
             tollRepository?.getAllEntries() ?: flowOf(emptyList()),
             revenueRepository?.getAllRevenues() ?: flowOf(emptyList()),
             revenueRepository?.getAllPayments() ?: flowOf(emptyList()),
-            fuelRepository?.getAllEntries() ?: flowOf(emptyList()),
-            maintenanceRepository?.getAllHistory() ?: flowOf(emptyList())
-        ) { tolls, revenues, payments, fuels, maintenances ->
-            listOf(tolls, revenues, payments, fuels, maintenances)
+            combine(
+                fuelRepository?.getAllEntries() ?: flowOf(emptyList()),
+                preferencesManager.barAutonomyLastSelection
+            ) { fuels, barSelection -> fuels to barSelection },
+            combine(
+                maintenanceRepository?.getAllHistory() ?: flowOf(emptyList()),
+                gpsTrackingCoordinator?.snapshot ?: flowOf(TripGpsLiveSnapshot()),
+                obdConnectionCoordinator?.snapshot ?: flowOf(ObdLiveSnapshot())
+            ) { maintenances, gpsSnap, obdSnap -> Triple(maintenances, gpsSnap, obdSnap) }
+        ) { tolls, revenues, payments, fuelsAndBar, maintsGpsObd ->
+            listOf(
+                tolls,
+                revenues,
+                payments,
+                fuelsAndBar.first,
+                maintsGpsObd.first,
+                fuelsAndBar.second,
+                maintsGpsObd.second,
+                maintsGpsObd.third
+            )
         }
     ) { partA, partB ->
         @Suppress("UNCHECKED_CAST")
@@ -207,7 +244,10 @@ class TripViewModel(
             revenues = partB[1] as List<RevenueEntryEntity>,
             payments = partB[2] as List<RevenuePaymentEntity>,
             fuels = partB[3] as List<FuelEntryEntity>,
-            maintenances = partB[4] as List<MaintenanceEntryEntity>
+            maintenances = partB[4] as List<MaintenanceEntryEntity>,
+            barLastSelection = partB[5] as Pair<Int?, String?>,
+            gpsSnapshot = partB[6] as TripGpsLiveSnapshot,
+            obdSnapshot = partB[7] as ObdLiveSnapshot
         )
     }
 
@@ -334,6 +374,15 @@ class TripViewModel(
             )
         }
 
+        val performanceTelemetry = TripPerformanceTelemetryBuilder.build(
+            activeTrip = raw.activeTrip,
+            vehicle = raw.vehicle,
+            fuelEntries = raw.fuels,
+            barLastSelection = raw.barLastSelection,
+            gpsSnapshot = raw.gpsSnapshot,
+            obdSnapshot = raw.obdSnapshot
+        )
+
         TripUiState(
             selectedTab = ctrl.selectedTab,
             selectedReportCategory = ctrl.selectedReportCategory,
@@ -379,7 +428,8 @@ class TripViewModel(
             isGeneratingPdf = ctrl.isGeneratingPdf,
             isLoading = false,
             errorMessage = ctrl.errorMessage,
-            successMessage = ctrl.successMessage
+            successMessage = ctrl.successMessage,
+            performanceTelemetry = performanceTelemetry
         )
     }
         .flowOn(Dispatchers.Default)
@@ -437,6 +487,10 @@ class TripViewModel(
     fun clearMessages() {
         _errorMessage.value = null
         _successMessage.value = null
+    }
+
+    fun refreshGpsStatus() {
+        gpsTrackingCoordinator?.refreshStatus()
     }
 
     fun setHomeAddress(address: String) {
@@ -716,7 +770,9 @@ class TripViewModel(
         private val revenueRepository: RevenueRepository? = null,
         private val fuelRepository: FuelRepository? = null,
         private val operationalCoordinator: TripOperationalCoordinator = TripOperationalCoordinator(),
-        private val maintenanceRepository: MaintenanceRepository? = null
+        private val maintenanceRepository: MaintenanceRepository? = null,
+        private val gpsTrackingCoordinator: TripGpsTrackingCoordinator? = null,
+        private val obdConnectionCoordinator: ObdConnectionCoordinator? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -729,7 +785,9 @@ class TripViewModel(
                     revenueRepository = revenueRepository,
                     fuelRepository = fuelRepository,
                     operationalCoordinator = operationalCoordinator,
-                    maintenanceRepository = maintenanceRepository
+                    maintenanceRepository = maintenanceRepository,
+                    gpsTrackingCoordinator = gpsTrackingCoordinator,
+                    obdConnectionCoordinator = obdConnectionCoordinator
                 ) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class")
