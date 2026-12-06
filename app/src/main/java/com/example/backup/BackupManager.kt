@@ -431,10 +431,17 @@ class BackupManager(
     suspend fun exportBackupToStream(outputStream: OutputStream): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val timestamp = System.currentTimeMillis()
-            val maxChangeSeqAtSnapshot = database.adxDao().getMaxChangeSeqSync() ?: 0L
             val localChangeSeqAtSnapshot = preferencesManager.getCurrentLocalBackupChangeSeqSync()
-            val json = buildBackupJsonObject(backupType = "PORTABLE_SAF", timestamp = timestamp)
-                .getOrElse { return@withContext Result.failure(it) }
+            val roomSnapshot = database.withTransaction {
+                val changeSeq = database.adxDao().getMaxChangeSeqSync() ?: 0L
+                val snapshotJson = buildBackupJsonObjectFromConsistentSnapshot(
+                    backupType = "PORTABLE_SAF",
+                    timestamp = timestamp
+                ).getOrElse { throw it }
+                changeSeq to snapshotJson
+            }
+            val maxChangeSeqAtSnapshot = roomSnapshot.first
+            val json = roomSnapshot.second
             val serializedBytes = json.toString(2).toByteArray(Charsets.UTF_8)
             if (serializedBytes.size.toLong() > MAX_BACKUP_JSON_BYTES) {
                 throw IllegalArgumentException("Backup gerado excede o limite seguro de 32 MB.")
