@@ -15,6 +15,7 @@ import com.example.database.entity.RevenueEntryEntity
 import com.example.database.entity.RevenuePaymentEntity
 import com.example.database.entity.TollEntryEntity
 import com.example.database.entity.TripEntryEntity
+import com.example.database.entity.TripHistoryTelemetry
 import com.example.core.util.Formatters
 import com.example.domain.model.AmbiguousTollAlert
 import com.example.domain.model.BatchReimbursementPolicy
@@ -541,10 +542,39 @@ class TripViewModel(
 
     fun finishActiveTrip(tripId: Long, endOdometer: Double, closeDay: Boolean) {
         viewModelScope.launch {
-            val res = tripRepository.finishTrip(
+            val endTimestamp = System.currentTimeMillis()
+            val gps = gpsTrackingCoordinator?.snapshot?.value?.takeIf { it.tripId == tripId }
+            val activeTrip = tripRepository.getById(tripId)
+            val odometerDistance = activeTrip?.let { (endOdometer - it.startOdometer).coerceAtLeast(0.0) }
+            val hasGpsMeasurement = gps?.distanceStartedAtMs != null
+            val gpsDistance = gps?.distanceKm?.takeIf { it.isFinite() && it >= 0.0 }
+            val hasGap = gps?.hasUnmeasuredGpsGap == true ||
+                (gps?.lastFixTimestampMs?.let { endTimestamp - it > TripGpsMetricsEngine.SIGNAL_LOSS_TIMEOUT_MS } == true)
+            val recoveredDistance = if (hasGpsMeasurement && hasGap && odometerDistance != null && gpsDistance != null) {
+                (odometerDistance - gpsDistance).coerceAtLeast(0.0)
+            } else if (hasGpsMeasurement && !hasGap) {
+                0.0
+            } else null
+            val telemetry = TripHistoryTelemetry(
+                gpsDistanceKm = gpsDistance?.takeIf { hasGpsMeasurement },
+                gpsMaxSpeedKmh = gps?.maxSpeedKmh?.takeIf { it.isFinite() && it >= 0.0 },
+                gpsMovingTimeMs = gps?.computeEffectiveMovingTimeMs(endTimestamp),
+                gpsStoppedTimeMs = gps?.computeEffectiveStoppedTimeMs(endTimestamp),
+                odometerRecoveredDistanceKm = recoveredDistance,
+                gpsLastFixTimestampMs = gps?.lastFixTimestampMs,
+                gpsLossDetectedAtMs = gps?.lastFixTimestampMs?.takeIf { hasGap }?.plus(TripGpsMetricsEngine.SIGNAL_LOSS_TIMEOUT_MS),
+                hasUnmeasuredGpsGap = gps?.let { hasGap },
+                distanceSource = when {
+                    !hasGpsMeasurement -> "ODOMETER_ONLY"
+                    hasGap -> "GPS_PLUS_ODOMETER_RECOVERY"
+                    else -> "GPS"
+                }
+            )
+            val res = tripRepository.finishTripWithTelemetry(
                 tripId = tripId,
                 endOdometer = endOdometer,
-                endTimestamp = System.currentTimeMillis()
+                endTimestamp = endTimestamp,
+                telemetry = telemetry
             )
             res.onSuccess {
                 if (closeDay) {

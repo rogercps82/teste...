@@ -196,7 +196,7 @@ object PreMigrationDatabaseBackup {
 
     private const val TAG = "AutovexPreMigBackup"
     const val BACKUP_DIR_NAME = "autovex_premigration_backups"
-    const val CURRENT_SUPPORTED_ROOM_VERSION = 12
+    const val CURRENT_SUPPORTED_ROOM_VERSION = 13
     const val SNAPSHOT_METHOD_VACUUM_INTO = "VACUUM_INTO"
     const val SNAPSHOT_METHOD_WAL_CHECKPOINT_COPY = "WAL_CHECKPOINT_COPY"
 

@@ -770,6 +770,15 @@ class BackupManager(
                         put("destination", t.destination)
                         put("startOdometer", t.startOdometer)
                         if (t.endOdometer != null) put("endOdometer", t.endOdometer)
+                        if (t.gpsDistanceKm != null) put("gpsDistanceKm", t.gpsDistanceKm)
+                        if (t.gpsMaxSpeedKmh != null) put("gpsMaxSpeedKmh", t.gpsMaxSpeedKmh)
+                        if (t.gpsMovingTimeMs != null) put("gpsMovingTimeMs", t.gpsMovingTimeMs)
+                        if (t.gpsStoppedTimeMs != null) put("gpsStoppedTimeMs", t.gpsStoppedTimeMs)
+                        if (t.odometerRecoveredDistanceKm != null) put("odometerRecoveredDistanceKm", t.odometerRecoveredDistanceKm)
+                        if (t.gpsLastFixTimestampMs != null) put("gpsLastFixTimestampMs", t.gpsLastFixTimestampMs)
+                        if (t.gpsLossDetectedAtMs != null) put("gpsLossDetectedAtMs", t.gpsLossDetectedAtMs)
+                        if (t.hasUnmeasuredGpsGap != null) put("hasUnmeasuredGpsGap", t.hasUnmeasuredGpsGap)
+                        if (t.distanceSource != null) put("distanceSource", t.distanceSource)
                         put("purpose", t.purpose)
                         put("ratePerKm", t.ratePerKm)
                         put("tollCost", t.tollCost)
@@ -1572,6 +1581,15 @@ class BackupManager(
                             destination = item.optString("destination", ""),
                             startOdometer = item.optDouble("startOdometer", 0.0),
                             endOdometer = if (!item.isNull("endOdometer")) item.optDouble("endOdometer") else null,
+                            gpsDistanceKm = if (item.has("gpsDistanceKm") && !item.isNull("gpsDistanceKm")) item.optDouble("gpsDistanceKm").takeIf { it.isFinite() && it >= 0.0 } else null,
+                            gpsMaxSpeedKmh = if (item.has("gpsMaxSpeedKmh") && !item.isNull("gpsMaxSpeedKmh")) item.optDouble("gpsMaxSpeedKmh").takeIf { it.isFinite() && it in 0.0..260.0 } else null,
+                            gpsMovingTimeMs = if (item.has("gpsMovingTimeMs") && !item.isNull("gpsMovingTimeMs")) item.optLong("gpsMovingTimeMs").coerceAtLeast(0L) else null,
+                            gpsStoppedTimeMs = if (item.has("gpsStoppedTimeMs") && !item.isNull("gpsStoppedTimeMs")) item.optLong("gpsStoppedTimeMs").coerceAtLeast(0L) else null,
+                            odometerRecoveredDistanceKm = if (item.has("odometerRecoveredDistanceKm") && !item.isNull("odometerRecoveredDistanceKm")) item.optDouble("odometerRecoveredDistanceKm").takeIf { it.isFinite() && it >= 0.0 } else null,
+                            gpsLastFixTimestampMs = if (item.has("gpsLastFixTimestampMs") && !item.isNull("gpsLastFixTimestampMs")) item.optLong("gpsLastFixTimestampMs") else null,
+                            gpsLossDetectedAtMs = if (item.has("gpsLossDetectedAtMs") && !item.isNull("gpsLossDetectedAtMs")) item.optLong("gpsLossDetectedAtMs") else null,
+                            hasUnmeasuredGpsGap = if (item.has("hasUnmeasuredGpsGap") && !item.isNull("hasUnmeasuredGpsGap")) item.optBoolean("hasUnmeasuredGpsGap") else null,
+                            distanceSource = item.optString("distanceSource").takeIf { it.isNotBlank() },
                             purpose = item.optString("purpose", "TRABALHO"),
                             ratePerKm = rate,
                             tollCost = item.optDouble("tollCost", 0.0),

@@ -10,6 +10,7 @@ import com.example.database.AutovexDatabase
 import com.example.database.SyncUuidGenerator
 import com.example.database.TollAssociationStatus
 import com.example.database.entity.TripEntryEntity
+import com.example.database.entity.TripHistoryTelemetry
 import com.example.domain.repository.TripRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
@@ -125,6 +126,13 @@ class TripRepositoryImpl(
         tripId: Long,
         endOdometer: Double,
         endTimestamp: Long
+    ): Result<Unit> = finishTripWithTelemetry(tripId, endOdometer, endTimestamp, null)
+
+    override suspend fun finishTripWithTelemetry(
+        tripId: Long,
+        endOdometer: Double,
+        endTimestamp: Long,
+        telemetry: TripHistoryTelemetry?
     ): Result<Unit> {
         return try {
             val trip = tripDao.getByIdSync(tripId)
@@ -143,7 +151,16 @@ class TripRepositoryImpl(
             val updated = trip.copy(
                 endOdometer = endOdometer,
                 endTimestamp = endTimestamp,
-                updatedAt = now
+                updatedAt = now,
+                gpsDistanceKm = telemetry?.gpsDistanceKm,
+                gpsMaxSpeedKmh = telemetry?.gpsMaxSpeedKmh,
+                gpsMovingTimeMs = telemetry?.gpsMovingTimeMs,
+                gpsStoppedTimeMs = telemetry?.gpsStoppedTimeMs,
+                odometerRecoveredDistanceKm = telemetry?.odometerRecoveredDistanceKm,
+                gpsLastFixTimestampMs = telemetry?.gpsLastFixTimestampMs,
+                gpsLossDetectedAtMs = telemetry?.gpsLossDetectedAtMs,
+                hasUnmeasuredGpsGap = telemetry?.hasUnmeasuredGpsGap,
+                distanceSource = telemetry?.distanceSource ?: "ODOMETER_ONLY"
             )
             database.withTransaction {
                 val txEvents = mutableListOf<AdxMutationEvent>()

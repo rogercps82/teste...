@@ -45,5 +45,14 @@ data class TripEntryEntity(
     val syncUuidStrategy: String = SyncUuidStrategy.PERSISTED_UUID_V4,
     @ColumnInfo(defaultValue = "0") val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "0") val updatedAt: Long = System.currentTimeMillis(),
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    val gpsDistanceKm: Double? = null,
+    val gpsMaxSpeedKmh: Double? = null,
+    val gpsMovingTimeMs: Long? = null,
+    val gpsStoppedTimeMs: Long? = null,
+    val odometerRecoveredDistanceKm: Double? = null,
+    val gpsLastFixTimestampMs: Long? = null,
+    val gpsLossDetectedAtMs: Long? = null,
+    val hasUnmeasuredGpsGap: Boolean? = null,
+    val distanceSource: String? = null
 )
