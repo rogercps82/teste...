@@ -230,7 +230,7 @@ class TripPerformanceTabTest {
         composeRule.onNodeWithTag("cluster_coolant_temp_value").assertTextContains("86")
         composeRule.onNodeWithTag("cluster_instant_consumption_value").assertTextContains("16,9")
         composeRule.onNodeWithTag("cluster_fuel_liters_caption").assertTextContains("31,3 L", substring = true)
-        composeRule.onNodeWithTag("cluster_outside_temp").assertTextContains("22 °C")
+        composeRule.onNodeWithTag("cluster_battery_voltage").assertTextContains("14,2 V")
         composeRule.onNodeWithTag("slider_demo_rpm").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("slider_demo_instant_consumption").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("slider_demo_fuel").performScrollTo().assertIsDisplayed()
