@@ -380,6 +380,26 @@ class AdxSelectiveRecoveryManager(
                         ?: throw IllegalStateException("Viagem autorizada ausente no pacote: $tripUuid")
                     val existing = dbTripsByUuid[tripUuid]
                     if (existing != null) {
+                        if (parsed.gpsDistanceKm != null || parsed.gpsMaxSpeedKmh != null ||
+                            parsed.gpsMovingTimeMs != null || parsed.gpsStoppedTimeMs != null ||
+                            parsed.odometerRecoveredDistanceKm != null || parsed.gpsLastFixTimestampMs != null ||
+                            parsed.gpsLossDetectedAtMs != null || parsed.distanceSource != null
+                        ) {
+                            database.tripDao().update(
+                                existing.copy(
+                                    gpsDistanceKm = existing.gpsDistanceKm ?: parsed.gpsDistanceKm,
+                                    gpsMaxSpeedKmh = existing.gpsMaxSpeedKmh ?: parsed.gpsMaxSpeedKmh,
+                                    gpsMovingTimeMs = existing.gpsMovingTimeMs ?: parsed.gpsMovingTimeMs,
+                                    gpsStoppedTimeMs = existing.gpsStoppedTimeMs ?: parsed.gpsStoppedTimeMs,
+                                    odometerRecoveredDistanceKm = existing.odometerRecoveredDistanceKm ?: parsed.odometerRecoveredDistanceKm,
+                                    gpsLastFixTimestampMs = existing.gpsLastFixTimestampMs ?: parsed.gpsLastFixTimestampMs,
+                                    gpsLossDetectedAtMs = existing.gpsLossDetectedAtMs ?: parsed.gpsLossDetectedAtMs,
+                                    hasUnmeasuredGpsGap = existing.hasUnmeasuredGpsGap ?: parsed.hasUnmeasuredGpsGap,
+                                    distanceSource = existing.distanceSource ?: parsed.distanceSource,
+                                    updatedAt = maxOf(existing.updatedAt, parsed.updatedAt)
+                                )
+                            )
+                        }
                         tripUuidToLocalId[tripUuid] = existing.id
                     } else {
                         val newTripId = database.tripDao().insert(
