@@ -6,6 +6,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -15,7 +16,8 @@ import java.util.UUID
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30], application = Application::class)
 class Migration12To13Test {
-    private val helper = MigrationTestHelper(
+    @get:Rule
+    val helper = MigrationTestHelper(
         InstrumentationRegistry.getInstrumentation(),
         AutovexDatabase::class.java
     )
