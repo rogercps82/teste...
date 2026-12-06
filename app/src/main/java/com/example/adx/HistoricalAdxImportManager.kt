@@ -574,7 +574,16 @@ class HistoricalAdxImportManager(
                             syncUuidStrategy = strat,
                             createdAt = t.createdAt,
                             updatedAt = t.updatedAt,
-                            deletedAt = t.deletedAt
+                            deletedAt = t.deletedAt,
+                            gpsDistanceKm = t.gpsDistanceKm,
+                            gpsMaxSpeedKmh = t.gpsMaxSpeedKmh,
+                            gpsMovingTimeMs = t.gpsMovingTimeMs,
+                            gpsStoppedTimeMs = t.gpsStoppedTimeMs,
+                            odometerRecoveredDistanceKm = t.odometerRecoveredDistanceKm,
+                            gpsLastFixTimestampMs = t.gpsLastFixTimestampMs,
+                            gpsLossDetectedAtMs = t.gpsLossDetectedAtMs,
+                            hasUnmeasuredGpsGap = t.hasUnmeasuredGpsGap,
+                            distanceSource = t.distanceSource
                         )
                     )
                     insertedCount++
