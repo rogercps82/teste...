@@ -260,6 +260,15 @@ data class TripPerformanceLiveTelemetry(
         return obdSnapshot.coolantTempC
     }
 
+    /**
+     * Retorna a tensão reportada pela ECU/ELM327. O valor não representa percentual
+     * de carga da bateria e pode variar conforme a fonte disponibilizada pelo adaptador.
+     */
+    fun resolveBatteryVoltageV(): Double? {
+        if (!obdSnapshot.isConnected) return null
+        return obdSnapshot.batteryVoltageV?.takeIf { it.isFinite() && it in 5.0..20.0 }
+    }
+
     fun resolveGpsSpeedKmh(nowMillis: Long): Int? {
         if (!hasMatchingGpsFixes()) return null
         return gpsSnapshot.computeEffectiveSpeedKmh(nowMillis)?.roundToInt()
@@ -356,6 +365,7 @@ data class TripPerformanceDemoState(
         Sandero10TelemetryPhysics.calculateFuelLitersFrom8Blocks(5)
     ).roundToInt(),
     val outsideTempC: Int = 22,
+    val demoBatteryVoltageV: Double = 14.2,
     val demoDistanceKm: Double = 24.6,
     val demoTimeHours: Double = 0.5,
     val demoAvgSpeedKmh: Double = 49.2,
