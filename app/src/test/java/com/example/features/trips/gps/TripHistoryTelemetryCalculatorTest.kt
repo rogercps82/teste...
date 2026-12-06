@@ -17,7 +17,8 @@ class TripHistoryTelemetryCalculatorTest {
             maxSpeedKmh = 92.0,
             distanceStartedAtMs = start + 10_000L,
             lastFixTimestampMs = start + 7_000_000L,
-            hasUnmeasuredGpsGap = true
+            hasUnmeasuredGpsGap = true,
+            gpsLossDetectedAtMs = start + 15_000L
         )
 
         val result = TripHistoryTelemetryCalculator.capture(
@@ -32,7 +33,7 @@ class TripHistoryTelemetryCalculatorTest {
         assertEquals(16.8, result.odometerRecoveredDistanceKm!!, 0.001)
         assertEquals("GPS_PLUS_ODOMETER_RECOVERY", result.distanceSource)
         assertTrue(result.hasUnmeasuredGpsGap == true)
-        assertEquals(start + 7_000_000L + TripGpsMetricsEngine.SIGNAL_LOSS_TIMEOUT_MS, result.gpsLossDetectedAtMs)
+        assertEquals(start + 15_000L, result.gpsLossDetectedAtMs)
         assertEquals(7_200_000L, result.gpsMovingTimeMs)
         assertEquals(1_200_000L, result.gpsStoppedTimeMs)
     }
@@ -58,6 +59,36 @@ class TripHistoryTelemetryCalculatorTest {
         assertEquals(0.0, result.odometerRecoveredDistanceKm!!, 0.001)
         assertEquals("GPS", result.distanceSource)
         assertNull(result.gpsLossDetectedAtMs)
+    }
+
+    
+    @Test
+    fun gpsEnginePersistsFirstSignalLossThresholdAcrossSnapshotRestore() {
+        val t0 = 1_780_000_000_000L
+        var snapshot = TripGpsLiveSnapshot(tripId = 20L)
+        snapshot = TripGpsMetricsEngine.processFix(
+            current = snapshot,
+            latitude = -23.55,
+            longitude = -46.63,
+            accuracyMeters = 5f,
+            reportedSpeedMps = 0f,
+            timestampMs = t0
+        )
+        snapshot = TripGpsMetricsEngine.processFix(
+            current = snapshot,
+            latitude = -23.55,
+            longitude = -46.63,
+            accuracyMeters = 5f,
+            reportedSpeedMps = 0f,
+            timestampMs = t0 + 20_000L
+        )
+
+        assertEquals(t0 + TripGpsMetricsEngine.SIGNAL_LOSS_TIMEOUT_MS, snapshot.gpsLossDetectedAtMs)
+        val restored = TripGpsMetricsEngine.decodeSnapshotJson(
+            TripGpsMetricsEngine.encodeSnapshotJson(snapshot)
+        )
+        assertEquals(snapshot.gpsLossDetectedAtMs, restored?.gpsLossDetectedAtMs)
+        assertTrue(restored?.hasUnmeasuredGpsGap == true)
     }
 
     @Test
