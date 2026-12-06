@@ -44,7 +44,16 @@ private data class ParsedAuthorizedTrip(
     val notes: String,
     val createdAt: Long,
     val updatedAt: Long,
-    val deletedAt: Long?
+    val deletedAt: Long?,
+    val gpsDistanceKm: Double?,
+    val gpsMaxSpeedKmh: Double?,
+    val gpsMovingTimeMs: Long?,
+    val gpsStoppedTimeMs: Long?,
+    val odometerRecoveredDistanceKm: Double?,
+    val gpsLastFixTimestampMs: Long?,
+    val gpsLossDetectedAtMs: Long?,
+    val hasUnmeasuredGpsGap: Boolean?,
+    val distanceSource: String?
 )
 
 private data class ParsedAuthorizedToll(
@@ -392,7 +401,16 @@ class AdxSelectiveRecoveryManager(
                                 syncUuidStrategy = parsed.syncUuidStrategy,
                                 createdAt = parsed.createdAt,
                                 updatedAt = parsed.updatedAt,
-                                deletedAt = null
+                                deletedAt = null,
+                                gpsDistanceKm = parsed.gpsDistanceKm,
+                                gpsMaxSpeedKmh = parsed.gpsMaxSpeedKmh,
+                                gpsMovingTimeMs = parsed.gpsMovingTimeMs,
+                                gpsStoppedTimeMs = parsed.gpsStoppedTimeMs,
+                                odometerRecoveredDistanceKm = parsed.odometerRecoveredDistanceKm,
+                                gpsLastFixTimestampMs = parsed.gpsLastFixTimestampMs,
+                                gpsLossDetectedAtMs = parsed.gpsLossDetectedAtMs,
+                                hasUnmeasuredGpsGap = parsed.hasUnmeasuredGpsGap,
+                                distanceSource = parsed.distanceSource
                             )
                         )
                         tripUuidToLocalId[tripUuid] = newTripId
@@ -1306,7 +1324,16 @@ class AdxSelectiveRecoveryManager(
             notes = obj.optString("notes", ""),
             createdAt = obj.optLong("createdAt", startTs),
             updatedAt = obj.optLong("updatedAt", endTs),
-            deletedAt = null
+            deletedAt = null,
+            gpsDistanceKm = obj.optDouble("gpsDistanceKm", Double.NaN).takeIf { it.isFinite() && it >= 0.0 },
+            gpsMaxSpeedKmh = obj.optDouble("gpsMaxSpeedKmh", Double.NaN).takeIf { it.isFinite() && it in 0.0..260.0 },
+            gpsMovingTimeMs = if (obj.has("gpsMovingTimeMs") && !obj.isNull("gpsMovingTimeMs")) obj.optLong("gpsMovingTimeMs").coerceAtLeast(0L) else null,
+            gpsStoppedTimeMs = if (obj.has("gpsStoppedTimeMs") && !obj.isNull("gpsStoppedTimeMs")) obj.optLong("gpsStoppedTimeMs").coerceAtLeast(0L) else null,
+            odometerRecoveredDistanceKm = obj.optDouble("odometerRecoveredDistanceKm", Double.NaN).takeIf { it.isFinite() && it >= 0.0 },
+            gpsLastFixTimestampMs = if (obj.has("gpsLastFixTimestampMs") && !obj.isNull("gpsLastFixTimestampMs")) obj.optLong("gpsLastFixTimestampMs") else null,
+            gpsLossDetectedAtMs = if (obj.has("gpsLossDetectedAtMs") && !obj.isNull("gpsLossDetectedAtMs")) obj.optLong("gpsLossDetectedAtMs") else null,
+            hasUnmeasuredGpsGap = if (obj.has("hasUnmeasuredGpsGap") && !obj.isNull("hasUnmeasuredGpsGap")) obj.optBoolean("hasUnmeasuredGpsGap") else null,
+            distanceSource = obj.optString("distanceSource").takeIf { it.isNotBlank() }
         )
     }
 
