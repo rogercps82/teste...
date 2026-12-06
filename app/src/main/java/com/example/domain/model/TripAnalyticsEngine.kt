@@ -205,7 +205,14 @@ data class TripChartsBundle(
     val reconciledPersonalKm: Double? = null,
     val reconciledWorkTripsCount: Int = 0,
     val reconciledExplicitPersonalTripsCount: Int = 0,
-    val reconciledExplicitPersonalTripsKm: Double = 0.0
+    val reconciledExplicitPersonalTripsKm: Double = 0.0,
+    val gpsMeasuredDistanceKm: Double = 0.0,
+    val odometerRecoveredDistanceKm: Double = 0.0,
+    val gpsTelemetryTripsCount: Int = 0,
+    val gpsGapTripsCount: Int = 0,
+    val avgGpsMaxSpeedKmh: Double? = null,
+    val totalGpsMovingTimeMs: Long = 0L,
+    val totalGpsStoppedTimeMs: Long = 0L
 )
 
 data class TripReimbursementSummary(
@@ -746,6 +753,12 @@ object TripAnalyticsEngine {
         // Grupo 6: Comparativos e Evolução (Mês atual vs anterior, Ano atual vs anterior, Semana atual vs anterior)
         val comparisons = buildPeriodComparisons(allEnrichedItems, nowMillis)
 
+        // Grupo 7: Métricas GPS preservadas no histórico (somente viagens com dados reais gravados)
+        val gpsTrips = completed.filter { it.trip.gpsDistanceKm != null }
+        val gpsMaxSpeeds = completed.mapNotNull { it.trip.gpsMaxSpeedKmh?.takeIf { v -> v.isFinite() && v >= 0.0 } }
+        val gpsMovingMs = completed.mapNotNull { it.trip.gpsMovingTimeMs }.sum()
+        val gpsStoppedMs = completed.mapNotNull { it.trip.gpsStoppedTimeMs }.sum()
+
         return TripChartsBundle(
             totalKm = totalKm,
             workKm = workKm,
@@ -772,7 +785,14 @@ object TripAnalyticsEngine {
             reconciledPersonalKm = reconciliation?.takeIf { it.hasReliableBaseline }?.personalKm,
             reconciledWorkTripsCount = reconciliation?.validWorkTripsCount ?: 0,
             reconciledExplicitPersonalTripsCount = reconciliation?.explicitPersonalTripsCount ?: 0,
-            reconciledExplicitPersonalTripsKm = reconciliation?.explicitPersonalTripsKm ?: 0.0
+            reconciledExplicitPersonalTripsKm = reconciliation?.explicitPersonalTripsKm ?: 0.0,
+            gpsMeasuredDistanceKm = gpsTrips.sumOf { it.trip.gpsDistanceKm ?: 0.0 },
+            odometerRecoveredDistanceKm = completed.sumOf { it.trip.odometerRecoveredDistanceKm ?: 0.0 },
+            gpsTelemetryTripsCount = gpsTrips.size,
+            gpsGapTripsCount = completed.count { it.trip.hasUnmeasuredGpsGap == true },
+            avgGpsMaxSpeedKmh = gpsMaxSpeeds.takeIf { it.isNotEmpty() }?.average(),
+            totalGpsMovingTimeMs = gpsMovingMs,
+            totalGpsStoppedTimeMs = gpsStoppedMs
         )
     }
 
