@@ -133,7 +133,16 @@ data class HistoricalTripData(
     val notes: String,
     val createdAt: Long,
     val updatedAt: Long,
-    val deletedAt: Long?
+    val deletedAt: Long?,
+    val gpsDistanceKm: Double? = null,
+    val gpsMaxSpeedKmh: Double? = null,
+    val gpsMovingTimeMs: Long? = null,
+    val gpsStoppedTimeMs: Long? = null,
+    val odometerRecoveredDistanceKm: Double? = null,
+    val gpsLastFixTimestampMs: Long? = null,
+    val gpsLossDetectedAtMs: Long? = null,
+    val hasUnmeasuredGpsGap: Boolean? = null,
+    val distanceSource: String? = null
 )
 
 data class HistoricalTollBatchData(
@@ -769,7 +778,16 @@ object PortableSafV9ToV10Adapter {
                         notes = obj.optString("notes", ""),
                         createdAt = obj.optNullableLong("createdAt") ?: startTs,
                         updatedAt = obj.optNullableLong("updatedAt") ?: (endTs ?: startTs),
-                        deletedAt = obj.optNullableLong("deletedAt")
+                        deletedAt = obj.optNullableLong("deletedAt"),
+                        gpsDistanceKm = obj.optNullableDouble("gpsDistanceKm")?.takeIf { it.isFinite() && it >= 0.0 },
+                        gpsMaxSpeedKmh = obj.optNullableDouble("gpsMaxSpeedKmh")?.takeIf { it.isFinite() && it in 0.0..260.0 },
+                        gpsMovingTimeMs = obj.optNullableLong("gpsMovingTimeMs")?.coerceAtLeast(0L),
+                        gpsStoppedTimeMs = obj.optNullableLong("gpsStoppedTimeMs")?.coerceAtLeast(0L),
+                        odometerRecoveredDistanceKm = obj.optNullableDouble("odometerRecoveredDistanceKm")?.takeIf { it.isFinite() && it >= 0.0 },
+                        gpsLastFixTimestampMs = obj.optNullableLong("gpsLastFixTimestampMs"),
+                        gpsLossDetectedAtMs = obj.optNullableLong("gpsLossDetectedAtMs"),
+                        hasUnmeasuredGpsGap = if (obj.has("hasUnmeasuredGpsGap") && !obj.isNull("hasUnmeasuredGpsGap")) obj.optBoolean("hasUnmeasuredGpsGap") else null,
+                        distanceSource = obj.optOptionalString("distanceSource")
                     )
                 )
             )
@@ -1435,7 +1453,9 @@ object PortableSafV9ToV10Adapter {
         "id", "vehicleId", "startTimestamp", "endTimestamp", "origin", "destination",
         "startOdometer", "endOdometer", "purpose", "ratePerKm", "tollCost",
         "isResidence", "notes", "syncUuid", "syncUuidStrategy",
-        "createdAt", "updatedAt", "deletedAt"
+        "createdAt", "updatedAt", "deletedAt", "gpsDistanceKm", "gpsMaxSpeedKmh",
+        "gpsMovingTimeMs", "gpsStoppedTimeMs", "odometerRecoveredDistanceKm",
+        "gpsLastFixTimestampMs", "gpsLossDetectedAtMs", "hasUnmeasuredGpsGap", "distanceSource"
     )
     private val KNOWN_TOLL_BATCH_KEYS = setOf(
         "id", "vehicleId", "batchCode", "sourceFileName", "sourceFileSha256",
