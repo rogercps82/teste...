@@ -44,6 +44,7 @@ import com.example.domain.repository.VehicleRepository
 import com.example.features.obd.ObdConnectionCoordinator
 import com.example.features.obd.ObdLiveSnapshot
 import com.example.features.trips.gps.TripGpsLiveSnapshot
+import com.example.features.trips.gps.TripGpsMetricsEngine
 import com.example.features.trips.gps.TripGpsTrackingCoordinator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
