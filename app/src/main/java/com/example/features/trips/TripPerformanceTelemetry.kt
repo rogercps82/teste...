@@ -341,13 +341,32 @@ data class TripPerformanceLiveTelemetry(
     }
 
     fun computeAvgSpeedKmh(nowMillis: Long): Double? {
-        val elapsedMs = computeElapsedMs(nowMillis) ?: return null
-        if (hasMatchingGpsFixes()) {
-            return gpsSnapshot.computeAverageSpeedKmh(elapsedMs)
+        val trip = activeTrip ?: return null
+        val gpsDistanceIsDisplayed = hasMatchingGpsFixes() && gpsSnapshot.distanceKm > 0.0
+
+        if (gpsDistanceIsDisplayed) {
+            // A distância GPS começa no primeiro ponto válido, não no início do deslocamento.
+            // Se houve perda longa de sinal, parte do percurso pode não ter sido medida:
+            // nesse caso não exibimos uma média que pareça representar a viagem inteira.
+            if (gpsSnapshot.hasUnmeasuredGpsGap ||
+                resolveGpsStatus(nowMillis) != TripGpsSignalStatus.ACTIVE
+            ) {
+                return null
+            }
+            val distanceStart = gpsSnapshot.distanceStartedAtMs
+                ?: gpsSnapshot.trackingStartedAtMs
+                ?: trip.startTimestamp
+            val gpsElapsedMs = max(0L, nowMillis - distanceStart)
+            return gpsSnapshot.computeAverageSpeedKmh(gpsElapsedMs)
         }
-        val dist = tripDistanceKm ?: return null
-        if (dist <= 0.0 || elapsedMs < 60_000L) return null
-        return dist / (elapsedMs / 3_600_000.0)
+
+        // Sem distância GPS acumulada, usa apenas a distância do odômetro e o tempo
+        // total do deslocamento. As duas fontes nunca são somadas.
+        val elapsedMs = computeElapsedMs(nowMillis) ?: return null
+        val odometerDistance = tripDistanceKm ?: return null
+        if (!odometerDistance.isFinite() || odometerDistance <= 0.0 || elapsedMs < 60_000L) return null
+        return (odometerDistance / (elapsedMs / 3_600_000.0))
+            .takeIf { it.isFinite() && it <= 260.0 }
     }
 }
 
