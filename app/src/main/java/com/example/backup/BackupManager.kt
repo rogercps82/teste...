@@ -432,6 +432,7 @@ class BackupManager(
         try {
             val timestamp = System.currentTimeMillis()
             val localChangeSeqAtSnapshot = preferencesManager.getCurrentLocalBackupChangeSeqSync()
+            // O cursor ADX e as tabelas exportadas pertencem ao mesmo snapshot transacional do Room.
             val roomSnapshot = database.withTransaction {
                 val changeSeq = database.adxDao().getMaxChangeSeqSync() ?: 0L
                 val snapshotJson = buildBackupJsonObjectFromConsistentSnapshot(
