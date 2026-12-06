@@ -140,7 +140,7 @@ class BackupManagerTest {
 
         val jsonText = backupFile!!.readText()
         assertTrue(jsonText.contains("\"schema_version\": 10"))
-        assertTrue(jsonText.contains("\"room_db_version\": 12"))
+        assertTrue(jsonText.contains("\"room_db_version\": 13"))
         assertTrue(jsonText.contains("\"maintenance_plans\""))
         assertTrue(jsonText.contains("\"alert_records\""))
         assertTrue(jsonText.contains("\"toll_import_batches\""))
@@ -1462,7 +1462,7 @@ class BackupManagerTest {
         val backupFile = backupManager.createManualBackup().getOrThrow()
         val json = JSONObject(backupFile.readText(Charsets.UTF_8))
         assertEquals(10, json.getInt("schema_version"))
-        assertEquals(12, json.getInt("room_db_version"))
+        assertEquals(13, json.getInt("room_db_version"))
         assertEquals(
             setOf("1", "99"),
             json.getJSONObject("preferences").getJSONArray("manual_toll_assignments").let { arr ->
