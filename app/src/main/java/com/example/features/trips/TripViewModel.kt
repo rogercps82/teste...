@@ -547,15 +547,18 @@ class TripViewModel(
             val gps = gpsTrackingCoordinator?.snapshot?.value?.takeIf { it.tripId == tripId }
             val activeTrip = tripRepository.getById(tripId)
             val odometerDistance = activeTrip?.let { (endOdometer - it.startOdometer).coerceAtLeast(0.0) }
-            val hasGpsMeasurement = gps?.distanceStartedAtMs != null
-            val gpsDistance = gps?.distanceKm?.takeIf { it.isFinite() && it >= 0.0 }
             val hasGap = gps?.hasUnmeasuredGpsGap == true ||
                 (gps?.lastFixTimestampMs?.let { endTimestamp - it > TripGpsMetricsEngine.SIGNAL_LOSS_TIMEOUT_MS } == true)
-            val recoveredDistance = if (hasGpsMeasurement && hasGap && odometerDistance != null && gpsDistance != null) {
-                (odometerDistance - gpsDistance).coerceAtLeast(0.0)
-            } else if (hasGpsMeasurement && !hasGap) {
-                0.0
-            } else null
+            val rawGpsDistance = gps?.distanceKm?.takeIf { it.isFinite() && it >= 0.0 }
+            val hasGpsMeasurement = gps?.distanceStartedAtMs != null &&
+                ((rawGpsDistance ?: 0.0) >= 0.01 || hasGap)
+            val gpsDistance = rawGpsDistance?.takeIf { hasGpsMeasurement }
+            val recoveredDistance = when {
+                odometerDistance == null -> null
+                !hasGpsMeasurement -> odometerDistance
+                hasGap && gpsDistance != null -> (odometerDistance - gpsDistance).coerceAtLeast(0.0)
+                else -> 0.0
+            }
             val telemetry = TripHistoryTelemetry(
                 gpsDistanceKm = gpsDistance?.takeIf { hasGpsMeasurement },
                 gpsMaxSpeedKmh = gps?.maxSpeedKmh?.takeIf { it.isFinite() && it >= 0.0 },
