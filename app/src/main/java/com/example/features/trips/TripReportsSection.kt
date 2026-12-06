@@ -539,6 +539,26 @@ private fun DetailedHistoryReportPanel(
                                 text = "Distância: ${Formatters.formatNumber(row.distanceKm, 1)} km • Pedágios: ${row.tollsCount} (${Formatters.formatCurrency(row.tollsAmount)}) • Prev.: ${Formatters.formatCurrency(row.expectedReimbursement)}",
                                 style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp)
                             )
+                            val trip = item?.trip
+                            val gpsDescription = when (trip?.distanceSource) {
+                                "GPS" -> "GPS mediu ${Formatters.formatNumber(trip.gpsDistanceKm ?: 0.0, 1)} km"
+                                "GPS_PLUS_ODOMETER_RECOVERY" -> "GPS ${Formatters.formatNumber(trip.gpsDistanceKm ?: 0.0, 1)} km + odômetro recuperou ${Formatters.formatNumber(trip.odometerRecoveredDistanceKm ?: 0.0, 1)} km"
+                                "ODOMETER_ONLY" -> "Distância calculada pelo odômetro: ${Formatters.formatNumber(trip.odometerRecoveredDistanceKm ?: row.distanceKm, 1)} km"
+                                else -> "Telemetria GPS não registrada neste histórico"
+                            }
+                            Text(
+                                text = gpsDescription,
+                                style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.5.sp)
+                            )
+                            if (trip?.gpsMaxSpeedKmh != null || trip?.gpsMovingTimeMs != null || trip?.gpsStoppedTimeMs != null) {
+                                val maxSpeed = trip.gpsMaxSpeedKmh?.let { " • Máx. GPS: ${Formatters.formatNumber(it, 1)} km/h" }.orEmpty()
+                                val moving = trip.gpsMovingTimeMs?.let { " • Em movimento: ${TripAnalyticsEngine.formatDuration(it / 60_000L)}" }.orEmpty()
+                                val stopped = trip.gpsStoppedTimeMs?.let { " • Parado: ${TripAnalyticsEngine.formatDuration(it / 60_000L)}" }.orEmpty()
+                                Text(
+                                    text = (maxSpeed + moving + stopped).removePrefix(" • "),
+                                    style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 9.5.sp)
+                                )
+                            }
                         }
                     }
                 }
