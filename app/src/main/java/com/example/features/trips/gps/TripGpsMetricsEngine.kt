@@ -33,7 +33,8 @@ data class TripGpsLiveSnapshot(
     val lastFixTimestampMs: Long? = null,
     val trackingStartedAtMs: Long? = null,
     val distanceStartedAtMs: Long? = null,
-    val hasUnmeasuredGpsGap: Boolean = false
+    val hasUnmeasuredGpsGap: Boolean = false,
+    val gpsLossDetectedAtMs: Long? = null
 ) {
     fun computeEffectiveStatus(nowMillis: Long): TripGpsSignalStatus {
         if (tripId == null) return TripGpsSignalStatus.INACTIVE
@@ -218,7 +219,9 @@ object TripGpsMetricsEngine {
             lastAnchorLatitude = nextAnchorLat,
             lastAnchorLongitude = nextAnchorLon,
             lastFixTimestampMs = timestampMs,
-            hasUnmeasuredGpsGap = current.hasUnmeasuredGpsGap || deltaMs > SIGNAL_LOSS_TIMEOUT_MS
+            hasUnmeasuredGpsGap = current.hasUnmeasuredGpsGap || deltaMs > SIGNAL_LOSS_TIMEOUT_MS,
+            gpsLossDetectedAtMs = current.gpsLossDetectedAtMs
+                ?: lastFixTs.takeIf { deltaMs > SIGNAL_LOSS_TIMEOUT_MS }?.plus(SIGNAL_LOSS_TIMEOUT_MS)
         )
     }
 
@@ -253,6 +256,7 @@ object TripGpsMetricsEngine {
         snapshot.trackingStartedAtMs?.let { obj.put("trackingStartedAtMs", it) }
         snapshot.distanceStartedAtMs?.let { obj.put("distanceStartedAtMs", it) }
         obj.put("hasUnmeasuredGpsGap", snapshot.hasUnmeasuredGpsGap)
+        snapshot.gpsLossDetectedAtMs?.let { obj.put("gpsLossDetectedAtMs", it) }
         return obj.toString()
     }
 
@@ -276,7 +280,8 @@ object TripGpsMetricsEngine {
                 lastFixTimestampMs = if (obj.has("lastFixTimestampMs")) obj.optLong("lastFixTimestampMs") else null,
                 trackingStartedAtMs = if (obj.has("trackingStartedAtMs")) obj.optLong("trackingStartedAtMs") else null,
                 distanceStartedAtMs = if (obj.has("distanceStartedAtMs")) obj.optLong("distanceStartedAtMs") else null,
-                hasUnmeasuredGpsGap = obj.optBoolean("hasUnmeasuredGpsGap", false)
+                hasUnmeasuredGpsGap = obj.optBoolean("hasUnmeasuredGpsGap", false),
+                gpsLossDetectedAtMs = if (obj.has("gpsLossDetectedAtMs")) obj.optLong("gpsLossDetectedAtMs") else null
             )
         } catch (_: Exception) {
             null
