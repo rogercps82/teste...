@@ -220,7 +220,7 @@ class TripPerformanceTabTest {
         composeRule.onNodeWithTag("cluster_metric_consumption").assertTextContains("12,0")
         composeRule.onNodeWithTag("cluster_digital_speed_value").assertTextContains("--")
         composeRule.onNodeWithTag("cluster_gear_value").assertTextContains("-")
-        composeRule.onNodeWithTag("cluster_outside_temp").assertTextContains("-- °C")
+        composeRule.onNodeWithTag("cluster_battery_voltage").assertTextContains("-- V")
 
         // Alterna para Modo Demonstração (base Sandero 1.0) para validar controles visuais do cluster
         composeRule.onNodeWithTag("chip_performance_demo_mode").performScrollTo().performClick()
