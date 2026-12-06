@@ -41,6 +41,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
@@ -108,6 +109,7 @@ class BackupManager(
         const val CURRENT_SCHEMA_VERSION = 10
         const val SUPPORTED_ROOM_VERSION = PreMigrationDatabaseBackup.CURRENT_SUPPORTED_ROOM_VERSION
         const val APP_NAME = "AUTOVEX 2.0"
+        internal const val MAX_BACKUP_JSON_BYTES = 32L * 1024L * 1024L
         const val RESTORE_WARNING_MESSAGE =
             "A restauração substituirá os dados atuais do aplicativo pelos dados contidos no backup selecionado. Faça uma cópia dos dados atuais antes de continuar."
 
@@ -366,6 +368,10 @@ class BackupManager(
             val json = buildBackupJsonObject(backupType = backupType, timestamp = timestamp)
                 .getOrElse { return@withContext Result.failure(it) }
             val serialized = json.toString(2)
+            val serializedBytes = serialized.toByteArray(Charsets.UTF_8)
+            if (serializedBytes.size.toLong() > MAX_BACKUP_JSON_BYTES) {
+                throw IllegalArgumentException("Backup gerado excede o limite seguro de 32 MB.")
+            }
 
             val timeString = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date(timestamp))
             var finalFile = File(backupDir, "autovex_backup_${timeString}.json")
@@ -379,7 +385,7 @@ class BackupManager(
             val stagingFile = File(backupDir, ".${finalFile.name}.tmp")
             tempFile = stagingFile
             FileOutputStream(stagingFile).use { out ->
-                out.write(serialized.toByteArray(Charsets.UTF_8))
+                out.write(serializedBytes)
                 out.flush()
                 runCatching { out.fd.sync() }
             }
@@ -429,7 +435,11 @@ class BackupManager(
             val localChangeSeqAtSnapshot = preferencesManager.getCurrentLocalBackupChangeSeqSync()
             val json = buildBackupJsonObject(backupType = "PORTABLE_SAF", timestamp = timestamp)
                 .getOrElse { return@withContext Result.failure(it) }
-            outputStream.write(json.toString(2).toByteArray(Charsets.UTF_8))
+            val serializedBytes = json.toString(2).toByteArray(Charsets.UTF_8)
+            if (serializedBytes.size.toLong() > MAX_BACKUP_JSON_BYTES) {
+                throw IllegalArgumentException("Backup gerado excede o limite seguro de 32 MB.")
+            }
+            outputStream.write(serializedBytes)
             outputStream.flush()
             // Atualiza exclusivamente o marco de exportação portátil, changeSeq ADX e sequência local somente após escrita e flush bem-sucedidos
             preferencesManager.recordPortableExportSuccess(
@@ -443,12 +453,32 @@ class BackupManager(
         }
     }
 
+    private fun readBoundedBackupJson(inputStream: InputStream): String {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var totalBytes = 0L
+        while (true) {
+            val read = inputStream.read(buffer)
+            if (read < 0) break
+            if (read == 0) continue
+            totalBytes += read.toLong()
+            if (totalBytes > MAX_BACKUP_JSON_BYTES) {
+                throw IllegalArgumentException("Arquivo de backup excede o limite seguro de 32 MB.")
+            }
+            output.write(buffer, 0, read)
+        }
+        return String(output.toByteArray(), Charsets.UTF_8)
+    }
+
     suspend fun readBackupSummaryFromFile(file: File): Result<BackupPreviewSummary> = withContext(Dispatchers.IO) {
         try {
             if (!file.exists() || file.length() == 0L) {
                 return@withContext Result.failure(IllegalArgumentException("Arquivo de backup inválido ou vazio."))
             }
-            parseSummaryFromJsonString(file.readText(Charsets.UTF_8))
+            if (file.length() > MAX_BACKUP_JSON_BYTES) {
+                return@withContext Result.failure(IllegalArgumentException("Arquivo de backup excede o limite seguro de 32 MB."))
+            }
+            file.inputStream().use { input -> parseSummaryFromJsonString(readBoundedBackupJson(input)) }
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -468,7 +498,7 @@ class BackupManager(
 
     suspend fun readBackupSummaryFromStream(inputStream: InputStream): Result<BackupPreviewSummary> = withContext(Dispatchers.IO) {
         try {
-            val content = inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val content = readBoundedBackupJson(inputStream)
             parseSummaryFromJsonString(content)
         } catch (e: Exception) {
             Result.failure(e)
@@ -483,8 +513,12 @@ class BackupManager(
             if (!backupFile.exists() || backupFile.length() == 0L) {
                 return@withContext Result.failure(IllegalArgumentException("Arquivo de backup inválido ou vazio."))
             }
+            if (backupFile.length() > MAX_BACKUP_JSON_BYTES) {
+                return@withContext Result.failure(IllegalArgumentException("Arquivo de backup excede o limite seguro de 32 MB."))
+            }
+            val rawJson = backupFile.inputStream().use { readBoundedBackupJson(it) }
             restoreFromJsonString(
-                rawJson = backupFile.readText(Charsets.UTF_8),
+                rawJson = rawJson,
                 createSafetyBackupFirst = createSafetyBackupFirst
             )
         } catch (e: Exception) {
@@ -512,7 +546,7 @@ class BackupManager(
         createSafetyBackupFirst: Boolean = false
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val content = inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val content = readBoundedBackupJson(inputStream)
             restoreFromJsonString(
                 rawJson = content,
                 createSafetyBackupFirst = createSafetyBackupFirst
@@ -523,6 +557,13 @@ class BackupManager(
     }
 
     private suspend fun buildBackupJsonObject(
+        backupType: String,
+        timestamp: Long
+    ): Result<JSONObject> = database.withTransaction {
+        buildBackupJsonObjectFromConsistentSnapshot(backupType, timestamp)
+    }
+
+    private suspend fun buildBackupJsonObjectFromConsistentSnapshot(
         backupType: String,
         timestamp: Long
     ): Result<JSONObject> {
@@ -1057,6 +1098,9 @@ class BackupManager(
     }
 
     private fun validateAndParseHeader(rawJson: String): Result<ValidatedBackupHeader> {
+        if (rawJson.toByteArray(Charsets.UTF_8).size.toLong() > MAX_BACKUP_JSON_BYTES) {
+            return Result.failure(IllegalArgumentException("Arquivo de backup excede o limite seguro de 32 MB."))
+        }
         if (rawJson.isBlank()) {
             return Result.failure(IllegalArgumentException("Arquivo de backup vazio."))
         }
@@ -1903,7 +1947,8 @@ class BackupManager(
                 createManualBackup()
             }
 
-            // Captura snapshot prévio do simulador para proteção contra falha de gravação no DataStore
+            // Snapshot do DataStore para compensar falhas depois que a restauração começar.
+            val previousPreferencesSnapshot = preferencesManager.captureRestorePreferencesSnapshot()
             val previousBarSnapshot = runCatching { preferencesManager.readBarAutonomySnapshotStrict() }.getOrNull()
 
             beginRestoreOperation()
@@ -2013,7 +2058,6 @@ class BackupManager(
                         deviceInstanceUuidFallback = deviceFallback,
                         newSyncEpochUuid = rotatedEpoch
                     )
-                }
 
                 val schemaVersion = json.optInt("schema_version", 1)
 
@@ -2196,11 +2240,9 @@ class BackupManager(
                 }
 
                 if (barRestoreFailure != null) {
-                    return@withContext Result.failure(
-                        IllegalStateException(
-                            "Falha ao restaurar ou validar a calibração das 9 barras no DataStore: ${barRestoreFailure.message}",
-                            barRestoreFailure
-                        )
+                    throw IllegalStateException(
+                        "Falha ao restaurar ou validar a calibração das 9 barras no DataStore: ${barRestoreFailure.message}",
+                        barRestoreFailure
                     )
                 }
 
@@ -2212,8 +2254,21 @@ class BackupManager(
                     adxChangeSeq = 0L,
                     localChangeSeq = postRestoreLocalSeq
                 )
+                } // Room só confirma depois que todas as preferências forem gravadas.
 
                 Result.success(Unit)
+            } catch (restoreError: Exception) {
+                val preferenceRollbackError = runCatching {
+                    preferencesManager.restoreRestorePreferencesSnapshot(previousPreferencesSnapshot)
+                }.exceptionOrNull()
+                if (preferenceRollbackError != null) {
+                    throw IllegalStateException(
+                        "A restauração falhou e também não foi possível reverter as preferências anteriores. " +
+                            "Mantenha o aplicativo instalado e procure suporte antes de tentar novamente.",
+                        restoreError
+                    ).also { it.addSuppressed(preferenceRollbackError) }
+                }
+                throw restoreError
             } finally {
                 endRestoreOperation()
             }

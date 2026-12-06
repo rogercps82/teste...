@@ -24,6 +24,7 @@ import com.example.database.entity.TollReimbursementHistoryEntity
 import com.example.database.entity.TripEntryEntity
 import com.example.database.entity.VehicleEntity
 import com.example.domain.model.DefaultMaintenanceCatalog
+import com.example.domain.model.BarAutonomySimulationRecord
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -64,6 +65,46 @@ class BackupManagerTest {
     @After
     fun tearDown() {
         database.close()
+    }
+
+    @Test
+    fun restore_rollsBackRoomWhenDataStoreWriteFails() = runBlocking {
+        database.vehicleDao().insertOrUpdate(
+            VehicleEntity(id = 1L, brand = "Marca", model = "Backup", year = 2011, plate = "ABC1234")
+        )
+        val backupFile = backupManager.createManualBackup().getOrThrow()
+
+        database.vehicleDao().insertOrUpdate(
+            VehicleEntity(id = 1L, brand = "Marca", model = "Estado atual", year = 2011, plate = "ABC1234")
+        )
+
+        val failingPreferences = object : PreferencesManager(context) {
+            override suspend fun saveBarAutonomySimulations(records: List<BarAutonomySimulationRecord>) {
+                throw IllegalStateException("Falha simulada no DataStore")
+            }
+        }
+        val failingBackupManager = BackupManager(context, database, failingPreferences)
+        val result = failingBackupManager.restoreBackup(backupFile)
+
+        assertTrue(result.isFailure)
+        assertEquals("Estado atual", database.vehicleDao().getVehicle()?.model)
+    }
+
+    @Test
+    fun oversizedBackupStreamsAndDirectJsonAreRejectedBeforeParsing() = runBlocking {
+        val oversized = ByteArray((BackupManager.MAX_BACKUP_JSON_BYTES + 1L).toInt())
+        val preview = backupManager.readBackupSummaryFromStream(ByteArrayInputStream(oversized))
+        assertTrue(preview.isFailure)
+        assertTrue(preview.exceptionOrNull()?.message.orEmpty().contains("32 MB"))
+
+        val import = backupManager.importBackupFromStream(ByteArrayInputStream(oversized))
+        assertTrue(import.isFailure)
+        assertTrue(import.exceptionOrNull()?.message.orEmpty().contains("32 MB"))
+
+        val directJson = " ".repeat((BackupManager.MAX_BACKUP_JSON_BYTES + 1L).toInt())
+        val directRestore = backupManager.restoreFromJsonString(directJson)
+        assertTrue(directRestore.isFailure)
+        assertTrue(directRestore.exceptionOrNull()?.message.orEmpty().contains("32 MB"))
     }
 
     @Test
