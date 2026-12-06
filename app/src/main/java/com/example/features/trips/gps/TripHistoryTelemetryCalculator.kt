@@ -45,8 +45,8 @@ object TripHistoryTelemetryCalculator {
             gpsStoppedTimeMs = gps?.computeEffectiveStoppedTimeMs(endTimestamp),
             odometerRecoveredDistanceKm = recoveredDistance,
             gpsLastFixTimestampMs = lastFix,
-            gpsLossDetectedAtMs = lastFix?.takeIf { currentSignalLost }
-                ?.plus(TripGpsMetricsEngine.SIGNAL_LOSS_TIMEOUT_MS),
+            gpsLossDetectedAtMs = gps?.gpsLossDetectedAtMs
+                ?: lastFix?.takeIf { currentSignalLost }?.plus(TripGpsMetricsEngine.SIGNAL_LOSS_TIMEOUT_MS),
             hasUnmeasuredGpsGap = gps?.let { hasGap },
             distanceSource = when {
                 !hasGpsMeasurement -> "ODOMETER_ONLY"
