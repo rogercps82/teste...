@@ -1950,9 +1950,18 @@ class BackupManager(
                 )
             }
 
-            // Só gera backup de segurança após validar 100% o arquivo de entrada
+            // A restauração solicitada com cópia de segurança só pode prosseguir se ela for criada.
             if (createSafetyBackupFirst && database.vehicleDao().getVehicle() != null) {
-                createManualBackup()
+                val safetyBackupResult = createManualBackup()
+                if (safetyBackupResult.isFailure) {
+                    return@withContext Result.failure(
+                        IllegalStateException(
+                            "Restauração cancelada: não foi possível criar o backup de segurança dos dados atuais. " +
+                                (safetyBackupResult.exceptionOrNull()?.message ?: "Verifique o espaço disponível e tente novamente."),
+                            safetyBackupResult.exceptionOrNull()
+                        )
+                    )
+                }
             }
 
             // Snapshot do DataStore para compensar falhas depois que a restauração começar.
