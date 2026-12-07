@@ -48,21 +48,20 @@ fun AutovexMetallicPanel(
     val currentBottomGlow by rememberUpdatedState(hasOrangeBottomGlow)
     val currentRivets by rememberUpdatedState(hasRivets && !isHeaderPlate)
     val hostView = LocalView.current
-    var hasEnteredViewport by remember { mutableStateOf(false) }
+    var isInViewport by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier
             .testTag(testTag)
             .onGloballyPositioned { coordinates ->
-                if (!hasEnteredViewport) {
-                    val bounds = coordinates.boundsInWindow()
-                    val viewportHeight = hostView.height.toFloat()
-                    if (viewportHeight > 0f && bounds.bottom > 0f && bounds.top < viewportHeight) {
-                        hasEnteredViewport = true
-                    }
+                val bounds = coordinates.boundsInWindow()
+                val viewportHeight = hostView.height.toFloat()
+                if (viewportHeight > 0f) {
+                    val visibleHeight = (minOf(bounds.bottom, viewportHeight) - maxOf(bounds.top, 0f)).coerceAtLeast(0f)
+                    isInViewport = visibleHeight > 0f && visibleHeight >= bounds.height * 0.18f
                 }
             }
-            .autovexMetallicEntrance(isVisible = hasEnteredViewport)
+            .autovexMetallicEntrance(isVisible = isInViewport)
             .fillMaxWidth()
             .drawWithCache {
                 val cutPx = effectiveCutDp.toPx().coerceAtMost(minOf(size.width, size.height) * 0.30f)
@@ -90,7 +89,7 @@ fun AutovexMetallicPanel(
                 vertical = if (isHeaderPlate) 12.dp else 15.dp
             )
     ) {
-        CompositionLocalProvider(LocalAutovexViewportVisible provides hasEnteredViewport) {
+        CompositionLocalProvider(LocalAutovexViewportVisible provides isInViewport) {
             content()
         }
     }
