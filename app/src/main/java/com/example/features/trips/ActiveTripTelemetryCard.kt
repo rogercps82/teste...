@@ -134,7 +134,6 @@ fun ActiveTripTelemetryCard(
         }
     }
 
-    val elapsedMs = max(0L, nowMillis - activeTrip.startTimestamp)
     fun formatDuration(durationMs: Long): String {
         val totalMinutes = max(0L, durationMs) / 60_000L
         return when {
