@@ -70,6 +70,7 @@ import com.example.database.entity.MaintenanceEntryEntity
 import com.example.domain.model.MaintenanceCriterion
 import com.example.domain.model.MaintenanceDueStatus
 import com.example.domain.model.MaintenancePlanStatusSnapshot
+import com.example.ui.components.rememberAutovexAnimatedNumericText
 import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexGlassIconButton
 import com.example.ui.components.AutovexHudBackground
@@ -180,7 +181,7 @@ fun MaintenanceScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 AutovexIndustrialButton(
-                                    text = "PLANO (${uiState.planSnapshots.size})",
+                                    text = rememberAutovexAnimatedNumericText("PLANO (${uiState.planSnapshots.size})"),
                                     icon = Icons.Filled.Build,
                                     type = if (uiState.selectedTab == 0) IndustrialButtonType.ORANGE_PRIMARY else IndustrialButtonType.STEEL_SECONDARY,
                                     isSelected = uiState.selectedTab == 0,
@@ -189,7 +190,7 @@ fun MaintenanceScreen(
                                     testTag = "tab_maintenance_plan"
                                 )
                                 AutovexIndustrialButton(
-                                    text = "HISTÓRICO (${uiState.historyEntries.size})",
+                                    text = rememberAutovexAnimatedNumericText("HISTÓRICO (${uiState.historyEntries.size})"),
                                     icon = Icons.Filled.History,
                                     type = if (uiState.selectedTab == 1) IndustrialButtonType.ORANGE_PRIMARY else IndustrialButtonType.STEEL_SECONDARY,
                                     isSelected = uiState.selectedTab == 1,
@@ -494,7 +495,7 @@ private fun StatusPillBox(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = count.toString(),
+                text = rememberAutovexAnimatedNumericText(count.toString()),
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = OxaniumFontFamily,
                     fontWeight = FontWeight.ExtraBold,
@@ -820,7 +821,7 @@ private fun MaintenancePlanCard(
                                     softWrap = false
                                 )
                                 Text(
-                                    text = Formatters.formatCurrency(plan.lastPaidValue),
+                                    text = rememberAutovexAnimatedNumericText(Formatters.formatCurrency(plan.lastPaidValue)),
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontFamily = OrbitronFontFamily,
                                         fontFeatureSettings = "tnum",
@@ -997,7 +998,7 @@ private fun MaintenanceHistoryItemCard(
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Text(
-                        text = if (entry.cost > 0.0) Formatters.formatCurrency(entry.cost) else "Sem custo",
+                        text = if (entry.cost > 0.0) rememberAutovexAnimatedNumericText(Formatters.formatCurrency(entry.cost)) else "Sem custo",
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontFamily = OrbitronFontFamily,
                             fontFeatureSettings = "tnum",
@@ -1135,7 +1136,7 @@ private fun MaintenanceHistoryItemCard(
                                 softWrap = false
                             )
                             Text(
-                                text = "${Formatters.formatNumber(entry.odometer, 0)} km",
+                                text = rememberAutovexAnimatedNumericText("${Formatters.formatNumber(entry.odometer, 0)} km"),
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontFamily = OrbitronFontFamily,
                                     fontFeatureSettings = "tnum",
