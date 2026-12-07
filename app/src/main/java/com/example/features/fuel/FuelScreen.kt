@@ -620,6 +620,8 @@ private fun FuelTelemetryGrid(
             AutovexTelemetryCard(
                 title = "Total Gasto",
                 value = Formatters.formatCurrency(uiState.totalSpent),
+                animatedTargetValue = uiState.totalSpent,
+                animatedFormatter = { Formatters.formatCurrency(it) },
                 unit = null,
                 icon = null,
                 iconColor = fuelTheme.primary,
@@ -633,6 +635,8 @@ private fun FuelTelemetryGrid(
             AutovexTelemetryCard(
                 title = "Litros no Mês",
                 value = Formatters.formatNumber(uiState.monthLiters, 1),
+                animatedTargetValue = uiState.monthLiters,
+                animatedFormatter = { Formatters.formatNumber(it, 1) },
                 unit = "L",
                 icon = null,
                 iconColor = fuelTheme.primary,
@@ -652,6 +656,8 @@ private fun FuelTelemetryGrid(
             AutovexTelemetryCard(
                 title = "Consumo Médio",
                 value = realKmLStr,
+                animatedTargetValue = uiState.realKmL,
+                animatedFormatter = { Formatters.formatNumber(it, 1) },
                 unit = if (uiState.realKmL != null) "km/L" else null,
                 icon = null,
                 iconColor = fuelTheme.primary,
@@ -666,6 +672,8 @@ private fun FuelTelemetryGrid(
             AutovexTelemetryCard(
                 title = "Custo por Km",
                 value = costPerKmStr,
+                animatedTargetValue = uiState.costPerKm,
+                animatedFormatter = { Formatters.formatCurrency(it) },
                 unit = if (uiState.costPerKm != null) "R$/km" else null,
                 icon = null,
                 iconColor = fuelTheme.primary,
@@ -684,6 +692,8 @@ private fun FuelTelemetryGrid(
             AutovexTelemetryCard(
                 title = "Distância Total",
                 value = Formatters.formatNumber(uiState.totalDistanceKm, 0),
+                animatedTargetValue = uiState.totalDistanceKm,
+                animatedFormatter = { Formatters.formatNumber(it, 0) },
                 unit = "km",
                 icon = null,
                 iconColor = fuelTheme.primary,
@@ -698,6 +708,8 @@ private fun FuelTelemetryGrid(
             AutovexTelemetryCard(
                 title = "Preço Médio/L",
                 value = avgPriceStr,
+                animatedTargetValue = uiState.avgPricePerLiter,
+                animatedFormatter = { Formatters.formatCurrency(it) },
                 unit = if (uiState.avgPricePerLiter != null) "/L" else null,
                 icon = null,
                 iconColor = fuelTheme.primary,
