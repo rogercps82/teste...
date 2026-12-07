@@ -206,16 +206,16 @@ fun Modifier.autovexMetallicEntrance(delayMillis: Int = 0): Modifier {
         if (delayMillis > 0) kotlinx.coroutines.delay(delayMillis.toLong())
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 620, easing = AutovexDecelEasing)
+            animationSpec = tween(durationMillis = 780, easing = AutovexDecelEasing)
         )
     }
     val p = progress.value.coerceIn(0f, 1f)
     return graphicsLayer {
-        alpha = 0.12f + 0.88f * p
-        val scale = 0.94f + 0.06f * p
+        alpha = 0.06f + 0.94f * p
+        val scale = 0.92f + 0.08f * p
         scaleX = scale
         scaleY = scale
-        translationY = (1f - p) * 22f
+        translationY = (1f - p) * 38f
     }
 }
 
