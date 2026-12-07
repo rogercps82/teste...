@@ -66,6 +66,17 @@ private data class AnimatedNumericDisplay(
 }
 
 /** Detecta somente KPIs numéricos; rótulos, estados e valores indisponíveis permanecem intactos. */
+@Composable
+internal fun rememberAutovexAnimatedNumericText(value: String): String {
+    val parsedDisplay = remember(value) { parseAnimatedDisplay(value) }
+    val animatedValue = rememberAutovexAnimatedDouble(
+        targetValue = parsedDisplay?.target ?: 0.0,
+        durationMs = 1800,
+        startFromZeroOnFirstMount = parsedDisplay != null
+    )
+    return parsedDisplay?.format(animatedValue) ?: value
+}
+
 private fun parseAnimatedDisplay(text: String): AnimatedNumericDisplay? {
     val match = Regex("""^(\s*[^0-9+\-]*)([+\-]?\d[\d.,]*)(.*)$""").matchEntire(text)
         ?: return null
@@ -127,18 +138,17 @@ fun AutovexTelemetryCard(
     testTag: String = "telemetry_card"
 ) {
     val sanitizedValues = remember(chartValues) { chartValues.filter { it.isFinite() } }
-    val parsedDisplay = remember(value) { parseAnimatedDisplay(value) }
+    val automaticAnimatedValue = rememberAutovexAnimatedNumericText(value)
     val customAnimatedTarget = animatedTargetValue?.takeIf { it.isFinite() && animatedFormatter != null }
-    val numericTarget = customAnimatedTarget ?: parsedDisplay?.target
-    val animatedNumericValue = rememberAutovexAnimatedDouble(
-        targetValue = numericTarget ?: 0.0,
+    val customAnimatedValue = rememberAutovexAnimatedDouble(
+        targetValue = customAnimatedTarget ?: 0.0,
         durationMs = 1800,
-        startFromZeroOnFirstMount = numericTarget != null
+        startFromZeroOnFirstMount = customAnimatedTarget != null
     )
-    val resolvedValueText = when {
-        customAnimatedTarget != null -> animatedFormatter?.invoke(animatedNumericValue) ?: value
-        parsedDisplay != null -> parsedDisplay.format(animatedNumericValue)
-        else -> value
+    val resolvedValueText = if (customAnimatedTarget != null) {
+        animatedFormatter?.invoke(customAnimatedValue) ?: value
+    } else {
+        automaticAnimatedValue
     }
     val activeThemePrimary = LocalFuelVisualTheme.current.primary
     val resolvedAccent = accentColor ?: activeThemePrimary
