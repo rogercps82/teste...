@@ -179,7 +179,7 @@ fun VehicleIntelligenceScreen(
                                 text = tab.label,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = RajdhaniFontFamily,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (selected) TextPrimary else TextSecondary
                                 ),
