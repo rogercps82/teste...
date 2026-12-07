@@ -295,21 +295,12 @@ fun FuelEfficiencySpeedometerCard(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                val dialSize = minOf(maxWidth, 336.dp).coerceAtLeast(260.dp)
-                val valueFontSp = if (dialSize >= 300.dp) 22.sp else 19.sp
-                val unitFontSp = if (dialSize >= 300.dp) 9.5.sp else 8.5.sp
-                val classFontSp = if (dialSize >= 300.dp) 13.sp else 11.5.sp
-                val classDotSize = if (dialSize >= 300.dp) 6.dp else 5.dp
-                val readoutTextShadow = Shadow(
-                    color = Color(0xF003060B),
-                    offset = Offset(0f, 1.5f),
-                    blurRadius = 10f
-                )
+                // Mantém a mesma dimensão do instrumento usado na Trip Performance,
+                // respeitando a largura real disponível no cartão da tela inicial.
+                val dialSize = minOf(maxWidth, 234.dp)
 
                 Box(
-                    modifier = Modifier
-                        .size(dialSize)
-                        .clip(CircleShape),
+                    modifier = Modifier.size(dialSize),
                     contentAlignment = Alignment.Center
                 ) {
                     // O painel da tela inicial reutiliza o mesmo mostrador real da Trip Performance.
@@ -335,50 +326,7 @@ fun FuelEfficiencySpeedometerCard(
                         displayWakeProgress = controller.displayWakeProgress
                     )
 
-                    // Camada 3B — Classificação de Consumo centralizada em largura e altura na abertura inferior entre 0 e 30 km/L
-                    if (activeBand != ConsumptionClassificationBand.NO_MEASUREMENT) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .padding(bottom = dialSize * 0.094f)
-                                .height(dialSize * 0.132f),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.5.dp),
-                                modifier = Modifier
-                                    .graphicsLayer {
-                                        alpha = (0.18f + 0.82f * controller.displayWakeProgress).coerceIn(0f, 1f)
-                                    }
-                                    .semantics(mergeDescendants = true) {}
-                                    .testTag("speedometer_classification_badge")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(classDotSize)
-                                        .clip(CircleShape)
-                                        .background(controller.markerPrimaryColorState.value)
-                                )
-                                Text(
-                                    text = activeBand.shortLabel,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = OxaniumFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = classFontSp,
-                                        lineHeight = classFontSp * 1.0f,
-                                        letterSpacing = 0.75.sp,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        shadow = readoutTextShadow,
-                                        color = controller.markerGlowColorState.value
-                                    ),
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                    }
+
                 }
             }
 
