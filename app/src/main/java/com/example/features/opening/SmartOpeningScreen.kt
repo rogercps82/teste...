@@ -120,7 +120,8 @@ import com.example.ui.animations.autovexPressScale
 import com.example.ui.animations.rememberAnimatedCounterText
 import com.example.ui.animations.rememberLifecycleActive
 import com.example.ui.components.Autovex3DTile
-import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexIndustrialButton
+import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.AutovexHudBackground
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.DynamicFuelArtwork
@@ -231,14 +232,12 @@ fun SmartOpeningScreen(
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        AutovexGlassActionButton(
+                        AutovexIndustrialButton(
                             text = stringResource(R.string.smart_opening_cta_enter_cockpit),
                             icon = Icons.AutoMirrored.Filled.ArrowForward,
+                            type = IndustrialButtonType.ORANGE_PRIMARY,
                             accentColor = animatedFuelTheme.primary,
-                            isPrimary = true,
-                            minHeight = 52.dp,
-                            cornerRadius = 18.dp,
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                            height = 52.dp,
                             onClick = onEnterCockpit,
                             modifier = Modifier
                                 .widthIn(max = 560.dp)
@@ -268,7 +267,7 @@ fun SmartOpeningScreen(
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // 1. Cabeçalho com logotipo AUTOVEX 2.0 + status badge cromático
+                        // 1. Cabeçalho AUTOVEX com moldura metálica e indicador de estado
                         OpeningHeaderRow(
                             telemetry = telemetry,
                             fuelTheme = animatedFuelTheme
@@ -291,6 +290,7 @@ fun SmartOpeningScreen(
                                     ActiveTripTelemetryCard(
                                         activeTrip = activeTrip,
                                         currentOdometer = uiState.currentVehicleOdometer,
+                                        gpsSnapshot = uiState.tripGpsSnapshot,
                                         onFinishClick = { onRequestFinishTrip(activeTrip) },
                                         isAnimationEnabled = true
                                     )
@@ -308,7 +308,7 @@ fun SmartOpeningScreen(
                             TripOperationalStatus.IDLE -> Unit
                         }
 
-                        // 2. Arte dinâmica independente por combustível + borda cristalina animada
+                        // 2. Arte dinâmica por combustível com moldura de aço escovado
                         DynamicFuelArtwork(
                             fuelTheme = animatedFuelTheme,
                             isMeasurementActive = telemetry.isMeasurementActive,

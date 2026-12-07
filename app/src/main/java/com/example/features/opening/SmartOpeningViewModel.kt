@@ -14,6 +14,8 @@ import com.example.domain.repository.TripRepository
 import com.example.domain.repository.VehicleRepository
 import com.example.features.trips.TripOperationalCoordinator
 import com.example.features.trips.TripOperationalSnapshot
+import com.example.features.trips.gps.TripGpsLiveSnapshot
+import com.example.features.trips.gps.TripGpsTrackingCoordinator
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,6 +38,7 @@ data class SmartOpeningUiState(
         estimateState = OpeningEstimateState.Loading()
     ),
     val tripOperational: TripOperationalSnapshot = TripOperationalSnapshot(),
+    val tripGpsSnapshot: TripGpsLiveSnapshot = TripGpsLiveSnapshot(),
     val currentVehicleOdometer: Double = 0.0,
     val pendingFinishTripDialogTarget: TripEntryEntity? = null,
     val tripFeedbackError: String? = null,
@@ -48,7 +51,8 @@ class SmartOpeningViewModel(
     private val fuelRepository: FuelRepository,
     private val tripRepository: TripRepository? = null,
     private val preferencesManager: PreferencesManager? = null,
-    private val operationalCoordinator: TripOperationalCoordinator = TripOperationalCoordinator()
+    private val operationalCoordinator: TripOperationalCoordinator = TripOperationalCoordinator(),
+    private val gpsTrackingCoordinator: TripGpsTrackingCoordinator? = null
 ) : ViewModel() {
 
     private val _hasEnteredCockpit = MutableStateFlow(false)
@@ -95,6 +99,8 @@ class SmartOpeningViewModel(
                     tripFeedbackError = errorMsg,
                     readErrorMessage = null
                 )
+            }.combine(gpsTrackingCoordinator?.snapshot ?: flowOf(TripGpsLiveSnapshot())) { state, gpsSnapshot ->
+                state.copy(tripGpsSnapshot = gpsSnapshot)
             }
                 .onStart {
                     emit(
@@ -188,7 +194,8 @@ class SmartOpeningViewModel(
         private val fuelRepository: FuelRepository,
         private val tripRepository: TripRepository? = null,
         private val preferencesManager: PreferencesManager? = null,
-        private val operationalCoordinator: TripOperationalCoordinator = TripOperationalCoordinator()
+        private val operationalCoordinator: TripOperationalCoordinator = TripOperationalCoordinator(),
+        private val gpsTrackingCoordinator: TripGpsTrackingCoordinator? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -198,7 +205,8 @@ class SmartOpeningViewModel(
                     fuelRepository = fuelRepository,
                     tripRepository = tripRepository,
                     preferencesManager = preferencesManager,
-                    operationalCoordinator = operationalCoordinator
+                    operationalCoordinator = operationalCoordinator,
+                    gpsTrackingCoordinator = gpsTrackingCoordinator
                 ) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

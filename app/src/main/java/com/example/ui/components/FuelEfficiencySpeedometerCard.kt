@@ -47,7 +47,7 @@ import com.example.ui.components.gauge.ConsumptionClassificationBand
 import com.example.ui.components.gauge.SportGaugeConstants
 import com.example.ui.components.gauge.SportGaugeLighting
 import com.example.ui.components.gauge.SportGaugeMath
-import com.example.ui.components.gauge.SportPremiumGaugeBaseCanvas
+import com.example.ui.components.gauge.TripStyleEfficiencyDialCanvas
 import com.example.ui.components.gauge.SportPremiumGaugeNeedleOverlayCanvas
 import com.example.ui.components.gauge.rememberSportGaugeAnimationController
 import com.example.ui.theme.AnimatedFuelVisualTheme
@@ -307,9 +307,8 @@ fun FuelEfficiencySpeedometerCard(
                     contentAlignment = Alignment.Center
                 ) {
                     // Camada 1 — Base Física + Escala 3D Metálica + Arco Luminoso + Precision HUD + 4 Marcadores LED
-                    SportPremiumGaugeBaseCanvas(
+                    TripStyleEfficiencyDialCanvas(
                         controller = controller,
-                        fuelLighting = fuelLighting,
                         modifier = Modifier
                             .fillMaxSize()
                             .testTag("speedometer_dial_canvas")

@@ -155,7 +155,8 @@ class MainActivity : ComponentActivity() {
             fuelRepository = autovexApp.fuelRepository,
             tripRepository = autovexApp.tripRepository,
             preferencesManager = autovexApp.preferencesManager,
-            operationalCoordinator = autovexApp.tripOperationalCoordinator
+            operationalCoordinator = autovexApp.tripOperationalCoordinator,
+            gpsTrackingCoordinator = autovexApp.tripGpsTrackingCoordinator
         )
     }
 

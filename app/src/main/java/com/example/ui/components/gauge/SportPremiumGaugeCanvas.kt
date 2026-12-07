@@ -34,9 +34,6 @@ private val CarbonFiberLightFacet = Color(0xFF232934)
 private val CarbonFiberMidFacet = Color(0xFF171B23)
 private val CoolWhiteLed = Color(0xFFD8EEFF)
 private val CoolWhiteLedBright = Color(0xFFF4FAFF)
-private val SportNeedleRedDeep = Color(0xFFA80814)
-private val SportNeedleRedCore = Color(0xFFFF1A2B)
-private val SportNeedleRedBright = Color(0xFFFF6672)
 
 private const val CARDINAL_MARKER_SEGMENTS = 9
 private const val CARDINAL_MARKER_SWEEP_DEG = 46f
@@ -987,6 +984,11 @@ internal fun SportPremiumGaugeNeedleOverlayCanvas(
 
         val needleKmL = controller.needleKmL
         val ledPower = controller.ledPower
+        // A lâmina acompanha a classificação real de eficiência, sem alterar a geometria ou a animação.
+        val needlePrimaryColor = controller.markerPrimaryColorState.value
+        val needleGlowColor = controller.markerGlowColorState.value
+        val needleCoreColor = lerp(needlePrimaryColor, Color.White, 0.10f)
+        val needleBrightColor = lerp(needleGlowColor, Color.White, 0.34f)
         val radius = minOf(w, h) * 0.5f
         val center = Offset(w * 0.5f, h * 0.5f)
 
@@ -1051,14 +1053,14 @@ internal fun SportPremiumGaugeNeedleOverlayCanvas(
         needleShadowPath.close()
         drawPath(path = needleShadowPath, color = Color(0x9A000000))
 
-        // 2. Iluminação LED vermelha contínua da BASE até a PONTA do ponteiro
+        // 2. Iluminação LED dinâmica da BASE até a PONTA conforme a classificação de eficiência
         // Halo externo difuso ao longo de toda a extensão do ponteiro (base -> ponta)
         drawLine(
             brush = Brush.linearGradient(
                 colorStops = arrayOf(
-                    0.00f to SportNeedleRedCore.copy(alpha = 0.30f * ledPower),
-                    0.50f to SportNeedleRedCore.copy(alpha = 0.36f * ledPower),
-                    1.00f to SportNeedleRedBright.copy(alpha = 0.44f * ledPower)
+                    0.00f to needleCoreColor.copy(alpha = 0.30f * ledPower),
+                    0.50f to needleCoreColor.copy(alpha = 0.36f * ledPower),
+                    1.00f to needleBrightColor.copy(alpha = 0.44f * ledPower)
                 ),
                 start = tailPt,
                 end = tipPt
@@ -1072,8 +1074,8 @@ internal fun SportPremiumGaugeNeedleOverlayCanvas(
         drawLine(
             brush = Brush.linearGradient(
                 colorStops = arrayOf(
-                    0.00f to SportNeedleRedCore.copy(alpha = 0.56f * ledPower),
-                    0.55f to SportNeedleRedBright.copy(alpha = 0.64f * ledPower),
+                    0.00f to needleCoreColor.copy(alpha = 0.56f * ledPower),
+                    0.55f to needleBrightColor.copy(alpha = 0.64f * ledPower),
                     1.00f to Color(0xFFFF8894).copy(alpha = 0.74f * ledPower)
                 ),
                 start = baseCollarPt,
@@ -1089,7 +1091,7 @@ internal fun SportPremiumGaugeNeedleOverlayCanvas(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
                     0.00f to Color(0xFFFF9AA4).copy(alpha = 0.58f * ledPower),
-                    0.48f to SportNeedleRedCore.copy(alpha = 0.34f * ledPower),
+                    0.48f to needleCoreColor.copy(alpha = 0.34f * ledPower),
                     1.00f to Color.Transparent
                 ),
                 center = baseCollarPt,
@@ -1103,20 +1105,20 @@ internal fun SportPremiumGaugeNeedleOverlayCanvas(
         val sideAShadeFactor = (-uy * 0.5f + 0.5f).coerceIn(0f, 1f)
         val sideBShadeFactor = 1f - sideAShadeFactor
 
-        val litBase = Color(0xFFD91628)
-        val litMid = Color(0xFFFF2A3C)
-        val litTip = Color(0xFFFF929D)
-        val shadedBase = Color(0xFF5F050D)
-        val shadedMid = Color(0xFFA20A17)
-        val shadedTip = Color(0xFFD92535)
+        val litBase = lerp(needleCoreColor, Color.Black, 0.18f)
+        val litMid = needleCoreColor
+        val litTip = needleBrightColor
+        val shadedBase = lerp(needleCoreColor, Color.Black, 0.72f)
+        val shadedMid = lerp(needleCoreColor, Color.Black, 0.42f)
+        val shadedTip = lerp(needleBrightColor, Color.Black, 0.24f)
 
-        // Base de espessura metálica escura sob o corpo vermelho (profundidade lateral física da lâmina)
+        // Base de espessura metálica escura sob o corpo do ponteiro (profundidade lateral física da lâmina)
         val thicknessOffset = SportGaugeLighting.rightSideShadowOffset(
             baseOffsetXPx = 0.95.dp.toPx(),
             baseOffsetYPx = 0.65.dp.toPx()
         )
         drawLine(
-            color = Color(0xD82A080C),
+            color = Color(0xD8000000),
             start = Offset(tailPt.x + thicknessOffset.x, tailPt.y + thicknessOffset.y),
             end = Offset(tipPt.x + thicknessOffset.x, tipPt.y + thicknessOffset.y),
             strokeWidth = (halfBaseW * 1.15f),
@@ -1174,10 +1176,10 @@ internal fun SportPremiumGaugeNeedleOverlayCanvas(
             strokeWidth = (halfBaseW * 1.48f),
             cap = StrokeCap.Butt
         )
-        // Aresta metálica direcional fina na lateral iluminada da lâmina vermelha
+        // Aresta metálica direcional fina na lateral iluminada da lâmina
         val litEdgeSign = if (sideAShadeFactor < sideBShadeFactor) 1f else -1f
         drawLine(
-            color = Color(0x88FFE6E9).copy(alpha = 0.65f * ledPower),
+            color = Color.White.copy(alpha = 0.68f * ledPower),
             start = Offset(
                 baseCollarPt.x + px * (halfBaseW * 0.68f * litEdgeSign),
                 baseCollarPt.y + py * (halfBaseW * 0.68f * litEdgeSign)
@@ -1218,7 +1220,7 @@ internal fun SportPremiumGaugeNeedleOverlayCanvas(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
                     0.00f to Color(0xFFFFE4E7).copy(alpha = 0.95f * ledPower),
-                    0.42f to SportNeedleRedCore.copy(alpha = 0.56f * ledPower),
+                    0.42f to needleCoreColor.copy(alpha = 0.56f * ledPower),
                     1.00f to Color.Transparent
                 ),
                 center = tipPt,
@@ -1245,7 +1247,7 @@ internal fun SportPremiumGaugeNeedleOverlayCanvas(
             center = center
         )
         drawCircle(
-            color = SportNeedleRedCore.copy(alpha = 0.32f * ledPower),
+            color = needleCoreColor.copy(alpha = 0.32f * ledPower),
             radius = hubR * 1.12f,
             center = center,
             style = Stroke(width = 1.05.dp.toPx())
