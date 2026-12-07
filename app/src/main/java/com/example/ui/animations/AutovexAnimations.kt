@@ -210,6 +210,34 @@ fun Modifier.autovexLiquidGlassEntrance(
 }
 
 /**
+ * Entrada breve de painel em aço escovado: opacidade, escala e elevação discretas.
+ * Executa uma vez por montagem, pausa fora do primeiro plano e respeita redução de movimento.
+ */
+@Composable
+fun Modifier.autovexMetallicEntrance(delayMillis: Int = 0): Modifier {
+    val motionEnabled = LocalMotionEnabled.current
+    val lifecycleActive = rememberLifecycleActive()
+    if (!motionEnabled || !lifecycleActive) return this
+
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (delayMillis > 0) kotlinx.coroutines.delay(delayMillis.toLong())
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 420, easing = AutovexDecelEasing)
+        )
+    }
+    val p = progress.value.coerceIn(0f, 1f)
+    return graphicsLayer {
+        alpha = 0.42f + 0.58f * p
+        val scale = 0.986f + 0.014f * p
+        scaleX = scale
+        scaleY = scale
+        translationY = (1f - p) * 7f
+    }
+}
+
+/**
  * Funções matemáticas puras reutilizadas em gráficos e validadas por testes unitários.
  */
 object AutovexChartMath {
