@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.Icon
+import com.example.ui.components.rememberAutovexAnimatedNumericText
 import com.example.ui.components.AutovexDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -1273,7 +1274,7 @@ private fun FuelConsumptionCyclesPanel(
                     )
                 )
                 Text(
-                    text = "${completedCycles.size} concluído(s)",
+                    text = rememberAutovexAnimatedNumericText("${completedCycles.size} concluído(s)"),
                     style = AutovexNumericTypography.tabularAmount.copy(
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Medium,
@@ -1309,7 +1310,7 @@ private fun FuelConsumptionCyclesPanel(
                         )
                         if (automaticMeasurement.isActive && activeCycle != null) {
                             Text(
-                                text = "${activeCycle.partialEntries.size} parcial(is)",
+                                text = rememberAutovexAnimatedNumericText("${activeCycle.partialEntries.size} parcial(is)"),
                                 style = AutovexNumericTypography.tabularAmount.copy(
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Medium,
@@ -1430,7 +1431,7 @@ private fun FuelConsumptionCyclesPanel(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "${Formatters.formatNumber(cycle.kmPerLiter, 2)} km/L",
+                                    text = rememberAutovexAnimatedNumericText("${Formatters.formatNumber(cycle.kmPerLiter, 2)} km/L"),
                                     style = AutovexNumericTypography.kpiValue.copy(
                                         fontSize = 12.5.sp,
                                         color = TextPrimary
@@ -1440,7 +1441,7 @@ private fun FuelConsumptionCyclesPanel(
                                 )
                             }
                             Text(
-                                text = "${Formatters.formatNumber(cycle.distanceKm, 0)} km rodados • ${Formatters.formatNumber(cycle.totalLiters, 2)} L • ${Formatters.formatCurrency(cycle.totalCost)} (${Formatters.formatCurrency(cycle.costPerKm)}/km)",
+                                text = rememberAutovexAnimatedNumericText("${Formatters.formatNumber(cycle.distanceKm, 0)} km rodados • ${Formatters.formatNumber(cycle.totalLiters, 2)} L • ${Formatters.formatCurrency(cycle.totalCost)} (${Formatters.formatCurrency(cycle.costPerKm)}/km)"),
                                 style = AutovexNumericTypography.tabularAmount.copy(
                                     color = TextSecondary,
                                     fontSize = 11.sp,
@@ -1796,7 +1797,7 @@ private fun FuelHistoryItemCard(
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                text = "${Formatters.formatNumber(cycleKmL, 1)} km/L",
+                                text = rememberAutovexAnimatedNumericText("${Formatters.formatNumber(cycleKmL, 1)} km/L"),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
@@ -1823,7 +1824,7 @@ private fun FuelHistoryItemCard(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "${entry.fuelType} • ${Formatters.formatNumber(entry.liters, 2)} L",
+                            text = rememberAutovexAnimatedNumericText("${entry.fuelType} • ${Formatters.formatNumber(entry.liters, 2)} L"),
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontWeight = FontWeight.Medium,
                                 color = TextPrimary
@@ -1832,7 +1833,7 @@ private fun FuelHistoryItemCard(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${Formatters.formatCurrency(entry.pricePerLiter)}/L • ${Formatters.formatNumber(entry.odometer, 0)} km",
+                            text = rememberAutovexAnimatedNumericText("${Formatters.formatCurrency(entry.pricePerLiter)}/L • ${Formatters.formatNumber(entry.odometer, 0)} km"),
                             style = AutovexNumericTypography.tabularAmount.copy(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
@@ -1844,7 +1845,7 @@ private fun FuelHistoryItemCard(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = Formatters.formatCurrency(entry.totalPrice),
+                        text = rememberAutovexAnimatedNumericText(Formatters.formatCurrency(entry.totalPrice)),
                         style = AutovexNumericTypography.kpiValue.copy(
                             fontSize = 15.sp,
                             color = TextPrimary
