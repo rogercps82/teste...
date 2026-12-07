@@ -68,6 +68,7 @@ import com.example.core.util.Formatters
 import com.example.database.entity.TripEntryEntity
 import com.example.features.trips.gps.TripGpsLiveSnapshot
 import com.example.features.trips.gps.TripGpsSignalStatus
+import com.example.ui.animations.rememberAutovexAnimatedDouble
 import com.example.ui.animations.rememberLifecycleActive
 import com.example.ui.components.AutovexIndustrialButton
 import com.example.ui.components.AutovexInsetField
@@ -151,8 +152,10 @@ fun ActiveTripTelemetryCard(
         ?.let { "${Formatters.formatNumber(it, 0)} km/h" } ?: "—"
     val maxSpeedDisplay = matchingGps?.maxSpeedKmh?.takeIf { it.isFinite() && it > 0.0 }
         ?.let { "${Formatters.formatNumber(it, 0)} km/h" } ?: "—"
-    val movingTimeDisplay = matchingGps?.computeEffectiveMovingTimeMs(nowMillis)?.let(::formatDuration) ?: "—"
-    val stoppedTimeDisplay = matchingGps?.computeEffectiveStoppedTimeMs(nowMillis)?.let(::formatDuration) ?: "—"
+    val movingDurationMs = matchingGps?.computeEffectiveMovingTimeMs(nowMillis)
+    val stoppedDurationMs = matchingGps?.computeEffectiveStoppedTimeMs(nowMillis)
+    val movingTimeDisplay = movingDurationMs?.let(::formatDuration) ?: "—"
+    val stoppedTimeDisplay = stoppedDurationMs?.let(::formatDuration) ?: "—"
     val averageDuration = max(0L, nowMillis - (matchingGps?.distanceStartedAtMs ?: activeTrip.startTimestamp))
     val averageSpeed = matchingGps?.takeIf { gpsIsActive && !it.hasUnmeasuredGpsGap }
         ?.computeAverageSpeedKmh(averageDuration)
@@ -514,12 +517,16 @@ fun ActiveTripTelemetryCard(
                         TelemetryMetricBox(
                             label = "DISTÂNCIA PERCORRIDA",
                             value = distanceDisplay,
+                            animatedTargetValue = distanceKm,
+                            animatedFormatter = { "${Formatters.formatNumber(it, 1)} km" },
                             testTag = "metric_telemetry_distance",
                             modifier = Modifier.weight(1f)
                         )
                         TelemetryMetricBox(
                             label = "VELOCIDADE ATUAL",
                             value = currentSpeedDisplay,
+                            animatedTargetValue = matchingGps?.computeEffectiveSpeedKmh(nowMillis),
+                            animatedFormatter = { "${Formatters.formatNumber(it, 0)} km/h" },
                             testTag = "metric_telemetry_current_speed",
                             modifier = Modifier.weight(1f)
                         )
@@ -528,15 +535,15 @@ fun ActiveTripTelemetryCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        TelemetryMetricBox(label = "VELOCIDADE MÉDIA", value = avgSpeedDisplay, testTag = "metric_telemetry_speed", modifier = Modifier.weight(1f))
-                        TelemetryMetricBox(label = "VELOCIDADE MÁXIMA", value = maxSpeedDisplay, testTag = "metric_telemetry_max_speed", modifier = Modifier.weight(1f))
+                        TelemetryMetricBox(label = "VELOCIDADE MÉDIA", value = avgSpeedDisplay, animatedTargetValue = averageSpeed, animatedFormatter = { "${Formatters.formatNumber(it, 0)} km/h" }, testTag = "metric_telemetry_speed", modifier = Modifier.weight(1f))
+                        TelemetryMetricBox(label = "VELOCIDADE MÁXIMA", value = maxSpeedDisplay, animatedTargetValue = matchingGps?.maxSpeedKmh?.takeIf { it.isFinite() && it > 0.0 }, animatedFormatter = { "${Formatters.formatNumber(it, 0)} km/h" }, testTag = "metric_telemetry_max_speed", modifier = Modifier.weight(1f))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        TelemetryMetricBox(label = "TEMPO EM MOVIMENTO", value = movingTimeDisplay, testTag = "metric_telemetry_moving_time", modifier = Modifier.weight(1f))
-                        TelemetryMetricBox(label = "TEMPO PARADO", value = stoppedTimeDisplay, testTag = "metric_telemetry_stopped_time", modifier = Modifier.weight(1f))
+                        TelemetryMetricBox(label = "TEMPO EM MOVIMENTO", value = movingTimeDisplay, animatedTargetValue = movingDurationMs?.div(60_000.0), animatedFormatter = { formatDuration((it * 60_000.0).toLong()) }, testTag = "metric_telemetry_moving_time", modifier = Modifier.weight(1f))
+                        TelemetryMetricBox(label = "TEMPO PARADO", value = stoppedTimeDisplay, animatedTargetValue = stoppedDurationMs?.div(60_000.0), animatedFormatter = { formatDuration((it * 60_000.0).toLong()) }, testTag = "metric_telemetry_stopped_time", modifier = Modifier.weight(1f))
                     }
                 }
 
@@ -832,12 +839,21 @@ private fun DrawScope.drawStylizedSportsCar(
 private fun TelemetryMetricBox(
     label: String,
     value: String,
+    animatedTargetValue: Double? = null,
+    animatedFormatter: ((Double) -> String)? = null,
     testTag: String,
     modifier: Modifier = Modifier
 ) {
+    val displayedValue = if (animatedTargetValue != null && animatedFormatter != null) {
+        val animated = rememberAutovexAnimatedDouble(
+            targetValue = animatedTargetValue,
+            startFromZeroOnFirstMount = true
+        )
+        animatedFormatter(animated)
+    } else value
     val valueFontSize = when {
-        value.length >= 11 -> 10.sp
-        value.length >= 9 -> 10.5.sp
+        displayedValue.length >= 11 -> 10.sp
+        displayedValue.length >= 9 -> 10.5.sp
         else -> 11.5.sp
     }
     val fuelTheme = LocalFuelVisualTheme.current
@@ -866,7 +882,7 @@ private fun TelemetryMetricBox(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = value,
+                text = displayedValue,
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = OxaniumFontFamily,
                     fontWeight = FontWeight.ExtraBold,

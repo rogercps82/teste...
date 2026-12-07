@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -41,7 +40,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.LocalFuelVisualTheme
-import com.example.ui.theme.LocalMotionEnabled
 
 enum class IndustrialButtonType {
     STEEL_SECONDARY, // Tecla mecânica 3D em aço escuro usinado
@@ -74,12 +72,11 @@ fun AutovexIndustrialButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val motionEnabled = LocalMotionEnabled.current
     val canInteract = enabled && !isLoading
 
     val pressGlow by animateFloatAsState(
         targetValue = if (isPressed && canInteract) 1f else 0f,
-        animationSpec = if (motionEnabled) spring(stiffness = 720f, dampingRatio = 0.68f) else snap(),
+        animationSpec = spring(stiffness = 520f, dampingRatio = 0.58f),
         label = "ind_btn_press_glow"
     )
 
@@ -102,6 +99,11 @@ fun AutovexIndustrialButton(
             .testTag(testTag)
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .height(effectiveHeight)
+            .graphicsLayer {
+                val pressScale = 1f - (0.035f * pressGlow)
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .drawBehind {
                 drawPremiumIndustrialButton3D(
                     topLeft = Offset.Zero,

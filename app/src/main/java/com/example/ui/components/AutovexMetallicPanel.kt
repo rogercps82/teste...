@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.ui.animations.autovexMetallicEntrance
 import com.example.ui.theme.LocalFuelVisualTheme
 
 /**
@@ -43,6 +44,7 @@ fun AutovexMetallicPanel(
     Box(
         modifier = modifier
             .testTag(testTag)
+            .autovexMetallicEntrance()
             .fillMaxWidth()
             .drawWithCache {
                 val cutPx = effectiveCutDp.toPx().coerceAtMost(minOf(size.width, size.height) * 0.30f)

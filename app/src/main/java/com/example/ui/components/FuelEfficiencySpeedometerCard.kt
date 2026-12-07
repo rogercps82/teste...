@@ -47,6 +47,8 @@ import com.example.ui.components.gauge.ConsumptionClassificationBand
 import com.example.ui.components.gauge.SportGaugeConstants
 import com.example.ui.components.gauge.SportGaugeLighting
 import com.example.ui.components.gauge.SportGaugeMath
+import com.example.features.trips.ClusterNeonOrange
+import com.example.features.trips.PrimaryRpmSpeedClusterDial
 import com.example.ui.components.gauge.TripStyleEfficiencyDialCanvas
 import com.example.ui.components.gauge.SportPremiumGaugeNeedleOverlayCanvas
 import com.example.ui.components.gauge.rememberSportGaugeAnimationController
@@ -111,7 +113,7 @@ fun FuelEfficiencySpeedometerCard(
     when (gaugeState) {
         is OpeningEfficiencyGaugeState.ValidMeasurement -> {
             badgeLabel = "MEDIÇÃO VÁLIDA"
-            ledColor = StatusGreen
+            ledColor = ClusterNeonOrange
             subtitleFuelLabel = "${gaugeState.fuelName.uppercase()} • ESCALA 0–${SportGaugeConstants.MAX_KML.toInt()} KM/L"
             originHeadline = "Ciclo #${gaugeState.cycleNumber} concluído • ${gaugeState.fuelName}"
             originDetail = "Apuração real entre tanques cheios: " +
@@ -121,7 +123,7 @@ fun FuelEfficiencySpeedometerCard(
 
         is OpeningEfficiencyGaugeState.OngoingMeasurement -> {
             badgeLabel = "REFERÊNCIA ATIVA"
-            ledColor = fuelTheme.highlight
+            ledColor = ClusterNeonOrange
             subtitleFuelLabel = "${gaugeState.fuelName.uppercase()} • ESCALA 0–${SportGaugeConstants.MAX_KML.toInt()} KM/L"
             originHeadline = "Ciclo atual em andamento • Último ciclo válido (#${gaugeState.referenceCycleNumber})"
             originDetail = "Exibindo a eficiência apurada do último ciclo completo de ${gaugeState.fuelName} " +
@@ -140,7 +142,7 @@ fun FuelEfficiencySpeedometerCard(
     }
 
     val isActiveMeasurement = gaugeState !is OpeningEfficiencyGaugeState.InsufficientData
-    val cardAccent = if (isActiveMeasurement) fuelTheme.primary else fuelTheme.secondary
+    val cardAccent = ClusterNeonOrange
     val isNeutralFuel = fuelTheme.source.themeKey == OpeningFuelVisualTheme.NEUTRAL &&
         fuelTheme.source.canonicalName == "Combustível"
     val fuelLighting = SportGaugeLighting.resolveFuelLighting(
@@ -172,7 +174,8 @@ fun FuelEfficiencySpeedometerCard(
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 1. Cabeçalho industrial Sport Dark Brushed Steel + badge de status telemétrico
             Row(
@@ -235,11 +238,7 @@ fun FuelEfficiencySpeedometerCard(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 9.5.sp,
                                 letterSpacing = 0.65.sp,
-                                color = if (isActiveMeasurement) {
-                                    fuelTheme.highlight.copy(alpha = 0.88f)
-                                } else {
-                                    TextSecondary
-                                }
+                                color = if (isActiveMeasurement) ClusterNeonOrange else TextSecondary
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -289,141 +288,32 @@ fun FuelEfficiencySpeedometerCard(
                 }
             }
 
-            // 2. Instrumento Circular Sport Premium 3D (Fibra de Carbono -> Aço Escovado -> Escala 0..30 -> Display Central + 4 Marcadores LED)
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth(),
+            // 2. Mesmo mostrador físico da Trip Performance, mantendo a geometria original de 234 dp.
+            // Somente escala, leitura, iluminação e animação são adaptadas para eficiência em km/L.
+            Box(
+                modifier = Modifier.size(234.dp),
                 contentAlignment = Alignment.Center
             ) {
-                val dialSize = minOf(maxWidth, 336.dp).coerceAtLeast(260.dp)
-                val valueFontSp = if (dialSize >= 300.dp) 22.sp else 19.sp
-                val unitFontSp = if (dialSize >= 300.dp) 9.5.sp else 8.5.sp
-                val classFontSp = if (dialSize >= 300.dp) 13.sp else 11.5.sp
-                val classDotSize = if (dialSize >= 300.dp) 6.dp else 5.dp
-
-                Box(
+                PrimaryRpmSpeedClusterDial(
+                    rpm = null,
+                    speedDisplay = controller.formattedDigitalValueState.value,
+                    gearDisplay = "",
+                    isStartStopReady = false,
                     modifier = Modifier
-                        .size(dialSize)
-                        .clip(CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    // Camada 1 — Base Física + Escala 3D Metálica + Arco Luminoso + Precision HUD + 4 Marcadores LED
-                    TripStyleEfficiencyDialCanvas(
-                        controller = controller,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag("speedometer_dial_canvas")
-                    )
-
-                    // Camada 2 — Ponteiro Sport Vermelho 3D + Eixo Central Metálico no centro geométrico exato
-                    // Posicionada sob o texto digital central para que a haste nunca encubra os algarismos em 0..30 km/L
-                    SportPremiumGaugeNeedleOverlayCanvas(
-                        controller = controller,
-                        modifier = Modifier.fillMaxSize()
-                    )
-
-                    // Camada 3A — Painel Central Limpo (sem moldura, borda ou fundo): apenas consumo real em destaque + unidade km/L abaixo
-                    val digitalValueText = controller.formattedDigitalValueState.value
-                    val readoutTextShadow = Shadow(
-                        color = Color(0xF003060B),
-                        offset = Offset(0f, 1.5f),
-                        blurRadius = 10f
-                    )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(dialSize * 0.5f)
-                            .padding(top = dialSize * 0.042f),
-                        contentAlignment = Alignment.TopCenter
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier.graphicsLayer {
-                                alpha = (0.14f + 0.86f * controller.displayWakeProgress).coerceIn(0f, 1f)
-                            }
-                        ) {
-                            Text(
-                                text = digitalValueText,
-                                style = AutovexNumericTypography.odometerHero.copy(
-                                    fontFamily = OxaniumFontFamily,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = valueFontSp,
-                                    lineHeight = valueFontSp * 0.96f,
-                                    letterSpacing = 0.7.sp,
-                                    fontFeatureSettings = "tnum",
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    shadow = readoutTextShadow,
-                                    color = if (isActiveMeasurement) Color(0xFFFFFFFF) else Color(0xFF97A7BA)
-                                ),
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.testTag("speedometer_efficiency_value")
-                            )
-                            Text(
-                                text = "km/L",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = RajdhaniFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = unitFontSp,
-                                    lineHeight = unitFontSp * 0.96f,
-                                    letterSpacing = 0.95.sp,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    shadow = readoutTextShadow,
-                                    color = if (isActiveMeasurement) Color(0xFFA8ECFF) else Color(0xFF839BB2)
-                                ),
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.testTag("speedometer_efficiency_unit")
-                            )
-                        }
-                    }
-
-                    // Camada 3B — Classificação de Consumo centralizada em largura e altura na abertura inferior entre 0 e 30 km/L
-                    if (activeBand != ConsumptionClassificationBand.NO_MEASUREMENT) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .padding(bottom = dialSize * 0.094f)
-                                .height(dialSize * 0.132f),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.5.dp),
-                                modifier = Modifier
-                                    .graphicsLayer {
-                                        alpha = (0.18f + 0.82f * controller.displayWakeProgress).coerceIn(0f, 1f)
-                                    }
-                                    .semantics(mergeDescendants = true) {}
-                                    .testTag("speedometer_classification_badge")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(classDotSize)
-                                        .clip(CircleShape)
-                                        .background(controller.markerPrimaryColorState.value)
-                                )
-                                Text(
-                                    text = activeBand.shortLabel,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = OxaniumFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = classFontSp,
-                                        lineHeight = classFontSp * 1.0f,
-                                        letterSpacing = 0.75.sp,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        shadow = readoutTextShadow,
-                                        color = controller.markerGlowColorState.value
-                                    ),
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                    }
-                }
+                        .fillMaxSize()
+                        .testTag("speedometer_dial_canvas"),
+                    speedUnitLabel = "km/L",
+                    isEfficiencyMode = true,
+                    efficiencyValue = controller.needleKmL,
+                    efficiencyMaxValue = 30f,
+                    efficiencyAccentColor = ClusterNeonOrange,
+                    efficiencyGlowColor = ClusterNeonOrange,
+                    showGearIndicator = false,
+                    showStartStopBadge = false,
+                    scaleWakeProgress = controller.scaleWakeProgress,
+                    ignitionPulseProgress = controller.ignitionPulseProgress,
+                    displayWakeProgress = controller.displayWakeProgress
+                )
             }
 
             // 3. Faixa discreta de classificação dos 4 marcadores + origem real da apuração
@@ -433,11 +323,7 @@ fun FuelEfficiencySpeedometerCard(
                     .semantics(mergeDescendants = true) {}
                     .testTag("speedometer_efficiency_origin"),
                 cutCornerSize = 6.dp,
-                accentColor = if (activeBand == ConsumptionClassificationBand.NO_MEASUREMENT) {
-                    cardAccent
-                } else {
-                    controller.markerPrimaryColorState.value
-                },
+                accentColor = cardAccent,
                 hasAccentSeam = isActiveMeasurement,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)
             ) {
@@ -472,7 +358,7 @@ fun FuelEfficiencySpeedometerCard(
                                     modifier = Modifier
                                         .size(7.dp)
                                         .clip(CircleShape)
-                                        .background(controller.markerPrimaryColorState.value)
+                                        .background(cardAccent)
                                 )
                                 Text(
                                     text = activeBand.label,
@@ -480,7 +366,7 @@ fun FuelEfficiencySpeedometerCard(
                                         fontFamily = InterFontFamily,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 10.sp,
-                                        color = controller.markerGlowColorState.value
+                                        color = cardAccent
                                     ),
                                     maxLines = 1,
                                     softWrap = false,
