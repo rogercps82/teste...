@@ -47,6 +47,7 @@ import com.example.ui.components.gauge.ConsumptionClassificationBand
 import com.example.ui.components.gauge.SportGaugeConstants
 import com.example.ui.components.gauge.SportGaugeLighting
 import com.example.ui.components.gauge.SportGaugeMath
+import com.example.features.trips.PrimaryRpmSpeedClusterDial
 import com.example.ui.components.gauge.TripStyleEfficiencyDialCanvas
 import com.example.ui.components.gauge.SportPremiumGaugeNeedleOverlayCanvas
 import com.example.ui.components.gauge.rememberSportGaugeAnimationController
@@ -306,78 +307,25 @@ fun FuelEfficiencySpeedometerCard(
                         .clip(CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    // Camada 1 — Base Física + Escala 3D Metálica + Arco Luminoso + Precision HUD + 4 Marcadores LED
-                    TripStyleEfficiencyDialCanvas(
-                        controller = controller,
+                    // O painel da tela inicial reutiliza o mesmo mostrador real da Trip Performance.
+                    // A escala, ponteiro, canal luminoso e leitura central são parametrizados para km/L.
+                    PrimaryRpmSpeedClusterDial(
+                        rpm = null,
+                        speedDisplay = controller.formattedDigitalValueState.value,
+                        gearDisplay = "",
+                        isStartStopReady = false,
                         modifier = Modifier
                             .fillMaxSize()
-                            .testTag("speedometer_dial_canvas")
+                            .testTag("speedometer_dial_canvas"),
+                        speedUnitLabel = "km/L",
+                        isEfficiencyMode = true,
+                        efficiencyValue = controller.needleKmL,
+                        efficiencyMaxValue = 30f,
+                        efficiencyAccentColor = controller.markerPrimaryColorState.value,
+                        efficiencyGlowColor = controller.markerGlowColorState.value,
+                        showGearIndicator = false,
+                        showStartStopBadge = false
                     )
-
-                    // Camada 2 — Ponteiro Sport Vermelho 3D + Eixo Central Metálico no centro geométrico exato
-                    // Posicionada sob o texto digital central para que a haste nunca encubra os algarismos em 0..30 km/L
-                    SportPremiumGaugeNeedleOverlayCanvas(
-                        controller = controller,
-                        modifier = Modifier.fillMaxSize()
-                    )
-
-                    // Camada 3A — Painel Central Limpo (sem moldura, borda ou fundo): apenas consumo real em destaque + unidade km/L abaixo
-                    val digitalValueText = controller.formattedDigitalValueState.value
-                    val readoutTextShadow = Shadow(
-                        color = Color(0xF003060B),
-                        offset = Offset(0f, 1.5f),
-                        blurRadius = 10f
-                    )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(dialSize * 0.5f)
-                            .padding(top = dialSize * 0.042f),
-                        contentAlignment = Alignment.TopCenter
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier.graphicsLayer {
-                                alpha = (0.14f + 0.86f * controller.displayWakeProgress).coerceIn(0f, 1f)
-                            }
-                        ) {
-                            Text(
-                                text = digitalValueText,
-                                style = AutovexNumericTypography.odometerHero.copy(
-                                    fontFamily = OxaniumFontFamily,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = valueFontSp,
-                                    lineHeight = valueFontSp * 0.96f,
-                                    letterSpacing = 0.7.sp,
-                                    fontFeatureSettings = "tnum",
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    shadow = readoutTextShadow,
-                                    color = if (isActiveMeasurement) Color(0xFFFFFFFF) else Color(0xFF97A7BA)
-                                ),
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.testTag("speedometer_efficiency_value")
-                            )
-                            Text(
-                                text = "km/L",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = RajdhaniFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = unitFontSp,
-                                    lineHeight = unitFontSp * 0.96f,
-                                    letterSpacing = 0.95.sp,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    shadow = readoutTextShadow,
-                                    color = if (isActiveMeasurement) Color(0xFFA8ECFF) else Color(0xFF839BB2)
-                                ),
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.testTag("speedometer_efficiency_unit")
-                            )
-                        }
-                    }
 
                     // Camada 3B — Classificação de Consumo centralizada em largura e altura na abertura inferior entre 0 e 30 km/L
                     if (activeBand != ConsumptionClassificationBand.NO_MEASUREMENT) {
