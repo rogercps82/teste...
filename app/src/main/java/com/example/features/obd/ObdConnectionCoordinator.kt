@@ -628,19 +628,19 @@ class ObdConnectionCoordinator(
                     isFresh(Elm327ProtocolEngine.PID_ENGINE_RPM)
                 val calc = if (hasFreshSpeed && (hasFreshMaf || hasFreshMapPath)) {
                     Elm327ProtocolEngine.computeReliableInstantConsumptionKmL(
-                    speedKmh = cur.vehicleSpeedKmh?.toDouble(),
-                    mafGramsPerSec = cur.mafGramsPerSec,
-                    rpm = cur.rpm,
-                    manifoldPressureKpa = cur.manifoldPressureKpa,
-                    intakeAirTempC = cur.intakeAirTempC,
-                    fuelType = activeFuelType,
-                    shortTermFuelTrimPct = cur.shortTermFuelTrimPct
+                        speedKmh = cur.vehicleSpeedKmh?.toDouble(),
+                        mafGramsPerSec = cur.mafGramsPerSec,
+                        rpm = cur.rpm,
+                        manifoldPressureKpa = cur.manifoldPressureKpa,
+                        intakeAirTempC = cur.intakeAirTempC,
+                        fuelType = activeFuelType,
+                        shortTermFuelTrimPct = cur.shortTermFuelTrimPct
                     )
                 } else null
                 cur.copy(
                     instantConsumptionKmL = calc?.first,
                     instantConsumptionSource = calc?.second,
-                    lastUpdatedMs = nowProvider()
+                    lastUpdatedMs = now
                 )
             }
 
