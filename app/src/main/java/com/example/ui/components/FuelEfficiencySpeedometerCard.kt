@@ -324,7 +324,10 @@ fun FuelEfficiencySpeedometerCard(
                         efficiencyAccentColor = controller.markerPrimaryColorState.value,
                         efficiencyGlowColor = controller.markerGlowColorState.value,
                         showGearIndicator = false,
-                        showStartStopBadge = false
+                        showStartStopBadge = false,
+                        scaleWakeProgress = controller.scaleWakeProgress,
+                        ignitionPulseProgress = controller.ignitionPulseProgress,
+                        displayWakeProgress = controller.displayWakeProgress
                     )
 
                     // Camada 3B — Classificação de Consumo centralizada em largura e altura na abertura inferior entre 0 e 30 km/L
