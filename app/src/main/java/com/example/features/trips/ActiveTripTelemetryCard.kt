@@ -91,18 +91,17 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Cartão animado de telemetria em tempo real para deslocamento ativo (Tela Principal pré-Cockpit).
- * Exibe trajetória determinística de 2 subidas e 2 descidas entre A e B com automóvel esportivo
- * animado rotacionando conforme a tangente da curva, rastro luminoso ciano/azul e 4 métricas reais.
+ * Painel de deslocamento ativo com dados GPS ao vivo e acabamento esportivo em aço escovado.
+ * O desenho entre A e B é apenas ilustrativo; distância, velocidades e tempos vêm do GPS real.
  */
 @Composable
 fun ActiveTripTelemetryCard(
     activeTrip: TripEntryEntity,
     currentOdometer: Double,
-    gpsSnapshot: TripGpsLiveSnapshot = TripGpsLiveSnapshot(),
     onFinishClick: () -> Unit,
     modifier: Modifier = Modifier,
-    isAnimationEnabled: Boolean = true
+    isAnimationEnabled: Boolean = true,
+    gpsSnapshot: TripGpsLiveSnapshot = TripGpsLiveSnapshot()
 ) {
     val motionEnabled = LocalMotionEnabled.current
     val fuelTheme = LocalFuelVisualTheme.current
@@ -187,7 +186,7 @@ fun ActiveTripTelemetryCard(
             .testTag("card_active_trip_telemetry")
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            // Superfície polida de vidro cristalino com reflexo especular superior e diagonal
+            // Fibra de carbono com acabamento metálico discreto; sem material de vidro.
             Canvas(modifier = Modifier.matchParentSize()) {
                 drawCarbonFiberTexture(accentColor = fuelTheme.primary)
                 drawRect(
@@ -253,8 +252,8 @@ fun ActiveTripTelemetryCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF4CAF50).copy(alpha = 0.24f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.65f)),
+                        color = (if (gpsIsActive) Color(0xFF4CAF50) else Color(0xFFFFB74D)).copy(alpha = 0.20f),
+                        border = BorderStroke(1.dp, Color(0xFF89939D).copy(alpha = 0.72f)),
                         modifier = Modifier.testTag("badge_telemetry_ao_vivo")
                     ) {
                         Row(
@@ -273,7 +272,7 @@ fun ActiveTripTelemetryCard(
                                         }
                                     }
                                     .clip(CircleShape)
-                                    .background(Color(0xFF4CAF50))
+                                    .background(if (gpsIsActive) Color(0xFF4CAF50) else Color(0xFFFFB74D))
                             )
                             Text(
                                 text = if (gpsIsActive) "GPS AO VIVO" else "GPS SEM SINAL",
