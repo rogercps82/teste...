@@ -22,7 +22,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.theme.AutovexMotionTokens
-import com.example.ui.theme.LocalMotionEnabled
 import kotlin.math.abs
 
 /**
@@ -65,12 +64,6 @@ fun rememberAutovexAnimatedDouble(
     startFromZeroOnFirstMount: Boolean = true
 ): Double {
     val sanitizedTarget = if (targetValue.isFinite()) targetValue else 0.0
-    val motionEnabled = LocalMotionEnabled.current
-
-    if (!motionEnabled) {
-        return sanitizedTarget
-    }
-
     var fromValue by remember { mutableDoubleStateOf(if (startFromZeroOnFirstMount) 0.0 else sanitizedTarget) }
     var activeTarget by remember { mutableDoubleStateOf(sanitizedTarget) }
     var lastObservedTarget by remember { mutableDoubleStateOf(sanitizedTarget) }
@@ -128,9 +121,6 @@ fun rememberChartRevealProgress(
     revealKey: Any?,
     durationMs: Int = AutovexMotionTokens.BAR_CHART_DURATION_MS
 ): Float {
-    val motionEnabled = LocalMotionEnabled.current
-    if (!motionEnabled) return 1f
-
     val progress = remember { Animatable(0f) }
     LaunchedEffect(revealKey) {
         progress.snapTo(0f)
@@ -147,16 +137,15 @@ fun rememberChartRevealProgress(
 
 /**
  * Microinteração tátil esportiva: comprime levemente o componente no toque (0.97x)
- * respeitando a configuração de redução de animações do sistema.
+ * com compressão tátil visível e retorno elástico curto.
  */
 @Composable
 fun Modifier.autovexPressScale(
     interactionSource: InteractionSource,
     enabled: Boolean = true,
-    pressedScale: Float = 0.97f
+    pressedScale: Float = 0.94f
 ): Modifier {
-    val motionEnabled = LocalMotionEnabled.current
-    if (!motionEnabled || !enabled) return this
+    if (!enabled) return this
 
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -172,7 +161,7 @@ fun Modifier.autovexPressScale(
 
 /**
  * Entrada fluida Liquid Glass 3D (translação sutil + escala 0.982 -> 1.0 + alpha)
- * executada uma única vez na montagem do elemento, respeitando LocalMotionEnabled.
+ * executada uma única vez na montagem do elemento.
  */
 @Composable
 fun Modifier.autovexHybridEntrance(
@@ -183,9 +172,6 @@ fun Modifier.autovexHybridEntrance(
 fun Modifier.autovexLiquidGlassEntrance(
     delayMillis: Int = 0
 ): Modifier {
-    val motionEnabled = LocalMotionEnabled.current
-    if (!motionEnabled) return this
-
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         if (delayMillis > 0) {
@@ -210,29 +196,26 @@ fun Modifier.autovexLiquidGlassEntrance(
 }
 
 /**
- * Entrada breve de painel em aço escovado: opacidade, escala e elevação discretas.
- * Executa uma vez por montagem, pausa fora do primeiro plano e respeita redução de movimento.
+ * Entrada de painel em aço escovado com deslocamento, escala e opacidade perceptíveis.
+ * Executa uma vez por montagem; o efeito termina em repouso sem animação contínua.
  */
 @Composable
 fun Modifier.autovexMetallicEntrance(delayMillis: Int = 0): Modifier {
-    val motionEnabled = LocalMotionEnabled.current
-    if (!motionEnabled) return this
-
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         if (delayMillis > 0) kotlinx.coroutines.delay(delayMillis.toLong())
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 420, easing = AutovexDecelEasing)
+            animationSpec = tween(durationMillis = 620, easing = AutovexDecelEasing)
         )
     }
     val p = progress.value.coerceIn(0f, 1f)
     return graphicsLayer {
-        alpha = 0.42f + 0.58f * p
-        val scale = 0.986f + 0.014f * p
+        alpha = 0.12f + 0.88f * p
+        val scale = 0.94f + 0.06f * p
         scaleX = scale
         scaleY = scale
-        translationY = (1f - p) * 7f
+        translationY = (1f - p) * 22f
     }
 }
 
