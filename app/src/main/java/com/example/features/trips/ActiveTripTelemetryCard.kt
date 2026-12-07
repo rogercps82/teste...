@@ -147,7 +147,7 @@ fun ActiveTripTelemetryCard(
     val matchingGps = gpsSnapshot.takeIf { it.tripId == activeTrip.id }
     val gpsStatus = matchingGps?.computeEffectiveStatus(nowMillis) ?: TripGpsSignalStatus.SEARCHING
     val gpsIsActive = gpsStatus == TripGpsSignalStatus.ACTIVE
-    val distanceKm = matchingGps?.distanceKm?.takeIf { gpsIsActive && it.isFinite() && it >= 0.0 }
+    val distanceKm = matchingGps?.distanceKm?.takeIf { it.isFinite() && it >= 0.0 }
     val distanceDisplay = distanceKm?.let { "${Formatters.formatNumber(it, 1)} km" } ?: "—"
     val currentSpeedDisplay = matchingGps?.computeEffectiveSpeedKmh(nowMillis)
         ?.let { "${Formatters.formatNumber(it, 0)} km/h" } ?: "—"
@@ -544,6 +544,13 @@ fun ActiveTripTelemetryCard(
                     ) {
                         TelemetryMetricBox(label = "TEMPO EM MOVIMENTO", value = movingTimeDisplay, testTag = "metric_telemetry_moving_time", modifier = Modifier.weight(1f))
                         TelemetryMetricBox(label = "TEMPO PARADO", value = stoppedTimeDisplay, testTag = "metric_telemetry_stopped_time", modifier = Modifier.weight(1f))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TelemetryMetricBox(label = "VELOCIDADE MÉDIA", value = avgSpeedDisplay, testTag = "metric_telemetry_speed", modifier = Modifier.weight(1f))
+                        TelemetryMetricBox(label = "TEMPO TOTAL", value = timeDisplay, testTag = "metric_telemetry_time", modifier = Modifier.weight(1f))
                     }
                 }
 
