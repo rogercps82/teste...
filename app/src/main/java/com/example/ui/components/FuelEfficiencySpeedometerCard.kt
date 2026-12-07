@@ -47,6 +47,7 @@ import com.example.ui.components.gauge.ConsumptionClassificationBand
 import com.example.ui.components.gauge.SportGaugeConstants
 import com.example.ui.components.gauge.SportGaugeLighting
 import com.example.ui.components.gauge.SportGaugeMath
+import com.example.ui.components.gauge.SportGaugeAnimationPhase
 import com.example.features.trips.ClusterNeonOrange
 import com.example.features.trips.PrimaryRpmSpeedClusterDial
 import com.example.ui.components.gauge.TripStyleEfficiencyDialCanvas
@@ -312,7 +313,9 @@ fun FuelEfficiencySpeedometerCard(
                     showStartStopBadge = false,
                     scaleWakeProgress = controller.scaleWakeProgress,
                     ignitionPulseProgress = controller.ignitionPulseProgress,
-                    displayWakeProgress = controller.displayWakeProgress
+                    displayWakeProgress = controller.displayWakeProgress,
+                    isEfficiencyDiagnosticSweep = controller.phase == SportGaugeAnimationPhase.STAGE_1_SWEEP_TO_MAX ||
+                        controller.phase == SportGaugeAnimationPhase.STAGE_2_RETURN_TO_ZERO
                 )
             }
 
