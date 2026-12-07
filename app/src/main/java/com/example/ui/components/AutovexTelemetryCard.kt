@@ -67,7 +67,7 @@ private data class AnimatedNumericDisplay(
 
 /** Detecta somente KPIs numéricos; rótulos, estados e valores indisponíveis permanecem intactos. */
 private fun parseAnimatedDisplay(text: String): AnimatedNumericDisplay? {
-    val match = Regex("""^(\\s*[^0-9+\\-]*)([+\\-]?\\d[\\d.,]*)(.*)$""").matchEntire(text)
+    val match = Regex("""^(\s*[^0-9+\-]*)([+\-]?\d[\d.,]*)(.*)$""").matchEntire(text)
         ?: return null
     val raw = match.groupValues[2]
     val comma = raw.lastIndexOf(',')
