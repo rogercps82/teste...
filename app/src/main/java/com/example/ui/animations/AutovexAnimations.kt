@@ -128,7 +128,9 @@ fun rememberChartRevealProgress(
     durationMs: Int = AutovexMotionTokens.BAR_CHART_DURATION_MS
 ): Float {
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(revealKey) {
+    val viewportVisible = LocalAutovexViewportVisible.current
+    LaunchedEffect(revealKey, viewportVisible) {
+        if (!viewportVisible) return@LaunchedEffect
         progress.snapTo(0f)
         progress.animateTo(
             targetValue = 1f,
@@ -179,7 +181,9 @@ fun Modifier.autovexLiquidGlassEntrance(
     delayMillis: Int = 0
 ): Modifier {
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
+    val viewportVisible = LocalAutovexViewportVisible.current
+    LaunchedEffect(viewportVisible, delayMillis) {
+        if (!viewportVisible) return@LaunchedEffect
         if (delayMillis > 0) {
             kotlinx.coroutines.delay(delayMillis.toLong())
         }
