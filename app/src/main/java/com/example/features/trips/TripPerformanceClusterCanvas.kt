@@ -239,8 +239,7 @@ internal fun PrimaryRpmSpeedClusterDial(
     showStartStopBadge: Boolean = true,
     scaleWakeProgress: Float = 1f,
     ignitionPulseProgress: Float = 0f,
-    displayWakeProgress: Float = 1f,
-    isEfficiencyDiagnosticSweep: Boolean = false
+    displayWakeProgress: Float = 1f
 ) {
     val context = LocalContext.current
     val orbitronTypeface = remember(context) {
@@ -582,7 +581,7 @@ internal fun PrimaryRpmSpeedClusterDial(
                 // No modo km/L, a faixa de alerta vai de 0 a 7,5 km/L (25% da escala).
                 // No conta-giros original, permanece a zona vermelha a partir de 7,5/9.
                 val isRedZone = if (isEfficiencyMode) {
-                    isEfficiencyDiagnosticSweep && frac <= (7.5f / safeEfficiencyMax)
+                    frac <= (7.5f / safeEfficiencyMax)
                 } else {
                     step >= 75
                 }
@@ -636,7 +635,7 @@ internal fun PrimaryRpmSpeedClusterDial(
                     val lx = center.x + numeralRadius * cosA
                     val ly = center.y + numeralRadius * sinA
                     val isMajorInRedZone = if (isEfficiencyMode) {
-                        isEfficiencyDiagnosticSweep && (majorIndex * (safeEfficiencyMax / majorDivisions)) <= 7.5f
+                        (majorIndex * (safeEfficiencyMax / majorDivisions)) <= 7.5f
                     } else {
                         majorIndex >= 8
                     }
