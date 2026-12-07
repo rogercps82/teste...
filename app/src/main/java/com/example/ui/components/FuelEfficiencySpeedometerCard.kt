@@ -290,44 +290,32 @@ fun FuelEfficiencySpeedometerCard(
                 }
             }
 
-            // 2. Instrumento Circular Sport Premium 3D (Fibra de Carbono -> Aço Escovado -> Escala 0..30 -> Display Central + 4 Marcadores LED)
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth(),
+            // 2. Mesmo mostrador físico da Trip Performance, mantendo a geometria original de 234 dp.
+            // Somente escala, leitura, iluminação e animação são adaptadas para eficiência em km/L.
+            Box(
+                modifier = Modifier.size(234.dp),
                 contentAlignment = Alignment.Center
             ) {
-                // Mantém a mesma dimensão do instrumento usado na Trip Performance,
-                // respeitando a largura real disponível no cartão da tela inicial.
-                val dialSize = minOf(maxWidth, 234.dp)
-
-                Box(
-                    modifier = Modifier.size(dialSize),
-                    contentAlignment = Alignment.Center
-                ) {
-                    // O painel da tela inicial reutiliza o mesmo mostrador real da Trip Performance.
-                    // A escala, ponteiro, canal luminoso e leitura central são parametrizados para km/L.
-                    PrimaryRpmSpeedClusterDial(
-                        rpm = null,
-                        speedDisplay = controller.formattedDigitalValueState.value,
-                        gearDisplay = "",
-                        isStartStopReady = false,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag("speedometer_dial_canvas"),
-                        speedUnitLabel = "km/L",
-                        isEfficiencyMode = true,
-                        efficiencyValue = controller.needleKmL,
-                        efficiencyMaxValue = 30f,
-                        efficiencyAccentColor = controller.markerPrimaryColorState.value,
-                        efficiencyGlowColor = controller.markerGlowColorState.value,
-                        showGearIndicator = false,
-                        showStartStopBadge = false,
-                        scaleWakeProgress = controller.scaleWakeProgress,
-                        ignitionPulseProgress = controller.ignitionPulseProgress,
-                        displayWakeProgress = controller.displayWakeProgress
-                    )
-
-
-                }
+                PrimaryRpmSpeedClusterDial(
+                    rpm = null,
+                    speedDisplay = controller.formattedDigitalValueState.value,
+                    gearDisplay = "",
+                    isStartStopReady = false,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("speedometer_dial_canvas"),
+                    speedUnitLabel = "km/L",
+                    isEfficiencyMode = true,
+                    efficiencyValue = controller.needleKmL,
+                    efficiencyMaxValue = 30f,
+                    efficiencyAccentColor = controller.markerPrimaryColorState.value,
+                    efficiencyGlowColor = controller.markerGlowColorState.value,
+                    showGearIndicator = false,
+                    showStartStopBadge = false,
+                    scaleWakeProgress = controller.scaleWakeProgress,
+                    ignitionPulseProgress = controller.ignitionPulseProgress,
+                    displayWakeProgress = controller.displayWakeProgress
+                )
             }
 
             // 3. Faixa discreta de classificação dos 4 marcadores + origem real da apuração
