@@ -600,7 +600,7 @@ private fun RevenueMetricBox(
         Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, color = TextMuted),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -619,7 +619,7 @@ private fun RevenueMetricBox(
             )
             Text(
                 text = subtext,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextMuted),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, color = TextMuted),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis

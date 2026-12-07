@@ -216,7 +216,7 @@ fun ChartsScreen(
                                         Text(
                                             text = "Consumo, custo real/km, manutenção, eficiência e comparação entre períodos",
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 9.5.sp,
+                                                fontSize = 11.sp,
                                                 color = TextSecondary
                                             ),
                                             maxLines = 1,
@@ -693,7 +693,7 @@ private fun DateRangeButton(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.sp,
+                        fontSize = 10.5.sp,
                         color = TextSecondary
                     )
                 )

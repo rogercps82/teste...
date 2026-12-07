@@ -507,7 +507,7 @@ private fun StatusPillBox(
             Text(
                 text = label.uppercase(),
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.5.sp,
+                    fontSize = 11.sp,
                     color = TextSecondary
                 ),
                 maxLines = 1,
@@ -568,7 +568,7 @@ private fun NotificationPermissionCard(onEnableClick: () -> Unit) {
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 9.sp,
+                            fontSize = 10.5.sp,
                             color = TextPrimary
                         ),
                         maxLines = 1,
@@ -665,7 +665,7 @@ private fun MaintenancePlanCard(
                     Text(
                         text = snapshot.status.label.uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         ),
@@ -707,7 +707,7 @@ private fun MaintenancePlanCard(
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontFamily = RajdhaniFontFamily,
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 9.sp,
+                                                fontSize = 10.5.sp,
                                                 color = TextMuted
                                             ),
                                             maxLines = 1,
@@ -761,7 +761,7 @@ private fun MaintenancePlanCard(
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontFamily = RajdhaniFontFamily,
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 9.sp,
+                                                fontSize = 10.5.sp,
                                                 color = TextMuted
                                             ),
                                             maxLines = 1,
@@ -813,7 +813,7 @@ private fun MaintenancePlanCard(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 9.sp,
+                                        fontSize = 10.5.sp,
                                         color = TextMuted
                                     ),
                                     maxLines = 1,
@@ -848,7 +848,7 @@ private fun MaintenancePlanCard(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 9.sp,
+                                        fontSize = 10.5.sp,
                                         color = TextMuted
                                     )
                                 )
@@ -1035,7 +1035,7 @@ private fun MaintenanceHistoryItemCard(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 9.5.sp,
+                                fontSize = 11.sp,
                                 color = Color.White
                             ),
                             maxLines = 1,
@@ -1058,7 +1058,7 @@ private fun MaintenanceHistoryItemCard(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 9.5.sp,
+                                fontSize = 11.sp,
                                 color = Color.White
                             ),
                             maxLines = 1,
@@ -1092,7 +1092,7 @@ private fun MaintenanceHistoryItemCard(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 9.sp,
+                                    fontSize = 10.5.sp,
                                     color = TextMuted
                                 ),
                                 maxLines = 1,
@@ -1128,7 +1128,7 @@ private fun MaintenanceHistoryItemCard(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 9.sp,
+                                    fontSize = 10.5.sp,
                                     color = TextMuted
                                 ),
                                 maxLines = 1,
@@ -1163,7 +1163,7 @@ private fun MaintenanceHistoryItemCard(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 9.sp,
+                                    fontSize = 10.5.sp,
                                     color = TextMuted
                                 )
                             )
@@ -1192,7 +1192,7 @@ private fun MaintenanceHistoryItemCard(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 9.sp,
+                                    fontSize = 10.5.sp,
                                     color = TextMuted
                                 )
                             )

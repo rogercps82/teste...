@@ -172,8 +172,8 @@ val AutovexTypography = Typography(
     bodySmall = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.5.sp,
-        lineHeight = 18.5.sp,
+        fontSize = 13.5.sp,
+        lineHeight = 19.5.sp,
         letterSpacing = 0.05.sp
     ),
     labelLarge = TextStyle(
@@ -186,15 +186,15 @@ val AutovexTypography = Typography(
     labelMedium = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 12.5.sp,
-        lineHeight = 17.sp,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
         letterSpacing = 0.1.sp
     ),
     labelSmall = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.5.sp,
-        lineHeight = 16.sp,
+        fontSize = 12.5.sp,
+        lineHeight = 17.5.sp,
         letterSpacing = 0.1.sp
     )
 )
@@ -259,8 +259,8 @@ object AutovexCavityTypography {
     val infoSecondary = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.5.sp,
-        lineHeight = 18.sp,
+        fontSize = 13.5.sp,
+        lineHeight = 19.5.sp,
         letterSpacing = 0.1.sp
     )
 
@@ -277,8 +277,8 @@ object AutovexCavityTypography {
     val infoLabel = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 11.5.sp,
-        lineHeight = 16.sp,
+        fontSize = 12.5.sp,
+        lineHeight = 17.5.sp,
         letterSpacing = 0.15.sp
     )
 }

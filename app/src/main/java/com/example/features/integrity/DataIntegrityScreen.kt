@@ -541,7 +541,7 @@ private fun IntegrityCategoryCard(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 9.5.sp,
+                                fontSize = 11.sp,
                                 color = TextPrimary
                             ),
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -725,7 +725,7 @@ private fun IntegrityFindingCard(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             color = TextPrimary
                         ),
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)

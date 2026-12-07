@@ -456,7 +456,7 @@ private fun AutomaticMeasurementPanel(
                             Text(
                                 text = badgeText,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 9.sp,
+                                    fontSize = 10.5.sp,
                                     fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.4.sp,
@@ -552,7 +552,7 @@ private fun AutomaticMeasurementPanel(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 9.sp,
+                                fontSize = 10.5.sp,
                                 color = TextSecondary
                             ),
                             maxLines = 1,
@@ -610,7 +610,7 @@ private fun AutomaticMeasurementPanel(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 9.sp,
+                                    fontSize = 10.5.sp,
                                     color = TextSecondary
                                 ),
                                 maxLines = 1,
@@ -674,7 +674,7 @@ private fun AutomaticMeasurementPanel(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 9.sp,
+                                    fontSize = 10.5.sp,
                                     color = TextSecondary
                                 ),
                                 maxLines = 1,
@@ -697,7 +697,7 @@ private fun AutomaticMeasurementPanel(
                                 "--/--/----"
                             },
                             style = AutovexNumericTypography.tabularAmount.copy(
-                                fontSize = 9.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             ),
@@ -842,7 +842,7 @@ private fun CockpitMaintenancePanel(
                     Text(
                         text = badgeText,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.4.sp,
@@ -1499,7 +1499,7 @@ private fun CockpitShortcutTile(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Normal,
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             color = TextSecondary
                         ),
                         maxLines = 1,
@@ -1864,7 +1864,7 @@ private fun LastFuelEntryPanel(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 9.sp,
+                                fontSize = 10.5.sp,
                                 color = TextSecondary
                             ),
                             maxLines = 1,
@@ -1900,7 +1900,7 @@ private fun LastFuelEntryPanel(
                                     text = fuelType,
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = RajdhaniFontFamily,
-                                        fontSize = 9.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary
                                     ),
@@ -1933,7 +1933,7 @@ private fun LastFuelEntryPanel(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = InterFontFamily,
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = 9.5.sp,
+                                        fontSize = 11.sp,
                                         color = TextSecondary
                                     ),
                                     maxLines = 1,
@@ -1993,7 +1993,7 @@ private fun LastFuelEntryPanel(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 9.sp,
+                            fontSize = 10.5.sp,
                             color = TextSecondary
                         ),
                         maxLines = 1,
@@ -2197,7 +2197,7 @@ internal fun QuickFuelDialog(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             letterSpacing = 0.5.sp,
                             color = TextPrimary
                         ),

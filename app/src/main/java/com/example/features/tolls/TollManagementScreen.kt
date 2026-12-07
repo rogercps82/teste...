@@ -1056,7 +1056,7 @@ private fun TollWeeklySummaryCard(
                     Text(
                         text = "${Formatters.formatNumber(summary.reimbursedPercentByValue, 1)}% (${summary.reimbursedCount}/${summary.reimbursableCount}) • Pend: ${Formatters.formatCurrency(summary.pendingReimbursementAmount)}",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             color = TextSecondary
                         ),
                         maxLines = 1,

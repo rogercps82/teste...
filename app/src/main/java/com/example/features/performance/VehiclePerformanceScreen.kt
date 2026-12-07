@@ -270,7 +270,7 @@ fun VehiclePerformanceScreen(
                                         Text(
                                             text = "Consolidação financeira, consumo, manutenção, pedágios e comparação",
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 9.5.sp,
+                                                fontSize = 11.sp,
                                                 color = TextSecondary
                                             ),
                                             maxLines = 1,

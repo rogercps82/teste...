@@ -378,7 +378,7 @@ fun GeneralPerformanceReportScreen(
                             if (report.efficiencySection.usesGlobalBaselineNote) {
                                 Text(
                                     text = "Nota: Para recortes personalizados ou 12 meses, o Índice de Eficiência oficial utiliza a linha de base consolidada do histórico (${report.efficiencySection.mappedDiagnosticPeriodLabel}).",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, color = TextMuted),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, color = TextMuted),
                                     modifier = Modifier.padding(horizontal = 4.dp)
                                 )
                             }
@@ -463,7 +463,7 @@ private fun ReportDateButton(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
-                Text(text = label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = TextMuted))
+                Text(text = label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, color = TextMuted))
                 Text(
                     text = dateText,
                     style = MaterialTheme.typography.labelMedium.copy(

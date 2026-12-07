@@ -249,7 +249,7 @@ fun AlertsCenterScreen(
                                                 style = MaterialTheme.typography.labelSmall.copy(
                                                     fontFamily = RajdhaniFontFamily,
                                                     fontWeight = FontWeight.Bold,
-                                                    fontSize = 9.5.sp,
+                                                    fontSize = 11.sp,
                                                     color = TextPrimary
                                                 ),
                                                 maxLines = 1,
@@ -624,7 +624,7 @@ private fun AlertRecordCard(
                         Text(
                             text = if (alert.isResolved) uiModel.lifecycleStatus.label.uppercase() else uiModel.severity.label.uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             ),
@@ -639,7 +639,7 @@ private fun AlertRecordCard(
                         Text(
                             text = uiModel.category.label.uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             ),
@@ -849,7 +849,7 @@ private fun AlertDetailDialog(
                         text = uiModel.lifecycleStatus.label.uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = RajdhaniFontFamily,
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         ),
@@ -865,7 +865,7 @@ private fun AlertDetailDialog(
                         text = uiModel.category.label.uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = RajdhaniFontFamily,
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         ),

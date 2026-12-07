@@ -85,12 +85,12 @@ fun AutovexTelemetryCard(
         hasOrangeBottomGlow = true,
         accentColor = resolvedAccent
     ) {
-        val titleFontSize = if (title.length >= 20) 10.5.sp else 11.sp
+        val titleFontSize = if (title.length >= 20) 12.5.sp else 13.sp
         val valueFontSize = when {
-            resolvedValueText.length >= 14 -> 12.sp
-            resolvedValueText.length >= 11 -> 13.5.sp
-            resolvedValueText.length >= 9 -> 15.sp
-            else -> 16.5.sp
+            resolvedValueText.length >= 14 -> 13.5.sp
+            resolvedValueText.length >= 11 -> 14.5.sp
+            resolvedValueText.length >= 9 -> 16.sp
+            else -> 17.5.sp
         }
 
         Column {
@@ -137,7 +137,7 @@ fun AutovexTelemetryCard(
                             imageVector = icon,
                             contentDescription = title,
                             tint = Color.White,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                 }
@@ -175,7 +175,7 @@ fun AutovexTelemetryCard(
                             text = unit,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = InterFontFamily,
-                                fontSize = 10.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = AutovexColors.TextSecondary
                             ),
@@ -205,7 +205,7 @@ fun AutovexTelemetryCard(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Normal,
-                            fontSize = 10.sp,
+                            fontSize = 12.5.sp,
                             color = AutovexColors.TextSecondary
                         ),
                         maxLines = 1,

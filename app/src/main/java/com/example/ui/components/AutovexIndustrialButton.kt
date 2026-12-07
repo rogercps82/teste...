@@ -171,7 +171,7 @@ fun AutovexIndustrialButton(
                     text = displayLabel,
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.5.sp,
                         letterSpacing = 0.6.sp,
                         color = textColor,
                         shadow = null
