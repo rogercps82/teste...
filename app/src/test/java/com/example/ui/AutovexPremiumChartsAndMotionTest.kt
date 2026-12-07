@@ -111,6 +111,15 @@ class AutovexPremiumChartsAndMotionTest {
         composeRule.mainClock.advanceTimeBy(1200)
         composeRule.onNodeWithTag("viewport_counter").assertTextEquals("100")
         composeRule.onNodeWithTag("viewport_chart").assertTextEquals("100")
+
+        visible.value = false
+        composeRule.mainClock.advanceTimeBy(100)
+        composeRule.onNodeWithTag("viewport_counter").assertTextEquals("0")
+        composeRule.onNodeWithTag("viewport_chart").assertTextEquals("0")
+        visible.value = true
+        composeRule.mainClock.advanceTimeBy(1200)
+        composeRule.onNodeWithTag("viewport_counter").assertTextEquals("100")
+        composeRule.onNodeWithTag("viewport_chart").assertTextEquals("100")
         composeRule.mainClock.autoAdvance = true
     }
 
