@@ -343,7 +343,8 @@ class ObdConnectionCoordinator(
                 instantConsumptionSource = null,
                 milActive = null,
                 ecuDtcCount = null,
-                supportedPids = emptyMap()
+                supportedPids = emptyMap(),
+                pidLastValidUpdateMs = emptyMap()
             )
         }
     }
@@ -471,6 +472,9 @@ class ObdConnectionCoordinator(
                         protocolName = protocolName,
                         supportedPids = supportMap,
                         batteryVoltageV = initialVoltage ?: it.batteryVoltageV,
+                        pidLastValidUpdateMs = if (initialVoltage != null) {
+                            it.pidLastValidUpdateMs + (Elm327ProtocolEngine.PID_CONTROL_MODULE_VOLTAGE to nowProvider())
+                        } else it.pidLastValidUpdateMs,
                         lastErrorMessage = null,
                         statusMessage = if (discoveredSupported.isNotEmpty()) {
                             "Conectado ao ELM327 (${protocolName ?: "OBD-II"}) • ${supportMap.count { e -> e.value == ObdPidSupportStatus.SUPPORTED }} parâmetros suportados."
@@ -598,14 +602,32 @@ class ObdConnectionCoordinator(
                 if (!canQueryPid(Elm327ProtocolEngine.PID_CONTROL_MODULE_VOLTAGE)) {
                     val v = Elm327ProtocolEngine.parseAtRvVoltage(session.sendCommand("ATRV"))
                     if (v != null) {
-                        _snapshot.update { it.copy(batteryVoltageV = v) }
+                        val now = nowProvider()
+                        _snapshot.update {
+                            it.copy(
+                                batteryVoltageV = v,
+                                pidLastValidUpdateMs = it.pidLastValidUpdateMs +
+                                    (Elm327ProtocolEngine.PID_CONTROL_MODULE_VOLTAGE to now)
+                            )
+                        }
                     }
                 }
             }
 
             // Atualiza consumo instantâneo apenas se calculável com dados reais confiáveis
             _snapshot.update { cur ->
-                val calc = Elm327ProtocolEngine.computeReliableInstantConsumptionKmL(
+                val now = nowProvider()
+                val isFresh = { pid: Int ->
+                    val timestamp = cur.pidLastValidUpdateMs[pid]
+                    timestamp != null && now - timestamp in 0L..12_000L
+                }
+                val hasFreshSpeed = isFresh(Elm327ProtocolEngine.PID_VEHICLE_SPEED)
+                val hasFreshMaf = isFresh(Elm327ProtocolEngine.PID_MAF_FLOW)
+                val hasFreshMapPath = isFresh(Elm327ProtocolEngine.PID_INTAKE_MAP) &&
+                    isFresh(Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP) &&
+                    isFresh(Elm327ProtocolEngine.PID_ENGINE_RPM)
+                val calc = if (hasFreshSpeed && (hasFreshMaf || hasFreshMapPath)) {
+                    Elm327ProtocolEngine.computeReliableInstantConsumptionKmL(
                     speedKmh = cur.vehicleSpeedKmh?.toDouble(),
                     mafGramsPerSec = cur.mafGramsPerSec,
                     rpm = cur.rpm,
@@ -613,7 +635,8 @@ class ObdConnectionCoordinator(
                     intakeAirTempC = cur.intakeAirTempC,
                     fuelType = activeFuelType,
                     shortTermFuelTrimPct = cur.shortTermFuelTrimPct
-                )
+                    )
+                } else null
                 cur.copy(
                     instantConsumptionKmL = calc?.first,
                     instantConsumptionSource = calc?.second,
@@ -696,7 +719,10 @@ class ObdConnectionCoordinator(
     ) {
         _snapshot.update { cur ->
             val updated = if (decodedValid) updater(cur) else cur
+            val now = nowProvider()
             val nextSupport = updated.supportedPids.toMutableMap()
+            val nextFreshness = updated.pidLastValidUpdateMs.toMutableMap()
+            if (decodedValid) nextFreshness[pid] = now
             if (decodedValid) {
                 nextSupport[pid] = ObdPidSupportStatus.SUPPORTED
             } else if (rawResponse.uppercase().contains("NO DATA") || rawResponse.trim() == "?") {
@@ -706,7 +732,8 @@ class ObdConnectionCoordinator(
             }
             updated.copy(
                 supportedPids = nextSupport,
-                lastUpdatedMs = nowProvider()
+                pidLastValidUpdateMs = nextFreshness,
+                lastUpdatedMs = now
             )
         }
     }
