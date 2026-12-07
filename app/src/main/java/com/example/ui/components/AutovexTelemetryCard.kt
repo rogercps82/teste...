@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.animations.autovexMetallicEntrance
 import com.example.ui.animations.rememberAutovexAnimatedDouble
 import com.example.ui.charts.CrystalBarChart
 import com.example.ui.charts.CrystalTrendGraph
@@ -80,7 +81,7 @@ fun AutovexTelemetryCard(
     val resolvedAccent = accentColor ?: activeThemePrimary
 
     AutovexMetallicPanel(
-        modifier = modifier.testTag(testTag),
+        modifier = modifier.testTag(testTag).autovexMetallicEntrance(),
         cutCornerSize = 10.dp,
         hasOrangeBottomGlow = true,
         accentColor = resolvedAccent
