@@ -78,6 +78,7 @@ fun rememberAutovexAnimatedDouble(
 
     LaunchedEffect(sanitizedTarget, viewportVisible) {
         if (!viewportVisible) {
+            if (wasViewportVisible) progress.snapTo(1f)
             wasViewportVisible = false
             return@LaunchedEffect
         }
@@ -135,8 +136,14 @@ fun rememberChartRevealProgress(
 ): Float {
     val progress = remember { Animatable(0f) }
     val viewportVisible = LocalAutovexViewportVisible.current
+    var wasViewportVisible by remember { mutableStateOf(viewportVisible) }
     LaunchedEffect(revealKey, viewportVisible) {
-        if (!viewportVisible) return@LaunchedEffect
+        if (!viewportVisible) {
+            if (wasViewportVisible) progress.snapTo(1f)
+            wasViewportVisible = false
+            return@LaunchedEffect
+        }
+        wasViewportVisible = true
         progress.snapTo(0f)
         progress.animateTo(
             targetValue = 1f,
@@ -188,8 +195,14 @@ fun Modifier.autovexLiquidGlassEntrance(
 ): Modifier {
     val progress = remember { Animatable(0f) }
     val viewportVisible = LocalAutovexViewportVisible.current
+    var wasViewportVisible by remember { mutableStateOf(viewportVisible) }
     LaunchedEffect(viewportVisible, delayMillis) {
-        if (!viewportVisible) return@LaunchedEffect
+        if (!viewportVisible) {
+            if (wasViewportVisible) progress.snapTo(1f)
+            wasViewportVisible = false
+            return@LaunchedEffect
+        }
+        wasViewportVisible = true
         progress.snapTo(0f)
         if (delayMillis > 0) {
             kotlinx.coroutines.delay(delayMillis.toLong())
@@ -222,8 +235,14 @@ fun Modifier.autovexMetallicEntrance(
     delayMillis: Int = 0
 ): Modifier {
     val progress = remember { Animatable(0f) }
+    var wasVisible by remember { mutableStateOf(isVisible) }
     LaunchedEffect(isVisible, delayMillis) {
-        if (!isVisible) return@LaunchedEffect
+        if (!isVisible) {
+            if (wasVisible) progress.snapTo(1f)
+            wasVisible = false
+            return@LaunchedEffect
+        }
+        wasVisible = true
         progress.snapTo(0f)
         if (delayMillis > 0) kotlinx.coroutines.delay(delayMillis.toLong())
         progress.animateTo(
