@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -235,7 +236,10 @@ internal fun PrimaryRpmSpeedClusterDial(
     efficiencyAccentColor: Color = ClusterNeonOrange,
     efficiencyGlowColor: Color = ClusterNeonOrange,
     showGearIndicator: Boolean = true,
-    showStartStopBadge: Boolean = true
+    showStartStopBadge: Boolean = true,
+    scaleWakeProgress: Float = 1f,
+    ignitionPulseProgress: Float = 0f,
+    displayWakeProgress: Float = 1f
 ) {
     val context = LocalContext.current
     val orbitronTypeface = remember(context) {
@@ -585,7 +589,10 @@ internal fun PrimaryRpmSpeedClusterDial(
                 val isHalf = !isMajor && step % 5 == 0
                 val majorIndex = step / 10
                 val isRedZone = !isEfficiencyMode && step >= 75
-                val isLit = hasDialValue && frac <= rpmFraction + 0.005f
+                val isLit = hasDialValue && (
+                    frac <= rpmFraction + 0.005f ||
+                        (isEfficiencyMode && frac <= scaleWakeProgress.coerceIn(0f, 1f))
+                    )
 
                 val tickOuter = scaleOuterR - 0.8.dp.toPx()
                 val tickInner = when {
@@ -713,6 +720,16 @@ internal fun PrimaryRpmSpeedClusterDial(
                 style = Stroke(width = 1.3.dp.toPx())
             )
 
+            // Pulso eletrônico de partida no anel interno, sincronizado com a animação de ignição.
+            if (isEfficiencyMode && ignitionPulseProgress > 0f) {
+                drawCircle(
+                    color = activeDialGlow.copy(alpha = 0.42f * ignitionPulseProgress.coerceIn(0f, 1f)),
+                    radius = innerRingMidR,
+                    center = center,
+                    style = Stroke(width = (2.2f + 2.0f * ignitionPulseProgress).dp.toPx())
+                )
+            }
+
             // 8. PONTEIRO CÔNICO 3D REALISTA (atravessa toda a altura da escala até a ponta dos ticks)
             val needleAngleDeg = startAngleDeg + rpmFraction * totalSweepDeg
             val needleRad = Math.toRadians(needleAngleDeg.toDouble())
@@ -810,7 +827,11 @@ internal fun PrimaryRpmSpeedClusterDial(
         // Velocímetro Digital bem no centro da cavidade escura
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.offset(y = (-4 * scaleFactor).dp)
+            modifier = Modifier
+                .offset(y = (-4 * scaleFactor).dp)
+                .graphicsLayer {
+                    alpha = if (isEfficiencyMode) displayWakeProgress.coerceIn(0f, 1f) else 1f
+                }
         ) {
             Text(
                 text = speedDisplay,
@@ -824,7 +845,9 @@ internal fun PrimaryRpmSpeedClusterDial(
                 ),
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.testTag("cluster_digital_speed_value")
+                modifier = Modifier.testTag(
+                    if (isEfficiencyMode) "speedometer_efficiency_value" else "cluster_digital_speed_value"
+                )
             )
             Text(
                 text = speedUnitLabel,
@@ -838,7 +861,9 @@ internal fun PrimaryRpmSpeedClusterDial(
                 ),
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.testTag("cluster_speed_source_label")
+                modifier = Modifier.testTag(
+                    if (isEfficiencyMode) "speedometer_efficiency_unit" else "cluster_speed_source_label"
+                )
             )
             Text(
                 text = if (isEfficiencyMode) "CONSUMO MÉDIO" else "x1000 RPM",
