@@ -578,7 +578,9 @@ internal fun PrimaryRpmSpeedClusterDial(
                 val isMajor = step % 10 == 0
                 val isHalf = !isMajor && step % 5 == 0
                 val majorIndex = step / 10
-                val isRedZone = !isEfficiencyMode && step >= 75
+                // No modo km/L, a faixa de alerta vai de 0 a 7,5 km/L (25% da escala).
+                // No conta-giros original, permanece a zona vermelha a partir de 7,5/9.
+                val isRedZone = if (isEfficiencyMode) frac <= (7.5f / safeEfficiencyMax) else step >= 75
                 val isLit = hasDialValue && (
                     frac <= rpmFraction + 0.005f ||
                         (isEfficiencyMode && frac <= scaleWakeProgress.coerceIn(0f, 1f))
@@ -627,8 +629,13 @@ internal fun PrimaryRpmSpeedClusterDial(
                 if (isMajor && majorIndex in 0..majorDivisions) {
                     val lx = center.x + numeralRadius * cosA
                     val ly = center.y + numeralRadius * sinA
+                    val isMajorInRedZone = if (isEfficiencyMode) {
+                        (majorIndex * (safeEfficiencyMax / majorDivisions)) <= 7.5f
+                    } else {
+                        majorIndex >= 8
+                    }
                     val textColor = when {
-                        majorIndex >= 8 -> android.graphics.Color.parseColor(if (isLit) "#FFF2F2" else "#FF3333")
+                        isMajorInRedZone -> android.graphics.Color.parseColor(if (isLit) "#FFF2F2" else "#FF3333")
                         isLit -> android.graphics.Color.WHITE
                         else -> android.graphics.Color.parseColor("#CBD3DF")
                     }
