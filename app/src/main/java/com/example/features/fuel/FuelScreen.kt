@@ -421,7 +421,7 @@ fun FuelScreen(
                                             Text(
                                                 text = "Histórico unificado: abastecimentos, ciclos, manutenção e pedágios",
                                                 style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontSize = 9.5.sp,
+                                                    fontSize = 11.sp,
                                                     color = TextSecondary
                                                 )
                                             )
@@ -881,7 +881,7 @@ private fun FuelFormCard(
                         Text(
                             text = "DATA",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.sp,
+                                fontSize = 10.5.sp,
                                 letterSpacing = 0.6.sp,
                                 color = TextSecondary
                             ),
@@ -926,7 +926,7 @@ private fun FuelFormCard(
                         Text(
                             text = "HORA",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.sp,
+                                fontSize = 10.5.sp,
                                 letterSpacing = 0.6.sp,
                                 color = TextSecondary
                             ),
@@ -1612,7 +1612,7 @@ private fun FuelFilterBar(
                         Text(
                             text = "Limpar",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
@@ -1625,7 +1625,7 @@ private fun FuelFilterBar(
                 Text(
                     text = "Período preservado dos gráficos: $customPeriodLabel",
                     style = AutovexNumericTypography.tabularAmount.copy(
-                        fontSize = 9.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = fuelTheme.highlight
                     ),
@@ -1767,7 +1767,7 @@ private fun FuelHistoryItemCard(
                         Text(
                             text = if (entry.isFullTank) "CHEIO" else "PARCIAL",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
@@ -1786,7 +1786,7 @@ private fun FuelHistoryItemCard(
                             Text(
                                 text = "${Formatters.formatNumber(cycleKmL, 1)} km/L",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 9.5.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
                                 )
