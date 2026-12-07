@@ -313,8 +313,9 @@ internal fun PrimaryRpmSpeedClusterDial(
                 ((rpm ?: 0f) / 9000f).coerceIn(0f, 1f)
             }
             val activeSweep = totalSweepDeg * rpmFraction
-            val activeDialColor = if (isEfficiencyMode) efficiencyAccentColor else ClusterNeonOrange
-            val activeDialGlow = if (isEfficiencyMode) efficiencyGlowColor else ClusterNeonOrange
+            // A paleta do mostrador é a mesma do Trip Performance, sem adaptação por combustível.
+            val activeDialColor = ClusterNeonOrange
+            val activeDialGlow = ClusterNeonOrange
 
             // 1. Sombra projetada e fundo em fibra de carbono 3D escura com detalhes dourados sob o aro 3D
             drawCircle(
@@ -447,27 +448,16 @@ internal fun PrimaryRpmSpeedClusterDial(
                     // Camada A: Gradiente angular rico (laranja queimado -> McLaren orange -> âmbar -> vermelho)
                     // Nota: SweepGradient começa em 0° (direita). startAngleDeg = 140° (0.389f), fim = 400° (40°).
                     drawCircle(
-                        brush = if (isEfficiencyMode) {
-                            Brush.sweepGradient(
-                                0.00f to activeDialColor.copy(alpha = 0.72f),
-                                0.28f to activeDialColor,
-                                0.62f to activeDialGlow,
-                                0.88f to activeDialColor.copy(alpha = 0.88f),
-                                1.00f to activeDialColor.copy(alpha = 0.72f),
-                                center = center
-                            )
-                        } else {
-                            Brush.sweepGradient(
-                                0.00f to Color(0xFFFF4518),
-                                0.12f to ClusterRedline,
-                                0.39f to Color(0xFFCC4400),
-                                0.55f to ClusterNeonOrange,
-                                0.75f to ClusterAmber,
-                                0.90f to Color(0xFFFF7018),
-                                1.00f to Color(0xFFFF4518),
-                                center = center
-                            )
-                        },
+                        brush = Brush.sweepGradient(
+                            0.00f to Color(0xFFFF4518),
+                            0.12f to ClusterRedline,
+                            0.39f to Color(0xFFCC4400),
+                            0.55f to ClusterNeonOrange,
+                            0.75f to ClusterAmber,
+                            0.90f to Color(0xFFFF7018),
+                            1.00f to Color(0xFFFF4518),
+                            center = center
+                        ),
                         radius = scaleOuterR,
                         center = center
                     )
