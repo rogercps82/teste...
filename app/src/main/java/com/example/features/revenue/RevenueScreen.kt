@@ -55,6 +55,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Delete
 import com.example.core.util.Formatters
 import com.example.database.entity.RevenueEntryEntity
+import com.example.ui.components.rememberAutovexAnimatedNumericText
 import com.example.ui.components.Autovex3DTile
 import com.example.ui.components.AutovexCompactCardIconAction
 import com.example.ui.components.AutovexDialog
@@ -257,7 +258,7 @@ fun RevenueScreen(
                                                 )
                                             )
                                             Text(
-                                                text = "${eligibleIds.size} reembolso(s) pendente(s)",
+                                                text = rememberAutovexAnimatedNumericText("${eligibleIds.size} reembolso(s) pendente(s)"),
                                                 style = MaterialTheme.typography.labelSmall.copy(
                                                     color = TextSecondary,
                                                     fontSize = 10.sp
@@ -279,7 +280,7 @@ fun RevenueScreen(
                                             modifier = Modifier.testTag("text_batch_selected_count")
                                         )
                                         Text(
-                                            text = Formatters.formatCurrency(uiState.selectedReimbursementsTotalAmount),
+                                            text = rememberAutovexAnimatedNumericText(Formatters.formatCurrency(uiState.selectedReimbursementsTotalAmount)),
                                             style = MaterialTheme.typography.titleSmall.copy(
                                                 fontFamily = OxaniumFontFamily,
                                                 fontWeight = FontWeight.ExtraBold,
@@ -1027,7 +1028,7 @@ private fun RecordPaymentDialog(
             }
         }
         Text(
-            text = "${revenue.description}\nTotal: ${Formatters.formatCurrency(revenue.totalAmount)} • Pendente: ${Formatters.formatCurrency(remaining)}",
+            text = rememberAutovexAnimatedNumericText("${revenue.description}\nTotal: ${Formatters.formatCurrency(revenue.totalAmount)} • Pendente: ${Formatters.formatCurrency(remaining)}"),
             style = MaterialTheme.typography.bodySmall.copy(
                 fontFamily = InterFontFamily,
                 color = TextSecondary
