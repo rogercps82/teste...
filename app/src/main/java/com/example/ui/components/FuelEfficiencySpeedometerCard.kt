@@ -300,6 +300,11 @@ fun FuelEfficiencySpeedometerCard(
                 val unitFontSp = if (dialSize >= 300.dp) 9.5.sp else 8.5.sp
                 val classFontSp = if (dialSize >= 300.dp) 13.sp else 11.5.sp
                 val classDotSize = if (dialSize >= 300.dp) 6.dp else 5.dp
+                val readoutTextShadow = Shadow(
+                    color = Color(0xF003060B),
+                    offset = Offset(0f, 1.5f),
+                    blurRadius = 10f
+                )
 
                 Box(
                     modifier = Modifier
