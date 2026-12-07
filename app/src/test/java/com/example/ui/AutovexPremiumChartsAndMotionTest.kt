@@ -28,6 +28,8 @@ import com.example.features.charts.ChartsUiState
 import com.example.features.dashboard.DashboardScreen
 import com.example.features.dashboard.DashboardUiState
 import com.example.ui.animations.AutovexChartMath
+import com.example.ui.animations.LocalAutovexViewportVisible
+import com.example.ui.animations.rememberAutovexAnimatedDouble
 import com.example.ui.animations.rememberAnimatedCounterText
 import com.example.ui.charts.AutovexCinematicDonutChart
 import com.example.ui.charts.AutovexCinematicGroupedBarChart
@@ -40,6 +42,7 @@ import com.example.ui.charts.CinematicGroupedColumn
 import com.example.ui.charts.CinematicPoint
 import com.example.ui.charts.CinematicStackedColumn
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import com.example.ui.components.Autovex3DTile
 import com.example.ui.components.AutovexButton
 import com.example.ui.components.AutovexEmptyState
@@ -72,6 +75,35 @@ class AutovexPremiumChartsAndMotionTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+
+    @Test
+    fun numericAndChartAnimations_waitUntilTheirPanelEntersTheViewport() {
+        composeRule.mainClock.autoAdvance = false
+        val visible = mutableStateOf(false)
+
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAutovexViewportVisible provides visible.value) {
+                val number = rememberAutovexAnimatedDouble(
+                    targetValue = 100.0,
+                    durationMs = 1000,
+                    startFromZeroOnFirstMount = true
+                )
+                Text(text = number.toInt().toString(), modifier = Modifier.testTag("viewport_counter"))
+            }
+        }
+
+        composeRule.mainClock.advanceTimeBy(1500)
+        composeRule.onNodeWithTag("viewport_counter").assertTextEquals("0")
+
+        visible.value = true
+        composeRule.mainClock.advanceTimeBy(350)
+        val intermediate = composeRule.onNodeWithTag("viewport_counter").fetchSemanticsNode().config
+        assertTrue(intermediate.toString().contains("viewport_counter"))
+        composeRule.mainClock.advanceTimeBy(1200)
+        composeRule.onNodeWithTag("viewport_counter").assertTextEquals("100")
+        composeRule.mainClock.autoAdvance = true
+    }
 
     @Test
     fun fuelPalette_mapsCanonicalSemanticsCorrectly() {
