@@ -576,7 +576,7 @@ private fun ManualExpenseCard(
                         Text(
                             text = category.label.uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.5.sp,
+                                fontSize = 11.sp,
                                 fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
@@ -604,7 +604,7 @@ private fun ManualExpenseCard(
                             Text(
                                 text = if (expense.isPaid) "PAGA" else "PENDENTE",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 9.5.sp,
+                                    fontSize = 11.sp,
                                     fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
@@ -972,7 +972,7 @@ private fun ReimbursableTollsOverviewPanel(
                     Text(
                         text = "FORA DO R$/KM",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.5.sp,
+                            fontSize = 11.sp,
                             fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
@@ -1077,7 +1077,7 @@ private fun FinancialTollKpiBox(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.5.sp,
+                    fontSize = 11.sp,
                     fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = TextMuted
@@ -1145,7 +1145,7 @@ private fun FinancialTollEntryRow(
                         Text(
                             text = originBadgeLabel,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.5.sp,
+                                fontSize = 11.sp,
                                 fontFamily = RajdhaniFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
@@ -1175,7 +1175,7 @@ private fun FinancialTollEntryRow(
                             Text(
                                 text = reimburseLabel,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 9.5.sp,
+                                    fontSize = 11.sp,
                                     fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
