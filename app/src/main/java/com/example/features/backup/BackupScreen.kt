@@ -241,7 +241,7 @@ fun BackupScreen(
                                         Text(
                                             text = "MODO LOCAL OFFLINE",
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 9.sp,
+                                                fontSize = 10.5.sp,
                                                 color = TextPrimary,
                                                 fontWeight = FontWeight.Bold
                                             )
