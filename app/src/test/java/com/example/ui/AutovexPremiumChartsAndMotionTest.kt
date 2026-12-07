@@ -52,6 +52,8 @@ import com.example.ui.components.AutovexMetallicCard
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.AutovexRaisedButton
 import com.example.ui.components.AutovexStatBox
+import com.example.ui.components.AutovexTelemetryCard
+import com.example.ui.components.TelemetryChartType
 import com.example.ui.components.AutovexStatusBadge
 import com.example.ui.theme.AutovexFuelPalette
 import com.example.ui.theme.AutovexTheme
@@ -115,6 +117,39 @@ class AutovexPremiumChartsAndMotionTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("counter_currency").assertTextEquals(Formatters.formatCurrency(1234.56))
         composeRule.onNodeWithTag("counter_null").assertTextEquals("Sem dados")
+    }
+
+    @Test
+    fun telemetryCards_animateLocalizedNumericValuesWithoutChangingTheirMeaning() {
+        composeRule.setContent {
+            AutovexTheme(motionEnabledOverride = false) {
+                Column {
+                    AutovexTelemetryCard(
+                        title = "CONSUMO",
+                        value = "12,5",
+                        chartType = TelemetryChartType.NONE,
+                        testTag = "animated_consumption"
+                    )
+                    AutovexTelemetryCard(
+                        title = "DESPESA",
+                        value = "R$ 1.234,56",
+                        chartType = TelemetryChartType.NONE,
+                        testTag = "animated_expense"
+                    )
+                    AutovexTelemetryCard(
+                        title = "GPS",
+                        value = "--",
+                        chartType = TelemetryChartType.NONE,
+                        testTag = "unavailable_gps"
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("12,5").assertIsDisplayed()
+        composeRule.onNodeWithText("R$ 1.234,56").assertIsDisplayed()
+        composeRule.onNodeWithText("--").assertIsDisplayed()
     }
 
     @Test

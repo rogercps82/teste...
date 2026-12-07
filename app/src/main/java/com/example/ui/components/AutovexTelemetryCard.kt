@@ -32,6 +32,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.animations.rememberAutovexAnimatedDouble
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 import com.example.ui.charts.CrystalBarChart
 import com.example.ui.charts.CrystalTrendGraph
 import com.example.ui.theme.AutovexColors
@@ -45,6 +48,71 @@ enum class TelemetryChartType {
     CYAN_SPARKLINE,
     ORANGE_BARS,
     NONE
+}
+
+private data class AnimatedNumericDisplay(
+    val prefix: String,
+    val suffix: String,
+    val target: Double,
+    val decimals: Int,
+    val useGrouping: Boolean
+) {
+    fun format(value: Double): String {
+        val pattern = (if (useGrouping) "#,##0" else "0") +
+            if (decimals > 0) "." + "0".repeat(decimals) else ""
+        val formatter = DecimalFormat(pattern, DecimalFormatSymbols(Locale("pt", "BR")))
+        return prefix + formatter.format(value) + suffix
+    }
+}
+
+/** Detecta somente KPIs numéricos; rótulos, estados e valores indisponíveis permanecem intactos. */
+@Composable
+internal fun rememberAutovexAnimatedNumericText(value: String): String {
+    val parsedDisplay = remember(value) { parseAnimatedDisplay(value) }
+    val animatedValue = rememberAutovexAnimatedDouble(
+        targetValue = parsedDisplay?.target ?: 0.0,
+        durationMs = 1800,
+        startFromZeroOnFirstMount = parsedDisplay != null
+    )
+    return parsedDisplay?.format(animatedValue) ?: value
+}
+
+private fun parseAnimatedDisplay(text: String): AnimatedNumericDisplay? {
+    val match = Regex("""^(\s*[^0-9+\-]*)([+\-]?\d[\d.,]*)(.*)$""").matchEntire(text)
+        ?: return null
+    val raw = match.groupValues[2]
+    val comma = raw.lastIndexOf(',')
+    val dot = raw.lastIndexOf('.')
+    val decimalSeparator = when {
+        comma >= 0 && dot >= 0 -> if (comma > dot) ',' else '.'
+        comma >= 0 -> if (raw.length - comma - 1 in 1..2) ',' else null
+        dot >= 0 -> if (raw.length - dot - 1 in 1..2) '.' else null
+        else -> null
+    }
+    val groupingSeparator = when (decimalSeparator) {
+        ',' -> '.'
+        '.' -> ','
+        else -> if (comma >= 0) ',' else if (dot >= 0) '.' else null
+    }
+    val normalized = buildString {
+        raw.forEach { char ->
+            when {
+                char == groupingSeparator -> Unit
+                char == decimalSeparator -> append('.')
+                else -> append(char)
+            }
+        }
+    }
+    val number = normalized.toDoubleOrNull() ?: return null
+    val decimals = decimalSeparator?.let { raw.length - raw.lastIndexOf(it) - 1 } ?: 0
+    val grouped = groupingSeparator != null && raw.contains(groupingSeparator)
+    return AnimatedNumericDisplay(
+        prefix = match.groupValues[1],
+        suffix = match.groupValues[3],
+        target = number,
+        decimals = decimals,
+        useGrouping = grouped
+    )
 }
 
 /**
@@ -70,11 +138,17 @@ fun AutovexTelemetryCard(
     testTag: String = "telemetry_card"
 ) {
     val sanitizedValues = remember(chartValues) { chartValues.filter { it.isFinite() } }
-    val resolvedValueText = if (animatedTargetValue != null && animatedTargetValue.isFinite() && animatedFormatter != null) {
-        val animatedVal = rememberAutovexAnimatedDouble(targetValue = animatedTargetValue)
-        animatedFormatter(animatedVal)
+    val automaticAnimatedValue = rememberAutovexAnimatedNumericText(value)
+    val customAnimatedTarget = animatedTargetValue?.takeIf { it.isFinite() && animatedFormatter != null }
+    val customAnimatedValue = rememberAutovexAnimatedDouble(
+        targetValue = customAnimatedTarget ?: 0.0,
+        durationMs = 1800,
+        startFromZeroOnFirstMount = customAnimatedTarget != null
+    )
+    val resolvedValueText = if (customAnimatedTarget != null) {
+        animatedFormatter?.invoke(customAnimatedValue) ?: value
     } else {
-        value
+        automaticAnimatedValue
     }
     val activeThemePrimary = LocalFuelVisualTheme.current.primary
     val resolvedAccent = accentColor ?: activeThemePrimary

@@ -1,8 +1,6 @@
 package com.example.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -77,7 +75,6 @@ import com.example.ui.components.AutovexNavItem
 import com.example.ui.theme.AutovexMotionTokens
 import com.example.ui.theme.FuelVisualTheme
 import com.example.ui.theme.LocalFuelVisualTheme
-import com.example.ui.theme.LocalMotionEnabled
 import com.example.ui.theme.rememberAnimatedFuelTheme
 import com.example.ui.theme.toStaticAnimated
 
@@ -213,67 +210,50 @@ fun AutovexNavHost(
             )
         }
     ) { innerPadding ->
-        val motionEnabled = LocalMotionEnabled.current
         val navDuration = AutovexMotionTokens.NAV_TRANSITION_MS
         NavHost(
             navController = navController,
             startDestination = AutovexDestination.Dashboard.route,
             modifier = Modifier.padding(innerPadding),
             enterTransition = {
-                if (motionEnabled) {
-                    slideIntoContainer(
-                        towards = AnimatedContentTransitionScope.SlideDirection.Left,
-                        animationSpec = tween(navDuration, easing = AutovexDecelEasing),
-                        initialOffset = { it / 5 }
-                    ) + scaleIn(
-                        initialScale = 0.968f,
-                        animationSpec = tween(navDuration, easing = AutovexDecelEasing)
-                    ) + fadeIn(tween(navDuration))
-                } else {
-                    EnterTransition.None
-                }
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Left,
+                    animationSpec = tween(navDuration, easing = AutovexDecelEasing),
+                    initialOffset = { it / 2 }
+                ) + scaleIn(
+                    initialScale = 0.90f,
+                    animationSpec = tween(navDuration, easing = AutovexDecelEasing)
+                ) + fadeIn(tween(navDuration))
             },
             exitTransition = {
-                if (motionEnabled) {
-                    slideOutOfContainer(
-                        towards = AnimatedContentTransitionScope.SlideDirection.Left,
-                        animationSpec = tween(navDuration, easing = AutovexDecelEasing),
-                        targetOffset = { it / 7 }
-                    ) + scaleOut(
-                        targetScale = 0.978f,
-                        animationSpec = tween(navDuration, easing = AutovexDecelEasing)
-                    ) + fadeOut(tween((navDuration * 0.65f).toInt()))
-                } else {
-                    ExitTransition.None
-                }
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Left,
+                    animationSpec = tween(navDuration, easing = AutovexDecelEasing),
+                    targetOffset = { it / 4 }
+                ) + scaleOut(
+                    targetScale = 0.94f,
+                    animationSpec = tween(navDuration, easing = AutovexDecelEasing)
+                ) + fadeOut(tween((navDuration * 0.75f).toInt()))
             },
             popEnterTransition = {
-                if (motionEnabled) {
-                    slideIntoContainer(
-                        towards = AnimatedContentTransitionScope.SlideDirection.Right,
-                        animationSpec = tween(navDuration, easing = AutovexDecelEasing),
-                        initialOffset = { it / 6 }
-                    ) + scaleIn(
-                        initialScale = 0.975f,
-                        animationSpec = tween(navDuration, easing = AutovexDecelEasing)
-                    ) + fadeIn(tween(navDuration))
-                } else {
-                    EnterTransition.None
-                }
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Right,
+                    animationSpec = tween(navDuration, easing = AutovexDecelEasing),
+                    initialOffset = { it / 2 }
+                ) + scaleIn(
+                    initialScale = 0.90f,
+                    animationSpec = tween(navDuration, easing = AutovexDecelEasing)
+                ) + fadeIn(tween(navDuration))
             },
             popExitTransition = {
-                if (motionEnabled) {
-                    slideOutOfContainer(
-                        towards = AnimatedContentTransitionScope.SlideDirection.Right,
-                        animationSpec = tween(navDuration, easing = AutovexDecelEasing),
-                        targetOffset = { it / 5 }
-                    ) + scaleOut(
-                        targetScale = 0.968f,
-                        animationSpec = tween(navDuration, easing = AutovexDecelEasing)
-                    ) + fadeOut(tween((navDuration * 0.65f).toInt()))
-                } else {
-                    ExitTransition.None
-                }
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Right,
+                    animationSpec = tween(navDuration, easing = AutovexDecelEasing),
+                    targetOffset = { it / 3 }
+                ) + scaleOut(
+                    targetScale = 0.94f,
+                    animationSpec = tween(navDuration, easing = AutovexDecelEasing)
+                ) + fadeOut(tween((navDuration * 0.75f).toInt()))
             }
         ) {
             composable(AutovexDestination.Dashboard.route) {

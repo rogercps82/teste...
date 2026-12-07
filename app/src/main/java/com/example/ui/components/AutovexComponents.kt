@@ -159,10 +159,10 @@ fun AutovexGauge(
     trackColor: Color = BrushedMetalLight
 ) {
     val fuelTheme = LocalFuelVisualTheme.current
-    val motionEnabled = LocalMotionEnabled.current
+    val animatedDisplayValue = rememberAutovexAnimatedNumericText(displayValue)
     val animatedProgress by animateFloatAsState(
         targetValue = value.coerceIn(0f, 1f),
-        animationSpec = if (motionEnabled) tween(durationMillis = 850, easing = AutovexDecelEasing) else snap(),
+        animationSpec = tween(durationMillis = 1450, easing = AutovexDecelEasing),
         label = "gauge_animation"
     )
 
@@ -365,7 +365,7 @@ fun AutovexGauge(
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = displayValue,
+                text = animatedDisplayValue,
                 style = AutovexNumericTypography.kpiValue.copy(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
@@ -407,6 +407,7 @@ fun AutovexStatBox(
     accentColor: Color = LocalFuelVisualTheme.current.primary,
     onClick: (() -> Unit)? = null
 ) {
+    val animatedValue = rememberAutovexAnimatedNumericText(value)
     val innerRow: @Composable () -> Unit = {
         val iconCavityPath = remember { Path() }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -457,7 +458,7 @@ fun AutovexStatBox(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = value,
+                    text = animatedValue,
                     style = AutovexNumericTypography.kpiValue.copy(
                         fontSize = valueFontSize,
                         fontWeight = FontWeight.Bold,
