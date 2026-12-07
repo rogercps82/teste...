@@ -30,6 +30,7 @@ import com.example.features.dashboard.DashboardUiState
 import com.example.ui.animations.AutovexChartMath
 import com.example.ui.animations.LocalAutovexViewportVisible
 import com.example.ui.animations.rememberAutovexAnimatedDouble
+import com.example.ui.animations.rememberChartRevealProgress
 import com.example.ui.animations.rememberAnimatedCounterText
 import com.example.ui.charts.AutovexCinematicDonutChart
 import com.example.ui.charts.AutovexCinematicGroupedBarChart
@@ -89,19 +90,27 @@ class AutovexPremiumChartsAndMotionTest {
                     durationMs = 1000,
                     startFromZeroOnFirstMount = true
                 )
+                val chartProgress = rememberChartRevealProgress("viewport-test", durationMs = 1000)
                 Text(text = number.toInt().toString(), modifier = Modifier.testTag("viewport_counter"))
+                Text(text = (chartProgress * 100f).toInt().toString(), modifier = Modifier.testTag("viewport_chart"))
             }
         }
 
         composeRule.mainClock.advanceTimeBy(1500)
         composeRule.onNodeWithTag("viewport_counter").assertTextEquals("0")
+        composeRule.onNodeWithTag("viewport_chart").assertTextEquals("0")
 
         visible.value = true
         composeRule.mainClock.advanceTimeBy(350)
-        val intermediate = composeRule.onNodeWithTag("viewport_counter").fetchSemanticsNode().config
-        assertTrue(intermediate.toString().contains("viewport_counter"))
+        val intermediateCounter = composeRule.onNodeWithTag("viewport_counter").fetchSemanticsNode().config
+            .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.firstOrNull()?.text?.toIntOrNull() ?: 0
+        val intermediateChart = composeRule.onNodeWithTag("viewport_chart").fetchSemanticsNode().config
+            .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.firstOrNull()?.text?.toIntOrNull() ?: 0
+        assertTrue(intermediateCounter in 1..99)
+        assertTrue(intermediateChart in 1..99)
         composeRule.mainClock.advanceTimeBy(1200)
         composeRule.onNodeWithTag("viewport_counter").assertTextEquals("100")
+        composeRule.onNodeWithTag("viewport_chart").assertTextEquals("100")
         composeRule.mainClock.autoAdvance = true
     }
 
