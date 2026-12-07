@@ -85,9 +85,8 @@ class SmartOpeningViewModel(
                 fuelRepository.getAllEntries(),
                 buildTripStream(),
                 _dialogTripTarget,
-                _feedbackError,
-                gpsTrackingCoordinator?.snapshot ?: flowOf(TripGpsLiveSnapshot())
-            ) { vehicle, fuelEntries, tripSnapshot, dialogTarget, errorMsg, gpsSnapshot ->
+                _feedbackError
+            ) { vehicle, fuelEntries, tripSnapshot, dialogTarget, errorMsg ->
                 SmartOpeningUiState(
                     isLoading = false,
                     telemetry = SmartOpeningEstimator.evaluate(
@@ -95,12 +94,13 @@ class SmartOpeningViewModel(
                         fuelEntries = fuelEntries
                     ),
                     tripOperational = tripSnapshot,
-                    tripGpsSnapshot = gpsSnapshot,
                     currentVehicleOdometer = vehicle?.currentOdometer ?: 0.0,
                     pendingFinishTripDialogTarget = dialogTarget,
                     tripFeedbackError = errorMsg,
                     readErrorMessage = null
                 )
+            }.combine(gpsTrackingCoordinator?.snapshot ?: flowOf(TripGpsLiveSnapshot())) { state, gpsSnapshot ->
+                state.copy(tripGpsSnapshot = gpsSnapshot)
             }
                 .onStart {
                     emit(
