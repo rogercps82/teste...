@@ -78,7 +78,6 @@ fun rememberAutovexAnimatedDouble(
 
     LaunchedEffect(sanitizedTarget, viewportVisible) {
         if (!viewportVisible) {
-            progress.snapTo(0f)
             wasViewportVisible = false
             return@LaunchedEffect
         }
@@ -137,10 +136,7 @@ fun rememberChartRevealProgress(
     val progress = remember { Animatable(0f) }
     val viewportVisible = LocalAutovexViewportVisible.current
     LaunchedEffect(revealKey, viewportVisible) {
-        if (!viewportVisible) {
-            progress.snapTo(0f)
-            return@LaunchedEffect
-        }
+        if (!viewportVisible) return@LaunchedEffect
         progress.snapTo(0f)
         progress.animateTo(
             targetValue = 1f,
@@ -193,10 +189,8 @@ fun Modifier.autovexLiquidGlassEntrance(
     val progress = remember { Animatable(0f) }
     val viewportVisible = LocalAutovexViewportVisible.current
     LaunchedEffect(viewportVisible, delayMillis) {
-        if (!viewportVisible) {
-            progress.snapTo(0f)
-            return@LaunchedEffect
-        }
+        if (!viewportVisible) return@LaunchedEffect
+        progress.snapTo(0f)
         if (delayMillis > 0) {
             kotlinx.coroutines.delay(delayMillis.toLong())
         }
@@ -229,10 +223,8 @@ fun Modifier.autovexMetallicEntrance(
 ): Modifier {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(isVisible, delayMillis) {
-        if (!isVisible) {
-            progress.snapTo(0f)
-            return@LaunchedEffect
-        }
+        if (!isVisible) return@LaunchedEffect
+        progress.snapTo(0f)
         if (delayMillis > 0) kotlinx.coroutines.delay(delayMillis.toLong())
         progress.animateTo(
             targetValue = 1f,
