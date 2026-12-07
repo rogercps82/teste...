@@ -67,7 +67,7 @@ private data class AnimatedNumericDisplay(
 
 /** Detecta somente KPIs numéricos; rótulos, estados e valores indisponíveis permanecem intactos. */
 @Composable
-internal fun rememberAutovexAnimatedNumericText(value: String): String {
+fun rememberAutovexAnimatedNumericText(value: String): String {
     val parsedDisplay = remember(value) { parseAnimatedDisplay(value) }
     val animatedValue = rememberAutovexAnimatedDouble(
         targetValue = parsedDisplay?.target ?: 0.0,
