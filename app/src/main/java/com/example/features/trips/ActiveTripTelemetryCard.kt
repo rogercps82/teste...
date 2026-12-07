@@ -66,6 +66,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.util.Formatters
 import com.example.database.entity.TripEntryEntity
+import com.example.features.trips.gps.TripGpsLiveSnapshot
+import com.example.features.trips.gps.TripGpsSignalStatus
 import com.example.ui.animations.rememberLifecycleActive
 import com.example.ui.components.AutovexIndustrialButton
 import com.example.ui.components.AutovexInsetField
@@ -97,6 +99,7 @@ import kotlin.math.sin
 fun ActiveTripTelemetryCard(
     activeTrip: TripEntryEntity,
     currentOdometer: Double,
+    gpsSnapshot: TripGpsLiveSnapshot = TripGpsLiveSnapshot(),
     onFinishClick: () -> Unit,
     modifier: Modifier = Modifier,
     isAnimationEnabled: Boolean = true
@@ -124,32 +127,47 @@ fun ActiveTripTelemetryCard(
 
     var nowMillis by remember(activeTrip.id) { mutableLongStateOf(System.currentTimeMillis()) }
 
-    LaunchedEffect(shouldAnimate, activeTrip.id) {
+    LaunchedEffect(activeTrip.id) {
         nowMillis = System.currentTimeMillis()
-        while (shouldAnimate && isActive) {
-            delay(15_000L)
+        while (isActive) {
+            delay(1_000L)
             nowMillis = System.currentTimeMillis()
         }
     }
 
-    val hasDistanceDelta = currentOdometer.isFinite() && currentOdometer > activeTrip.startOdometer
-    val distanceKm = if (hasDistanceDelta) currentOdometer - activeTrip.startOdometer else null
     val elapsedMs = max(0L, nowMillis - activeTrip.startTimestamp)
-    val elapsedMinutes = elapsedMs / 60_000L
-    val timeDisplay = when {
-        elapsedMinutes >= 60L -> "${elapsedMinutes / 60L}h ${elapsedMinutes % 60L}m"
-        elapsedMinutes >= 1L -> "${elapsedMinutes} min"
-        else -> "< 1 min"
+    fun formatDuration(durationMs: Long): String {
+        val totalMinutes = max(0L, durationMs) / 60_000L
+        return when {
+            totalMinutes >= 60L -> "${totalMinutes / 60L}h ${totalMinutes % 60L}m"
+            totalMinutes >= 1L -> "${totalMinutes} min"
+            else -> "< 1 min"
+        }
     }
-    val avgSpeedDisplay = if (distanceKm != null && distanceKm > 0.0 && elapsedMinutes >= 1L) {
-        val speed = distanceKm / (elapsedMinutes / 60.0)
-        "${Formatters.formatNumber(speed, 0)} km/h"
-    } else {
-        "—"
-    }
+    val matchingGps = gpsSnapshot.takeIf { it.tripId == activeTrip.id }
+    val gpsStatus = matchingGps?.computeEffectiveStatus(nowMillis) ?: TripGpsSignalStatus.SEARCHING
+    val gpsIsActive = gpsStatus == TripGpsSignalStatus.ACTIVE
+    val distanceKm = matchingGps?.distanceKm?.takeIf { gpsIsActive && it.isFinite() && it >= 0.0 }
     val distanceDisplay = distanceKm?.let { "${Formatters.formatNumber(it, 1)} km" } ?: "—"
-    // Não há sensor/GPS de altitude real no app -> sempre "—" sem valores inventados
-    val elevationDisplay = "—"
+    val currentSpeedDisplay = matchingGps?.computeEffectiveSpeedKmh(nowMillis)
+        ?.let { "${Formatters.formatNumber(it, 0)} km/h" } ?: "—"
+    val maxSpeedDisplay = matchingGps?.maxSpeedKmh?.takeIf { it.isFinite() && it > 0.0 }
+        ?.let { "${Formatters.formatNumber(it, 0)} km/h" } ?: "—"
+    val movingTimeDisplay = matchingGps?.computeEffectiveMovingTimeMs(nowMillis)?.let(::formatDuration) ?: "—"
+    val stoppedTimeDisplay = matchingGps?.computeEffectiveStoppedTimeMs(nowMillis)?.let(::formatDuration) ?: "—"
+    val averageDuration = max(0L, nowMillis - (matchingGps?.distanceStartedAtMs ?: activeTrip.startTimestamp))
+    val averageSpeed = matchingGps?.takeIf { gpsIsActive && !it.hasUnmeasuredGpsGap }
+        ?.computeAverageSpeedKmh(averageDuration)
+    val avgSpeedDisplay = averageSpeed?.let { "${Formatters.formatNumber(it, 0)} km/h" } ?: "—"
+    val timeDisplay = formatDuration(elapsedMs)
+    val gpsStatusDisplay = when (gpsStatus) {
+        TripGpsSignalStatus.ACTIVE -> "GPS ATIVO • DADOS ATUALIZADOS"
+        TripGpsSignalStatus.SEARCHING -> "PROCURANDO SINAL GPS"
+        TripGpsSignalStatus.SIGNAL_LOST -> "SINAL GPS PERDIDO • AGUARDANDO RETORNO"
+        TripGpsSignalStatus.PERMISSION_REQUIRED -> "PERMISSÃO DE LOCALIZAÇÃO NECESSÁRIA"
+        TripGpsSignalStatus.GPS_DISABLED -> "GPS DESATIVADO NO APARELHO"
+        TripGpsSignalStatus.INACTIVE -> "GPS INDISPONÍVEL"
+    }
 
     val cachedTrackPath = remember { Path() }
     val cachedSegAndroidPath = remember { android.graphics.Path() }
@@ -162,17 +180,8 @@ fun ActiveTripTelemetryCard(
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = blendDarkCrystalTint(fuelTheme.primary, mix = 0.28f, alpha = 0.70f),
-        border = BorderStroke(
-            width = 1.55.dp,
-            brush = Brush.linearGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.94f),
-                    fuelTheme.primary.copy(alpha = 0.92f),
-                    fuelTheme.secondary.copy(alpha = 0.84f)
-                )
-            )
-        ),
+        color = Color(0xFF151A20),
+        border = BorderStroke(1.6.dp, Brush.linearGradient(listOf(Color(0xFFE0E5EA), Color(0xFF626D78), Color(0xFF252C34), fuelTheme.primary.copy(alpha = 0.82f)))),
         modifier = modifier
             .fillMaxWidth()
             .testTag("card_active_trip_telemetry")
@@ -267,7 +276,7 @@ fun ActiveTripTelemetryCard(
                                     .background(Color(0xFF4CAF50))
                             )
                             Text(
-                                text = "AO VIVO",
+                                text = if (gpsIsActive) "GPS AO VIVO" else "GPS SEM SINAL",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
@@ -282,8 +291,8 @@ fun ActiveTripTelemetryCard(
                 // Painel de Mapa Estilizado em Cavidade de Vidro Esculpido
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = blendDarkCrystalTint(fuelTheme.primary, mix = 0.14f, alpha = 0.84f),
-                    border = BorderStroke(1.1.dp, fuelTheme.primary.copy(alpha = 0.65f)),
+                    color = Color(0xFF0B1016),
+                    border = BorderStroke(1.1.dp, Brush.linearGradient(listOf(Color(0xFF89939D), Color(0xFF303943), fuelTheme.primary.copy(alpha = 0.70f)))),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -351,7 +360,9 @@ fun ActiveTripTelemetryCard(
                             }
                         }
 
-                        // Canvas da trajetória determinística (2 subidas + 2 descidas) + Automóvel estilizado
+                        Text(text = gpsStatusDisplay, style = MaterialTheme.typography.labelSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, fontSize = 9.sp, color = if (gpsIsActive) Color(0xFF7DDBA0) else Color(0xFFFFC46B)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(text = "TRAJETO ILUSTRATIVO • NÃO REPRESENTA RUAS REAIS", style = MaterialTheme.typography.labelSmall.copy(fontFamily = InterFontFamily, fontSize = 8.sp, color = TextSecondary), maxLines = 1)
+                        // Linha visual ilustrativa entre A e B; distância e velocidades vêm exclusivamente do GPS.
                         Canvas(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -494,7 +505,7 @@ fun ActiveTripTelemetryCard(
                     }
                 }
 
-                // 4 Métricas Reais em grade 2x2 para legibilidade >= 10sp em 360dp (sem valores fabricados; "—" quando indisponível)
+                // Métricas reais do GPS em painel metálico; valores ausentes permanecem indisponíveis.
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -510,9 +521,9 @@ fun ActiveTripTelemetryCard(
                             modifier = Modifier.weight(1f)
                         )
                         TelemetryMetricBox(
-                            label = "TEMPO",
-                            value = timeDisplay,
-                            testTag = "metric_telemetry_time",
+                            label = "VELOCIDADE ATUAL",
+                            value = currentSpeedDisplay,
+                            testTag = "metric_telemetry_current_speed",
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -521,17 +532,18 @@ fun ActiveTripTelemetryCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         TelemetryMetricBox(
-                            label = "VELOCIDADE MÉDIA",
-                            value = avgSpeedDisplay,
-                            testTag = "metric_telemetry_speed",
+                            label = "VELOCIDADE MÁXIMA",
+                            value = maxSpeedDisplay,
+                            testTag = "metric_telemetry_max_speed",
                             modifier = Modifier.weight(1f)
                         )
-                        TelemetryMetricBox(
-                            label = "DESNÍVEL ACUMULADO",
-                            value = elevationDisplay,
-                            testTag = "metric_telemetry_elevation",
-                            modifier = Modifier.weight(1f)
-                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TelemetryMetricBox(label = "TEMPO EM MOVIMENTO", value = movingTimeDisplay, testTag = "metric_telemetry_moving_time", modifier = Modifier.weight(1f))
+                        TelemetryMetricBox(label = "TEMPO PARADO", value = stoppedTimeDisplay, testTag = "metric_telemetry_stopped_time", modifier = Modifier.weight(1f))
                     }
                 }
 
