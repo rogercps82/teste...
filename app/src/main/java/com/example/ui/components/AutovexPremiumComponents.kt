@@ -137,7 +137,7 @@ fun AutovexScreenHeader(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Medium,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.5.sp,
                         color = AutovexColors.TextSecondary
                     ),
                     maxLines = 1,
