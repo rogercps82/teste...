@@ -353,12 +353,12 @@ object AutovexGradients {
 object AutovexMotionTokens {
     const val MICRO_PRESS_MS = 140
     const val CHIP_STATE_MS = 240
-    const val NAV_TRANSITION_MS = 320
-    const val CARD_ENTRANCE_MS = 340
-    const val COUNTER_DURATION_MS = 1050
-    const val BAR_CHART_DURATION_MS = 1100
-    const val DONUT_CHART_DURATION_MS = 1150
-    const val LINE_CHART_DURATION_MS = 1200
+    const val NAV_TRANSITION_MS = 820
+    const val CARD_ENTRANCE_MS = 780
+    const val COUNTER_DURATION_MS = 1800
+    const val BAR_CHART_DURATION_MS = 1650
+    const val DONUT_CHART_DURATION_MS = 1750
+    const val LINE_CHART_DURATION_MS = 1800
     const val PANEL_PULSE_MS = 6400
     const val OPENING_PERIMETER_PULSE_MS = 10500
     const val SHIMMER_CYCLE_MS = 2800
