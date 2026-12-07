@@ -168,7 +168,7 @@ fun AutovexInsetFormTextField(
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 color = if (isFocused) Color.White else Color(0xE6FFFFFF),
-                fontSize = 11.5.sp,
+                fontSize = 12.5.sp,
                 letterSpacing = 0.15.sp
             )
         )
