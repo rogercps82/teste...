@@ -228,7 +228,14 @@ internal fun PrimaryRpmSpeedClusterDial(
     gearDisplay: String,
     isStartStopReady: Boolean,
     modifier: Modifier = Modifier,
-    speedUnitLabel: String = "KM/H"
+    speedUnitLabel: String = "KM/H",
+    isEfficiencyMode: Boolean = false,
+    efficiencyValue: Float? = null,
+    efficiencyMaxValue: Float = 30f,
+    efficiencyAccentColor: Color = ClusterNeonOrange,
+    efficiencyGlowColor: Color = ClusterNeonOrange,
+    showGearIndicator: Boolean = true,
+    showStartStopBadge: Boolean = true
 ) {
     val context = LocalContext.current
     val orbitronTypeface = remember(context) {
@@ -294,8 +301,16 @@ internal fun PrimaryRpmSpeedClusterDial(
 
             val startAngleDeg = 140f
             val totalSweepDeg = 260f
-            val rpmFraction = ((rpm ?: 0f) / 9000f).coerceIn(0f, 1f)
+            val safeEfficiencyMax = efficiencyMaxValue.takeIf { it.isFinite() && it > 0f } ?: 30f
+            val hasDialValue = if (isEfficiencyMode) efficiencyValue != null else rpm != null
+            val rpmFraction = if (isEfficiencyMode) {
+                ((efficiencyValue ?: 0f) / safeEfficiencyMax).coerceIn(0f, 1f)
+            } else {
+                ((rpm ?: 0f) / 9000f).coerceIn(0f, 1f)
+            }
             val activeSweep = totalSweepDeg * rpmFraction
+            val activeDialColor = if (isEfficiencyMode) efficiencyAccentColor else ClusterNeonOrange
+            val activeDialGlow = if (isEfficiencyMode) efficiencyGlowColor else ClusterNeonOrange
 
             // 1. Sombra projetada e fundo em fibra de carbono 3D escura com detalhes dourados sob o aro 3D
             drawCircle(
@@ -331,8 +346,8 @@ internal fun PrimaryRpmSpeedClusterDial(
                 drawScrews = true,
                 activeSweepStartDeg = startAngleDeg,
                 activeSweepDeg = activeSweep,
-                activeReflectionColor = if (rpmFraction >= 0.82f) ClusterRedline else ClusterNeonOrange,
-                hasActiveSweep = rpm != null && rpmFraction > 0.004f
+                activeReflectionColor = if (!isEfficiencyMode && rpmFraction >= 0.82f) ClusterRedline else activeDialColor,
+                hasActiveSweep = hasDialValue && rpmFraction > 0.004f
             )
 
             // 3. CANAL DA ESCALA DE ALTURA COMPLETA (trilha rebaixada da escala 0..9)
@@ -362,7 +377,7 @@ internal fun PrimaryRpmSpeedClusterDial(
             // Zona vermelha (7.5 a 9) em altura completa já visível em repouso como instrumento real
             val redZoneStart = startAngleDeg + totalSweepDeg * (7.5f / 9f)
             val redZoneSweep = totalSweepDeg * (1.5f / 9f)
-            drawArc(
+            if (!isEfficiencyMode) drawArc(
                 brush = Brush.radialGradient(
                     colorStops = arrayOf(
                         (scaleInnerR / scaleOuterR) to Color(0x443B0508),
@@ -383,10 +398,10 @@ internal fun PrimaryRpmSpeedClusterDial(
             // 4. PREENCHIMENTO LUMINOSO DE ALTURA COMPLETA DENTRO DAS ESCALAS (0 -> RPM ATUAL)
             if (rpmFraction > 0.004f) {
                 // Halo externo sutil vazando para o chanfro interno do aro
-                val haloColor = if (rpmFraction >= 0.82f) {
+                val haloColor = if (!isEfficiencyMode && rpmFraction >= 0.82f) {
                     ClusterRedline.copy(alpha = 0.24f)
                 } else {
-                    ClusterNeonOrange.copy(alpha = 0.22f)
+                    activeDialGlow.copy(alpha = 0.22f)
                 }
                 drawArc(
                     color = haloColor,
@@ -428,16 +443,27 @@ internal fun PrimaryRpmSpeedClusterDial(
                     // Camada A: Gradiente angular rico (laranja queimado -> McLaren orange -> âmbar -> vermelho)
                     // Nota: SweepGradient começa em 0° (direita). startAngleDeg = 140° (0.389f), fim = 400° (40°).
                     drawCircle(
-                        brush = Brush.sweepGradient(
-                            0.00f to Color(0xFFFF4518),
-                            0.12f to ClusterRedline,
-                            0.39f to Color(0xFFCC4400),
-                            0.55f to ClusterNeonOrange,
-                            0.75f to ClusterAmber,
-                            0.90f to Color(0xFFFF7018),
-                            1.00f to Color(0xFFFF4518),
-                            center = center
-                        ),
+                        brush = if (isEfficiencyMode) {
+                            Brush.sweepGradient(
+                                0.00f to activeDialColor.copy(alpha = 0.72f),
+                                0.28f to activeDialColor,
+                                0.62f to activeDialGlow,
+                                0.88f to activeDialColor.copy(alpha = 0.88f),
+                                1.00f to activeDialColor.copy(alpha = 0.72f),
+                                center = center
+                            )
+                        } else {
+                            Brush.sweepGradient(
+                                0.00f to Color(0xFFFF4518),
+                                0.12f to ClusterRedline,
+                                0.39f to Color(0xFFCC4400),
+                                0.55f to ClusterNeonOrange,
+                                0.75f to ClusterAmber,
+                                0.90f to Color(0xFFFF7018),
+                                1.00f to Color(0xFFFF4518),
+                                center = center
+                            )
+                        },
                         radius = scaleOuterR,
                         center = center
                     )
@@ -461,7 +487,7 @@ internal fun PrimaryRpmSpeedClusterDial(
                     )
 
                     // Camada C: Intensidade vermelha progressiva acima de 7.500 RPM
-                    if (rpmFraction > (7.5f / 9f)) {
+                    if (!isEfficiencyMode && rpmFraction > (7.5f / 9f)) {
                         val redEndAngle = startAngleDeg + activeSweep
                         val redActiveSweep = (redEndAngle - redZoneStart).coerceAtLeast(0f)
                         drawArc(
@@ -527,8 +553,8 @@ internal fun PrimaryRpmSpeedClusterDial(
                 style = Stroke(width = 1.0.dp.toPx(), cap = StrokeCap.Butt)
             )
             drawArc(
-                color = if (rpmFraction > 0.02f) {
-                    ClusterNeonOrange.copy(alpha = 0.65f)
+                color = if (rpmFraction > 0.02f && hasDialValue) {
+                    activeDialColor.copy(alpha = 0.65f)
                 } else {
                     ClusterMetallicFrame.copy(alpha = 0.85f)
                 },
@@ -541,7 +567,8 @@ internal fun PrimaryRpmSpeedClusterDial(
             )
 
             // 6. ESCALA DE 0 A 9: ticks principais, intermediários, microdivisões e numerais retroiluminados
-            val totalSubSteps = 90 // 10 subdivisões por 1.000 RPM -> escala ultra fina e realista
+            val majorDivisions = if (isEfficiencyMode) 6 else 9
+            val totalSubSteps = majorDivisions * 10
             val numeralRadius = scaleInnerR + scaleBandHeight * 0.41f
             numeralPaint.textSize = (minDim * 0.068f).coerceIn(16f, 44f)
             numeralShadowPaint.textSize = numeralPaint.textSize
@@ -557,8 +584,8 @@ internal fun PrimaryRpmSpeedClusterDial(
                 val isMajor = step % 10 == 0
                 val isHalf = !isMajor && step % 5 == 0
                 val majorIndex = step / 10
-                val isRedZone = step >= 75
-                val isLit = rpm != null && frac <= rpmFraction + 0.005f
+                val isRedZone = !isEfficiencyMode && step >= 75
+                val isLit = hasDialValue && frac <= rpmFraction + 0.005f
 
                 val tickOuter = scaleOuterR - 0.8.dp.toPx()
                 val tickInner = when {
@@ -600,7 +627,7 @@ internal fun PrimaryRpmSpeedClusterDial(
                     cap = StrokeCap.Butt
                 )
 
-                if (isMajor && majorIndex in 0..9) {
+                if (isMajor && majorIndex in 0..majorDivisions) {
                     val lx = center.x + numeralRadius * cosA
                     val ly = center.y + numeralRadius * sinA
                     val textColor = when {
@@ -612,8 +639,13 @@ internal fun PrimaryRpmSpeedClusterDial(
                     numeralPaint.color = textColor
                     val fm = numeralPaint.fontMetrics
                     val baselineY = ly - (fm.ascent + fm.descent) / 2f
-                    drawContext.canvas.nativeCanvas.drawText(majorIndex.toString(), lx, baselineY, numeralShadowPaint)
-                    drawContext.canvas.nativeCanvas.drawText(majorIndex.toString(), lx, baselineY, numeralPaint)
+                    val numeralLabel = if (isEfficiencyMode) {
+                        (majorIndex * (safeEfficiencyMax / majorDivisions)).toInt().toString()
+                    } else {
+                        majorIndex.toString()
+                    }
+                    drawContext.canvas.nativeCanvas.drawText(numeralLabel, lx, baselineY, numeralShadowPaint)
+                    drawContext.canvas.nativeCanvas.drawText(numeralLabel, lx, baselineY, numeralPaint)
                 }
             }
 
@@ -704,8 +736,8 @@ internal fun PrimaryRpmSpeedClusterDial(
 
             // Halo luminoso quente sob o ponteiro
             drawLine(
-                color = if (rpm != null) {
-                    (if (rpmFraction >= 0.82f) ClusterRedline else ClusterNeonOrange).copy(alpha = 0.62f)
+                color = if (hasDialValue) {
+                    (if (!isEfficiencyMode && rpmFraction >= 0.82f) ClusterRedline else activeDialColor).copy(alpha = 0.62f)
                 } else {
                     Color.White.copy(alpha = 0.14f)
                 },
@@ -718,8 +750,8 @@ internal fun PrimaryRpmSpeedClusterDial(
             drawPath(
                 path = needlePath,
                 brush = Brush.linearGradient(
-                    colors = if (rpm != null) {
-                        listOf(Color(0xFFFFD8B0), Color.White)
+                    colors = if (hasDialValue) {
+                        listOf(activeDialGlow.copy(alpha = 0.95f), Color.White)
                     } else {
                         listOf(Color(0xFF8C96A4), Color(0xFFD0D8E3))
                     },
@@ -729,7 +761,7 @@ internal fun PrimaryRpmSpeedClusterDial(
             )
             // Filamento central nítido do ponteiro
             drawLine(
-                color = if (rpm != null) Color.White else Color.White.copy(alpha = 0.55f),
+                color = if (hasDialValue) Color.White else Color.White.copy(alpha = 0.55f),
                 start = Offset(center.x + (needleBaseR + 2.dp.toPx()) * cosN, center.y + (needleBaseR + 2.dp.toPx()) * sinN),
                 end = Offset(center.x + needleTipR * cosN, center.y + needleTipR * sinN),
                 strokeWidth = 1.4.dp.toPx(),
@@ -739,7 +771,7 @@ internal fun PrimaryRpmSpeedClusterDial(
             // 9. Arco laranja inferior (START/STOP) acompanhando exatamente a abertura da escala
             val bottomArcRadius = scaleOuterR * 0.985f
             drawArc(
-                color = ClusterNeonOrange.copy(alpha = if (isStartStopReady) 0.95f else 0.42f),
+                color = activeDialColor.copy(alpha = if (isStartStopReady || isEfficiencyMode) 0.95f else 0.42f),
                 startAngle = 64f,
                 sweepAngle = 52f,
                 useCenter = false,
@@ -809,7 +841,7 @@ internal fun PrimaryRpmSpeedClusterDial(
                 modifier = Modifier.testTag("cluster_speed_source_label")
             )
             Text(
-                text = "x1000 RPM",
+                text = if (isEfficiencyMode) "CONSUMO MÉDIO" else "x1000 RPM",
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.SemiBold,
@@ -821,8 +853,8 @@ internal fun PrimaryRpmSpeedClusterDial(
             )
         }
 
-        // Indicador de Marcha posicionado no vão inferior direito (sem colidir com '9', anel interno ou START/STOP)
-        Column(
+        // Indicador de marcha exclusivo do cluster Trip Performance.
+        if (showGearIndicator) Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .align(Alignment.Center)
@@ -857,8 +889,8 @@ internal fun PrimaryRpmSpeedClusterDial(
             )
         }
 
-        // Base do círculo: ícone ISO de energia + START/STOP alinhado acima do arco laranja inferior
-        Row(
+        // Base do círculo: badge START/STOP exclusivo do cluster Trip Performance.
+        if (showStartStopBadge) Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier
