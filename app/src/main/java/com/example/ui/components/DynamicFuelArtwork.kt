@@ -76,9 +76,9 @@ import com.example.ui.theme.TextSecondary
 import java.util.Locale
 
 /**
- * Borda luminosa cristalina animada em Compose nativo:
+ * Moldura metálica chanfrada em aço escovado para a identidade Sport Dark:
  * - Recebe as cores animadas (`AnimatedFuelVisualTheme`) diretamente sem depender de valores fixos.
- * - Moldura cristalina dupla estática alinhada exatamente ao contorno arredondado da imagem
+ * - Moldura dupla metálica alinhada ao contorno da imagem
  *   (sem nenhum quadrado ou retângulo girando sobre o conteúdo).
  * - Pulso luminoso contínuo com ponto de luz concentrado e rastro progressivamente transparente
  *   calculado via `Path` + `PathMeasure` sobre o perímetro real (4 bordas + cantos arredondados).
@@ -389,11 +389,26 @@ fun DynamicFuelArtwork(
                     )
             )
 
-            // 4. Moldura chanfrada animada sincronizada com a identidade cromática do combustível
-            AnimatedCrystalBorder(
-                fuelTheme = fuelTheme,
-                cornerRadius = cutDp,
-                modifier = Modifier.testTag("smart_opening_animated_border")
+            // 4. Moldura fixa em aço escovado: acabamento metálico sem efeito de vidro ou cristal
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .border(
+                        BorderStroke(
+                            width = 1.35.dp,
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color(0xFFD5DEE8),
+                                    Color(0xFF657181),
+                                    Color(0xFF252D38),
+                                    fuelTheme.primary.copy(alpha = 0.48f),
+                                    Color(0xFF7F8B99)
+                                )
+                            )
+                        ),
+                        shape
+                    )
+                    .testTag("smart_opening_animated_border")
             )
 
             // 5. Etiqueta temática superior esquerda em cavidade chanfrada industrial
