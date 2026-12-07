@@ -138,18 +138,6 @@ fun AutovexTelemetryCard(
     testTag: String = "telemetry_card"
 ) {
     val sanitizedValues = remember(chartValues) { chartValues.filter { it.isFinite() } }
-    val automaticAnimatedValue = rememberAutovexAnimatedNumericText(value)
-    val customAnimatedTarget = animatedTargetValue?.takeIf { it.isFinite() && animatedFormatter != null }
-    val customAnimatedValue = rememberAutovexAnimatedDouble(
-        targetValue = customAnimatedTarget ?: 0.0,
-        durationMs = 1800,
-        startFromZeroOnFirstMount = customAnimatedTarget != null
-    )
-    val resolvedValueText = if (customAnimatedTarget != null) {
-        animatedFormatter?.invoke(customAnimatedValue) ?: value
-    } else {
-        automaticAnimatedValue
-    }
     val activeThemePrimary = LocalFuelVisualTheme.current.primary
     val resolvedAccent = accentColor ?: activeThemePrimary
 
@@ -159,6 +147,18 @@ fun AutovexTelemetryCard(
         hasOrangeBottomGlow = true,
         accentColor = resolvedAccent
     ) {
+        val automaticAnimatedValue = rememberAutovexAnimatedNumericText(value)
+        val customAnimatedTarget = animatedTargetValue?.takeIf { it.isFinite() && animatedFormatter != null }
+        val customAnimatedValue = rememberAutovexAnimatedDouble(
+            targetValue = customAnimatedTarget ?: 0.0,
+            durationMs = 1800,
+            startFromZeroOnFirstMount = customAnimatedTarget != null
+        )
+        val resolvedValueText = if (customAnimatedTarget != null) {
+            animatedFormatter?.invoke(customAnimatedValue) ?: value
+        } else {
+            automaticAnimatedValue
+        }
         val titleFontSize = if (title.length >= 20) 12.5.sp else 13.sp
         val valueFontSize = when {
             resolvedValueText.length >= 14 -> 13.5.sp
