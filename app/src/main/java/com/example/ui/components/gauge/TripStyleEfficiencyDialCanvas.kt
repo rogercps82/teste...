@@ -174,9 +174,12 @@ internal fun TripStyleEfficiencyDialCanvas(
             val innerR = when { major -> scaleOuter - bandWidth * 0.31f; half -> scaleOuter - bandWidth * 0.22f; else -> scaleOuter - bandWidth * 0.12f }
             val lit = f <= fraction + 0.003f && wake > 0.02f
             val tickColor = if (lit) Color.White.copy(alpha = 0.95f * wake) else Color(0xFFADB8C7).copy(alpha = if (major) 0.95f else 0.52f)
-            drawLine(tickColor, Offset(c.x + ux * innerR, c.y + uy * innerR),
-                Offset(c.x + ux * outerR, c.y + uy * outerR),
-                width = if (major) 2.0.dp.toPx() else if (half) 1.2.dp.toPx() else 0.7.dp.toPx())
+            drawLine(
+                color = tickColor,
+                start = Offset(c.x + ux * innerR, c.y + uy * innerR),
+                end = Offset(c.x + ux * outerR, c.y + uy * outerR),
+                strokeWidth = if (major) 2.0.dp.toPx() else if (half) 1.2.dp.toPx() else 0.7.dp.toPx()
+            )
             if (major) {
                 val labelR = scaleInner + bandWidth * 0.48f
                 val x = c.x + ux * labelR
