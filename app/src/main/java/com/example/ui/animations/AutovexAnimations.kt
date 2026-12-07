@@ -216,8 +216,7 @@ fun Modifier.autovexLiquidGlassEntrance(
 @Composable
 fun Modifier.autovexMetallicEntrance(delayMillis: Int = 0): Modifier {
     val motionEnabled = LocalMotionEnabled.current
-    val lifecycleActive = rememberLifecycleActive()
-    if (!motionEnabled || !lifecycleActive) return this
+    if (!motionEnabled) return this
 
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
