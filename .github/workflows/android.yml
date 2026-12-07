@@ -20,7 +20,9 @@ permissions:
 jobs:
   build:
     name: Test and Build APK
-    runs-on: ubuntu-latest
+    # Use a pinned runner image instead of the ubuntu-latest alias.
+    # This provides a separate runner image pool for diagnosing runner provisioning failures.
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
 
     steps:

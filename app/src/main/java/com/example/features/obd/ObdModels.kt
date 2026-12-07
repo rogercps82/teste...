@@ -74,6 +74,7 @@ data class ObdLiveSnapshot(
     val milActive: Boolean? = null,
     val ecuDtcCount: Int? = null,
     val supportedPids: Map<Int, ObdPidSupportStatus> = emptyMap(),
+    val pidLastValidUpdateMs: Map<Int, Long> = emptyMap(),
     val dtcs: List<ObdDtcInfo> = emptyList(),
     val lastDtcReadTimestampMs: Long? = null,
     val lastUpdatedMs: Long? = null
@@ -85,6 +86,12 @@ data class ObdLiveSnapshot(
         get() = connectionState == ObdConnectionState.CONNECTING ||
             connectionState == ObdConnectionState.INITIALIZING_ECU ||
             connectionState == ObdConnectionState.RECONNECTING
+
+    fun isPidReadingStale(pid: Int, nowMs: Long, staleAfterMs: Long = 12_000L): Boolean {
+        val lastValidAt = pidLastValidUpdateMs[pid] ?: return false
+        val age = nowMs - lastValidAt
+        return age > staleAfterMs || age < 0L
+    }
 
     fun getPidStatus(pid: Int): ObdPidSupportStatus {
         return supportedPids[pid] ?: ObdPidSupportStatus.UNKNOWN

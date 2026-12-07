@@ -509,4 +509,19 @@ class ObdElm327Phase3Test {
 
         obdCoordinator.release()
     }
+    @Test
+    fun obdPidReadingFreshness_marksOnlyExpiredSuccessfulReadingsAsStale() {
+        val snapshot = ObdLiveSnapshot(
+            pidLastValidUpdateMs = mapOf(
+                Elm327ProtocolEngine.PID_ENGINE_RPM to 100_000L,
+                Elm327ProtocolEngine.PID_COOLANT_TEMP to 89_000L
+            )
+        )
+
+        assertFalse(snapshot.isPidReadingStale(Elm327ProtocolEngine.PID_ENGINE_RPM, 111_999L))
+        assertTrue(snapshot.isPidReadingStale(Elm327ProtocolEngine.PID_ENGINE_RPM, 112_001L))
+        assertFalse(snapshot.isPidReadingStale(Elm327ProtocolEngine.PID_VEHICLE_SPEED, 200_000L))
+        assertTrue(snapshot.isPidReadingStale(Elm327ProtocolEngine.PID_COOLANT_TEMP, 101_001L))
+    }
+
 }

@@ -513,36 +513,49 @@ private fun ObdLiveParametersPanel(uiState: ObdLiveSnapshot) {
             }
 
             val items = listOf(
-                Triple("Rotação do motor", uiState.rpm?.let { "${it.roundToInt()} rpm" }, uiState.getPidStatus(Elm327ProtocolEngine.PID_ENGINE_RPM)) to "obd_param_rpm",
-                Triple("Arrefecimento (Água)", uiState.coolantTempC?.let { "$it °C" }, uiState.getPidStatus(Elm327ProtocolEngine.PID_COOLANT_TEMP)) to "obd_param_coolant",
-                Triple("Velocidade (ECU)", uiState.vehicleSpeedKmh?.let { "$it km/h" }, uiState.getPidStatus(Elm327ProtocolEngine.PID_VEHICLE_SPEED)) to "obd_param_speed",
-                Triple("Carga do motor", uiState.engineLoadPct?.let { "${Formatters.formatNumber(it, 1)} %" }, uiState.getPidStatus(Elm327ProtocolEngine.PID_ENGINE_LOAD)) to "obd_param_load",
-                Triple("Posição acelerador", uiState.throttlePositionPct?.let { "${Formatters.formatNumber(it, 1)} %" }, uiState.getPidStatus(Elm327ProtocolEngine.PID_THROTTLE_POS)) to "obd_param_throttle",
-                Triple("Temp. ar admissão", uiState.intakeAirTempC?.let { "$it °C" }, uiState.getPidStatus(Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP)) to "obd_param_iat",
-                Triple("Pressão coletor (MAP)", uiState.manifoldPressureKpa?.let { "$it kPa" }, uiState.getPidStatus(Elm327ProtocolEngine.PID_INTAKE_MAP)) to "obd_param_map",
-                Triple("Tensão elétrica", uiState.batteryVoltageV?.let { "${String.format(Locale("pt", "BR"), "%.2f", it)} V" }, if (uiState.batteryVoltageV != null) ObdPidSupportStatus.SUPPORTED else ObdPidSupportStatus.UNKNOWN) to "obd_param_voltage",
-                Triple("Correção combustível", trimValue, trimStatus) to "obd_param_fuel_trim",
+                Triple(Triple("Rotação do motor", uiState.rpm?.let { "${it.roundToInt()} rpm" }, uiState.getPidStatus(Elm327ProtocolEngine.PID_ENGINE_RPM)), "obd_param_rpm", listOf(Elm327ProtocolEngine.PID_ENGINE_RPM)),
+                Triple(Triple("Arrefecimento (Água)", uiState.coolantTempC?.let { "$it °C" }, uiState.getPidStatus(Elm327ProtocolEngine.PID_COOLANT_TEMP)), "obd_param_coolant", listOf(Elm327ProtocolEngine.PID_COOLANT_TEMP)),
+                Triple(Triple("Velocidade (ECU)", uiState.vehicleSpeedKmh?.let { "$it km/h" }, uiState.getPidStatus(Elm327ProtocolEngine.PID_VEHICLE_SPEED)), "obd_param_speed", listOf(Elm327ProtocolEngine.PID_VEHICLE_SPEED)),
+                Triple(Triple("Carga do motor", uiState.engineLoadPct?.let { "${Formatters.formatNumber(it, 1)} %" }, uiState.getPidStatus(Elm327ProtocolEngine.PID_ENGINE_LOAD)), "obd_param_load", listOf(Elm327ProtocolEngine.PID_ENGINE_LOAD)),
+                Triple(Triple("Posição acelerador", uiState.throttlePositionPct?.let { "${Formatters.formatNumber(it, 1)} %" }, uiState.getPidStatus(Elm327ProtocolEngine.PID_THROTTLE_POS)), "obd_param_throttle", listOf(Elm327ProtocolEngine.PID_THROTTLE_POS)),
+                Triple(Triple("Temp. ar admissão", uiState.intakeAirTempC?.let { "$it °C" }, uiState.getPidStatus(Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP)), "obd_param_iat", listOf(Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP)),
+                Triple(Triple("Pressão coletor (MAP)", uiState.manifoldPressureKpa?.let { "$it kPa" }, uiState.getPidStatus(Elm327ProtocolEngine.PID_INTAKE_MAP)), "obd_param_map", listOf(Elm327ProtocolEngine.PID_INTAKE_MAP)),
+                Triple(Triple("Tensão elétrica", uiState.batteryVoltageV?.let { "${String.format(Locale("pt", "BR"), "%.2f", it)} V" }, if (uiState.batteryVoltageV != null) ObdPidSupportStatus.SUPPORTED else ObdPidSupportStatus.UNKNOWN), "obd_param_voltage", listOf(Elm327ProtocolEngine.PID_CONTROL_MODULE_VOLTAGE)),
+                Triple(Triple("Correção combustível", trimValue, trimStatus), "obd_param_fuel_trim", buildList {
+                    if (stft != null) add(Elm327ProtocolEngine.PID_STFT_B1)
+                    if (ltft != null) add(Elm327ProtocolEngine.PID_LTFT_B1)
+                }),
                 Triple(
-                    "Consumo instantâneo",
-                    uiState.instantConsumptionKmL?.let { "${Formatters.formatNumber(it, 1)} km/L" },
-                    if (uiState.instantConsumptionKmL != null) ObdPidSupportStatus.SUPPORTED else ObdPidSupportStatus.UNKNOWN
-                ) to "obd_param_instant_consumption"
+                    Triple("Consumo instantâneo", uiState.instantConsumptionKmL?.let { "${Formatters.formatNumber(it, 1)} km/L" }, if (uiState.instantConsumptionKmL != null) ObdPidSupportStatus.SUPPORTED else ObdPidSupportStatus.UNKNOWN),
+                    "obd_param_instant_consumption",
+                    emptyList()
+                )
             )
 
+            val nowMs = System.currentTimeMillis()
             items.chunked(2).forEach { pair ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    pair.forEach { (triple, tag) ->
+                    pair.forEach { (triple, tag, freshnessPids) ->
                         val (label, formattedVal, pidStatus) = triple
+                        val stalePids = freshnessPids.filter { pid ->
+                            uiState.pidLastValidUpdateMs[pid] != null &&
+                                uiState.isPidReadingStale(pid, nowMs)
+                        }
+                        val isStale = formattedVal != null && stalePids.isNotEmpty()
+                        val hasFreshnessData = freshnessPids.isNotEmpty() &&
+                            freshnessPids.all { uiState.pidLastValidUpdateMs[it] != null }
                         val displayVal = when {
                             !uiState.isConnected -> "--"
+                            isStale -> "SEM ATUALIZAÇÃO"
                             formattedVal != null -> formattedVal
                             pidStatus == ObdPidSupportStatus.UNSUPPORTED -> "Não suportado"
                             else -> "Aguardando"
                         }
                         val valueColor = when {
+                            isStale -> StatusAmber
                             formattedVal != null -> Color.White
                             pidStatus == ObdPidSupportStatus.UNSUPPORTED && uiState.isConnected -> StatusAmber
                             else -> TextMuted
@@ -551,19 +564,19 @@ private fun ObdLiveParametersPanel(uiState: ObdLiveSnapshot) {
                             cutCornerSize = 5.dp,
                             cornerRadius = 0.dp,
                             hasAccentSeam = false,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .semantics(mergeDescendants = true) {}
                                 .testTag(tag)
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
                                     text = label,
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = InterFontFamily,
                                         color = TextSecondary,
-                                        fontSize = 10.sp
+                                        fontSize = 11.sp
                                     ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -573,12 +586,33 @@ private fun ObdLiveParametersPanel(uiState: ObdLiveSnapshot) {
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontFamily = OrbitronFontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = if (formattedVal != null) 12.sp else 10.5.sp,
+                                        fontSize = if (formattedVal != null && !isStale) 15.sp else 11.sp,
                                         color = valueColor
                                     ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                if (formattedVal != null && !isStale && hasFreshnessData) {
+                                    Text(
+                                        text = "ATUALIZADO",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = RajdhaniFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            color = StatusGreen,
+                                            fontSize = 9.sp
+                                        )
+                                    )
+                                } else if (isStale) {
+                                    Text(
+                                        text = "SINAL DO SENSOR DESATUALIZADO",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = RajdhaniFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            color = StatusAmber,
+                                            fontSize = 9.sp
+                                        )
+                                    )
+                                }
                             }
                         }
                     }
