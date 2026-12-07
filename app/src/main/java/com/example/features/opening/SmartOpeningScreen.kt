@@ -290,6 +290,7 @@ fun SmartOpeningScreen(
                                     ActiveTripTelemetryCard(
                                         activeTrip = activeTrip,
                                         currentOdometer = uiState.currentVehicleOdometer,
+                                        gpsSnapshot = uiState.tripGpsSnapshot,
                                         onFinishClick = { onRequestFinishTrip(activeTrip) },
                                         isAnimationEnabled = true
                                     )
