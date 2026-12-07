@@ -158,7 +158,6 @@ fun ActiveTripTelemetryCard(
     val averageSpeed = matchingGps?.takeIf { gpsIsActive && !it.hasUnmeasuredGpsGap }
         ?.computeAverageSpeedKmh(averageDuration)
     val avgSpeedDisplay = averageSpeed?.let { "${Formatters.formatNumber(it, 0)} km/h" } ?: "—"
-    val timeDisplay = formatDuration(elapsedMs)
     val gpsStatusDisplay = when (gpsStatus) {
         TripGpsSignalStatus.ACTIVE -> "GPS ATIVO • DADOS ATUALIZADOS"
         TripGpsSignalStatus.SEARCHING -> "PROCURANDO SINAL GPS"
@@ -530,12 +529,8 @@ fun ActiveTripTelemetryCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        TelemetryMetricBox(
-                            label = "VELOCIDADE MÁXIMA",
-                            value = maxSpeedDisplay,
-                            testTag = "metric_telemetry_max_speed",
-                            modifier = Modifier.weight(1f)
-                        )
+                        TelemetryMetricBox(label = "VELOCIDADE MÉDIA", value = avgSpeedDisplay, testTag = "metric_telemetry_speed", modifier = Modifier.weight(1f))
+                        TelemetryMetricBox(label = "VELOCIDADE MÁXIMA", value = maxSpeedDisplay, testTag = "metric_telemetry_max_speed", modifier = Modifier.weight(1f))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -543,13 +538,6 @@ fun ActiveTripTelemetryCard(
                     ) {
                         TelemetryMetricBox(label = "TEMPO EM MOVIMENTO", value = movingTimeDisplay, testTag = "metric_telemetry_moving_time", modifier = Modifier.weight(1f))
                         TelemetryMetricBox(label = "TEMPO PARADO", value = stoppedTimeDisplay, testTag = "metric_telemetry_stopped_time", modifier = Modifier.weight(1f))
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        TelemetryMetricBox(label = "VELOCIDADE MÉDIA", value = avgSpeedDisplay, testTag = "metric_telemetry_speed", modifier = Modifier.weight(1f))
-                        TelemetryMetricBox(label = "TEMPO TOTAL", value = timeDisplay, testTag = "metric_telemetry_time", modifier = Modifier.weight(1f))
                     }
                 }
 
