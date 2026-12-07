@@ -239,7 +239,8 @@ internal fun PrimaryRpmSpeedClusterDial(
     showStartStopBadge: Boolean = true,
     scaleWakeProgress: Float = 1f,
     ignitionPulseProgress: Float = 0f,
-    displayWakeProgress: Float = 1f
+    displayWakeProgress: Float = 1f,
+    isEfficiencyDiagnosticSweep: Boolean = false
 ) {
     val context = LocalContext.current
     val orbitronTypeface = remember(context) {
@@ -580,7 +581,11 @@ internal fun PrimaryRpmSpeedClusterDial(
                 val majorIndex = step / 10
                 // No modo km/L, a faixa de alerta vai de 0 a 7,5 km/L (25% da escala).
                 // No conta-giros original, permanece a zona vermelha a partir de 7,5/9.
-                val isRedZone = if (isEfficiencyMode) frac <= (7.5f / safeEfficiencyMax) else step >= 75
+                val isRedZone = if (isEfficiencyMode) {
+                    isEfficiencyDiagnosticSweep && frac <= (7.5f / safeEfficiencyMax)
+                } else {
+                    step >= 75
+                }
                 val isLit = hasDialValue && (
                     frac <= rpmFraction + 0.005f ||
                         (isEfficiencyMode && frac <= scaleWakeProgress.coerceIn(0f, 1f))
@@ -594,6 +599,7 @@ internal fun PrimaryRpmSpeedClusterDial(
                 }
 
                 val tickColor = when {
+                    isRedZone && isEfficiencyMode -> ClusterRedline.copy(alpha = if (isMajor) 0.98f else 0.82f)
                     isRedZone && isLit -> Color(0xFFFFE5E5)
                     isRedZone -> ClusterRedline.copy(alpha = if (isMajor) 0.96f else 0.72f)
                     isMajor && isLit -> Color.White
@@ -630,11 +636,12 @@ internal fun PrimaryRpmSpeedClusterDial(
                     val lx = center.x + numeralRadius * cosA
                     val ly = center.y + numeralRadius * sinA
                     val isMajorInRedZone = if (isEfficiencyMode) {
-                        (majorIndex * (safeEfficiencyMax / majorDivisions)) <= 7.5f
+                        isEfficiencyDiagnosticSweep && (majorIndex * (safeEfficiencyMax / majorDivisions)) <= 7.5f
                     } else {
                         majorIndex >= 8
                     }
                     val textColor = when {
+                        isMajorInRedZone && isEfficiencyMode -> android.graphics.Color.parseColor("#FFFF3333")
                         isMajorInRedZone -> android.graphics.Color.parseColor(if (isLit) "#FFF2F2" else "#FF3333")
                         isLit -> android.graphics.Color.WHITE
                         else -> android.graphics.Color.parseColor("#CBD3DF")
