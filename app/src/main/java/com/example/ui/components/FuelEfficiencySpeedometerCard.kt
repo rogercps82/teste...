@@ -47,6 +47,7 @@ import com.example.ui.components.gauge.ConsumptionClassificationBand
 import com.example.ui.components.gauge.SportGaugeConstants
 import com.example.ui.components.gauge.SportGaugeLighting
 import com.example.ui.components.gauge.SportGaugeMath
+import com.example.features.trips.ClusterNeonOrange
 import com.example.features.trips.PrimaryRpmSpeedClusterDial
 import com.example.ui.components.gauge.TripStyleEfficiencyDialCanvas
 import com.example.ui.components.gauge.SportPremiumGaugeNeedleOverlayCanvas
@@ -112,7 +113,7 @@ fun FuelEfficiencySpeedometerCard(
     when (gaugeState) {
         is OpeningEfficiencyGaugeState.ValidMeasurement -> {
             badgeLabel = "MEDIÇÃO VÁLIDA"
-            ledColor = StatusGreen
+            ledColor = ClusterNeonOrange
             subtitleFuelLabel = "${gaugeState.fuelName.uppercase()} • ESCALA 0–${SportGaugeConstants.MAX_KML.toInt()} KM/L"
             originHeadline = "Ciclo #${gaugeState.cycleNumber} concluído • ${gaugeState.fuelName}"
             originDetail = "Apuração real entre tanques cheios: " +
@@ -122,7 +123,7 @@ fun FuelEfficiencySpeedometerCard(
 
         is OpeningEfficiencyGaugeState.OngoingMeasurement -> {
             badgeLabel = "REFERÊNCIA ATIVA"
-            ledColor = fuelTheme.highlight
+            ledColor = ClusterNeonOrange
             subtitleFuelLabel = "${gaugeState.fuelName.uppercase()} • ESCALA 0–${SportGaugeConstants.MAX_KML.toInt()} KM/L"
             originHeadline = "Ciclo atual em andamento • Último ciclo válido (#${gaugeState.referenceCycleNumber})"
             originDetail = "Exibindo a eficiência apurada do último ciclo completo de ${gaugeState.fuelName} " +
@@ -141,7 +142,7 @@ fun FuelEfficiencySpeedometerCard(
     }
 
     val isActiveMeasurement = gaugeState !is OpeningEfficiencyGaugeState.InsufficientData
-    val cardAccent = if (isActiveMeasurement) fuelTheme.primary else fuelTheme.secondary
+    val cardAccent = ClusterNeonOrange
     val isNeutralFuel = fuelTheme.source.themeKey == OpeningFuelVisualTheme.NEUTRAL &&
         fuelTheme.source.canonicalName == "Combustível"
     val fuelLighting = SportGaugeLighting.resolveFuelLighting(
@@ -173,7 +174,8 @@ fun FuelEfficiencySpeedometerCard(
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 1. Cabeçalho industrial Sport Dark Brushed Steel + badge de status telemétrico
             Row(
@@ -236,11 +238,7 @@ fun FuelEfficiencySpeedometerCard(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 9.5.sp,
                                 letterSpacing = 0.65.sp,
-                                color = if (isActiveMeasurement) {
-                                    fuelTheme.highlight.copy(alpha = 0.88f)
-                                } else {
-                                    TextSecondary
-                                }
+                                color = if (isActiveMeasurement) ClusterNeonOrange else TextSecondary
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -308,8 +306,8 @@ fun FuelEfficiencySpeedometerCard(
                     isEfficiencyMode = true,
                     efficiencyValue = controller.needleKmL,
                     efficiencyMaxValue = 30f,
-                    efficiencyAccentColor = controller.markerPrimaryColorState.value,
-                    efficiencyGlowColor = controller.markerGlowColorState.value,
+                    efficiencyAccentColor = ClusterNeonOrange,
+                    efficiencyGlowColor = ClusterNeonOrange,
                     showGearIndicator = false,
                     showStartStopBadge = false,
                     scaleWakeProgress = controller.scaleWakeProgress,
@@ -325,11 +323,7 @@ fun FuelEfficiencySpeedometerCard(
                     .semantics(mergeDescendants = true) {}
                     .testTag("speedometer_efficiency_origin"),
                 cutCornerSize = 6.dp,
-                accentColor = if (activeBand == ConsumptionClassificationBand.NO_MEASUREMENT) {
-                    cardAccent
-                } else {
-                    controller.markerPrimaryColorState.value
-                },
+                accentColor = cardAccent,
                 hasAccentSeam = isActiveMeasurement,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)
             ) {
@@ -364,7 +358,7 @@ fun FuelEfficiencySpeedometerCard(
                                     modifier = Modifier
                                         .size(7.dp)
                                         .clip(CircleShape)
-                                        .background(controller.markerPrimaryColorState.value)
+                                        .background(cardAccent)
                                 )
                                 Text(
                                     text = activeBand.label,
@@ -372,7 +366,7 @@ fun FuelEfficiencySpeedometerCard(
                                         fontFamily = InterFontFamily,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 10.sp,
-                                        color = controller.markerGlowColorState.value
+                                        color = cardAccent
                                     ),
                                     maxLines = 1,
                                     softWrap = false,
