@@ -2,6 +2,11 @@ package com.example.ui
 
 import android.app.Application
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
@@ -121,6 +126,35 @@ class AutovexPremiumChartsAndMotionTest {
         composeRule.onNodeWithTag("viewport_counter").assertTextEquals("100")
         composeRule.onNodeWithTag("viewport_chart").assertTextEquals("100")
         composeRule.mainClock.autoAdvance = true
+    }
+
+
+    @Test
+    fun metallicPanel_startsItsMotionOnlyAfterActuallyEnteringTheViewport() {
+        val scrollState = rememberScrollState()
+        composeRule.setContent {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .testTag("viewport_scroll")
+            ) {
+                Spacer(modifier = Modifier.height(1100.dp))
+                AutovexMetallicPanel(testTag = "viewport_panel") {
+                    Text(
+                        text = if (LocalAutovexViewportVisible.current) "VISIBLE" else "OFFSCREEN",
+                        modifier = Modifier.testTag("viewport_panel_state")
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("viewport_panel_state").assertTextEquals("OFFSCREEN")
+        composeRule.onNodeWithTag("viewport_scroll")
+            .performScrollToNode(hasTestTag("viewport_panel"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("viewport_panel_state").assertTextEquals("VISIBLE")
     }
 
     @Test
