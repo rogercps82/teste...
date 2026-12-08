@@ -48,7 +48,6 @@ import com.example.ui.charts.CinematicDonutSegment
 import com.example.ui.charts.CinematicPoint
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
-import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LiquidCyan
@@ -201,30 +200,15 @@ fun TripPerformanceChartsSuite(
                 ) {
                     PerformanceChartCategory.entries.forEach { cat ->
                         val selected = selectedCategory == cat
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .opticalLiquidGlassChip(
-                                    isSelected = selected,
-                                    accentColor = ClusterNeonOrange,
-                                    cornerRadius = 10.dp
-                                )
-                                .clickable { selectedCategory = cat }
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                                .testTag(cat.testTag),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = cat.label,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = RajdhaniFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 10.5.sp,
-                                    color = if (selected) TextPrimary else TextSecondary
-                                ),
-                                maxLines = 1
-                            )
-                        }
+                        AutovexIndustrialButton(
+                            text = cat.label,
+                            onClick = { selectedCategory = cat },
+                            type = IndustrialButtonType.STEEL_SECONDARY,
+                            height = 40.dp,
+                            isSelected = selected,
+                            accentColor = ClusterNeonOrange,
+                            testTag = cat.testTag
+                        )
                     }
                 }
             }
