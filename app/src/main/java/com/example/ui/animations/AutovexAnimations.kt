@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,6 +30,9 @@ import kotlin.math.abs
  * resposta rápida no início e assentamento preciso sem vibração excessiva.
  */
 val AutovexDecelEasing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+
+/** Indica se o contêiner que hospeda o indicador já entrou na área visível da tela. */
+val LocalAutovexViewportVisible = compositionLocalOf { true }
 
 /**
  * Observa se o ciclo de vida está em STARTED (primeiro plano) para pausar animações contínuas
@@ -64,20 +68,29 @@ fun rememberAutovexAnimatedDouble(
     startFromZeroOnFirstMount: Boolean = true
 ): Double {
     val sanitizedTarget = if (targetValue.isFinite()) targetValue else 0.0
+    val viewportVisible = LocalAutovexViewportVisible.current
     var fromValue by remember { mutableDoubleStateOf(if (startFromZeroOnFirstMount) 0.0 else sanitizedTarget) }
     var activeTarget by remember { mutableDoubleStateOf(sanitizedTarget) }
     var lastObservedTarget by remember { mutableDoubleStateOf(sanitizedTarget) }
     var isFirstRun by remember { mutableStateOf(true) }
+    var wasViewportVisible by remember { mutableStateOf(viewportVisible) }
     val progress = remember { Animatable(if (startFromZeroOnFirstMount && abs(sanitizedTarget) > 1e-6) 0f else 1f) }
 
-    LaunchedEffect(sanitizedTarget) {
+    LaunchedEffect(sanitizedTarget, viewportVisible) {
+        if (!viewportVisible) {
+            if (wasViewportVisible) progress.snapTo(1f)
+            wasViewportVisible = false
+            return@LaunchedEffect
+        }
+        val becameVisible = !wasViewportVisible
         val currentRendered = fromValue + (activeTarget - fromValue) * progress.value
         val changed = abs(sanitizedTarget - lastObservedTarget) > 1e-6
-        if (isFirstRun || changed) {
-            fromValue = if (isFirstRun && startFromZeroOnFirstMount) 0.0 else currentRendered
+        if (isFirstRun || changed || becameVisible) {
+            fromValue = if ((isFirstRun || becameVisible) && startFromZeroOnFirstMount) 0.0 else currentRendered
             activeTarget = sanitizedTarget
             lastObservedTarget = sanitizedTarget
             isFirstRun = false
+            wasViewportVisible = true
             if (abs(activeTarget - fromValue) > 1e-6) {
                 progress.snapTo(0f)
                 progress.animateTo(
@@ -122,7 +135,15 @@ fun rememberChartRevealProgress(
     durationMs: Int = AutovexMotionTokens.BAR_CHART_DURATION_MS
 ): Float {
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(revealKey) {
+    val viewportVisible = LocalAutovexViewportVisible.current
+    var wasViewportVisible by remember { mutableStateOf(viewportVisible) }
+    LaunchedEffect(revealKey, viewportVisible) {
+        if (!viewportVisible) {
+            if (wasViewportVisible) progress.snapTo(1f)
+            wasViewportVisible = false
+            return@LaunchedEffect
+        }
+        wasViewportVisible = true
         progress.snapTo(0f)
         progress.animateTo(
             targetValue = 1f,
@@ -173,7 +194,16 @@ fun Modifier.autovexLiquidGlassEntrance(
     delayMillis: Int = 0
 ): Modifier {
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
+    val viewportVisible = LocalAutovexViewportVisible.current
+    var wasViewportVisible by remember { mutableStateOf(viewportVisible) }
+    LaunchedEffect(viewportVisible, delayMillis) {
+        if (!viewportVisible) {
+            if (wasViewportVisible) progress.snapTo(1f)
+            wasViewportVisible = false
+            return@LaunchedEffect
+        }
+        wasViewportVisible = true
+        progress.snapTo(0f)
         if (delayMillis > 0) {
             kotlinx.coroutines.delay(delayMillis.toLong())
         }
@@ -200,9 +230,20 @@ fun Modifier.autovexLiquidGlassEntrance(
  * Executa uma vez por montagem; o efeito termina em repouso sem animação contínua.
  */
 @Composable
-fun Modifier.autovexMetallicEntrance(delayMillis: Int = 0): Modifier {
+fun Modifier.autovexMetallicEntrance(
+    isVisible: Boolean = true,
+    delayMillis: Int = 0
+): Modifier {
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
+    var wasVisible by remember { mutableStateOf(isVisible) }
+    LaunchedEffect(isVisible, delayMillis) {
+        if (!isVisible) {
+            if (wasVisible) progress.snapTo(1f)
+            wasVisible = false
+            return@LaunchedEffect
+        }
+        wasVisible = true
+        progress.snapTo(0f)
         if (delayMillis > 0) kotlinx.coroutines.delay(delayMillis.toLong())
         progress.animateTo(
             targetValue = 1f,
