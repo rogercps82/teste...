@@ -329,10 +329,15 @@ class TripPerformanceTelemetryRecorder(
     private fun retainRepresentativeSamples(samples: List<TripTelemetrySample>): List<TripTelemetrySample> {
         val limit = maxSamples.coerceAtLeast(2)
         if (samples.size <= limit) return samples
-        val lastIndex = samples.lastIndex
+        val firstTimestamp = samples.first().timestampMs
+        val lastTimestamp = samples.last().timestampMs
+        val duration = (lastTimestamp - firstTimestamp).coerceAtLeast(0L)
         return List(limit) { index ->
-            val sourceIndex = ((index.toLong() * lastIndex) / (limit - 1)).toInt()
-            samples[sourceIndex]
+            val targetTimestamp = firstTimestamp + (duration * index / (limit - 1))
+            samples.minWithOrNull(
+                compareBy<TripTelemetrySample> { abs(it.timestampMs - targetTimestamp) }
+                    .thenByDescending { it.timestampMs }
+            ) ?: samples.last()
         }
     }
 
