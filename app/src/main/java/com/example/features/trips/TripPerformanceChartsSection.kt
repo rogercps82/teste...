@@ -46,6 +46,8 @@ import com.example.ui.charts.AutovexCinematicLineChart
 import com.example.ui.charts.AutovexCinematicVerticalBarChart
 import com.example.ui.charts.CinematicDonutSegment
 import com.example.ui.charts.CinematicPoint
+import com.example.ui.components.AutovexIndustrialButton
+import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.theme.ElectricBlue
