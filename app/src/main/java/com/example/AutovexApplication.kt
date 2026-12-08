@@ -65,6 +65,10 @@ class AutovexApplication : Application() {
         )
     }
 
+    val tripPerformanceTelemetryRecorder: com.example.features.trips.TripPerformanceTelemetryRecorder by lazy {
+        com.example.features.trips.TripPerformanceTelemetryRecorder()
+    }
+
     val adxPairingManager: com.example.adx.AdxPairingManager by lazy {
         com.example.adx.AdxPairingManager(database = database)
     }
@@ -123,6 +127,21 @@ class AutovexApplication : Application() {
                 .collect { activeTrip ->
                     tripGpsTrackingCoordinator.handleActiveTripChanged(activeTrip)
                 }
+        }
+        appScope.launch {
+            kotlinx.coroutines.flow.combine(
+                tripRepository.getActiveTrip(),
+                tripGpsTrackingCoordinator.snapshot,
+                obdConnectionCoordinator.snapshot
+            ) { activeTrip, gpsSnap, obdSnap ->
+                Triple(activeTrip, gpsSnap, obdSnap)
+            }.collect { (activeTrip, gpsSnap, obdSnap) ->
+                tripPerformanceTelemetryRecorder.recordObservation(
+                    activeTrip = activeTrip,
+                    gpsSnapshot = gpsSnap,
+                    obdSnapshot = obdSnap
+                )
+            }
         }
         appScope.launch {
             fuelRepository.getAllEntries()

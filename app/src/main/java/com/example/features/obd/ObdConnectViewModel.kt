@@ -42,6 +42,10 @@ class ObdConnectViewModel(
         coordinator.refreshDiagnosticsReadOnly()
     }
 
+    fun evaluateSensorFreshness() {
+        coordinator.evaluateSensorFreshness()
+    }
+
     class Factory(
         private val coordinator: ObdConnectionCoordinator
     ) : ViewModelProvider.Factory {

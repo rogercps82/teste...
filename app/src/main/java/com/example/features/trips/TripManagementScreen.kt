@@ -144,6 +144,9 @@ fun TripManagementScreen(
     onClearMessages: () -> Unit = {},
     onRefreshGpsStatus: () -> Unit = {},
     onOpenObdConnect: () -> Unit = {},
+    onRequestFinishTripFromPerformance: (TripEntryEntity) -> Unit = onRequestFinishTrip,
+    onOpenTripSummary: () -> Unit = {},
+    onConsumePendingTripSummary: () -> Unit = {},
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -151,6 +154,13 @@ fun TripManagementScreen(
     var detailItemTarget by remember { mutableStateOf<TripEnrichedItem?>(null) }
     var showHomeDialog by remember { mutableStateOf(false) }
     val fuelTheme = LocalFuelVisualTheme.current
+
+    androidx.compose.runtime.LaunchedEffect(uiState.pendingOpenTripSummary) {
+        if (uiState.pendingOpenTripSummary) {
+            onConsumePendingTripSummary()
+            onOpenTripSummary()
+        }
+    }
 
     AutovexHudBackground(modifier = modifier.testTag("trip_management_screen")) {
         if (uiState.isLoading) {
@@ -363,7 +373,8 @@ fun TripManagementScreen(
                             TripPerformanceSection(
                                 uiState = uiState,
                                 onRefreshGpsStatus = onRefreshGpsStatus,
-                                onOpenObdConnect = onOpenObdConnect
+                                onOpenObdConnect = onOpenObdConnect,
+                                onRequestFinishTrip = onRequestFinishTripFromPerformance
                             )
                         }
                     }

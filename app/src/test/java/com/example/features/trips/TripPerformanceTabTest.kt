@@ -308,4 +308,125 @@ class TripPerformanceTabTest {
         assertTrue("Heavy load expected <= 7.0 km/L but was $heavyLoad", heavyLoad <= 7.0)
         assertEquals(InstantConsumptionBand.HIGH_RED, Sandero10TelemetryPhysics.classifyInstantConsumption(heavyLoad))
     }
+
+    @Test
+    fun tripPerformance_finishButtonOpensSummaryScreenWithChartsAndTelemetry() {
+        val startTs = System.currentTimeMillis() - 1_800_000L // 30 min atrás
+        runBlocking {
+            vehicleRepository.updateOdometer(15_040.0)
+            tripRepository.startTrip("Garagem Central", "Cliente Delta", 15_040.0, "TRABALHO", 1.20, "Visita técnica", startTs)
+        }
+
+        val recorder = TripPerformanceTelemetryRecorder(minSampleIntervalMs = 0L)
+        val activeTrip = runBlocking { tripRepository.getActiveTripSync()!! }
+        val baseSnap = com.example.features.obd.ObdLiveSnapshot(
+            connectionState = com.example.features.obd.ObdConnectionState.CONNECTED,
+            rpm = 2400f,
+            vehicleSpeedKmh = 60,
+            engineLoadPct = 32.0,
+            coolantTempC = 86,
+            instantConsumptionKmL = 14.2
+        )
+        recorder.recordObservation(activeTrip, com.example.features.trips.gps.TripGpsLiveSnapshot(), baseSnap, startTs + 10_000L)
+        recorder.recordObservation(
+            activeTrip,
+            com.example.features.trips.gps.TripGpsLiveSnapshot(),
+            baseSnap.copy(rpm = 3600f, vehicleSpeedKmh = 94, engineLoadPct = 78.0, coolantTempC = 90, instantConsumptionKmL = 11.4),
+            startTs + 20_000L
+        )
+        recorder.recordObservation(
+            activeTrip,
+            com.example.features.trips.gps.TripGpsLiveSnapshot(),
+            baseSnap.copy(rpm = 850f, vehicleSpeedKmh = 0, engineLoadPct = 18.0, coolantTempC = 89, instantConsumptionKmL = null),
+            startTs + 30_000L
+        )
+
+        val tripVm = ViewModelProvider(
+            viewModelStore,
+            TripViewModel.Factory(
+                tripRepository = tripRepository,
+                vehicleRepository = vehicleRepository,
+                preferencesManager = preferencesManager,
+                tollRepository = tollRepository,
+                revenueRepository = revenueRepository,
+                fuelRepository = fuelRepository,
+                operationalCoordinator = coordinator,
+                telemetryRecorder = recorder
+            )
+        )[TripViewModel::class.java]
+
+        val showSummaryScreenState = androidx.compose.runtime.mutableStateOf(false)
+        composeRule.setContent {
+            AutovexTheme(motionEnabledOverride = false) {
+                val uiState = tripVm.uiState.collectAsStateWithLifecycle().value
+                if (showSummaryScreenState.value) {
+                    TripPerformanceSummaryScreen(
+                        summary = uiState.completedTripSummary,
+                        onClose = { showSummaryScreenState.value = false }
+                    )
+                } else {
+                    TripManagementScreen(
+                        uiState = uiState,
+                        onSelectTab = { tripVm.selectTab(it) },
+                        onSelectReportCategory = { tripVm.selectReportCategory(it) },
+                        onStartTrip = { o, d, odo, p, r, ir, n -> tripVm.startTrip(o, d, odo, p, r, ir, n) },
+                        onRequestFinishTrip = { tripVm.requestFinishTrip(it) },
+                        onRequestFinishTripFromPerformance = { tripVm.requestFinishTripFromPerformance(it) },
+                        onDismissFinishTrip = { tripVm.dismissConfirmLastTrip() },
+                        onFinishTripWithDayCheck = { id, odo, c -> tripVm.finishActiveTrip(id, odo, c) },
+                        onBeginEditingTrip = { tripVm.beginEditingTrip(it) },
+                        onCancelEditingTrip = { tripVm.cancelEditingTrip() },
+                        onUpdateTrip = { tripVm.updateTrip(it) },
+                        onSetHomeAddress = { tripVm.setHomeAddress(it) },
+                        onMarkDayClosed = { tripVm.markTodayClosed() },
+                        onUnmarkDayClosed = { tripVm.unmarkTodayClosed() },
+                        onSetShowDayClosedSummary = { tripVm.setShowDayClosedSummary(it) },
+                        onDeleteTrip = { tripVm.deleteTrip(it) },
+                        onConsumePendingTripSummary = { tripVm.consumePendingTripSummaryNavigation() },
+                        onOpenTripSummary = { showSummaryScreenState.value = true },
+                        onNavigateBack = {}
+                    )
+                }
+            }
+        }
+
+        // Abre aba TRIP PERFORMANCE e verifica gráficos + botão de finalizar deslocamento
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodesWithTag("tab_trips_performance").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("tab_trips_performance").performClick()
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodesWithTag("btn_trip_performance_finish_trip").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        assertTrue(composeRule.onAllNodesWithTag("section_trip_performance_charts").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("card_perf_chart_general").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("card_perf_chart_speed").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("card_perf_chart_engine_load").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("card_perf_chart_time").fetchSemanticsNodes().isNotEmpty())
+
+        // Finaliza o deslocamento dentro do Trip Performance
+        composeRule.onNodeWithTag("btn_trip_performance_finish_trip").performClick()
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodesWithTag("input_finish_end_odometer").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNode(
+            hasSetTextAction() and hasAnyAncestor(hasTestTag("input_finish_end_odometer"))
+        ).performTextReplacement("15065")
+        composeRule.onNodeWithTag("btn_confirm_finish_trip").performClick()
+
+        // Deve abrir automaticamente a tela de Resumo da Viagem com todos os indicadores
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodesWithTag("screen_trip_performance_summary").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("summary_trip_route").assertTextContains("Garagem Central ➔ Cliente Delta")
+        composeRule.onNodeWithTag("summary_kpi_distance").assertTextContains("25,0 km")
+        composeRule.onNodeWithTag("summary_kpi_max_speed").assertTextContains("94 km/h")
+        composeRule.onNodeWithTag("summary_kpi_reimbursement").assertTextContains("30,00", substring = true)
+
+        val summary = tripVm.uiState.value.completedTripSummary!!
+        assertEquals(2, summary.engineLoadChangesCount)
+        assertTrue(summary.scoreBreakdown.overallScore != null)
+        assertTrue(runBlocking { tripRepository.getActiveTripSync() == null })
+    }
 }

@@ -905,7 +905,26 @@ fun AutovexNavHost(
                         onOpenObdConnect = {
                             navController.navigate(AutovexDestination.ObdConnect.route)
                         },
+                        onRequestFinishTripFromPerformance = { trip ->
+                            vm.requestFinishTripFromPerformance(trip)
+                        },
+                        onConsumePendingTripSummary = {
+                            vm.consumePendingTripSummaryNavigation()
+                        },
+                        onOpenTripSummary = {
+                            navController.navigate(AutovexDestination.TripPerformanceSummary.route)
+                        },
                         onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+            }
+
+            composable(AutovexDestination.TripPerformanceSummary.route) {
+                tripViewModel?.let { vm ->
+                    val uiState by vm.uiState.collectAsStateWithLifecycle()
+                    com.example.features.trips.TripPerformanceSummaryScreen(
+                        summary = uiState.completedTripSummary,
+                        onClose = { navController.popBackStack() }
                     )
                 }
             }

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.BluetoothConnected
 import androidx.compose.material.icons.filled.BluetoothDisabled
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.GpsNotFixed
 import androidx.compose.material.icons.filled.GpsOff
@@ -74,10 +75,11 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Seção da subaba TRIP PERFORMANCE no Módulo Viagens (Fase 2):
+ * Seção da subaba TRIP PERFORMANCE no Módulo Viagens:
  * - NÃO possui botões próprios para iniciar ou finalizar deslocamento (o controle permanece no fluxo original do AUTOVEX).
- * - Quando há deslocamento ativo (`activeTrip != null`), acompanha automaticamente a viagem e exibe a telemetria real + GPS.
- * - Quando não há deslocamento ativo (`activeTrip == null`), informa que é necessário iniciar um deslocamento pelo AUTOVEX.
+ * - Quando há deslocamento ativo (`activeTrip != null`), acompanha automaticamente a viagem e exibe a telemetria real + GPS + OBD.
+ * - Quando não há deslocamento ativo (`activeTrip == null`), permite conectar e exibir a telemetria real do OBD ELM327
+ *   diretamente no cluster sem exigir o início de um deslocamento.
  * - Preserva integralmente a classificação automática (`TRABALHO` / `WORK` ou `PESSOAL`).
  */
 @Composable
@@ -85,9 +87,12 @@ fun TripPerformanceSection(
     uiState: TripUiState,
     onRefreshGpsStatus: () -> Unit = {},
     onOpenObdConnect: () -> Unit = {},
+    onRequestFinishTrip: (TripEntryEntity) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val activeTrip = uiState.activeTrip
+    val obdSnapshot = uiState.performanceTelemetry.obdSnapshot
+    val isObdLive = obdSnapshot.isConnected
     val context = LocalContext.current
     val lifecycleActive = rememberLifecycleActive()
     val motionEnabled = LocalMotionEnabled.current && lifecycleActive
@@ -103,8 +108,17 @@ fun TripPerformanceSection(
         onRefreshGpsStatus()
     }
 
+    // Ao conectar o OBD, prioriza automaticamente os dados reais no cluster
+    LaunchedEffect(isObdLive) {
+        if (isObdLive) {
+            isDemoMode = false
+            showPreviewWhenNoTrip = false
+            demoState = demoState.copy(isAutoAnimating = false)
+        }
+    }
+
     // Relógio e verificação periódica do status do GPS enquanto a tela estiver em primeiro plano
-    LaunchedEffect(lifecycleActive, activeTrip?.id) {
+    LaunchedEffect(lifecycleActive, activeTrip?.id, isObdLive) {
         if (!lifecycleActive) return@LaunchedEffect
         nowMillis = System.currentTimeMillis()
         if (activeTrip != null) {
@@ -112,7 +126,7 @@ fun TripPerformanceSection(
         }
         var ticks = 0
         while (true) {
-            val stepMs = if (activeTrip != null) 1_000L else 5_000L
+            val stepMs = if (activeTrip != null || isObdLive) 1_000L else 5_000L
             delay(stepMs)
             nowMillis = System.currentTimeMillis()
             ticks++
@@ -154,6 +168,8 @@ fun TripPerformanceSection(
         }
     }
 
+    val (_, speedSource) = uiState.performanceTelemetry.resolveUnifiedSpeedWithSource(nowMillis)
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -174,28 +190,49 @@ fun TripPerformanceSection(
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        val headerIcon = when {
+                            isObdLive -> Icons.Filled.BluetoothConnected
+                            obdSnapshot.isConnectingOrInitializing -> Icons.Filled.Bluetooth
+                            else -> Icons.Filled.DirectionsCar
+                        }
+                        val headerIconTint = when {
+                            isObdLive -> StatusGreen
+                            obdSnapshot.isConnectingOrInitializing -> StatusAmber
+                            else -> ClusterNeonOrange
+                        }
+                        val headerTitle = when {
+                            isObdLive && isDemoMode -> "OBD ATIVO • DEMONSTRAÇÃO VISUAL ATIVADA"
+                            isObdLive -> "TELEMETRIA OBD ATIVA • SEM DESLOCAMENTO"
+                            obdSnapshot.isConnectingOrInitializing -> "CONECTANDO AO OBD ELM327..."
+                            else -> "NENHUM DESLOCAMENTO ATIVO"
+                        }
+                        val headerBody = when {
+                            isObdLive -> "Recebendo dados reais da ECU (ELM327) diretamente no painel sem precisar iniciar um deslocamento. Inicie um deslocamento pelo AUTOVEX apenas se quiser registrar viagem, distância e reembolso."
+                            obdSnapshot.isConnectingOrInitializing -> "Inicializando comunicação com a central eletrônica para receber telemetria em tempo real sem deslocamento ativo."
+                            else -> "Conecte o adaptador OBD ELM327 para enviar dados em tempo real sem iniciar um deslocamento, ou inicie um deslocamento pelo AUTOVEX (módulo Painel ou + NOVO) para acompanhar viagem e GPS."
+                        }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.DirectionsCar,
-                                contentDescription = "Nenhum deslocamento ativo",
-                                tint = ClusterNeonOrange,
+                                imageVector = headerIcon,
+                                contentDescription = headerTitle,
+                                tint = headerIconTint,
                                 modifier = Modifier.size(22.dp)
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "NENHUM DESLOCAMENTO ATIVO",
+                                    text = headerTitle,
                                     style = MaterialTheme.typography.titleSmall.copy(
                                         fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.sp,
-                                        color = TextPrimary
+                                        color = if (isObdLive && !isDemoMode) StatusGreen else TextPrimary
                                     )
                                 )
                                 Text(
-                                    text = "É necessário iniciar um deslocamento pelo AUTOVEX (módulo Painel ou + NOVO) para acompanhar a viagem no Trip Performance.",
+                                    text = headerBody,
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontFamily = InterFontFamily,
                                         color = TextSecondary
@@ -205,51 +242,81 @@ fun TripPerformanceSection(
                         }
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .opticalLiquidGlassChip(
-                                isSelected = showPreviewWhenNoTrip,
-                                accentColor = ClusterNeonOrange,
-                                cornerRadius = 10.dp
-                            )
-                            .clickable {
-                                showPreviewWhenNoTrip = !showPreviewWhenNoTrip
-                                if (showPreviewWhenNoTrip) {
-                                    isDemoMode = true
+                    ObdStatusActionRow(
+                        obdSnapshot = obdSnapshot,
+                        speedSource = speedSource,
+                        hasActiveTrip = false,
+                        onOpenObdConnect = onOpenObdConnect
+                    )
+
+                    if (!isObdLive) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .opticalLiquidGlassChip(
+                                    isSelected = showPreviewWhenNoTrip,
+                                    accentColor = ClusterNeonOrange,
+                                    cornerRadius = 10.dp
+                                )
+                                .clickable {
+                                    showPreviewWhenNoTrip = !showPreviewWhenNoTrip
+                                    if (showPreviewWhenNoTrip) {
+                                        isDemoMode = true
+                                    }
                                 }
-                            }
-                            .testTag("btn_trip_performance_preview_cluster"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                .testTag("btn_trip_performance_preview_cluster"),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Speed,
-                                contentDescription = "Pré-visualizar painel",
-                                tint = ClusterNeonOrange,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = if (showPreviewWhenNoTrip) "OCULTAR PRÉ-VISUALIZAÇÃO DO PAINEL" else "PRÉ-VISUALIZAR CLUSTER (MODO DEMONSTRAÇÃO)",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = RajdhaniFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Speed,
+                                    contentDescription = "Pré-visualizar painel",
+                                    tint = ClusterNeonOrange,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = if (showPreviewWhenNoTrip) "OCULTAR PRÉ-VISUALIZAÇÃO DO PAINEL" else "PRÉ-VISUALIZAR CLUSTER (MODO DEMONSTRAÇÃO)",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = RajdhaniFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            if (showPreviewWhenNoTrip) {
+            if (isObdLive) {
+                TripPerformanceCluster(
+                    telemetry = uiState.performanceTelemetry,
+                    isDemoMode = isDemoMode,
+                    demoState = demoState,
+                    nowMillis = nowMillis
+                )
+                DemoControlsCard(
+                    isDemoMode = isDemoMode,
+                    allowRealSwitch = true,
+                    isObdConnected = true,
+                    hasActiveTrip = false,
+                    demoState = demoState,
+                    onToggleDemoMode = { enabled ->
+                        isDemoMode = enabled
+                        if (!enabled) {
+                            demoState = demoState.copy(isAutoAnimating = false)
+                        }
+                    },
+                    onUpdateDemoState = { demoState = it }
+                )
+            } else if (showPreviewWhenNoTrip) {
                 TripPerformanceCluster(
                     telemetry = uiState.performanceTelemetry,
                     isDemoMode = true,
@@ -259,15 +326,23 @@ fun TripPerformanceSection(
                 DemoControlsCard(
                     isDemoMode = true,
                     allowRealSwitch = false,
+                    hasActiveTrip = false,
                     demoState = demoState,
                     onToggleDemoMode = { isDemoMode = it },
                     onUpdateDemoState = { demoState = it }
                 )
             }
+
+            TripPerformanceChartsSuite(
+                telemetry = uiState.performanceTelemetry,
+                sessionAnalytics = uiState.performanceSessionAnalytics,
+                generalOverview = uiState.generalPerformanceOverview,
+                isDemoMode = (!isObdLive && showPreviewWhenNoTrip) || (isObdLive && isDemoMode),
+                demoState = demoState,
+                nowMillis = nowMillis
+            )
         } else {
             val gpsStatus = uiState.performanceTelemetry.resolveGpsStatus(nowMillis)
-            val (_, speedSource) = uiState.performanceTelemetry.resolveUnifiedSpeedWithSource(nowMillis)
-            val obdSnapshot = uiState.performanceTelemetry.obdSnapshot
             ActiveTripStrip(
                 activeTrip = activeTrip,
                 isDemoMode = isDemoMode,
@@ -275,6 +350,7 @@ fun TripPerformanceSection(
                 obdSnapshot = obdSnapshot,
                 speedSource = speedSource,
                 onOpenObdConnect = onOpenObdConnect,
+                onRequestFinishTrip = { onRequestFinishTrip(activeTrip) },
                 onRequestLocationPermission = {
                     locationPermissionLauncher.launch(
                         arrayOf(
@@ -302,7 +378,8 @@ fun TripPerformanceSection(
             DemoControlsCard(
                 isDemoMode = isDemoMode,
                 allowRealSwitch = true,
-                isObdConnected = obdSnapshot.isConnected,
+                isObdConnected = isObdLive,
+                hasActiveTrip = true,
                 demoState = demoState,
                 onToggleDemoMode = { enabled ->
                     isDemoMode = enabled
@@ -311,6 +388,15 @@ fun TripPerformanceSection(
                     }
                 },
                 onUpdateDemoState = { demoState = it }
+            )
+
+            TripPerformanceChartsSuite(
+                telemetry = uiState.performanceTelemetry,
+                sessionAnalytics = uiState.performanceSessionAnalytics,
+                generalOverview = uiState.generalPerformanceOverview,
+                isDemoMode = isDemoMode,
+                demoState = demoState,
+                nowMillis = nowMillis
             )
         }
     }
@@ -324,6 +410,7 @@ private fun ActiveTripStrip(
     obdSnapshot: com.example.features.obd.ObdLiveSnapshot,
     speedSource: TripSpeedSource,
     onOpenObdConnect: () -> Unit,
+    onRequestFinishTrip: () -> Unit,
     onRequestLocationPermission: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     modifier: Modifier = Modifier
@@ -503,85 +590,147 @@ private fun ActiveTripStrip(
                 }
             }
 
-            val obdOriginText = when {
-                obdSnapshot.isConnected -> buildString {
-                    append("OBD ELM327 CONECTADO")
-                    append(" • VEL: ")
-                    append(
-                        when (speedSource) {
-                            TripSpeedSource.OBD_ELM327 -> "ECU (OBD)"
-                            TripSpeedSource.GPS -> "GPS (ALTERNATIVA)"
-                            TripSpeedSource.NONE -> "AGUARDANDO"
-                        }
-                    )
-                    if (obdSnapshot.dtcs.isNotEmpty() || obdSnapshot.milActive == true) {
-                        append(" • ${obdSnapshot.dtcs.size} FALHA(S)")
-                    }
-                }
-                obdSnapshot.isConnectingOrInitializing -> "OBD ELM327 RECONECTANDO/INICIALIZANDO... • VEL: GPS"
-                else -> "ELM327 DESCONECTADO • VELOCIDADE VIA GPS"
-            }
-            val obdTint = when {
-                obdSnapshot.isConnected && (obdSnapshot.dtcs.isNotEmpty() || obdSnapshot.milActive == true) -> StatusAmber
-                obdSnapshot.isConnected -> StatusGreen
-                obdSnapshot.isConnectingOrInitializing -> StatusAmber
-                else -> TextSecondary
-            }
-            val obdIcon = when {
-                obdSnapshot.isConnected -> Icons.Filled.BluetoothConnected
-                obdSnapshot.isConnectingOrInitializing -> Icons.Filled.Bluetooth
-                else -> Icons.Filled.BluetoothDisabled
-            }
+            ObdStatusActionRow(
+                obdSnapshot = obdSnapshot,
+                speedSource = speedSource,
+                hasActiveTrip = true,
+                onOpenObdConnect = onOpenObdConnect
+            )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .opticalLiquidGlassChip(
+                        isSelected = true,
+                        accentColor = StatusGreen,
+                        cornerRadius = 10.dp
+                    )
+                    .clickable(onClick = onRequestFinishTrip)
+                    .testTag("btn_trip_performance_finish_trip"),
+                contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = obdIcon,
-                    contentDescription = obdOriginText,
-                    tint = obdTint,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = obdOriginText,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp,
-                        color = obdTint
-                    ),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("trip_performance_obd_status_banner")
-                )
-                Box(
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .opticalLiquidGlassChip(
-                            isSelected = obdSnapshot.isConnected,
-                            accentColor = ClusterNeonOrange,
-                            cornerRadius = 8.dp
-                        )
-                        .clickable(onClick = onOpenObdConnect)
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                        .testTag("btn_trip_performance_open_obd"),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
+                    Icon(
+                        imageVector = Icons.Filled.Flag,
+                        contentDescription = "Finalizar deslocamento e ver resumo",
+                        tint = StatusGreen,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Text(
-                        text = if (obdSnapshot.isConnected) "OBD / FALHAS" else "OBD CONNECT",
-                        style = MaterialTheme.typography.labelSmall.copy(
+                        text = "FINALIZAR DESLOCAMENTO E VER RESUMO",
+                        style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 9.8.sp,
+                            letterSpacing = 0.8.sp,
                             color = TextPrimary
-                        )
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ObdStatusActionRow(
+    obdSnapshot: com.example.features.obd.ObdLiveSnapshot,
+    speedSource: TripSpeedSource,
+    hasActiveTrip: Boolean,
+    onOpenObdConnect: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val obdOriginText = when {
+        obdSnapshot.isConnected -> buildString {
+            append("OBD ELM327 CONECTADO")
+            append(" • VEL: ")
+            append(
+                when (speedSource) {
+                    TripSpeedSource.OBD_ELM327 -> "ECU (OBD)"
+                    TripSpeedSource.GPS -> "GPS (ALTERNATIVA)"
+                    TripSpeedSource.NONE -> "AGUARDANDO"
+                }
+            )
+            if (obdSnapshot.dtcs.isNotEmpty() || obdSnapshot.milActive == true) {
+                append(" • ${obdSnapshot.dtcs.size} FALHA(S)")
+            }
+        }
+        obdSnapshot.isConnectingOrInitializing -> if (hasActiveTrip) {
+            "OBD ELM327 RECONECTANDO/INICIALIZANDO... • VEL: GPS"
+        } else {
+            "OBD ELM327 RECONECTANDO/INICIALIZANDO... • SEM DESLOCAMENTO"
+        }
+        else -> if (hasActiveTrip) {
+            "ELM327 DESCONECTADO • VELOCIDADE VIA GPS"
+        } else {
+            "ELM327 DESCONECTADO • CONECTE PARA TELEMETRIA SEM DESLOCAMENTO"
+        }
+    }
+    val obdTint = when {
+        obdSnapshot.isConnected && (obdSnapshot.dtcs.isNotEmpty() || obdSnapshot.milActive == true) -> StatusAmber
+        obdSnapshot.isConnected -> StatusGreen
+        obdSnapshot.isConnectingOrInitializing -> StatusAmber
+        else -> TextSecondary
+    }
+    val obdIcon = when {
+        obdSnapshot.isConnected -> Icons.Filled.BluetoothConnected
+        obdSnapshot.isConnectingOrInitializing -> Icons.Filled.Bluetooth
+        else -> Icons.Filled.BluetoothDisabled
+    }
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            imageVector = obdIcon,
+            contentDescription = obdOriginText,
+            tint = obdTint,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = obdOriginText,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = RajdhaniFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp,
+                color = obdTint
+            ),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .testTag("trip_performance_obd_status_banner")
+        )
+        Box(
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .opticalLiquidGlassChip(
+                    isSelected = obdSnapshot.isConnected,
+                    accentColor = ClusterNeonOrange,
+                    cornerRadius = 8.dp
+                )
+                .clickable(onClick = onOpenObdConnect)
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .testTag("btn_trip_performance_open_obd"),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = if (obdSnapshot.isConnected) "OBD / FALHAS" else "OBD CONNECT",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.8.sp,
+                    color = TextPrimary
+                )
+            )
         }
     }
 }
@@ -594,7 +743,8 @@ private fun DemoControlsCard(
     onToggleDemoMode: (Boolean) -> Unit,
     onUpdateDemoState: (TripPerformanceDemoState) -> Unit,
     modifier: Modifier = Modifier,
-    isObdConnected: Boolean = false
+    isObdConnected: Boolean = false,
+    hasActiveTrip: Boolean = true
 ) {
     AutovexMetallicPanel(
         hasOrangeBottomGlow = false,
@@ -634,7 +784,8 @@ private fun DemoControlsCard(
                         Text(
                             text = when {
                                 isDemoMode -> "Valores simulados apenas para teste visual do cluster"
-                                isObdConnected -> "Telemetria real ELM327 + GPS + dados do AUTOVEX"
+                                isObdConnected && hasActiveTrip -> "Telemetria real ELM327 + GPS + dados do AUTOVEX"
+                                isObdConnected -> "Telemetria real ELM327 sem deslocamento ativo"
                                 else -> "Dados reais do AUTOVEX e GPS (ELM327 desconectado)"
                             },
                             style = MaterialTheme.typography.labelSmall.copy(

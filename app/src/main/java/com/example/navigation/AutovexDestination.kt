@@ -208,6 +208,13 @@ sealed class AutovexDestination(
         unselectedIcon = Icons.Outlined.Bluetooth
     )
 
+    object TripPerformanceSummary : AutovexDestination(
+        route = "resumo_trip_performance",
+        title = "Resumo da Viagem",
+        selectedIcon = Icons.Filled.Assessment,
+        unselectedIcon = Icons.Outlined.Assessment
+    )
+
     companion object {
         val bottomNavItems = listOf(
             Dashboard,

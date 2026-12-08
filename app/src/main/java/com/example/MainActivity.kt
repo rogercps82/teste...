@@ -203,7 +203,8 @@ class MainActivity : ComponentActivity() {
             operationalCoordinator = autovexApp.tripOperationalCoordinator,
             maintenanceRepository = autovexApp.maintenanceRepository,
             gpsTrackingCoordinator = autovexApp.tripGpsTrackingCoordinator,
-            obdConnectionCoordinator = autovexApp.obdConnectionCoordinator
+            obdConnectionCoordinator = autovexApp.obdConnectionCoordinator,
+            telemetryRecorder = autovexApp.tripPerformanceTelemetryRecorder
         )
     }
 

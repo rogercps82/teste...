@@ -43,7 +43,6 @@ import com.example.domain.repository.VehicleRepository
 import com.example.features.obd.ObdConnectionCoordinator
 import com.example.features.obd.ObdLiveSnapshot
 import com.example.features.trips.gps.TripGpsLiveSnapshot
-import com.example.features.trips.gps.TripHistoryTelemetryCalculator
 import com.example.features.trips.gps.TripGpsTrackingCoordinator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -118,7 +117,11 @@ data class TripUiState(
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
     val successMessage: String? = null,
-    val performanceTelemetry: TripPerformanceLiveTelemetry = TripPerformanceLiveTelemetry()
+    val performanceTelemetry: TripPerformanceLiveTelemetry = TripPerformanceLiveTelemetry(),
+    val performanceSessionAnalytics: TripPerformanceSessionAnalytics = TripPerformanceSessionAnalytics(),
+    val generalPerformanceOverview: GeneralTripPerformanceOverview = GeneralTripPerformanceOverview(),
+    val completedTripSummary: CompletedTripPerformanceSummary? = null,
+    val pendingOpenTripSummary: Boolean = false
 )
 
 private data class TripRawInputs(
@@ -150,7 +153,9 @@ private data class TripUiControls(
     val selectedReimbursementIds: Set<Long> = emptySet(),
     val isProcessingBatchPayment: Boolean = false,
     val errorMessage: String? = null,
-    val successMessage: String? = null
+    val successMessage: String? = null,
+    val completedTripSummary: CompletedTripPerformanceSummary? = null,
+    val pendingOpenTripSummary: Boolean = false
 )
 
 class TripViewModel(
@@ -163,7 +168,8 @@ class TripViewModel(
     private val operationalCoordinator: TripOperationalCoordinator = TripOperationalCoordinator(),
     private val maintenanceRepository: MaintenanceRepository? = null,
     private val gpsTrackingCoordinator: TripGpsTrackingCoordinator? = null,
-    private val obdConnectionCoordinator: ObdConnectionCoordinator? = null
+    private val obdConnectionCoordinator: ObdConnectionCoordinator? = null,
+    private val telemetryRecorder: TripPerformanceTelemetryRecorder = TripPerformanceTelemetryRecorder()
 ) : ViewModel() {
 
     private val _selectedTab = MutableStateFlow(TripModuleTab.PAINEL)
@@ -179,6 +185,10 @@ class TripViewModel(
     private val _errorMessage = MutableStateFlow<String?>(null)
     private val _successMessage = MutableStateFlow<String?>(null)
     private val _defaultRatePerKm = MutableStateFlow(0.99)
+    private val _completedTripSummary = MutableStateFlow<CompletedTripPerformanceSummary?>(null)
+    private val _pendingOpenTripSummary = MutableStateFlow(false)
+    @Volatile
+    private var openSummaryAfterFinish = false
 
     init {
         viewModelScope.launch {
@@ -194,6 +204,21 @@ class TripViewModel(
                     .collect { activeTrip ->
                         coordinator.handleActiveTripChanged(activeTrip)
                     }
+            }
+        }
+        viewModelScope.launch {
+            combine(
+                tripRepository.getActiveTrip(),
+                gpsTrackingCoordinator?.snapshot ?: flowOf(TripGpsLiveSnapshot()),
+                obdConnectionCoordinator?.snapshot ?: flowOf(ObdLiveSnapshot())
+            ) { activeTrip, gpsSnap, obdSnap ->
+                Triple(activeTrip, gpsSnap, obdSnap)
+            }.collect { (activeTrip, gpsSnap, obdSnap) ->
+                telemetryRecorder.recordObservation(
+                    activeTrip = activeTrip,
+                    gpsSnapshot = gpsSnap,
+                    obdSnapshot = obdSnap
+                )
             }
         }
     }
@@ -277,9 +302,10 @@ class TripViewModel(
                 _errorMessage,
                 _successMessage,
                 _selectedReimbursementIds,
-                _isProcessingBatchPayment
-            ) { e, s, selIds, procBatch ->
-                listOf(e, s, selIds, procBatch)
+                _isProcessingBatchPayment,
+                combine(_completedTripSummary, _pendingOpenTripSummary) { s, p -> s to p }
+            ) { e, s, selIds, procBatch, summaryPair ->
+                listOf(e, s, selIds, procBatch, summaryPair)
             }
         ) { pendingId, chartBar, pdf, isGenPdf, extra ->
             listOf(pendingId, chartBar, pdf, isGenPdf, extra)
@@ -287,6 +313,8 @@ class TripViewModel(
     ) { base, tail ->
         @Suppress("UNCHECKED_CAST")
         val extra = tail[4] as List<Any?>
+        @Suppress("UNCHECKED_CAST")
+        val summaryPair = extra[4] as Pair<CompletedTripPerformanceSummary?, Boolean>
         @Suppress("UNCHECKED_CAST")
         base.copy(
             pendingFinishTripId = tail[0] as Long?,
@@ -296,14 +324,17 @@ class TripViewModel(
             errorMessage = extra[0] as String?,
             successMessage = extra[1] as String?,
             selectedReimbursementIds = extra[2] as Set<Long>,
-            isProcessingBatchPayment = extra[3] as Boolean
+            isProcessingBatchPayment = extra[3] as Boolean,
+            completedTripSummary = summaryPair.first,
+            pendingOpenTripSummary = summaryPair.second
         )
     }
 
     val uiState: StateFlow<TripUiState> = combine(
         rawInputsFlow,
-        controlsFlow
-    ) { raw, ctrl ->
+        controlsFlow,
+        telemetryRecorder.sessionAnalytics
+    ) { raw, ctrl, sessionAnalytics ->
         val currentOdo = raw.vehicle?.currentOdometer ?: 0.0
         val vehicleLabel = raw.vehicle?.let { "${it.brand} ${it.model} • ${it.plate}" } ?: "Veículo Único"
         val lastTrip = raw.trips.maxByOrNull { it.startTimestamp }
@@ -383,6 +414,7 @@ class TripViewModel(
             gpsSnapshot = raw.gpsSnapshot,
             obdSnapshot = raw.obdSnapshot
         )
+        val generalPerformanceOverview = TripPerformanceAnalyticsEngine.buildGeneralOverview(raw.trips)
 
         TripUiState(
             selectedTab = ctrl.selectedTab,
@@ -430,7 +462,11 @@ class TripViewModel(
             isLoading = false,
             errorMessage = ctrl.errorMessage,
             successMessage = ctrl.successMessage,
-            performanceTelemetry = performanceTelemetry
+            performanceTelemetry = performanceTelemetry,
+            performanceSessionAnalytics = sessionAnalytics,
+            generalPerformanceOverview = generalPerformanceOverview,
+            completedTripSummary = ctrl.completedTripSummary,
+            pendingOpenTripSummary = ctrl.pendingOpenTripSummary
         )
     }
         .flowOn(Dispatchers.Default)
@@ -533,32 +569,54 @@ class TripViewModel(
     }
 
     fun requestFinishTrip(trip: TripEntryEntity) {
+        openSummaryAfterFinish = false
+        operationalCoordinator.setPendingFinalizationTrip(trip.id)
+    }
+
+    fun requestFinishTripFromPerformance(trip: TripEntryEntity) {
+        openSummaryAfterFinish = true
         operationalCoordinator.setPendingFinalizationTrip(trip.id)
     }
 
     fun dismissConfirmLastTrip() {
+        openSummaryAfterFinish = false
         operationalCoordinator.setPendingFinalizationTrip(null)
+    }
+
+    fun consumePendingTripSummaryNavigation() {
+        _pendingOpenTripSummary.value = false
     }
 
     fun finishActiveTrip(tripId: Long, endOdometer: Double, closeDay: Boolean) {
         viewModelScope.launch {
-            val endTimestamp = System.currentTimeMillis()
-            val gps = gpsTrackingCoordinator?.snapshot?.value
-            val activeTrip = tripRepository.getById(tripId)
-            val telemetry = TripHistoryTelemetryCalculator.capture(
-                snapshot = gps,
-                tripId = tripId,
-                startOdometer = activeTrip?.startOdometer,
-                endOdometer = endOdometer,
-                endTimestamp = endTimestamp
-            )
-            val res = tripRepository.finishTripWithTelemetry(
+            val endTs = System.currentTimeMillis()
+            val snapshotState = uiState.value
+            val tripBeforeFinish = snapshotState.activeTrip?.takeIf { it.id == tripId }
+                ?: tripRepository.getById(tripId)
+            val telemetryBeforeFinish = snapshotState.performanceTelemetry
+            val sessionBeforeFinish = telemetryRecorder.sessionAnalytics.value
+            val shouldOpenSummary = openSummaryAfterFinish
+
+            val res = tripRepository.finishTrip(
                 tripId = tripId,
                 endOdometer = endOdometer,
-                endTimestamp = endTimestamp,
-                telemetry = telemetry
+                endTimestamp = endTs
             )
             res.onSuccess {
+                if (tripBeforeFinish != null) {
+                    val summary = TripPerformanceAnalyticsEngine.buildCompletedSummary(
+                        trip = tripBeforeFinish,
+                        endOdometer = endOdometer,
+                        endTimestamp = endTs,
+                        telemetry = telemetryBeforeFinish,
+                        session = sessionBeforeFinish
+                    )
+                    _completedTripSummary.value = summary
+                    if (shouldOpenSummary) {
+                        _pendingOpenTripSummary.value = true
+                    }
+                }
+                openSummaryAfterFinish = false
                 if (closeDay) {
                     markTodayClosed()
                 }
@@ -784,7 +842,8 @@ class TripViewModel(
         private val operationalCoordinator: TripOperationalCoordinator = TripOperationalCoordinator(),
         private val maintenanceRepository: MaintenanceRepository? = null,
         private val gpsTrackingCoordinator: TripGpsTrackingCoordinator? = null,
-        private val obdConnectionCoordinator: ObdConnectionCoordinator? = null
+        private val obdConnectionCoordinator: ObdConnectionCoordinator? = null,
+        private val telemetryRecorder: TripPerformanceTelemetryRecorder = TripPerformanceTelemetryRecorder()
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -799,7 +858,8 @@ class TripViewModel(
                     operationalCoordinator = operationalCoordinator,
                     maintenanceRepository = maintenanceRepository,
                     gpsTrackingCoordinator = gpsTrackingCoordinator,
-                    obdConnectionCoordinator = obdConnectionCoordinator
+                    obdConnectionCoordinator = obdConnectionCoordinator,
+                    telemetryRecorder = telemetryRecorder
                 ) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class")

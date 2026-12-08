@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -85,7 +85,7 @@ fun TripPerformanceCluster(
     val fuelBlocksValue: Int?
     val fuelLitersValue: Double?
     val autonomyKmValue: Double?
-    val batteryVoltageStr: String
+    val outsideTempStr: String
     val navStatusText: String
 
     if (isDemoMode) {
@@ -107,7 +107,7 @@ fun TripPerformanceCluster(
         fuelBlocksValue = demoState.fuelBlocks
         fuelLitersValue = demoState.demoFuelLiters
         autonomyKmValue = demoState.autonomyKm.toDouble()
-        batteryVoltageStr = TripPerformanceTelemetryBuilder.formatDecimalPtBr(demoState.demoBatteryVoltageV, 1, "V")
+        outsideTempStr = "${demoState.outsideTempC} °C"
         navStatusText = "Sandero 1.0 • Modo Demonstração"
     } else {
         val elapsedMs = telemetry.computeElapsedMs(nowMillis)
@@ -147,11 +147,11 @@ fun TripPerformanceCluster(
         fuelBlocksValue = telemetry.fuelBlocksLit
         fuelLitersValue = telemetry.estimatedFuelLiters
         autonomyKmValue = telemetry.estimatedAutonomyKm
-        batteryVoltageStr = telemetry.resolveBatteryVoltageV()?.let { TripPerformanceTelemetryBuilder.formatDecimalPtBr(it, 1, "V") } ?: "-- V"
-        navStatusText = if (activeTrip != null) {
-            "${activeTrip.origin} ➔ ${activeTrip.destination}"
-        } else {
-            "Nenhum deslocamento ativo no momento"
+        outsideTempStr = "-- °C"
+        navStatusText = when {
+            activeTrip != null -> "${activeTrip.origin} ➔ ${activeTrip.destination}"
+            telemetry.obdSnapshot.isConnected -> "OBD ELM327 conectado • Sem deslocamento ativo"
+            else -> "Nenhum deslocamento ativo no momento"
         }
     }
 
@@ -211,6 +211,7 @@ fun TripPerformanceCluster(
                             odometerDisplay = odometerDisplay,
                             tripmeterDisplay = tripmeterDisplay,
                             isDemoMode = isDemoMode,
+                            hasActiveTrip = activeTrip != null,
                             modifier = Modifier
                                 .weight(0.30f)
                                 .padding(end = 8.dp)
@@ -229,7 +230,7 @@ fun TripPerformanceCluster(
                                 rpm = rpmValue,
                                 speedDisplay = speedDisplay,
                                 gearDisplay = gearDisplay,
-                                isStartStopReady = isDemoMode || activeTrip != null,
+                                isStartStopReady = isDemoMode || activeTrip != null || telemetry.obdSnapshot.isConnected,
                                 speedUnitLabel = speedUnitLabel,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -263,7 +264,11 @@ fun TripPerformanceCluster(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (isDemoMode) "MODO DEMONSTRAÇÃO" else "TELEMETRIA EM TEMPO REAL",
+                                text = when {
+                                    isDemoMode -> "MODO DEMONSTRAÇÃO"
+                                    activeTrip == null && telemetry.obdSnapshot.isConnected -> "OBD EM TEMPO REAL"
+                                    else -> "TELEMETRIA EM TEMPO REAL"
+                                },
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = RajdhaniFontFamily,
                                     fontWeight = FontWeight.Bold,
@@ -283,7 +288,7 @@ fun TripPerformanceCluster(
                                 rpm = rpmValue,
                                 speedDisplay = speedDisplay,
                                 gearDisplay = gearDisplay,
-                                isStartStopReady = isDemoMode || activeTrip != null,
+                                isStartStopReady = isDemoMode || activeTrip != null || telemetry.obdSnapshot.isConnected,
                                 speedUnitLabel = speedUnitLabel,
                                 modifier = Modifier.size(234.dp)
                             )
@@ -308,6 +313,7 @@ fun TripPerformanceCluster(
                                 odometerDisplay = odometerDisplay,
                                 tripmeterDisplay = tripmeterDisplay,
                                 isDemoMode = isDemoMode,
+                                hasActiveTrip = activeTrip != null,
                                 modifier = Modifier
                                     .weight(0.55f)
                                     .padding(end = 8.dp)
@@ -346,9 +352,9 @@ fun TripPerformanceCluster(
             NeonHorizontalDivider()
             Spacer(modifier = Modifier.height(7.dp))
 
-            // Barra Inferior (Rodapé): Tensão elétrica | Navegação / Rota Ativa | Relógio Digital
+            // Barra Inferior (Rodapé): Temperatura Externa | Navegação / Rota Ativa | Relógio Digital
             ClusterBottomFooterBar(
-                batteryVoltageStr = batteryVoltageStr,
+                outsideTempStr = outsideTempStr,
                 navStatusText = navStatusText,
                 clockStr = clockStr
             )
@@ -369,6 +375,7 @@ private fun LeftVehicleStatusColumn(
     odometerDisplay: String,
     tripmeterDisplay: String,
     isDemoMode: Boolean,
+    hasActiveTrip: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -389,7 +396,11 @@ private fun LeftVehicleStatusColumn(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = if (isDemoMode) "Viagem (desde a partida • demo)" else "Viagem (desde o início)",
+                text = when {
+                    isDemoMode -> "Viagem (desde a partida • demo)"
+                    hasActiveTrip -> "Viagem (desde o início)"
+                    else -> "Telemetria OBD livre (sem deslocamento)"
+                },
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = InterFontFamily,
                     fontSize = 9.5.sp,
@@ -639,7 +650,7 @@ private fun ClusterModelBadge(modifier: Modifier = Modifier) {
 
 @Composable
 private fun ClusterBottomFooterBar(
-    batteryVoltageStr: String,
+    outsideTempStr: String,
     navStatusText: String,
     clockStr: String,
     modifier: Modifier = Modifier
@@ -662,13 +673,13 @@ private fun ClusterBottomFooterBar(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Filled.BatteryFull,
-                    contentDescription = "Tensão elétrica informada pelo ELM327",
+                    imageVector = Icons.Filled.Thermostat,
+                    contentDescription = "Temperatura externa",
                     tint = ClusterNeonOrange,
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
-                    text = batteryVoltageStr,
+                    text = outsideTempStr,
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFamily = OrbitronFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -677,7 +688,7 @@ private fun ClusterBottomFooterBar(
                         color = Color.White
                     ),
                     maxLines = 1,
-                    modifier = Modifier.testTag("cluster_battery_voltage")
+                    modifier = Modifier.testTag("cluster_outside_temp")
                 )
             }
 

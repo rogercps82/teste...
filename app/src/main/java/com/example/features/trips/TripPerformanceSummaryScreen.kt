@@ -1,0 +1,617 @@
+package com.example.features.trips
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.BluetoothConnected
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.Notes
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.core.util.Formatters
+import com.example.ui.components.AutovexGlassActionButton
+import com.example.ui.components.AutovexInsetField
+import com.example.ui.components.AutovexMetallicPanel
+import com.example.ui.components.opticalLiquidGlassChip
+import com.example.ui.theme.ObsidianBlack
+import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.LiquidCyan
+import com.example.ui.theme.OrbitronFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
+import com.example.ui.theme.StatusAmber
+import com.example.ui.theme.StatusGreen
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun TripPerformanceSummaryScreen(
+    summary: CompletedTripPerformanceSummary?,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    BackHandler(onBack = onClose)
+
+    val backgroundBrush = Brush.verticalGradient(
+        colors = listOf(
+            Color(0xFF0A0C10),
+            ObsidianBlack,
+            Color(0xFF07090C)
+        )
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(backgroundBrush)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .testTag("screen_trip_performance_summary")
+    ) {
+        // Barra superior
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("btn_trip_summary_back")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Voltar",
+                    tint = TextPrimary
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "RESUMO DO DESLOCAMENTO",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
+                        color = TextPrimary
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "Relatório completo de Trip Performance",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = InterFontFamily,
+                        color = TextSecondary
+                    ),
+                    maxLines = 1
+                )
+            }
+            Icon(
+                imageVector = Icons.Filled.CheckCircle,
+                contentDescription = "Deslocamento concluído",
+                tint = StatusGreen,
+                modifier = Modifier
+                    .padding(end = 6.dp)
+                    .size(24.dp)
+            )
+        }
+
+        if (summary == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                AutovexMetallicPanel(hasOrangeBottomGlow = false) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Nenhum resumo de viagem disponível.",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = InterFontFamily,
+                                color = TextSecondary
+                            )
+                        )
+                        AutovexGlassActionButton(
+                            text = "VOLTAR PARA VIAGENS",
+                            onClick = onClose,
+                            accentColor = ClusterNeonOrange,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+            return
+        }
+
+        val isWork = summary.purpose.equals("TRABALHO", ignoreCase = true)
+        val purposeLabel = if (isWork) "PROFISSIONAL (WORK)" else "PESSOAL (SEM REEMBOLSO)"
+        val purposeColor = if (isWork) ElectricBlue else StatusGreen
+        val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).format(Date(summary.startTimestamp))
+        val startClock = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(summary.startTimestamp))
+        val endClock = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(summary.endTimestamp))
+
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .testTag("trip_summary_scroll"),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // 1. Cartão Principal da Rota e Dados Gerais
+            item {
+                AutovexMetallicPanel(
+                    hasOrangeBottomGlow = true,
+                    hasRivets = true,
+                    cutCornerSize = 12.dp,
+                    testTag = "card_trip_summary_hero"
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Flag,
+                                    contentDescription = "Viagem finalizada",
+                                    tint = StatusGreen,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "VIAGEM FINALIZADA • $dateStr",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = RajdhaniFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.8.sp,
+                                        color = StatusGreen
+                                    )
+                                )
+                            }
+                            Text(
+                                text = purposeLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp,
+                                    color = purposeColor
+                                ),
+                                modifier = Modifier.testTag("summary_trip_purpose")
+                            )
+                        }
+
+                        AutovexInsetField(
+                            cutCornerSize = 6.dp,
+                            cornerRadius = 0.dp,
+                            hasAccentSeam = false,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = "${summary.origin} ➔ ${summary.destination}",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary
+                                    ),
+                                    modifier = Modifier.testTag("summary_trip_route")
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "$startClock → $endClock • ${summary.vehicleDisplayName}",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = InterFontFamily,
+                                            color = TextSecondary
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Badges de telemetria capturada
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            SourceBadgeChip(
+                                icon = Icons.Filled.DirectionsCar,
+                                label = "${Formatters.formatNumber(summary.startOdometerKm, 0)} ➔ ${Formatters.formatNumber(summary.endOdometerKm, 0)} km",
+                                tint = ClusterNeonOrange,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (summary.usedObdTelemetry) {
+                                SourceBadgeChip(
+                                    icon = Icons.Filled.BluetoothConnected,
+                                    label = "OBD ELM327",
+                                    tint = StatusGreen
+                                )
+                            }
+                            if (summary.usedGpsTelemetry) {
+                                SourceBadgeChip(
+                                    icon = Icons.Filled.GpsFixed,
+                                    label = "GPS",
+                                    tint = LiquidCyan
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. Grade de Indicadores Consolidados
+            item {
+                AutovexMetallicPanel(
+                    hasOrangeBottomGlow = false,
+                    cutCornerSize = 10.dp,
+                    testTag = "card_trip_summary_kpis"
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "RESUMO DOS INDICADORES",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = TextPrimary
+                            )
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            PerformanceKpiTile(
+                                label = "DISTÂNCIA (ODO)",
+                                value = "${Formatters.formatNumber(summary.odometerDistanceKm, 1)} km",
+                                accent = ClusterNeonOrange,
+                                valueTag = "summary_kpi_distance",
+                                modifier = Modifier.weight(1f)
+                            )
+                            PerformanceKpiTile(
+                                label = "TEMPO TOTAL",
+                                value = TripPerformanceTelemetryBuilder.formatCompactDurationPtBr(summary.totalDurationMs),
+                                accent = TextPrimary,
+                                valueTag = "summary_kpi_duration",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            PerformanceKpiTile(
+                                label = "VEL. MÉDIA",
+                                value = summary.avgSpeedKmh?.let { "${Formatters.formatNumber(it, 1)} km/h" } ?: "--",
+                                accent = LiquidCyan,
+                                valueTag = "summary_kpi_avg_speed",
+                                modifier = Modifier.weight(1f)
+                            )
+                            PerformanceKpiTile(
+                                label = "VEL. MÁXIMA",
+                                value = summary.maxSpeedKmh?.let { "${Formatters.formatNumber(it, 0)} km/h" } ?: "--",
+                                accent = ElectricBlue,
+                                valueTag = "summary_kpi_max_speed",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            PerformanceKpiTile(
+                                label = "CONSUMO MÉDIO",
+                                value = (summary.avgInstantConsumptionKmL ?: summary.avgConsumptionKmL)
+                                    ?.let { "${Formatters.formatNumber(it, 1)} km/L" } ?: "--",
+                                accent = StatusGreen,
+                                modifier = Modifier.weight(1f)
+                            )
+                            PerformanceKpiTile(
+                                label = "CARGA MÉD. MOTOR",
+                                value = summary.avgEngineLoadPct?.let { "${it.toInt()}%" } ?: "--",
+                                accent = StatusAmber,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        if (summary.gpsDistanceKm != null) {
+                            AutovexInsetField(
+                                cutCornerSize = 5.dp,
+                                cornerRadius = 0.dp,
+                                hasAccentSeam = false,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Distância registrada via GPS",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = InterFontFamily,
+                                            color = TextSecondary
+                                        )
+                                    )
+                                    Text(
+                                        text = "${Formatters.formatNumber(summary.gpsDistanceKm, 2)} km",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = OrbitronFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            color = LiquidCyan
+                                        )
+                                    )
+                                }
+                            }
+                        }
+
+                        if (summary.estimatedReimbursement != null) {
+                            AutovexInsetField(
+                                cutCornerSize = 5.dp,
+                                cornerRadius = 0.dp,
+                                hasAccentSeam = false,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.MonetizationOn,
+                                            contentDescription = "Reembolso estimado",
+                                            tint = StatusGreen,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = "Reembolso (${Formatters.formatCurrency(summary.ratePerKm)}/km)",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = InterFontFamily,
+                                                color = TextPrimary
+                                            )
+                                        )
+                                    }
+                                    Text(
+                                        text = Formatters.formatCurrency(summary.estimatedReimbursement),
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontFamily = OrbitronFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            color = StatusGreen
+                                        ),
+                                        modifier = Modifier.testTag("summary_kpi_reimbursement")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Índice de Trip Performance da Viagem
+            item {
+                TripPerformanceScoreCard(
+                    scoreBreakdown = summary.scoreBreakdown,
+                    generalOverview = null,
+                    isDemoMode = false
+                )
+            }
+
+            // 4. Tempo de Viagem vs Tempo Parado
+            item {
+                TravelVsStoppedChartCard(
+                    totalDurationMs = summary.totalDurationMs,
+                    movingTimeMs = summary.movingTimeMs,
+                    stoppedTimeMs = summary.stoppedTimeMs
+                )
+            }
+
+            // 5. Velocidade Média & Velocidade Máxima
+            item {
+                SpeedPerformanceChartCard(
+                    samples = summary.samples,
+                    avgSpeedKmh = summary.avgSpeedKmh,
+                    maxSpeedKmh = summary.maxSpeedKmh,
+                    currentSpeedKmh = null
+                )
+            }
+
+            // 6. Mudanças de Carga do Motor
+            item {
+                EngineLoadChartCard(
+                    samples = summary.samples,
+                    avgLoadPct = summary.avgEngineLoadPct,
+                    maxLoadPct = summary.maxEngineLoadPct,
+                    loadChangesCount = summary.engineLoadChangesCount,
+                    distribution = summary.engineLoadDistribution
+                )
+            }
+
+            // 7. RPM, Consumo Instantâneo e Perfil Térmico (quando houve amostras OBD)
+            if (summary.usedObdTelemetry) {
+                item {
+                    RpmAndEfficiencyChartsCard(
+                        samples = summary.samples,
+                        avgRpm = summary.avgRpm,
+                        maxRpm = summary.maxRpm,
+                        rpmDistribution = summary.rpmDistribution,
+                        avgInstantKmL = summary.avgInstantConsumptionKmL,
+                        bestInstantKmL = summary.samples.mapNotNull { it.instantConsumptionKmL }.maxOrNull(),
+                        avgCoolantTempC = summary.avgCoolantTempC,
+                        maxCoolantTempC = summary.maxCoolantTempC
+                    )
+                }
+            }
+
+            // 8. Observações
+            if (summary.notes.isNotBlank()) {
+                item {
+                    AutovexMetallicPanel(
+                        hasOrangeBottomGlow = false,
+                        cutCornerSize = 10.dp
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Notes,
+                                    contentDescription = "Observações",
+                                    tint = ClusterNeonOrange,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "OBSERVAÇÕES DO DESLOCAMENTO",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = RajdhaniFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary
+                                    )
+                                )
+                            }
+                            Text(
+                                text = summary.notes,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    color = TextSecondary
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 9. Botão Concluir
+            item {
+                Spacer(modifier = Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .opticalLiquidGlassChip(
+                            isSelected = true,
+                            accentColor = ClusterNeonOrange,
+                            cornerRadius = 12.dp
+                        )
+                        .clickable(onClick = onClose)
+                        .testTag("btn_trip_summary_done"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "CONCLUIR E VOLTAR",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.2.sp,
+                            color = TextPrimary
+                        )
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceBadgeChip(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    AutovexInsetField(
+        cutCornerSize = 5.dp,
+        cornerRadius = 0.dp,
+        hasAccentSeam = false,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+        modifier = modifier
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp,
+                    color = tint
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}

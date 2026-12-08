@@ -509,4 +509,113 @@ class ObdElm327Phase3Test {
 
         obdCoordinator.release()
     }
+
+    @Test
+    fun tripPerformance_streamsLiveObdDataWithoutActiveTrip() {
+        val adapter = ObdBluetoothDeviceItem(
+            name = "ELM327 Livre",
+            address = "AA:11:22:33:44:55",
+            isPaired = true,
+            isLikelyObdAdapter = true
+        )
+        val gateway = FakeObdGateway(listOf(adapter)) { _, _ ->
+            Result.success(
+                FakeObdSession { cmd, _ ->
+                    when (cmd) {
+                        "ATZ" -> "ELM327 v1.5"
+                        "ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0" -> "OK"
+                        "ATDP" -> "ISO 14230-4 KWP"
+                        "ATRV" -> "14.0V"
+                        "0100" -> "41 00 9E 3A 80 00"
+                        "0101" -> "41 01 00 00 00 00"
+                        "03" -> "43 00 00 00 00 00 00"
+                        "07" -> "47 00 00 00 00 00 00"
+                        "010C" -> "41 0C 27 10" // 2500 RPM
+                        "010D" -> "41 0D 46" // 70 km/h (OBD)
+                        "010B" -> "41 0B 34" // 52 kPa
+                        "0111" -> "41 11 33"
+                        "0105" -> "41 05 80" // 88 C
+                        "010F" -> "41 0F 44" // 28 C
+                        "0104" -> "41 04 50"
+                        "0106" -> "41 06 80"
+                        "0107" -> "41 07 80"
+                        else -> "NO DATA"
+                    }
+                }
+            )
+        }
+
+        val obdCoordinator = ObdConnectionCoordinator(
+            gateway = gateway,
+            preferencesManager = preferencesManager,
+            scope = testScope,
+            pollIntervalMs = 25L
+        )
+        val tripVm = ViewModelProvider(
+            viewModelStore,
+            TripViewModel.Factory(
+                tripRepository = tripRepository,
+                vehicleRepository = vehicleRepository,
+                preferencesManager = preferencesManager,
+                tollRepository = tollRepository,
+                revenueRepository = revenueRepository,
+                fuelRepository = fuelRepository,
+                operationalCoordinator = TripOperationalCoordinator(),
+                obdConnectionCoordinator = obdCoordinator
+            )
+        )[TripViewModel::class.java]
+
+        var obdOpenClicks = 0
+        composeRule.setContent {
+            AutovexTheme(motionEnabledOverride = false) {
+                val tripState = tripVm.uiState.collectAsStateWithLifecycle().value
+                TripManagementScreen(
+                    uiState = tripState,
+                    onSelectTab = { tripVm.selectTab(it) },
+                    onStartTrip = { o, d, odo, p, r, ir, n -> tripVm.startTrip(o, d, odo, p, r, ir, n) },
+                    onFinishTripWithDayCheck = { id, odo, c -> tripVm.finishActiveTrip(id, odo, c) },
+                    onSetHomeAddress = {},
+                    onMarkDayClosed = {},
+                    onUnmarkDayClosed = {},
+                    onSetShowDayClosedSummary = {},
+                    onDeleteTrip = {},
+                    onOpenObdConnect = { obdOpenClicks++ },
+                    onNavigateBack = {}
+                )
+            }
+        }
+
+        // Sem deslocamento ativo: abre aba TRIP PERFORMANCE e verifica botão OBD CONNECT disponível
+        assertTrue(runBlocking { database.tripDao().getAllListSync().isEmpty() })
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodesWithTag("tab_trips_performance").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("tab_trips_performance").performClick()
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodesWithTag("btn_trip_performance_open_obd").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("btn_trip_performance_open_obd").performClick()
+        assertEquals(1, obdOpenClicks)
+
+        // Conecta ao adaptador OBD sem iniciar nenhum deslocamento
+        obdCoordinator.connect(adapter)
+        composeRule.waitUntil(5000) {
+            obdCoordinator.snapshot.value.isConnected &&
+                obdCoordinator.snapshot.value.vehicleSpeedKmh == 70 &&
+                obdCoordinator.snapshot.value.coolantTempC == 88 &&
+                obdCoordinator.snapshot.value.instantConsumptionKmL != null
+        }
+
+        // Cluster deve aparecer automaticamente com os dados reais do OBD e nenhuma viagem criada
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodesWithTag("cluster_digital_speed_value").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("cluster_digital_speed_value").assertTextContains("70")
+        composeRule.onNodeWithTag("cluster_speed_source_label").assertTextContains("OBD", substring = true)
+        composeRule.onNodeWithTag("cluster_coolant_temp_value").assertTextContains("88")
+        composeRule.onNodeWithTag("trip_performance_obd_status_banner").assertTextContains("VEL: ECU (OBD)", substring = true)
+        assertTrue(runBlocking { database.tripDao().getAllListSync().isEmpty() })
+
+        obdCoordinator.release()
+    }
 }
