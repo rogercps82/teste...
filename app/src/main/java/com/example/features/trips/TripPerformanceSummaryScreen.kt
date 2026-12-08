@@ -42,10 +42,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.util.Formatters
-import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexInsetField
+import com.example.ui.components.AutovexIndustrialButton
+import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.AutovexMetallicPanel
-import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.InterFontFamily
@@ -156,11 +156,13 @@ fun TripPerformanceSummaryScreen(
                                 color = TextSecondary
                             )
                         )
-                        AutovexGlassActionButton(
+                        AutovexIndustrialButton(
                             text = "VOLTAR PARA VIAGENS",
                             onClick = onClose,
+                            modifier = Modifier.fillMaxWidth(),
+                            type = IndustrialButtonType.ORANGE_PRIMARY,
                             accentColor = ClusterNeonOrange,
-                            modifier = Modifier.fillMaxWidth()
+                            testTag = "btn_trip_summary_empty_back"
                         )
                     }
                 }
@@ -548,29 +550,14 @@ fun TripPerformanceSummaryScreen(
             // 9. Botão Concluir
             item {
                 Spacer(modifier = Modifier.height(4.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .opticalLiquidGlassChip(
-                            isSelected = true,
-                            accentColor = ClusterNeonOrange,
-                            cornerRadius = 12.dp
-                        )
-                        .clickable(onClick = onClose)
-                        .testTag("btn_trip_summary_done"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "CONCLUIR E VOLTAR",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = RajdhaniFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.2.sp,
-                            color = TextPrimary
-                        )
-                    )
-                }
+                AutovexIndustrialButton(
+                    text = "CONCLUIR E VOLTAR",
+                    onClick = onClose,
+                    modifier = Modifier.fillMaxWidth(),
+                    type = IndustrialButtonType.ORANGE_PRIMARY,
+                    accentColor = ClusterNeonOrange,
+                    testTag = "btn_trip_summary_done"
+                )
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }

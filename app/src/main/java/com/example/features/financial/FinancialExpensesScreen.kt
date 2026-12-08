@@ -65,6 +65,7 @@ import com.example.database.entity.TollEntryEntity
 import com.example.domain.model.FinancialExpenseCategory
 import com.example.domain.model.RealCostPeriodFilter
 import com.example.domain.model.ReimbursableTollsSummary
+import com.example.ui.components.rememberAutovexAnimatedNumericText
 import com.example.ui.components.AutovexDatePickerDialog
 import com.example.ui.components.AutovexDialog
 import com.example.ui.components.AutovexGlassIconButton
@@ -614,7 +615,7 @@ private fun ManualExpenseCard(
                     }
                 }
                 Text(
-                    text = Formatters.formatCurrency(expense.amount),
+                    text = rememberAutovexAnimatedNumericText(Formatters.formatCurrency(expense.amount)),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = OrbitronFontFamily,
                         fontFeatureSettings = "tnum",
@@ -1185,7 +1186,7 @@ private fun FinancialTollEntryRow(
                     }
                 }
                 Text(
-                    text = Formatters.formatCurrency(entry.amount),
+                    text = rememberAutovexAnimatedNumericText(Formatters.formatCurrency(entry.amount)),
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = OrbitronFontFamily,
                         fontFeatureSettings = "tnum",

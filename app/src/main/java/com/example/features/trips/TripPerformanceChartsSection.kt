@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Analytics
@@ -45,11 +46,10 @@ import com.example.ui.charts.AutovexCinematicLineChart
 import com.example.ui.charts.AutovexCinematicVerticalBarChart
 import com.example.ui.charts.CinematicDonutSegment
 import com.example.ui.charts.CinematicPoint
-import com.example.ui.charts.CrystalGaugeStyle
-import com.example.ui.charts.CrystalRadialGauge
+import com.example.ui.components.AutovexIndustrialButton
+import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
-import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LiquidCyan
@@ -202,30 +202,15 @@ fun TripPerformanceChartsSuite(
                 ) {
                     PerformanceChartCategory.entries.forEach { cat ->
                         val selected = selectedCategory == cat
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .opticalLiquidGlassChip(
-                                    isSelected = selected,
-                                    accentColor = ClusterNeonOrange,
-                                    cornerRadius = 10.dp
-                                )
-                                .clickable { selectedCategory = cat }
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                                .testTag(cat.testTag),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = cat.label,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = RajdhaniFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 10.5.sp,
-                                    color = if (selected) TextPrimary else TextSecondary
-                                ),
-                                maxLines = 1
-                            )
-                        }
+                        AutovexIndustrialButton(
+                            text = cat.label,
+                            onClick = { selectedCategory = cat },
+                            type = IndustrialButtonType.STEEL_SECONDARY,
+                            height = 40.dp,
+                            isSelected = selected,
+                            accentColor = ClusterNeonOrange,
+                            testTag = cat.testTag
+                        )
                     }
                 }
             }
@@ -334,18 +319,46 @@ internal fun TripPerformanceScoreCard(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CrystalRadialGauge(
-                        fraction = (score ?: 0) / 100f,
-                        displayValue = score?.toString() ?: "--",
-                        label = "ÍNDICE",
-                        unit = "/100",
-                        subtitle = scoreBreakdown.ratingLabel,
-                        style = CrystalGaugeStyle.CIRCULAR,
-                        accentColor = scoreColor,
-                        size = 112.dp,
-                        strokeWidth = 9.dp,
-                        testTag = "gauge_trip_performance_score"
-                    )
+                    Column(
+                        modifier = Modifier
+                            .width(112.dp)
+                            .testTag("gauge_trip_performance_score"),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            text = score?.toString() ?: "--",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontFamily = OrbitronFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = scoreColor
+                            )
+                        )
+                        Text(
+                            text = "/100 • ÍNDICE",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = TextSecondary
+                            )
+                        )
+                        AutovexCinematicHorizontalBar(
+                            fraction = (score ?: 0) / 100f,
+                            color = scoreColor,
+                            index = 0,
+                            totalCount = 1,
+                            height = 9.dp
+                        )
+                        Text(
+                            text = scoreBreakdown.ratingLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                color = TextSecondary
+                            ),
+                            maxLines = 2,
+                            textAlign = TextAlign.Center
+                        )
+                    }
 
                     Column(
                         modifier = Modifier.weight(1f),

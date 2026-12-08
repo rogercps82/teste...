@@ -56,9 +56,10 @@ import androidx.compose.ui.unit.sp
 import com.example.database.entity.TripEntryEntity
 import com.example.features.trips.gps.TripGpsSignalStatus
 import com.example.ui.animations.rememberLifecycleActive
+import com.example.ui.components.AutovexIndustrialButton
+import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
-import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LocalMotionEnabled
@@ -250,47 +251,19 @@ fun TripPerformanceSection(
                     )
 
                     if (!isObdLive) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .opticalLiquidGlassChip(
-                                    isSelected = showPreviewWhenNoTrip,
-                                    accentColor = ClusterNeonOrange,
-                                    cornerRadius = 10.dp
-                                )
-                                .clickable {
-                                    showPreviewWhenNoTrip = !showPreviewWhenNoTrip
-                                    if (showPreviewWhenNoTrip) {
-                                        isDemoMode = true
-                                    }
-                                }
-                                .testTag("btn_trip_performance_preview_cluster"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Speed,
-                                    contentDescription = "Pré-visualizar painel",
-                                    tint = ClusterNeonOrange,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = if (showPreviewWhenNoTrip) "OCULTAR PRÉ-VISUALIZAÇÃO DO PAINEL" else "PRÉ-VISUALIZAR CLUSTER (MODO DEMONSTRAÇÃO)",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = RajdhaniFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        color = TextPrimary
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
+                        AutovexIndustrialButton(
+                            text = if (showPreviewWhenNoTrip) "OCULTAR PRÉ-VISUALIZAÇÃO DO PAINEL" else "PRÉ-VISUALIZAR CLUSTER (MODO DEMONSTRAÇÃO)",
+                            onClick = {
+                                showPreviewWhenNoTrip = !showPreviewWhenNoTrip
+                                if (showPreviewWhenNoTrip) isDemoMode = true
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            type = IndustrialButtonType.STEEL_SECONDARY,
+                            icon = Icons.Filled.Speed,
+                            isSelected = showPreviewWhenNoTrip,
+                            accentColor = ClusterNeonOrange,
+                            testTag = "btn_trip_performance_preview_cluster"
+                        )
                     }
                 }
             }
@@ -540,53 +513,23 @@ private fun ActiveTripStrip(
                     modifier = Modifier.weight(1f)
                 )
                 if (gpsStatus == TripGpsSignalStatus.PERMISSION_REQUIRED) {
-                    Box(
-                        modifier = Modifier
-                            .heightIn(min = 36.dp)
-                            .opticalLiquidGlassChip(
-                                isSelected = true,
-                                accentColor = ClusterNeonOrange,
-                                cornerRadius = 8.dp
-                            )
-                            .clickable(onClick = onRequestLocationPermission)
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                            .testTag("btn_trip_performance_grant_gps"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "PERMITIR GPS",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = RajdhaniFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
-                                color = TextPrimary
-                            )
-                        )
-                    }
+                    AutovexIndustrialButton(
+                        text = "PERMITIR GPS",
+                        onClick = onRequestLocationPermission,
+                        type = IndustrialButtonType.ORANGE_PRIMARY,
+                        height = 36.dp,
+                        accentColor = ClusterNeonOrange,
+                        testTag = "btn_trip_performance_grant_gps"
+                    )
                 } else if (gpsStatus == TripGpsSignalStatus.GPS_DISABLED) {
-                    Box(
-                        modifier = Modifier
-                            .heightIn(min = 36.dp)
-                            .opticalLiquidGlassChip(
-                                isSelected = true,
-                                accentColor = ClusterNeonOrange,
-                                cornerRadius = 8.dp
-                            )
-                            .clickable(onClick = onOpenLocationSettings)
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                            .testTag("btn_trip_performance_enable_gps"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "ATIVAR GPS",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = RajdhaniFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
-                                color = TextPrimary
-                            )
-                        )
-                    }
+                    AutovexIndustrialButton(
+                        text = "ATIVAR GPS",
+                        onClick = onOpenLocationSettings,
+                        type = IndustrialButtonType.ORANGE_PRIMARY,
+                        height = 36.dp,
+                        accentColor = ClusterNeonOrange,
+                        testTag = "btn_trip_performance_enable_gps"
+                    )
                 }
             }
 
@@ -597,43 +540,15 @@ private fun ActiveTripStrip(
                 onOpenObdConnect = onOpenObdConnect
             )
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .opticalLiquidGlassChip(
-                        isSelected = true,
-                        accentColor = StatusGreen,
-                        cornerRadius = 10.dp
-                    )
-                    .clickable(onClick = onRequestFinishTrip)
-                    .testTag("btn_trip_performance_finish_trip"),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Flag,
-                        contentDescription = "Finalizar deslocamento e ver resumo",
-                        tint = StatusGreen,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "FINALIZAR DESLOCAMENTO E VER RESUMO",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = RajdhaniFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                            color = TextPrimary
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
+            AutovexIndustrialButton(
+                text = "FINALIZAR DESLOCAMENTO E VER RESUMO",
+                onClick = onRequestFinishTrip,
+                modifier = Modifier.fillMaxWidth(),
+                type = IndustrialButtonType.ORANGE_PRIMARY,
+                icon = Icons.Filled.Flag,
+                accentColor = StatusGreen,
+                testTag = "btn_trip_performance_finish_trip"
+            )
         }
     }
 }
@@ -709,29 +624,14 @@ private fun ObdStatusActionRow(
                 .weight(1f)
                 .testTag("trip_performance_obd_status_banner")
         )
-        Box(
-            modifier = Modifier
-                .heightIn(min = 48.dp)
-                .opticalLiquidGlassChip(
-                    isSelected = obdSnapshot.isConnected,
-                    accentColor = ClusterNeonOrange,
-                    cornerRadius = 8.dp
-                )
-                .clickable(onClick = onOpenObdConnect)
-                .padding(horizontal = 10.dp, vertical = 6.dp)
-                .testTag("btn_trip_performance_open_obd"),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = if (obdSnapshot.isConnected) "OBD / FALHAS" else "OBD CONNECT",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = RajdhaniFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 9.8.sp,
-                    color = TextPrimary
-                )
-            )
-        }
+        AutovexIndustrialButton(
+            text = if (obdSnapshot.isConnected) "OBD / FALHAS" else "OBD CONNECT",
+            onClick = onOpenObdConnect,
+            type = IndustrialButtonType.STEEL_SECONDARY,
+            isSelected = obdSnapshot.isConnected,
+            accentColor = ClusterNeonOrange,
+            testTag = "btn_trip_performance_open_obd"
+        )
     }
 }
 
@@ -836,43 +736,18 @@ private fun DemoControlsCard(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .opticalLiquidGlassChip(
-                                        isSelected = demoState.isAutoAnimating,
-                                        accentColor = ClusterNeonOrange,
-                                        cornerRadius = 10.dp
-                                    )
-                                    .clickable {
-                                        onUpdateDemoState(demoState.copy(isAutoAnimating = !demoState.isAutoAnimating))
-                                    }
-                                    .testTag("btn_demo_auto_animate"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.padding(horizontal = 10.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (demoState.isAutoAnimating) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                        contentDescription = "Alternar animação demonstrativa",
-                                        tint = ClusterNeonOrange,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(
-                                        text = if (demoState.isAutoAnimating) "PAUSAR ANIMAÇÃO" else "MODO ANIMADO",
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontFamily = RajdhaniFontFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            color = TextPrimary
-                                        ),
-                                        maxLines = 1
-                                    )
-                                }
-                            }
+                            AutovexIndustrialButton(
+                                text = if (demoState.isAutoAnimating) "PAUSAR ANIMAÇÃO" else "MODO ANIMADO",
+                                onClick = {
+                                    onUpdateDemoState(demoState.copy(isAutoAnimating = !demoState.isAutoAnimating))
+                                },
+                                modifier = Modifier.weight(1f),
+                                type = IndustrialButtonType.STEEL_SECONDARY,
+                                icon = if (demoState.isAutoAnimating) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                isSelected = demoState.isAutoAnimating,
+                                accentColor = ClusterNeonOrange,
+                                testTag = "btn_demo_auto_animate"
+                            )
 
                             Box(
                                 modifier = Modifier
@@ -1029,31 +904,15 @@ private fun ModeSwitchChip(
     testTag: String,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .opticalLiquidGlassChip(
-                isSelected = selected,
-                accentColor = ClusterNeonOrange,
-                cornerRadius = 10.dp
-            )
-            .clickable(onClick = onClick)
-            .testTag(testTag),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = RajdhaniFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
-                color = if (selected) TextPrimary else TextSecondary
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
-        )
-    }
+    AutovexIndustrialButton(
+        text = label,
+        onClick = onClick,
+        modifier = modifier,
+        type = IndustrialButtonType.STEEL_SECONDARY,
+        isSelected = selected,
+        accentColor = ClusterNeonOrange,
+        testTag = testTag
+    )
 }
 
 @Composable

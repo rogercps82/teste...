@@ -1,6 +1,7 @@
 package com.example.features.trips
 
 import com.example.database.entity.TripEntryEntity
+import com.example.features.obd.Elm327ProtocolEngine
 import com.example.features.obd.ObdLiveSnapshot
 import com.example.features.trips.gps.TripGpsLiveSnapshot
 import com.example.features.trips.gps.TripGpsMetricsEngine
@@ -214,16 +215,31 @@ class TripPerformanceTelemetryRecorder(
             gpsSnapshot.tripId == activeTrip.id &&
             gpsSnapshot.lastFixTimestampMs != null
 
+        // O gravador valida cada PID individualmente: estar conectado ao ELM327 não significa
+        // que todos os valores do snapshot ainda estejam dentro da janela de 12 segundos.
+        val obdSpeedFresh = obdConnected &&
+            obdSnapshot.vehicleSpeedKmh != null &&
+            obdSnapshot.isPidFresh(Elm327ProtocolEngine.PID_VEHICLE_SPEED, nowMillis)
         val speedKmh: Double? = when {
-            obdConnected && obdSnapshot.vehicleSpeedKmh != null -> obdSnapshot.vehicleSpeedKmh.toDouble()
+            obdSpeedFresh -> obdSnapshot.vehicleSpeedKmh!!.toDouble()
             hasMatchingGps -> gpsSnapshot.computeEffectiveSpeedKmh(nowMillis)
             else -> null
         }
-        val rpm = if (obdConnected) obdSnapshot.rpm?.takeIf { it.isFinite() && it >= 0f } else null
-        val engineLoad = if (obdConnected) obdSnapshot.engineLoadPct?.takeIf { it.isFinite() && it in 0.0..100.0 } else null
-        val throttle = if (obdConnected) obdSnapshot.throttlePositionPct?.takeIf { it.isFinite() && it in 0.0..100.0 } else null
-        val coolant = if (obdConnected) obdSnapshot.coolantTempC else null
-        val instantKmL = if (obdConnected) obdSnapshot.instantConsumptionKmL?.takeIf { it.isFinite() && it > 0.0 } else null
+        val rpm = if (obdConnected && obdSnapshot.isPidFresh(Elm327ProtocolEngine.PID_ENGINE_RPM, nowMillis)) {
+            obdSnapshot.rpm?.takeIf { it.isFinite() && it >= 0f }
+        } else null
+        val engineLoad = if (obdConnected && obdSnapshot.isPidFresh(Elm327ProtocolEngine.PID_ENGINE_LOAD, nowMillis)) {
+            obdSnapshot.engineLoadPct?.takeIf { it.isFinite() && it in 0.0..100.0 }
+        } else null
+        val throttle = if (obdConnected && obdSnapshot.isPidFresh(Elm327ProtocolEngine.PID_THROTTLE_POS, nowMillis)) {
+            obdSnapshot.throttlePositionPct?.takeIf { it.isFinite() && it in 0.0..100.0 }
+        } else null
+        val coolant = if (obdConnected && obdSnapshot.isPidFresh(Elm327ProtocolEngine.PID_COOLANT_TEMP, nowMillis)) {
+            obdSnapshot.coolantTempC
+        } else null
+        val instantKmL = if (obdConnected && obdSnapshot.areInstantConsumptionSensorsFresh(nowMillis)) {
+            obdSnapshot.instantConsumptionKmL?.takeIf { it.isFinite() && it > 0.0 }
+        } else null
 
         val hasAnySignal = speedKmh != null || rpm != null || engineLoad != null ||
             throttle != null || coolant != null || instantKmL != null
@@ -281,9 +297,7 @@ class TripPerformanceTelemetryRecorder(
             instantConsumptionKmL = instantKmL
         )
 
-        val updatedList = (prev.samples + newSample).let { list ->
-            if (list.size > maxSamples) list.takeLast(maxSamples) else list
-        }
+        val updatedList = retainRepresentativeSamples(prev.samples + newSample)
 
         val movingTimeForScore = if (hasMatchingGps) {
             gpsSnapshot.computeEffectiveMovingTimeMs(nowMillis)
@@ -306,6 +320,25 @@ class TripPerformanceTelemetryRecorder(
             obdMovingTimeMs = nextObdMoving,
             obdStoppedTimeMs = nextObdStopped
         )
+    }
+
+    /**
+     * Mantém pontos distribuídos por toda a duração da sessão. O limite é de memória,
+     * não uma janela móvel: viagens longas continuam representadas do início ao fim.
+     */
+    private fun retainRepresentativeSamples(samples: List<TripTelemetrySample>): List<TripTelemetrySample> {
+        val limit = maxSamples.coerceAtLeast(2)
+        if (samples.size <= limit) return samples
+        val firstTimestamp = samples.first().timestampMs
+        val lastTimestamp = samples.last().timestampMs
+        val duration = (lastTimestamp - firstTimestamp).coerceAtLeast(0L)
+        return List(limit) { index ->
+            val targetTimestamp = firstTimestamp + (duration * index / (limit - 1))
+            samples.minWithOrNull(
+                compareBy<TripTelemetrySample> { abs(it.timestampMs - targetTimestamp) }
+                    .thenByDescending { it.timestampMs }
+            ) ?: samples.last()
+        }
     }
 
     @Synchronized

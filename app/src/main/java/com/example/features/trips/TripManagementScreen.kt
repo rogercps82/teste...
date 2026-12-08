@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Warning
+import com.example.ui.components.rememberAutovexAnimatedNumericText
 import com.example.ui.components.AutovexDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -402,7 +403,7 @@ fun TripManagementScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "HISTÓRICO COMPLETO (${uiState.filteredTrips.size})",
+                                    text = rememberAutovexAnimatedNumericText("HISTÓRICO COMPLETO (${uiState.filteredTrips.size})"),
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontFamily = RajdhaniFontFamily,
                                         fontWeight = FontWeight.Bold,
@@ -691,7 +692,7 @@ private fun OperationalPanelCard(
                                 style = MaterialTheme.typography.titleSmall.copy(color = TextPrimary, fontWeight = FontWeight.Bold)
                             )
                             Text(
-                                text = "Odômetro inicial: ${Formatters.formatNumber(active.startOdometer, 0)} km • Tempo decorrido: ${TripAnalyticsEngine.formatDuration(elapsedMin)} • ${active.purpose}",
+                                text = rememberAutovexAnimatedNumericText("Odômetro inicial: ${Formatters.formatNumber(active.startOdometer, 0)} km • Tempo decorrido: ${TripAnalyticsEngine.formatDuration(elapsedMin)} • ${active.purpose}"),
                                 style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary, fontSize = 11.sp)
                             )
                         }
@@ -1165,19 +1166,19 @@ private fun TripItemCard(
                         "${Formatters.formatDate(trip.startTimestamp)} • Em andamento"
                     }
                     Text(
-                        text = "$timeText • ${Formatters.formatNumber(item.distanceKm, 1)} km",
+                        text = rememberAutovexAnimatedNumericText("$timeText • ${Formatters.formatNumber(item.distanceKm, 1)} km"),
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = OrbitronFontFamily, fontFeatureSettings = "tnum", color = TextPrimary, fontSize = 10.sp)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (item.associatedTolls.isNotEmpty()) {
                             Text(
-                                text = "Pedágios: ${item.associatedTolls.size} (${Formatters.formatCurrency(item.allTollsTotal)})",
+                                text = rememberAutovexAnimatedNumericText("Pedágios: ${item.associatedTolls.size} (${Formatters.formatCurrency(item.allTollsTotal)})"),
                                 style = MaterialTheme.typography.labelSmall.copy(color = TextSecondary, fontSize = 10.sp)
                             )
                         }
                         if (isWork && item.isCompleted) {
                             Text(
-                                text = "${Formatters.formatCurrency(item.totalExpectedReimbursement)} • ${item.financialStatus.replace("_", " ")}",
+                                text = rememberAutovexAnimatedNumericText("${Formatters.formatCurrency(item.totalExpectedReimbursement)} • ${item.financialStatus.replace("_", " ")}"),
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextPrimary, fontWeight = FontWeight.Bold)
                             )
                         }
