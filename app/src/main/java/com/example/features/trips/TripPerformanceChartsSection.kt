@@ -45,8 +45,6 @@ import com.example.ui.charts.AutovexCinematicLineChart
 import com.example.ui.charts.AutovexCinematicVerticalBarChart
 import com.example.ui.charts.CinematicDonutSegment
 import com.example.ui.charts.CinematicPoint
-import com.example.ui.charts.CrystalGaugeStyle
-import com.example.ui.charts.CrystalRadialGauge
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.opticalLiquidGlassChip
@@ -334,18 +332,46 @@ internal fun TripPerformanceScoreCard(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CrystalRadialGauge(
-                        fraction = (score ?: 0) / 100f,
-                        displayValue = score?.toString() ?: "--",
-                        label = "ÍNDICE",
-                        unit = "/100",
-                        subtitle = scoreBreakdown.ratingLabel,
-                        style = CrystalGaugeStyle.CIRCULAR,
-                        accentColor = scoreColor,
-                        size = 112.dp,
-                        strokeWidth = 9.dp,
-                        testTag = "gauge_trip_performance_score"
-                    )
+                    Column(
+                        modifier = Modifier
+                            .width(112.dp)
+                            .testTag("gauge_trip_performance_score"),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            text = score?.toString() ?: "--",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontFamily = OrbitronFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = scoreColor
+                            )
+                        )
+                        Text(
+                            text = "/100 • ÍNDICE",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = TextSecondary
+                            )
+                        )
+                        AutovexCinematicHorizontalBar(
+                            fraction = (score ?: 0) / 100f,
+                            color = scoreColor,
+                            index = 0,
+                            totalCount = 1,
+                            height = 9.dp
+                        )
+                        Text(
+                            text = scoreBreakdown.ratingLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                color = TextSecondary
+                            ),
+                            maxLines = 2,
+                            textAlign = TextAlign.Center
+                        )
+                    }
 
                     Column(
                         modifier = Modifier.weight(1f),
