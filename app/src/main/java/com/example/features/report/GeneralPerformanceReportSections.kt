@@ -71,6 +71,7 @@ import com.example.ui.charts.AutovexCinematicStackedAndLineChart
 import com.example.ui.charts.CinematicStackedColumn
 import com.example.ui.charts.CrystalGaugeStyle
 import com.example.ui.charts.CrystalRadialGauge
+import com.example.ui.components.rememberAutovexAnimatedNumericText
 import com.example.ui.components.AutovexGlassActionButton
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
@@ -335,7 +336,7 @@ private fun FuelSummaryBlock(summary: GeneralReportFuelSummary) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
-                        text = "Ciclos puros: ${summary.validCyclesCount} (${Formatters.formatNumber(summary.totalCycleDistanceKm, 0)} km)",
+                        text = rememberAutovexAnimatedNumericText("Ciclos puros: ${summary.validCyclesCount} (${Formatters.formatNumber(summary.totalCycleDistanceKm, 0)} km)"),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary),
                         maxLines = 1,
                         softWrap = false,
@@ -471,13 +472,13 @@ internal fun ReportFinancialSectionCard(
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         if (section.periodPendingCount > 0) {
                             Text(
-                                text = "Pendentes fora do total pago: ${section.periodPendingCount} item(ns) • ${Formatters.formatCurrency(section.periodPendingTotal)}",
+                                text = rememberAutovexAnimatedNumericText("Pendentes fora do total pago: ${section.periodPendingCount} item(ns) • ${Formatters.formatCurrency(section.periodPendingTotal)}"),
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextPrimary)
                             )
                         }
                         if (section.unassociatedPaidCount > 0) {
                             Text(
-                                text = "Sem vínculo seguro ao odômetro (não entram no R$/km): ${Formatters.formatCurrency(section.unassociatedPaidTotal)}",
+                                text = rememberAutovexAnimatedNumericText("Sem vínculo seguro ao odômetro (não entram no R$/km): ${Formatters.formatCurrency(section.unassociatedPaidTotal)}"),
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary)
                             )
                         }
@@ -646,7 +647,7 @@ internal fun ReportMaintenanceSectionCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Prev.: ${Formatters.formatCurrency(section.preventivePaid)}",
+                            text = rememberAutovexAnimatedNumericText("Prev.: ${Formatters.formatCurrency(section.preventivePaid)}"),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextPrimary),
                             maxLines = 1,
                             softWrap = false,
@@ -657,7 +658,7 @@ internal fun ReportMaintenanceSectionCard(
                             label = "Corr.: ${Formatters.formatCurrency(section.correctivePaid)}"
                         )
                         Text(
-                            text = "Out.: ${Formatters.formatCurrency(section.otherServicesPaid)}",
+                            text = rememberAutovexAnimatedNumericText("Out.: ${Formatters.formatCurrency(section.otherServicesPaid)}"),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = TextSecondary),
                             maxLines = 1,
                             softWrap = false,
@@ -727,7 +728,7 @@ internal fun ReportMaintenanceSectionCard(
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = if (item.isCompleted) Formatters.formatCurrency(item.cost) else "Pendente",
+                                text = if (item.isCompleted) rememberAutovexAnimatedNumericText(Formatters.formatCurrency(item.cost)) else "Pendente",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = OrbitronFontFamily,
                                     fontFeatureSettings = "tnum",
@@ -829,7 +830,7 @@ internal fun ReportTollSectionCard(
                             )
                         )
                         Text(
-                            text = "Recebido ${Formatters.formatCurrency(section.reimbursedAmount)} de ${Formatters.formatCurrency(section.reimbursableAmount)} reembolsável.",
+                            text = rememberAutovexAnimatedNumericText("Recebido ${Formatters.formatCurrency(section.reimbursedAmount)} de ${Formatters.formatCurrency(section.reimbursableAmount)} reembolsável."),
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, color = TextSecondary)
                         )
                     }
@@ -860,7 +861,7 @@ internal fun ReportTollSectionCard(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "${Formatters.formatCurrency(row.spentAmount)} • Reemb. ${Formatters.formatNumber(row.reimbursedPercentByValue, 0)}%",
+                                    text = rememberAutovexAnimatedNumericText("${Formatters.formatCurrency(row.spentAmount)} • Reemb. ${Formatters.formatNumber(row.reimbursedPercentByValue, 0)}%"),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = OrbitronFontFamily,
                                         fontFeatureSettings = "tnum",
