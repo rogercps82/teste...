@@ -37,9 +37,9 @@ class TripPerformanceTelemetryRecorderTest {
         val samples = recorder.sessionAnalytics.value.samples
         assertEquals(3, samples.size)
         assertEquals(listOf(1_000L, 3_000L, 5_000L), samples.map { it.timestampMs })
-        assertEquals(1_000f, samples.first().rpm)
-        assertEquals(1_200f, samples[1].rpm)
-        assertEquals(1_400f, samples.last().rpm)
+        assertEquals(1_000f, samples.first().rpm!!, 0.001f)
+        assertEquals(1_200f, samples[1].rpm!!, 0.001f)
+        assertEquals(1_400f, samples.last().rpm!!, 0.001f)
     }
 
     @Test
