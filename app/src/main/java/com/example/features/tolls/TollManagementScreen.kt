@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
+import com.example.ui.components.rememberAutovexAnimatedNumericText
 import com.example.ui.components.AutovexDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -792,7 +793,7 @@ fun TollManagementScreen(
                         )
                     }
                     Text(
-                        text = "Valor total correspondente: ${Formatters.formatCurrency(target.pendingReimbursementAmount)}",
+                        text = rememberAutovexAnimatedNumericText("Valor total correspondente: ${Formatters.formatCurrency(target.pendingReimbursementAmount)}"),
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontFamily = OrbitronFontFamily,
                             fontFeatureSettings = "tnum",
@@ -998,7 +999,7 @@ private fun TollWeeklySummaryCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = Formatters.formatCurrency(summary.totalAmount),
+                        text = rememberAutovexAnimatedNumericText(Formatters.formatCurrency(summary.totalAmount)),
                         style = MaterialTheme.typography.headlineSmall.copy(
                             fontFamily = OxaniumFontFamily,
                             fontWeight = FontWeight.Black,
@@ -1054,7 +1055,7 @@ private fun TollWeeklySummaryCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "${Formatters.formatNumber(summary.reimbursedPercentByValue, 1)}% (${summary.reimbursedCount}/${summary.reimbursableCount}) • Pend: ${Formatters.formatCurrency(summary.pendingReimbursementAmount)}",
+                        text = rememberAutovexAnimatedNumericText("${Formatters.formatNumber(summary.reimbursedPercentByValue, 1)}% (${summary.reimbursedCount}/${summary.reimbursableCount}) • Pend: ${Formatters.formatCurrency(summary.pendingReimbursementAmount)}"),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 11.sp,
                             color = TextSecondary
@@ -1149,7 +1150,7 @@ private fun TollSavedPassageCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = Formatters.formatCurrency(entry.amount),
+                    text = rememberAutovexAnimatedNumericText(Formatters.formatCurrency(entry.amount)),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = OrbitronFontFamily,
                         fontFeatureSettings = "tnum",
