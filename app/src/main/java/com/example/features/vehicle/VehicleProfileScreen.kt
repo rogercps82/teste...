@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Icon
+import com.example.ui.components.rememberAutovexAnimatedNumericText
 import com.example.ui.components.AutovexDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -447,11 +448,11 @@ fun VehicleProfileScreen(
             val currentKm = uiState.vehicle?.currentOdometer ?: 0.0
             val newKm = uiState.pendingCurrentOdometer ?: 0.0
             Text(
-                text = "Quilometragem atual: ${Formatters.formatNumber(currentKm, 0)} km",
+                text = rememberAutovexAnimatedNumericText("Quilometragem atual: ${Formatters.formatNumber(currentKm, 0)} km"),
                 style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary)
             )
             Text(
-                text = "Nova quilometragem: ${Formatters.formatNumber(newKm, 0)} km",
+                text = rememberAutovexAnimatedNumericText("Nova quilometragem: ${Formatters.formatNumber(newKm, 0)} km"),
                 style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary, fontWeight = FontWeight.Bold)
             )
             if (uiState.inconsistencyMessage != null) {

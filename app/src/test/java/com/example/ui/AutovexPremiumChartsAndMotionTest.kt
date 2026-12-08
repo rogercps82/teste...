@@ -2,6 +2,11 @@ package com.example.ui
 
 import android.app.Application
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
@@ -28,6 +33,9 @@ import com.example.features.charts.ChartsUiState
 import com.example.features.dashboard.DashboardScreen
 import com.example.features.dashboard.DashboardUiState
 import com.example.ui.animations.AutovexChartMath
+import com.example.ui.animations.LocalAutovexViewportVisible
+import com.example.ui.animations.rememberAutovexAnimatedDouble
+import com.example.ui.animations.rememberChartRevealProgress
 import com.example.ui.animations.rememberAnimatedCounterText
 import com.example.ui.charts.AutovexCinematicDonutChart
 import com.example.ui.charts.AutovexCinematicGroupedBarChart
@@ -40,6 +48,7 @@ import com.example.ui.charts.CinematicGroupedColumn
 import com.example.ui.charts.CinematicPoint
 import com.example.ui.charts.CinematicStackedColumn
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import com.example.ui.components.Autovex3DTile
 import com.example.ui.components.AutovexButton
 import com.example.ui.components.AutovexEmptyState
@@ -72,6 +81,81 @@ class AutovexPremiumChartsAndMotionTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+
+    @Test
+    fun numericAndChartAnimations_waitUntilTheirPanelEntersTheViewport() {
+        composeRule.mainClock.autoAdvance = false
+        val visible = mutableStateOf(false)
+
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAutovexViewportVisible provides visible.value) {
+                val number = rememberAutovexAnimatedDouble(
+                    targetValue = 100.0,
+                    durationMs = 1000,
+                    startFromZeroOnFirstMount = true
+                )
+                val chartProgress = rememberChartRevealProgress("viewport-test", durationMs = 1000)
+                Text(text = number.toInt().toString(), modifier = Modifier.testTag("viewport_counter"))
+                Text(text = (chartProgress * 100f).toInt().toString(), modifier = Modifier.testTag("viewport_chart"))
+            }
+        }
+
+        composeRule.mainClock.advanceTimeBy(1500)
+        composeRule.onNodeWithTag("viewport_counter").assertTextEquals("0")
+        composeRule.onNodeWithTag("viewport_chart").assertTextEquals("0")
+
+        visible.value = true
+        composeRule.mainClock.advanceTimeBy(350)
+        val intermediateCounter = composeRule.onNodeWithTag("viewport_counter").fetchSemanticsNode().config
+            .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.firstOrNull()?.text?.toIntOrNull() ?: 0
+        val intermediateChart = composeRule.onNodeWithTag("viewport_chart").fetchSemanticsNode().config
+            .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.firstOrNull()?.text?.toIntOrNull() ?: 0
+        assertTrue(intermediateCounter in 1..99)
+        assertTrue(intermediateChart in 1..99)
+        composeRule.mainClock.advanceTimeBy(1200)
+        composeRule.onNodeWithTag("viewport_counter").assertTextEquals("100")
+        composeRule.onNodeWithTag("viewport_chart").assertTextEquals("100")
+
+        visible.value = false
+        composeRule.mainClock.advanceTimeBy(100)
+        composeRule.onNodeWithTag("viewport_counter").assertTextEquals("0")
+        composeRule.onNodeWithTag("viewport_chart").assertTextEquals("0")
+        visible.value = true
+        composeRule.mainClock.advanceTimeBy(1200)
+        composeRule.onNodeWithTag("viewport_counter").assertTextEquals("100")
+        composeRule.onNodeWithTag("viewport_chart").assertTextEquals("100")
+        composeRule.mainClock.autoAdvance = true
+    }
+
+
+    @Test
+    fun metallicPanel_startsItsMotionOnlyAfterActuallyEnteringTheViewport() {
+        val scrollState = rememberScrollState()
+        composeRule.setContent {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .testTag("viewport_scroll")
+            ) {
+                Spacer(modifier = Modifier.height(1100.dp))
+                AutovexMetallicPanel(testTag = "viewport_panel") {
+                    Text(
+                        text = if (LocalAutovexViewportVisible.current) "VISIBLE" else "OFFSCREEN",
+                        modifier = Modifier.testTag("viewport_panel_state")
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("viewport_panel_state").assertTextEquals("OFFSCREEN")
+        composeRule.onNodeWithTag("viewport_scroll")
+            .performScrollToNode(hasTestTag("viewport_panel"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("viewport_panel_state").assertTextEquals("VISIBLE")
+    }
 
     @Test
     fun fuelPalette_mapsCanonicalSemanticsCorrectly() {
