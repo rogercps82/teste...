@@ -45,6 +45,7 @@ import com.example.features.obd.ObdLiveSnapshot
 import com.example.features.trips.gps.TripGpsLiveSnapshot
 import com.example.features.trips.gps.TripGpsTrackingCoordinator
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -54,6 +55,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
@@ -210,7 +212,7 @@ class TripViewModel(
             combine(
                 tripRepository.getActiveTrip(),
                 gpsTrackingCoordinator?.snapshot ?: flowOf(TripGpsLiveSnapshot()),
-                obdConnectionCoordinator?.snapshot ?: flowOf(ObdLiveSnapshot())
+                obdConnectionCoordinator?.snapshot?.sample(500L) ?: flowOf(ObdLiveSnapshot())
             ) { activeTrip, gpsSnap, obdSnap ->
                 Triple(activeTrip, gpsSnap, obdSnap)
             }.collect { (activeTrip, gpsSnap, obdSnap) ->
@@ -223,6 +225,7 @@ class TripViewModel(
         }
     }
 
+    @OptIn(FlowPreview::class)
     private val rawInputsFlow: Flow<TripRawInputs> = combine(
         combine(
             tripRepository.getAllTrips(),
