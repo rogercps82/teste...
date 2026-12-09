@@ -247,7 +247,7 @@ class TripViewModel(
             combine(
                 maintenanceRepository?.getAllHistory() ?: flowOf(emptyList()),
                 gpsTrackingCoordinator?.snapshot ?: flowOf(TripGpsLiveSnapshot()),
-                obdConnectionCoordinator?.snapshot ?: flowOf(ObdLiveSnapshot())
+                obdConnectionCoordinator?.snapshot?.sample(500L) ?: flowOf(ObdLiveSnapshot())
             ) { maintenances, gpsSnap, obdSnap -> Triple(maintenances, gpsSnap, obdSnap) }
         ) { tolls, revenues, payments, fuelsAndBar, maintsGpsObd ->
             listOf(
