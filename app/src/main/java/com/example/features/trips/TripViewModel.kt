@@ -212,7 +212,7 @@ class TripViewModel(
             combine(
                 tripRepository.getActiveTrip(),
                 gpsTrackingCoordinator?.snapshot ?: flowOf(TripGpsLiveSnapshot()),
-                obdConnectionCoordinator?.snapshot?.sample(500L) ?: flowOf(ObdLiveSnapshot())
+                obdConnectionCoordinator?.snapshot ?: flowOf(ObdLiveSnapshot())
             ) { activeTrip, gpsSnap, obdSnap ->
                 Triple(activeTrip, gpsSnap, obdSnap)
             }.collect { (activeTrip, gpsSnap, obdSnap) ->
