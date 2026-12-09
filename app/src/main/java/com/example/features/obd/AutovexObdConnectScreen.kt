@@ -257,7 +257,7 @@ private fun ObdConnectionControlPanel(
         hasOrangeBottomGlow = false,
         hasRivets = true,
         cutCornerSize = 10.dp,
-        testTag = "panel_obd_connection"
+        testTag = "panel_obd_connection",
         animateEntrance = false
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -640,7 +640,7 @@ private fun ObdLiveParametersPanel(
         hasOrangeBottomGlow = false,
         hasRivets = true,
         cutCornerSize = 10.dp,
-        testTag = "panel_obd_live_parameters"
+        testTag = "panel_obd_live_parameters",
         animateEntrance = false
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1011,7 +1011,7 @@ private fun ObdDiagnosticsPanel(
         hasOrangeBottomGlow = false,
         hasRivets = true,
         cutCornerSize = 10.dp,
-        testTag = "panel_obd_diagnostics"
+        testTag = "panel_obd_diagnostics",
         animateEntrance = false
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
