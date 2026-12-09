@@ -86,10 +86,11 @@ object TripPerformanceSummaryCodec {
         put("vehicleDisplayName", summary.vehicleDisplayName)
     }.toString()
 
-    fun decode(raw: String?): CompletedTripPerformanceSummary? = runCatching {
+    fun decode(raw: String?): CompletedTripPerformanceSummary? {
         if (raw.isNullOrBlank()) return null
+        return runCatching {
         val json = JSONObject(raw)
-        if (json.optInt("version", 0) !in 1..VERSION) return null
+        if (json.optInt("version", 0) !in 1..VERSION) return@runCatching null
         val load = json.optJSONObject("engineLoadDistribution") ?: JSONObject()
         val rpm = json.optJSONObject("rpmDistribution") ?: JSONObject()
         val score = json.optJSONObject("scoreBreakdown") ?: JSONObject()
@@ -169,7 +170,8 @@ object TripPerformanceSummaryCodec {
             usedGpsTelemetry = json.optBoolean("usedGpsTelemetry"),
             vehicleDisplayName = json.optString("vehicleDisplayName", "Veículo")
         )
-    }.getOrNull()
+        }.getOrNull()
+    }
 
     private fun JSONObject.putNullable(key: String, value: Any?) {
         put(key, value ?: JSONObject.NULL)
