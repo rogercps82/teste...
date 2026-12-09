@@ -1,5 +1,4 @@
 package com.example.features.trips
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -63,7 +62,6 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import java.util.Locale
 import kotlin.math.roundToInt
-
 enum class PerformanceChartCategory(val label: String, val testTag: String) {
     ALL("TODOS", "chip_perf_chart_all"),
     GENERAL("GERAL", "chip_perf_chart_general"),
@@ -72,7 +70,6 @@ enum class PerformanceChartCategory(val label: String, val testTag: String) {
     TIME("TEMPO", "chip_perf_chart_time"),
     ENGINE_EFFICIENCY("RPM & CONSUMO", "chip_perf_chart_efficiency")
 }
-
 @Composable
 fun TripPerformanceChartsSuite(
     telemetry: TripPerformanceLiveTelemetry,
@@ -84,7 +81,6 @@ fun TripPerformanceChartsSuite(
     modifier: Modifier = Modifier
 ) {
     var selectedCategory by remember { mutableStateOf(PerformanceChartCategory.ALL) }
-
     val effectiveSession = remember(isDemoMode, demoState, sessionAnalytics) {
         if (isDemoMode) {
             TripPerformanceAnalyticsEngine.buildDemoSessionAnalytics(demoState)
@@ -92,7 +88,6 @@ fun TripPerformanceChartsSuite(
             sessionAnalytics
         }
     }
-
     val totalElapsedMs = remember(isDemoMode, demoState, telemetry, nowMillis, effectiveSession) {
         if (isDemoMode) {
             (demoState.demoTimeHours * 3_600_000.0).toLong()
@@ -101,7 +96,6 @@ fun TripPerformanceChartsSuite(
                 ?: (effectiveSession.obdMovingTimeMs + effectiveSession.obdStoppedTimeMs).takeIf { it > 0L }
         }
     }
-
     val movingTimeMs = remember(isDemoMode, telemetry, nowMillis, effectiveSession) {
         if (isDemoMode) {
             24L * 60_000L
@@ -110,7 +104,6 @@ fun TripPerformanceChartsSuite(
                 ?: effectiveSession.obdMovingTimeMs.takeIf { it > 0L || effectiveSession.obdStoppedTimeMs > 0L }
         }
     }
-
     val stoppedTimeMs = remember(isDemoMode, telemetry, nowMillis, effectiveSession) {
         if (isDemoMode) {
             6L * 60_000L
@@ -119,19 +112,16 @@ fun TripPerformanceChartsSuite(
                 ?: effectiveSession.obdStoppedTimeMs.takeIf { it > 0L || effectiveSession.obdMovingTimeMs > 0L }
         }
     }
-
     val currentSpeedKmh = if (isDemoMode) {
         demoState.speedKmh.toDouble()
     } else {
         telemetry.resolveCurrentSpeedKmh(nowMillis)?.toDouble()
     }
-
     val avgSpeedKmh = if (isDemoMode) {
         demoState.demoAvgSpeedKmh
     } else {
         telemetry.computeAvgSpeedKmh(nowMillis) ?: effectiveSession.avgSpeedKmh
     }
-
     val maxSpeedKmh = if (isDemoMode) {
         effectiveSession.maxSpeedKmh ?: demoState.speedKmh.toDouble()
     } else {
@@ -141,7 +131,6 @@ fun TripPerformanceChartsSuite(
             currentSpeedKmh
         ).maxOrNull()
     }
-
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -193,7 +182,6 @@ fun TripPerformanceChartsSuite(
                         )
                     }
                 }
-
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -230,7 +218,6 @@ fun TripPerformanceChartsSuite(
                 }
             }
         }
-
         // 1. Gráfico de Trip Performance Geral
         if (selectedCategory == PerformanceChartCategory.ALL || selectedCategory == PerformanceChartCategory.GENERAL) {
             TripPerformanceScoreCard(
@@ -239,7 +226,6 @@ fun TripPerformanceChartsSuite(
                 isDemoMode = isDemoMode
             )
         }
-
         // 2. Velocidade Média & Velocidade Máxima
         if (selectedCategory == PerformanceChartCategory.ALL || selectedCategory == PerformanceChartCategory.SPEED) {
             SpeedPerformanceChartCard(
@@ -250,7 +236,6 @@ fun TripPerformanceChartsSuite(
                 historicalPoints = generalOverview.recentPoints
             )
         }
-
         // 3. Mudanças de Carga do Motor
         if (selectedCategory == PerformanceChartCategory.ALL || selectedCategory == PerformanceChartCategory.ENGINE_LOAD) {
             EngineLoadChartCard(
@@ -261,7 +246,6 @@ fun TripPerformanceChartsSuite(
                 distribution = effectiveSession.engineLoadDistribution
             )
         }
-
         // 4. Tempo de Viagem vs Tempo Parado
         if (selectedCategory == PerformanceChartCategory.ALL || selectedCategory == PerformanceChartCategory.TIME) {
             TravelVsStoppedChartCard(
@@ -271,7 +255,6 @@ fun TripPerformanceChartsSuite(
                 historicalPoints = generalOverview.recentPoints
             )
         }
-
         // 5. Outros Gráficos: RPM, Consumo Instantâneo e Perfil Térmico
         if (selectedCategory == PerformanceChartCategory.ALL || selectedCategory == PerformanceChartCategory.ENGINE_EFFICIENCY) {
             RpmAndEfficiencyChartsCard(
@@ -287,7 +270,6 @@ fun TripPerformanceChartsSuite(
         }
     }
 }
-
 @Composable
 internal fun TripPerformanceScoreCard(
     scoreBreakdown: TripPerformanceScoreBreakdown,
@@ -303,7 +285,6 @@ internal fun TripPerformanceScoreCard(
         score >= 55 -> StatusAmber
         else -> StatusRed
     }
-
     AutovexMetallicPanel(
         modifier = modifier.fillMaxWidth(),
         hasOrangeBottomGlow = false,
@@ -321,7 +302,6 @@ internal fun TripPerformanceScoreCard(
                 },
                 accentColor = scoreColor
             )
-
             AutovexInsetField(
                 cutCornerSize = 6.dp,
                 cornerRadius = 0.dp,
@@ -346,7 +326,6 @@ internal fun TripPerformanceScoreCard(
                         strokeWidth = 9.dp,
                         testTag = "gauge_trip_performance_score"
                     )
-
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -406,7 +385,6 @@ internal fun TripPerformanceScoreCard(
                     }
                 }
             }
-
             // Histórico geral das viagens concluídas
             if (generalOverview != null && generalOverview.completedTripsCount > 0) {
                 Row(
@@ -432,7 +410,6 @@ internal fun TripPerformanceScoreCard(
                         modifier = Modifier.weight(1f)
                     )
                 }
-
                 if (generalOverview.recentPoints.size >= 2) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
@@ -458,6 +435,7 @@ internal fun TripPerformanceScoreCard(
                             referenceLabel = "Média Geral",
                             height = 136.dp,
                             canvasTestTag = "chart_general_avg_speed_trend"
+                            revealOnDataChange = false,
                         )
                     }
                 }
@@ -465,7 +443,6 @@ internal fun TripPerformanceScoreCard(
         }
     }
 }
-
 @Composable
 internal fun SpeedPerformanceChartCard(
     samples: List<TripTelemetrySample>,
@@ -485,7 +462,6 @@ internal fun SpeedPerformanceChartCard(
             )
         }
     }
-
     AutovexMetallicPanel(
         modifier = modifier.fillMaxWidth(),
         hasOrangeBottomGlow = false,
@@ -499,7 +475,6 @@ internal fun SpeedPerformanceChartCard(
                 subtitle = "Curva de velocidade com referência da média e pico atingido",
                 accentColor = ElectricBlue
             )
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -527,7 +502,6 @@ internal fun SpeedPerformanceChartCard(
                     )
                 }
             }
-
             if (speedPoints.size >= 2) {
                 AutovexCinematicLineChart(
                     points = speedPoints,
@@ -537,6 +511,7 @@ internal fun SpeedPerformanceChartCard(
                     referenceLabel = "Média",
                     height = 148.dp,
                     canvasTestTag = "chart_speed_timeline"
+                            revealOnDataChange = false,
                 )
             } else if (historicalPoints.size >= 2) {
                 Text(
@@ -560,6 +535,7 @@ internal fun SpeedPerformanceChartCard(
                     valueFormatter = { "${Formatters.formatNumber(it, 1)} km/h" },
                     height = 144.dp,
                     canvasTestTag = "chart_speed_history_bars"
+                            revealOnDataChange = false,
                 )
             } else {
                 EmptyPerformanceChartHint(
@@ -569,7 +545,6 @@ internal fun SpeedPerformanceChartCard(
         }
     }
 }
-
 @Composable
 internal fun EngineLoadChartCard(
     samples: List<TripTelemetrySample>,
@@ -595,7 +570,6 @@ internal fun EngineLoadChartCard(
             )
         }
     }
-
     AutovexMetallicPanel(
         modifier = modifier.fillMaxWidth(),
         hasOrangeBottomGlow = false,
@@ -609,7 +583,6 @@ internal fun EngineLoadChartCard(
                 subtitle = "Variações reais de esforço da ECU (OBD PID 0104) e faixas de carga",
                 accentColor = ClusterNeonOrange
             )
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -636,7 +609,6 @@ internal fun EngineLoadChartCard(
                     modifier = Modifier.weight(1f)
                 )
             }
-
             if (loadPoints.size >= 2) {
                 AutovexCinematicLineChart(
                     points = loadPoints,
@@ -646,8 +618,8 @@ internal fun EngineLoadChartCard(
                     referenceLabel = "Média",
                     height = 148.dp,
                     canvasTestTag = "chart_engine_load_timeline"
+                            revealOnDataChange = false,
                 )
-
                 AutovexInsetField(
                     cutCornerSize = 5.dp,
                     cornerRadius = 0.dp,
@@ -678,7 +650,6 @@ internal fun EngineLoadChartCard(
         }
     }
 }
-
 @Composable
 internal fun TravelVsStoppedChartCard(
     totalDurationMs: Long?,
@@ -692,7 +663,6 @@ internal fun TravelVsStoppedChartCard(
     val trackedTotal = safeMoving + safeStopped
     val movingPct = if (trackedTotal > 0L) (safeMoving * 100.0 / trackedTotal) else null
     val stoppedPct = if (trackedTotal > 0L) (safeStopped * 100.0 / trackedTotal) else null
-
     AutovexMetallicPanel(
         modifier = modifier.fillMaxWidth(),
         hasOrangeBottomGlow = false,
@@ -706,7 +676,6 @@ internal fun TravelVsStoppedChartCard(
                 subtitle = "Proporção de rodagem ativa em relação às paradas no trânsito",
                 accentColor = StatusGreen
             )
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -733,7 +702,6 @@ internal fun TravelVsStoppedChartCard(
                     modifier = Modifier.weight(1f)
                 )
             }
-
             if (trackedTotal > 0L) {
                 AutovexInsetField(
                     cutCornerSize = 6.dp,
@@ -785,7 +753,6 @@ internal fun TravelVsStoppedChartCard(
                                 }
                             }
                         )
-
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -829,6 +796,7 @@ internal fun TravelVsStoppedChartCard(
                     valueFormatter = { "${it.roundToInt()} min" },
                     height = 136.dp,
                     canvasTestTag = "chart_trip_duration_history"
+                            revealOnDataChange = false,
                 )
             } else {
                 EmptyPerformanceChartHint(
@@ -838,7 +806,6 @@ internal fun TravelVsStoppedChartCard(
         }
     }
 }
-
 @Composable
 internal fun RpmAndEfficiencyChartsCard(
     samples: List<TripTelemetrySample>,
@@ -881,7 +848,6 @@ internal fun RpmAndEfficiencyChartsCard(
             )
         }
     }
-
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -922,7 +888,6 @@ internal fun RpmAndEfficiencyChartsCard(
                         modifier = Modifier.weight(1f)
                     )
                 }
-
                 if (rpmPoints.size >= 2) {
                     AutovexCinematicLineChart(
                         points = rpmPoints,
@@ -932,6 +897,7 @@ internal fun RpmAndEfficiencyChartsCard(
                         referenceLabel = "Média",
                         height = 140.dp,
                         canvasTestTag = "chart_rpm_timeline"
+                            revealOnDataChange = false,
                     )
                     AutovexInsetField(
                         cutCornerSize = 5.dp,
@@ -953,7 +919,6 @@ internal fun RpmAndEfficiencyChartsCard(
                 }
             }
         }
-
         // Gráfico de Consumo Instantâneo (km/L)
         AutovexMetallicPanel(
             hasOrangeBottomGlow = false,
@@ -993,6 +958,7 @@ internal fun RpmAndEfficiencyChartsCard(
                         referenceLabel = "Média",
                         height = 140.dp,
                         canvasTestTag = "chart_instant_consumption_timeline"
+                            revealOnDataChange = false,
                     )
                 } else {
                     EmptyPerformanceChartHint(
@@ -1001,7 +967,6 @@ internal fun RpmAndEfficiencyChartsCard(
                 }
             }
         }
-
         // Gráfico de Perfil Térmico do Motor (°C)
         AutovexMetallicPanel(
             hasOrangeBottomGlow = false,
@@ -1041,6 +1006,7 @@ internal fun RpmAndEfficiencyChartsCard(
                         referenceLabel = "Ideal 90°C",
                         height = 132.dp,
                         canvasTestTag = "chart_coolant_timeline"
+                            revealOnDataChange = false,
                     )
                 } else {
                     EmptyPerformanceChartHint(
@@ -1051,7 +1017,6 @@ internal fun RpmAndEfficiencyChartsCard(
         }
     }
 }
-
 @Composable
 internal fun ChartSectionHeader(
     icon: ImageVector,
@@ -1095,7 +1060,6 @@ internal fun ChartSectionHeader(
         }
     }
 }
-
 @Composable
 internal fun PerformanceKpiTile(
     label: String,
@@ -1141,7 +1105,6 @@ internal fun PerformanceKpiTile(
         }
     }
 }
-
 @Composable
 private fun DistributionBarRow(
     label: String,
@@ -1186,7 +1149,6 @@ private fun DistributionBarRow(
         )
     }
 }
-
 @Composable
 private fun EmptyPerformanceChartHint(text: String) {
     AutovexInsetField(
@@ -1208,7 +1170,6 @@ private fun EmptyPerformanceChartHint(text: String) {
         )
     }
 }
-
 internal fun formatElapsedAxisLabel(elapsedSec: Int): String {
     val safe = elapsedSec.coerceAtLeast(0)
     val mins = safe / 60
