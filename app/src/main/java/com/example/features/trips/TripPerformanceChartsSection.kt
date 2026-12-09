@@ -1177,6 +1177,45 @@ internal fun TripDistanceComparisonChartCard(
 }
 
 
+
+@Composable
+internal fun TripFuelSnapshotChartCard(
+    estimatedFuelLiters: Double,
+    tankCapacityLiters: Double,
+    modifier: Modifier = Modifier
+) {
+    val capacity = tankCapacityLiters.takeIf { it.isFinite() && it > 0.0 } ?: return
+    val fuel = estimatedFuelLiters.takeIf { it.isFinite() && it >= 0.0 } ?: return
+    val points = listOf(
+        CinematicPoint("Estimado", fuel.coerceAtMost(capacity), "Combustível estimado no encerramento"),
+        CinematicPoint("Tanque", capacity, "Capacidade cadastrada do tanque")
+    )
+    AutovexMetallicPanel(
+        modifier = modifier.fillMaxWidth(),
+        hasOrangeBottomGlow = false,
+        cutCornerSize = 10.dp,
+        testTag = "card_trip_fuel_snapshot"
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChartSectionHeader(
+                icon = Icons.Filled.LocalGasStation,
+                title = "COMBUSTÍVEL ESTIMADO NO ENCERRAMENTO",
+                subtitle = "Estimativa de litros comparada à capacidade cadastrada do tanque",
+                accentColor = StatusGreen
+            )
+            AutovexCinematicVerticalBarChart(
+                points = points,
+                accentColor = StatusGreen,
+                valueFormatter = { "${Formatters.formatNumber(it, 1)} L" },
+                height = 124.dp,
+                canvasTestTag = "chart_trip_fuel_snapshot",
+                revealOnDataChange = false
+            )
+        }
+    }
+}
+
+
 @Composable
 internal fun ChartSectionHeader(
     icon: ImageVector,
