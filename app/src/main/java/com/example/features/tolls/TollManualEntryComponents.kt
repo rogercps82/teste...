@@ -534,6 +534,16 @@ private fun TollWorkTripAssociationSelector(
                     )
                 )
             }
+            matchingTrips.size == 1 && selectedTripId == null -> {
+                Text(
+                    text = "Encontramos uma viagem compatível. Confira os dados e toque nela para confirmar a associação, ou mantenha Sem vínculo:",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 10.sp
+                    )
+                )
+            }
             matchingTrips.size > 1 && selectedTripId == null -> {
                 Text(
                     text = "Estas viagens são as mais compatíveis com a passagem. Confira o destino e o horário e toque na correta, ou mantenha Sem vínculo:",
