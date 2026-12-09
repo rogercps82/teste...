@@ -788,7 +788,8 @@ object PortableSafV9ToV10Adapter {
                         gpsLastFixTimestampMs = obj.optNullableLong("gpsLastFixTimestampMs"),
                         gpsLossDetectedAtMs = obj.optNullableLong("gpsLossDetectedAtMs"),
                         hasUnmeasuredGpsGap = if (obj.has("hasUnmeasuredGpsGap") && !obj.isNull("hasUnmeasuredGpsGap")) obj.optBoolean("hasUnmeasuredGpsGap") else null,
-                        distanceSource = obj.optOptionalString("distanceSource")
+                        distanceSource = obj.optOptionalString("distanceSource"),
+                        performanceReportJson = obj.optOptionalString("performanceReportJson")
                     )
                 )
             )
