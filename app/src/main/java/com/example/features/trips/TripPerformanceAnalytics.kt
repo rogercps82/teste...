@@ -23,7 +23,8 @@ data class TripTelemetrySample(
     val engineLoadPct: Double? = null,
     val throttlePct: Double? = null,
     val coolantTempC: Int? = null,
-    val instantConsumptionKmL: Double? = null
+    val instantConsumptionKmL: Double? = null,
+    val batteryVoltageV: Double? = null
 )
 
 /**
@@ -107,6 +108,9 @@ data class TripPerformanceSessionAnalytics(
     val maxCoolantTempC: Int? = null,
     val avgInstantConsumptionKmL: Double? = null,
     val bestInstantConsumptionKmL: Double? = null,
+    val avgBatteryVoltageV: Double? = null,
+    val minBatteryVoltageV: Double? = null,
+    val maxBatteryVoltageV: Double? = null,
     val obdMovingTimeMs: Long = 0L,
     val obdStoppedTimeMs: Long = 0L,
     val scoreBreakdown: TripPerformanceScoreBreakdown = TripPerformanceScoreBreakdown(
@@ -164,6 +168,9 @@ data class CompletedTripPerformanceSummary(
     val rpmDistribution: RpmBandDistribution,
     val maxCoolantTempC: Int?,
     val avgCoolantTempC: Double?,
+    val avgBatteryVoltageV: Double?,
+    val minBatteryVoltageV: Double?,
+    val maxBatteryVoltageV: Double?,
     val scoreBreakdown: TripPerformanceScoreBreakdown,
     val samples: List<TripTelemetrySample>,
     val usedObdTelemetry: Boolean,
@@ -234,9 +241,12 @@ class TripPerformanceTelemetryRecorder(
         val throttle = if (obdConnected) obdSnapshot.throttlePositionPct?.takeIf { it.isFinite() && it in 0.0..100.0 } else null
         val coolant = if (obdConnected) obdSnapshot.coolantTempC else null
         val instantKmL = if (obdConnected) obdSnapshot.instantConsumptionKmL?.takeIf { it.isFinite() && it > 0.0 } else null
+        val batteryVoltage = if (obdSnapshot.isVoltageFresh(nowMillis)) {
+            obdSnapshot.batteryVoltageV?.takeIf { it.isFinite() && it in 5.0..20.0 }
+        } else null
 
         val hasAnySignal = speedKmh != null || rpm != null || engineLoad != null ||
-            throttle != null || coolant != null || instantKmL != null
+            throttle != null || coolant != null || instantKmL != null || batteryVoltage != null
 
         if (!hasAnySignal) return
 
@@ -296,7 +306,8 @@ class TripPerformanceTelemetryRecorder(
             engineLoadPct = engineLoad,
             throttlePct = throttle,
             coolantTempC = coolant,
-            instantConsumptionKmL = instantKmL
+            instantConsumptionKmL = instantKmL,
+            batteryVoltageV = batteryVoltage
         )
 
         val updatedList = (prev.samples + newSample).let { list ->
@@ -357,6 +368,7 @@ object TripPerformanceAnalyticsEngine {
         val rpms = samples.mapNotNull { it.rpm?.takeIf { r -> r.isFinite() && r >= 0f } }
         val coolants = samples.mapNotNull { it.coolantTempC }
         val consumptions = samples.mapNotNull { it.instantConsumptionKmL?.takeIf { c -> c.isFinite() && c > 0.0 } }
+        val batteryVoltages = samples.mapNotNull { it.batteryVoltageV?.takeIf { v -> v.isFinite() && v in 5.0..20.0 } }
 
         val sampleMaxSpeed = speeds.maxOrNull()
         val maxSpeed = listOfNotNull(sampleMaxSpeed, gpsMaxSpeedKmh?.takeIf { it.isFinite() && it >= 0.0 }).maxOrNull()
@@ -435,6 +447,9 @@ object TripPerformanceAnalyticsEngine {
             maxCoolantTempC = maxCoolant,
             avgInstantConsumptionKmL = avgInstantKmL,
             bestInstantConsumptionKmL = bestInstantKmL,
+            avgBatteryVoltageV = batteryVoltages.takeIf { it.isNotEmpty() }?.average(),
+            minBatteryVoltageV = batteryVoltages.minOrNull(),
+            maxBatteryVoltageV = batteryVoltages.maxOrNull(),
             obdMovingTimeMs = obdMovingTimeMs,
             obdStoppedTimeMs = obdStoppedTimeMs,
             scoreBreakdown = score
@@ -673,7 +688,7 @@ object TripPerformanceAnalyticsEngine {
             maxSpeedKmh = maxSpeedKmh
         )
 
-        val usedObd = session.samples.any { it.rpm != null || it.engineLoadPct != null || it.coolantTempC != null } ||
+        val usedObd = session.samples.any { it.rpm != null || it.engineLoadPct != null || it.coolantTempC != null || it.batteryVoltageV != null } ||
             telemetry.obdSnapshot.isConnected
 
         return CompletedTripPerformanceSummary(
@@ -706,6 +721,9 @@ object TripPerformanceAnalyticsEngine {
             rpmDistribution = session.rpmDistribution,
             maxCoolantTempC = session.maxCoolantTempC,
             avgCoolantTempC = session.avgCoolantTempC,
+            avgBatteryVoltageV = session.avgBatteryVoltageV,
+            minBatteryVoltageV = session.minBatteryVoltageV,
+            maxBatteryVoltageV = session.maxBatteryVoltageV,
             scoreBreakdown = finalScore,
             samples = session.samples,
             usedObdTelemetry = usedObd,
