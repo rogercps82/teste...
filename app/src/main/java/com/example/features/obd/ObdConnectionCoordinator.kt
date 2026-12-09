@@ -33,8 +33,19 @@ class ObdConnectionCoordinator(
     private val pollIntervalMs: Long = 350L,
     private val reconnectDelayMs: Long = 1_500L
 ) {
+    // Estado interno recebe cada resposta do ELM327; a UI recebe apenas snapshots consolidados.
     private val _snapshot = MutableStateFlow(ObdLiveSnapshot())
-    val snapshot: StateFlow<ObdLiveSnapshot> = _snapshot.asStateFlow()
+    private val _publishedSnapshot = MutableStateFlow(_snapshot.value)
+    val snapshot: StateFlow<ObdLiveSnapshot> = _publishedSnapshot.asStateFlow()
+
+    /** Atualiza o estado interno e, por padrão, publica imediatamente mudanças não telemétricas. */
+    private fun updateSnapshot(
+        publishImmediately: Boolean = true,
+        transform: (ObdLiveSnapshot) -> ObdLiveSnapshot
+    ) {
+        _snapshot.update(transform)
+        if (publishImmediately) _publishedSnapshot.value = _snapshot.value
+    }
 
     @Volatile
     private var activeSession: ObdTransportSession? = null
@@ -66,7 +77,7 @@ class ObdConnectionCoordinator(
                 if (saved != null) {
                     lastDeviceName = saved.first
                     lastDeviceAddress = saved.second
-                    _snapshot.update { cur ->
+                    updateSnapshot { cur ->
                         if (cur.selectedDeviceAddress == null) {
                             cur.copy(
                                 selectedDeviceName = saved.first,
@@ -735,7 +746,7 @@ class ObdConnectionCoordinator(
         updater: (ObdLiveSnapshot) -> ObdLiveSnapshot
     ) {
         val now = nowProvider()
-        _snapshot.update { cur ->
+        updateSnapshot(publishImmediately = false) { cur ->
             val nextTimes = cur.pidLastUpdatedMs.toMutableMap()
             val updated = if (decodedValid) {
                 nextTimes[pid] = now
