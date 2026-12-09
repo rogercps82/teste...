@@ -569,6 +569,7 @@ class HistoricalAdxImportManager(
                                 gpsLossDetectedAtMs = existing.gpsLossDetectedAtMs ?: incoming.gpsLossDetectedAtMs,
                                 hasUnmeasuredGpsGap = existing.hasUnmeasuredGpsGap ?: incoming.hasUnmeasuredGpsGap,
                                 distanceSource = existing.distanceSource ?: incoming.distanceSource,
+                                performanceReportJson = existing.performanceReportJson ?: incoming.performanceReportJson,
                                 updatedAt = maxOf(existing.updatedAt, incoming.updatedAt)
                             )
                         )
@@ -605,7 +606,8 @@ class HistoricalAdxImportManager(
                             gpsLastFixTimestampMs = t.gpsLastFixTimestampMs,
                             gpsLossDetectedAtMs = t.gpsLossDetectedAtMs,
                             hasUnmeasuredGpsGap = t.hasUnmeasuredGpsGap,
-                            distanceSource = t.distanceSource
+                            distanceSource = t.distanceSource,
+                            performanceReportJson = t.performanceReportJson
                         )
                     )
                     insertedCount++
