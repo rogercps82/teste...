@@ -770,7 +770,6 @@ object TripPerformanceAnalyticsEngine {
                 speedKmh = speedProfile[idx],
                 rpm = rpmProfile[idx],
                 engineLoadPct = loadProfile[idx],
-                throttlePct = (loadProfile[idx] * 0.72).coerceIn(8.0, 88.0),
                 coolantTempC = tempProfile[idx],
                 instantConsumptionKmL = kmlProfile[idx].takeIf { it > 0.0 }
             )
