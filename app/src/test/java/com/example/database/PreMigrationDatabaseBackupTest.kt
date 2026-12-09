@@ -309,15 +309,15 @@ class PreMigrationDatabaseBackupTest {
         assertEquals(expectedSha256, manifestJson.getString("integritySha256"))
         assertEquals(64, expectedSha256.length)
 
-        // Tamanho real, versão Room v13, appVersion e checks SQLite
+        // Tamanho real, versão Room v14, appVersion e checks SQLite
         assertEquals(created.backupFile.length(), created.manifest.databaseSizeBytes)
         assertEquals(created.backupFile.name, created.manifest.databaseFileName)
-        assertEquals(13, created.manifest.roomVersion)
+        assertEquals(14, created.manifest.roomVersion)
         assertEquals("2.0", created.manifest.appVersion)
         assertEquals("ok", created.manifest.sqliteIntegrityCheckResult)
         assertEquals("ok", created.manifest.foreignKeyCheckResult)
 
-        // Contagem exata das 20 tabelas do Room v13 lidas do próprio snapshot
+        // Contagem exata das 20 tabelas do Room v14 lidas do próprio snapshot
         val expectedTables = mapOf(
             "vehicles" to 1,
             "fuel_entries" to 1,
@@ -549,22 +549,22 @@ class PreMigrationDatabaseBackupTest {
         assertEquals(2, b2.manifest.recordCounts["fuel_entries"])
     }
 
-    // 11: Detecção de versão Room incompatível (> 12)
+    // 11: Detecção de versão Room incompatível (> 14)
     @Test
     fun validateBackup_rejectsIncompatibleFutureRoomVersion() = runBlocking {
         seedRepresentativeData()
         val created = PreMigrationDatabaseBackup.createConsistentBackup(context, database).getOrThrow()
 
-        // Cria snapshot simulando banco futuro Room v13
-        val futureDbFile = File(backupDir, "autovex_v13_future_test.db")
+        // Cria snapshot simulando banco futuro Room v15
+        val futureDbFile = File(backupDir, "autovex_v15_future_test.db")
         created.backupFile.copyTo(futureDbFile, overwrite = true)
         SQLiteDatabase.openDatabase(futureDbFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
-            db.execSQL("PRAGMA user_version = 13")
+            db.execSQL("PRAGMA user_version = 15")
         }
         val futureSha = PreMigrationDatabaseBackup.computeFileSha256(futureDbFile)
         val futureManifestFile = PreMigrationDatabaseBackup.resolveManifestFile(futureDbFile)
         val futureManifest = created.manifest.copy(
-            roomVersion = 13,
+            roomVersion = 15,
             databaseFileName = futureDbFile.name,
             databaseSizeBytes = futureDbFile.length(),
             integritySha256 = futureSha
@@ -574,10 +574,10 @@ class PreMigrationDatabaseBackupTest {
         val validation = PreMigrationDatabaseBackup.validateBackup(
             backupFile = futureDbFile,
             manifestFile = futureManifestFile,
-            maxCompatibleRoomVersion = 12
+            maxCompatibleRoomVersion = 14
         )
-        assertFalse("Versão Room v13 deve ser rejeitada enquanto limite for v12", validation.isValid)
-        assertEquals(13, validation.actualRoomVersion)
+        assertFalse("Versão Room v15 deve ser rejeitada enquanto limite for v14", validation.isValid)
+        assertEquals(15, validation.actualRoomVersion)
         assertTrue(
             "Motivo deve indicar incompatibilidade de versão Room: ${validation.failureReasons}",
             validation.failureReasons.any { it.contains("incompatível", ignoreCase = true) }
