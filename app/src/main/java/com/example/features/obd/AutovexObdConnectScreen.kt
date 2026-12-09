@@ -127,14 +127,6 @@ fun AutovexObdConnectScreen(
         nowMs = nowProvider()
     }
 
-    LaunchedEffect(uiState.isConnected) {
-        if (!uiState.isConnected) return@LaunchedEffect
-        while (true) {
-            delay(1_000L)
-            nowMs = nowProvider()
-        }
-    }
-
     val requiredPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         arrayOf(
             Manifest.permission.BLUETOOTH_CONNECT,
@@ -267,6 +259,7 @@ private fun ObdConnectionControlPanel(
         hasRivets = true,
         cutCornerSize = 10.dp,
         testTag = "panel_obd_connection"
+        animateEntrance = false
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AutovexInsetField(
@@ -636,10 +629,12 @@ private fun ObdLiveParametersPanel(
 
     // O resumo representa a conexão global: um PID lento não deve fazer
     // todo o painel alternar para estado de falha enquanto outros seguem ao vivo.
-    val summaryFreshness = when {
-        anyUpdated -> ObdSensorFreshnessState.UPDATED
-        anyStale -> ObdSensorFreshnessState.STALE_SIGNAL
-        else -> ObdSensorFreshnessState.NO_UPDATE
+    // O estado do cabeçalho representa a conexão Bluetooth, não a frequência de cada PID.
+    // Assim, sensores com ciclos diferentes não fazem o indicador global alternar.
+    val summaryFreshness = if (effectiveSnapshot.isConnected) {
+        ObdSensorFreshnessState.UPDATED
+    } else {
+        ObdSensorFreshnessState.NO_UPDATE
     }
 
     AutovexMetallicPanel(
@@ -647,6 +642,7 @@ private fun ObdLiveParametersPanel(
         hasRivets = true,
         cutCornerSize = 10.dp,
         testTag = "panel_obd_live_parameters"
+        animateEntrance = false
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
@@ -964,8 +960,8 @@ private fun ObdFreshnessBadge(
     val (label, accentColor) = when (state) {
         ObdSensorFreshnessState.UPDATED -> "AO VIVO" to StatusGreen
         ObdSensorFreshnessState.STALE_SIGNAL -> {
-            if (compact) "SINAL FRACO" to StatusAmber
-            else "SEM SINAL DO SENSOR" to StatusAmber
+            if (compact) "SEM LEITURA" to TextSecondary
+            else "SEM LEITURA RECENTE" to TextSecondary
         }
         ObdSensorFreshnessState.NO_UPDATE -> {
             if (compact) "AGUARDANDO" to TextSecondary
@@ -1017,6 +1013,7 @@ private fun ObdDiagnosticsPanel(
         hasRivets = true,
         cutCornerSize = 10.dp,
         testTag = "panel_obd_diagnostics"
+        animateEntrance = false
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
