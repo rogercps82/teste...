@@ -46,10 +46,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,8 +100,6 @@ fun AutovexObdConnectScreen(
     nowProvider: () -> Long = { System.currentTimeMillis() }
 ) {
     val fuelTheme = LocalFuelVisualTheme.current
-    var nowMs by remember { mutableLongStateOf(nowProvider()) }
-
     val bluetoothEnableLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) {
@@ -120,10 +114,6 @@ fun AutovexObdConnectScreen(
 
     LaunchedEffect(Unit) {
         onRefreshDevices()
-    }
-
-    LaunchedEffect(uiState.isConnected, uiState.lastUpdatedMs, uiState.pidLastUpdatedMs) {
-        nowMs = nowProvider()
     }
 
     val requiredPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -212,7 +202,7 @@ fun AutovexObdConnectScreen(
             item {
                 ObdLiveParametersPanel(
                     uiState = uiState,
-                    nowMs = nowMs
+                    nowMs = uiState.lastUpdatedMs ?: nowProvider()
                 )
             }
 
