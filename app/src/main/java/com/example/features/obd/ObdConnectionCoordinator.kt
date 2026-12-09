@@ -1,5 +1,3 @@
-private const val BACKGROUND_IDLE_POLL_INTERVAL_MS = 1_000L
-
 package com.example.features.obd
 
 import com.example.core.datastore.PreferencesManager
@@ -55,6 +53,8 @@ class ObdConnectionCoordinator(
 
     @Volatile
     private var activeTripInProgress: Boolean = false
+
+    private val backgroundIdlePollIntervalMs: Long = 1_000L
 
     private var lastDeviceAddress: String? = null
     private var lastDeviceName: String? = null
@@ -658,7 +658,7 @@ class ObdConnectionCoordinator(
 
             cycle++
             val effectivePollInterval = if (!appInForeground && !activeTripInProgress) {
-                maxOf(pollIntervalMs, BACKGROUND_IDLE_POLL_INTERVAL_MS)
+                maxOf(pollIntervalMs, backgroundIdlePollIntervalMs)
             } else {
                 pollIntervalMs
             }
