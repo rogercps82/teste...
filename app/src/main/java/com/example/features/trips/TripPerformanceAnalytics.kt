@@ -195,6 +195,8 @@ class TripPerformanceTelemetryRecorder(
     @Volatile
     private var lastMotionTickMs: Long? = null
     private var lastMotionAnalyticsPublishMs: Long = 0L
+    private var accumulatedObdMovingTimeMs: Long = 0L
+    private var accumulatedObdStoppedTimeMs: Long = 0L
 
     @Synchronized
     fun recordObservation(
@@ -209,6 +211,8 @@ class TripPerformanceTelemetryRecorder(
             lastSampleTimestampMs = 0L
             lastMotionTickMs = null
             lastMotionAnalyticsPublishMs = 0L
+            accumulatedObdMovingTimeMs = 0L
+            accumulatedObdStoppedTimeMs = 0L
             _sessionAnalytics.value = TripPerformanceSessionAnalytics(
                 sessionTripId = targetTripId,
                 sessionStartedAtMs = activeTrip?.startTimestamp
@@ -240,16 +244,18 @@ class TripPerformanceTelemetryRecorder(
         val startedAt = prev.sessionStartedAtMs ?: activeTrip?.startTimestamp ?: nowMillis
 
         // Atualiza tempo em movimento / parado derivado de velocidade OBD (quando GPS não estiver ativo)
-        var nextObdMoving = prev.obdMovingTimeMs
-        var nextObdStopped = prev.obdStoppedTimeMs
+        var nextObdMoving = accumulatedObdMovingTimeMs
+        var nextObdStopped = accumulatedObdStoppedTimeMs
         if (obdConnected && speedKmh != null) {
             val prevTick = lastMotionTickMs
             if (prevTick != null && nowMillis > prevTick) {
                 val delta = (nowMillis - prevTick).coerceAtMost(15_000L)
                 if (speedKmh >= TripGpsMetricsEngine.MIN_MOVING_SPEED_KMH) {
                     nextObdMoving += delta
+                    accumulatedObdMovingTimeMs = nextObdMoving
                 } else {
                     nextObdStopped += delta
+                    accumulatedObdStoppedTimeMs = nextObdStopped
                 }
             }
             lastMotionTickMs = nowMillis
@@ -326,6 +332,8 @@ class TripPerformanceTelemetryRecorder(
         lastSampleTimestampMs = 0L
         lastMotionTickMs = null
         lastMotionAnalyticsPublishMs = 0L
+        accumulatedObdMovingTimeMs = 0L
+        accumulatedObdStoppedTimeMs = 0L
         _sessionAnalytics.value = TripPerformanceSessionAnalytics()
     }
 }
