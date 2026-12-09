@@ -696,7 +696,7 @@ private fun TripMetricAnalysisCard(summary: CompletedTripPerformanceSummary) {
             add(
                 TripMetricAnalysisLine(
                     "CARGA DO MOTOR",
-                    "Média ${average.toInt()}% • Pico ${summary.maxEngineLoadPct?.toInt() ?: 0}%",
+                    "Mínima ${summary.minEngineLoadPct?.toInt() ?: 0}% • Média ${average.toInt()}% • Pico ${summary.maxEngineLoadPct?.toInt() ?: 0}%",
                     if (high >= 20.0) {
                         "${high.toInt()}% das amostras ficaram acima de 70% de carga, indicando trechos de maior solicitação do motor durante esta viagem."
                     } else {
@@ -721,7 +721,7 @@ private fun TripMetricAnalysisCard(summary: CompletedTripPerformanceSummary) {
                 TripMetricAnalysisLine(
                     "CONSUMO INSTANTÂNEO",
                     "Média amostrada ${Formatters.formatNumber(average, 1)} km/L",
-                    "O melhor pico registrado foi ${summary.samples.mapNotNull { it.instantConsumptionKmL }.maxOrNull()?.let { Formatters.formatNumber(it, 1) } ?: "--"} km/L. Esta média vem das leituras instantâneas do OBD e não equivale ao consumo tanque a tanque."
+                    "O melhor pico registrado foi ${summary.bestInstantConsumptionKmL?.let { Formatters.formatNumber(it, 1) } ?: "--"} km/L. Esta média vem das leituras instantâneas do OBD e não equivale ao consumo tanque a tanque."
                 )
             )
         } ?: summary.avgConsumptionKmL?.let { average ->
@@ -752,6 +752,23 @@ private fun TripMetricAnalysisCard(summary: CompletedTripPerformanceSummary) {
                 )
             )
         } ?: add(TripMetricAnalysisLine("TENSÃO ELÉTRICA OBD", "Indisponível", "O ELM327 não forneceu amostras recentes e válidas de tensão durante esta viagem."))
+
+        if (summary.estimatedFuelLiters != null || summary.estimatedAutonomyKm != null || summary.fuelBlocksLit != null) {
+            add(
+                TripMetricAnalysisLine(
+                    "COMBUSTÍVEL NO ENCERRAMENTO",
+                    listOfNotNull(
+                        summary.activeFuelLabel,
+                        summary.estimatedFuelLiters?.let { "${Formatters.formatNumber(it, 1)} L estimados" },
+                        summary.estimatedAutonomyKm?.let { "${Formatters.formatNumber(it, 0)} km de autonomia" },
+                        summary.fuelBlocksLit?.let { "$it barras" }
+                    ).joinToString(" • ").ifBlank { "Dados do combustível registrados" },
+                    "É um retrato das estimativas disponíveis no momento do encerramento, com capacidade de tanque de ${Formatters.formatNumber(summary.tankCapacityLiters, 1)} L. Não representa uma medição direta de combustível consumido exclusivamente nesta viagem."
+                )
+            )
+        } else {
+            add(TripMetricAnalysisLine("COMBUSTÍVEL NO ENCERRAMENTO", "Indisponível", "Não havia estimativa válida de litros, barras ou autonomia no momento em que a viagem foi finalizada."))
+        }
 
         summary.scoreBreakdown.overallScore?.let { score ->
             add(
