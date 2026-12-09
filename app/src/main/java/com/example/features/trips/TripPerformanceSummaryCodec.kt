@@ -43,8 +43,10 @@ object TripPerformanceSummaryCodec {
         putNullable("maxSpeedKmh", summary.maxSpeedKmh)
         putNullable("avgConsumptionKmL", summary.avgConsumptionKmL)
         putNullable("avgInstantConsumptionKmL", summary.avgInstantConsumptionKmL)
+        putNullable("bestInstantConsumptionKmL", summary.bestInstantConsumptionKmL)
         putNullable("avgEngineLoadPct", summary.avgEngineLoadPct)
         putNullable("maxEngineLoadPct", summary.maxEngineLoadPct)
+        putNullable("minEngineLoadPct", summary.minEngineLoadPct)
         put("engineLoadChangesCount", summary.engineLoadChangesCount)
         put("engineLoadDistribution", JSONObject().apply {
             put("lightPct", summary.engineLoadDistribution.lightPct)
@@ -60,6 +62,11 @@ object TripPerformanceSummaryCodec {
         })
         putNullable("maxCoolantTempC", summary.maxCoolantTempC)
         putNullable("avgCoolantTempC", summary.avgCoolantTempC)
+        put("tankCapacityLiters", summary.tankCapacityLiters)
+        putNullable("estimatedFuelLiters", summary.estimatedFuelLiters)
+        putNullable("fuelBlocksLit", summary.fuelBlocksLit)
+        putNullable("estimatedAutonomyKm", summary.estimatedAutonomyKm)
+        putNullable("activeFuelLabel", summary.activeFuelLabel)
         putNullable("avgBatteryVoltageV", summary.avgBatteryVoltageV)
         putNullable("minBatteryVoltageV", summary.minBatteryVoltageV)
         putNullable("maxBatteryVoltageV", summary.maxBatteryVoltageV)
@@ -158,8 +165,10 @@ object TripPerformanceSummaryCodec {
             maxSpeedKmh = json.doubleOrNull("maxSpeedKmh"),
             avgConsumptionKmL = json.doubleOrNull("avgConsumptionKmL"),
             avgInstantConsumptionKmL = json.doubleOrNull("avgInstantConsumptionKmL"),
+            bestInstantConsumptionKmL = json.doubleOrNull("bestInstantConsumptionKmL"),
             avgEngineLoadPct = json.doubleOrNull("avgEngineLoadPct"),
             maxEngineLoadPct = json.doubleOrNull("maxEngineLoadPct"),
+            minEngineLoadPct = json.doubleOrNull("minEngineLoadPct"),
             engineLoadChangesCount = json.optInt("engineLoadChangesCount"),
             engineLoadDistribution = EngineLoadDistribution(
                 lightPct = load.optDouble("lightPct"),
@@ -175,6 +184,11 @@ object TripPerformanceSummaryCodec {
             ),
             maxCoolantTempC = json.intOrNull("maxCoolantTempC"),
             avgCoolantTempC = json.doubleOrNull("avgCoolantTempC"),
+            tankCapacityLiters = json.optDouble("tankCapacityLiters", 45.0),
+            estimatedFuelLiters = json.doubleOrNull("estimatedFuelLiters"),
+            fuelBlocksLit = json.intOrNull("fuelBlocksLit"),
+            estimatedAutonomyKm = json.doubleOrNull("estimatedAutonomyKm"),
+            activeFuelLabel = json.optString("activeFuelLabel").takeIf { it.isNotBlank() },
             avgBatteryVoltageV = json.doubleOrNull("avgBatteryVoltageV"),
             minBatteryVoltageV = json.doubleOrNull("minBatteryVoltageV"),
             maxBatteryVoltageV = json.doubleOrNull("maxBatteryVoltageV"),
