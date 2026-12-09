@@ -74,7 +74,6 @@ object TripPerformanceSummaryCodec {
                     putNullable("speedKmh", sample.speedKmh)
                     putNullable("rpm", sample.rpm?.toDouble())
                     putNullable("engineLoadPct", sample.engineLoadPct)
-                    putNullable("throttlePct", sample.throttlePct)
                     putNullable("coolantTempC", sample.coolantTempC)
                     putNullable("instantConsumptionKmL", sample.instantConsumptionKmL)
                     putNullable("batteryVoltageV", sample.batteryVoltageV)
@@ -104,7 +103,6 @@ object TripPerformanceSummaryCodec {
                 speedKmh = item.doubleOrNull("speedKmh"),
                 rpm = item.doubleOrNull("rpm")?.toFloat(),
                 engineLoadPct = item.doubleOrNull("engineLoadPct"),
-                throttlePct = item.doubleOrNull("throttlePct"),
                 coolantTempC = item.intOrNull("coolantTempC"),
                 instantConsumptionKmL = item.doubleOrNull("instantConsumptionKmL"),
                 batteryVoltageV = item.doubleOrNull("batteryVoltageV")
