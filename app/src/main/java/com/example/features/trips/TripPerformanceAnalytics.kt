@@ -21,7 +21,6 @@ data class TripTelemetrySample(
     val speedKmh: Double? = null,
     val rpm: Float? = null,
     val engineLoadPct: Double? = null,
-    val throttlePct: Double? = null,
     val coolantTempC: Int? = null,
     val instantConsumptionKmL: Double? = null,
     val batteryVoltageV: Double? = null
@@ -238,7 +237,6 @@ class TripPerformanceTelemetryRecorder(
         }
         val rpm = if (obdConnected) obdSnapshot.rpm?.takeIf { it.isFinite() && it >= 0f } else null
         val engineLoad = if (obdConnected) obdSnapshot.engineLoadPct?.takeIf { it.isFinite() && it in 0.0..100.0 } else null
-        val throttle = if (obdConnected) obdSnapshot.throttlePositionPct?.takeIf { it.isFinite() && it in 0.0..100.0 } else null
         val coolant = if (obdConnected) obdSnapshot.coolantTempC else null
         val instantKmL = if (obdConnected) obdSnapshot.instantConsumptionKmL?.takeIf { it.isFinite() && it > 0.0 } else null
         val batteryVoltage = if (obdSnapshot.isVoltageFresh(nowMillis)) {
@@ -246,7 +244,7 @@ class TripPerformanceTelemetryRecorder(
         } else null
 
         val hasAnySignal = speedKmh != null || rpm != null || engineLoad != null ||
-            throttle != null || coolant != null || instantKmL != null || batteryVoltage != null
+            coolant != null || instantKmL != null || batteryVoltage != null
 
         if (!hasAnySignal) return
 
@@ -304,7 +302,6 @@ class TripPerformanceTelemetryRecorder(
             speedKmh = speedKmh,
             rpm = rpm,
             engineLoadPct = engineLoad,
-            throttlePct = throttle,
             coolantTempC = coolant,
             instantConsumptionKmL = instantKmL,
             batteryVoltageV = batteryVoltage
