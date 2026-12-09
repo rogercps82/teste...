@@ -183,7 +183,7 @@ data class CompletedTripPerformanceSummary(
  * (suporta tanto deslocamento ativo quanto monitoramento OBD livre sem deslocamento).
  */
 class TripPerformanceTelemetryRecorder(
-    private val maxSamples: Int = 120,
+    private val maxSamples: Int = 3_600,
     private val minSampleIntervalMs: Long = 2_000L
 ) {
     private companion object {
