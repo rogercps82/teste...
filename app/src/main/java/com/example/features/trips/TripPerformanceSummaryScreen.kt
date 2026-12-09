@@ -451,7 +451,15 @@ fun TripPerformanceSummaryScreen(
                 }
             }
 
-            // 3. Índice de Trip Performance da Viagem
+            // 3. Comparação de distância registrada
+            item {
+                TripDistanceComparisonChartCard(
+                    odometerDistanceKm = summary.odometerDistanceKm,
+                    gpsDistanceKm = summary.gpsDistanceKm
+                )
+            }
+
+            // 4. Índice de Trip Performance da Viagem
             item {
                 TripPerformanceScoreCard(
                     scoreBreakdown = summary.scoreBreakdown,
@@ -460,7 +468,7 @@ fun TripPerformanceSummaryScreen(
                 )
             }
 
-            // 4. Tempo de Viagem vs Tempo Parado
+            // 5. Tempo de Viagem vs Tempo Parado
             item {
                 TravelVsStoppedChartCard(
                     totalDurationMs = summary.totalDurationMs,
@@ -469,7 +477,7 @@ fun TripPerformanceSummaryScreen(
                 )
             }
 
-            // 5. Velocidade Média & Velocidade Máxima
+            // 6. Velocidade Média & Velocidade Máxima
             item {
                 SpeedPerformanceChartCard(
                     samples = summary.samples,
@@ -479,7 +487,7 @@ fun TripPerformanceSummaryScreen(
                 )
             }
 
-            // 6. Mudanças de Carga do Motor
+            // 7. Mudanças de Carga do Motor
             item {
                 EngineLoadChartCard(
                     samples = summary.samples,
@@ -490,7 +498,7 @@ fun TripPerformanceSummaryScreen(
                 )
             }
 
-            // 7. RPM, Consumo Instantâneo e Perfil Térmico (quando houve amostras OBD)
+            // 8. RPM, Consumo Instantâneo e Perfil Térmico (quando houve amostras OBD)
             if (summary.usedObdTelemetry) {
                 item {
                     RpmAndEfficiencyChartsCard(
@@ -506,7 +514,23 @@ fun TripPerformanceSummaryScreen(
                 }
             }
 
-            // 8. Observações
+            if (summary.usedObdTelemetry && summary.samples.any { it.batteryVoltageV != null }) {
+                item {
+                    TripBatteryVoltageChartCard(
+                        samples = summary.samples,
+                        averageVoltageV = summary.avgBatteryVoltageV,
+                        minimumVoltageV = summary.minBatteryVoltageV,
+                        maximumVoltageV = summary.maxBatteryVoltageV
+                    )
+                }
+            }
+
+            // 9. Análise interpretativa de cada indicador registrado
+            item {
+                TripMetricAnalysisCard(summary = summary)
+            }
+
+            // 10. Observações
             if (summary.notes.isNotBlank()) {
                 item {
                     AutovexMetallicPanel(
@@ -545,7 +569,7 @@ fun TripPerformanceSummaryScreen(
                 }
             }
 
-            // 9. Botão Concluir
+            // 11. Botão Concluir
             item {
                 Spacer(modifier = Modifier.height(4.dp))
                 Box(
@@ -572,6 +596,203 @@ fun TripPerformanceSummaryScreen(
                     )
                 }
                 Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+
+private data class TripMetricAnalysisLine(
+    val title: String,
+    val value: String,
+    val interpretation: String
+)
+
+@Composable
+private fun TripMetricAnalysisCard(summary: CompletedTripPerformanceSummary) {
+    val analyses = buildList {
+        val gpsDistance = summary.gpsDistanceKm
+        if (gpsDistance != null && summary.odometerDistanceKm > 0.0) {
+            val differencePct = (kotlin.math.abs(gpsDistance - summary.odometerDistanceKm) /
+                summary.odometerDistanceKm * 100.0)
+            add(
+                TripMetricAnalysisLine(
+                    "DISTÂNCIA",
+                    "${Formatters.formatNumber(summary.odometerDistanceKm, 1)} km • GPS ${Formatters.formatNumber(gpsDistance, 1)} km",
+                    if (differencePct <= 10.0) {
+                        "As duas fontes ficaram próximas, com diferença de ${differencePct.toInt()}%. O odômetro permanece como distância consolidada da viagem."
+                    } else {
+                        "Foi observada diferença de ${differencePct.toInt()}% entre odômetro e GPS. A diferença fica registrada para conferência, sem substituir uma fonte pela outra."
+                    }
+                )
+            )
+        } else {
+            add(
+                TripMetricAnalysisLine(
+                    "DISTÂNCIA",
+                    "${Formatters.formatNumber(summary.odometerDistanceKm, 1)} km",
+                    "A distância foi calculada pela diferença dos odômetros inicial e final. Não houve distância GPS disponível para comparação."
+                )
+            )
+        }
+
+        val moving = summary.movingTimeMs
+        val stopped = summary.stoppedTimeMs
+        if (moving != null || stopped != null) {
+            val movingMs = moving ?: 0L
+            val stoppedMs = stopped ?: 0L
+            val measured = movingMs + stoppedMs
+            val stoppedPct = if (measured > 0L) stoppedMs * 100.0 / measured else 0.0
+            add(
+                TripMetricAnalysisLine(
+                    "TEMPO EM MOVIMENTO E PARADO",
+                    "Movimento ${TripPerformanceTelemetryBuilder.formatCompactDurationPtBr(movingMs)} • Parado ${TripPerformanceTelemetryBuilder.formatCompactDurationPtBr(stoppedMs)}",
+                    if (measured > 0L) {
+                        "${stoppedPct.toInt()}% do tempo classificado foi parado. O restante foi classificado como movimento; períodos sem sinal GPS não são tratados automaticamente como parada."
+                    } else {
+                        "A viagem não possui amostras suficientes para separar o tempo em movimento do tempo parado."
+                    }
+                )
+            )
+        } else {
+            add(TripMetricAnalysisLine("TEMPO", TripPerformanceTelemetryBuilder.formatCompactDurationPtBr(summary.totalDurationMs), "Há duração total registrada, mas não há separação confiável entre movimento e parada."))
+        }
+
+        val avgSpeed = summary.avgSpeedKmh
+        val maxSpeed = summary.maxSpeedKmh
+        if (avgSpeed != null || maxSpeed != null) {
+            val speedValue = listOfNotNull(
+                avgSpeed?.let { "média ${Formatters.formatNumber(it, 1)} km/h" },
+                maxSpeed?.let { "máxima ${Formatters.formatNumber(it, 1)} km/h" }
+            ).joinToString(" • ")
+            val interpretation = when {
+                avgSpeed != null && maxSpeed != null ->
+                    "O pico ficou ${Formatters.formatNumber((maxSpeed - avgSpeed).coerceAtLeast(0.0), 1)} km/h acima da média. A curva abaixo mostra como a velocidade variou ao longo das amostras."
+                else -> "Apenas parte das métricas de velocidade foi capturada; a informação ausente não foi estimada."
+            }
+            add(TripMetricAnalysisLine("VELOCIDADE", speedValue, interpretation))
+        }
+
+        summary.avgEngineLoadPct?.let { average ->
+            val high = summary.engineLoadDistribution.highPct
+            add(
+                TripMetricAnalysisLine(
+                    "CARGA DO MOTOR",
+                    "Média ${average.toInt()}% • Pico ${summary.maxEngineLoadPct?.toInt() ?: 0}%",
+                    if (high >= 20.0) {
+                        "${high.toInt()}% das amostras ficaram acima de 70% de carga, indicando trechos de maior solicitação do motor durante esta viagem."
+                    } else {
+                        "A maior parte das amostras permaneceu nas faixas leve ou moderada. Foram registradas ${summary.engineLoadChangesCount} mudanças relevantes de carga."
+                    }
+                )
+            )
+        }
+
+        summary.avgRpm?.let { average ->
+            add(
+                TripMetricAnalysisLine(
+                    "ROTAÇÃO DO MOTOR",
+                    "Média ${average.toInt()} RPM • Máxima ${summary.maxRpm?.toInt() ?: 0} RPM",
+                    "${summary.rpmDistribution.ecoPct.toInt()}% das amostras ficaram até 2.500 RPM, ${summary.rpmDistribution.cruisePct.toInt()}% entre 2.501 e 3.800 RPM e ${summary.rpmDistribution.sportPct.toInt()}% acima de 3.800 RPM."
+                )
+            )
+        }
+
+        summary.avgInstantConsumptionKmL?.let { average ->
+            add(
+                TripMetricAnalysisLine(
+                    "CONSUMO INSTANTÂNEO",
+                    "Média amostrada ${Formatters.formatNumber(average, 1)} km/L",
+                    "O melhor pico registrado foi ${summary.samples.mapNotNull { it.instantConsumptionKmL }.maxOrNull()?.let { Formatters.formatNumber(it, 1) } ?: "--"} km/L. Esta média vem das leituras instantâneas do OBD e não equivale ao consumo tanque a tanque."
+                )
+            )
+        } ?: summary.avgConsumptionKmL?.let { average ->
+            add(TripMetricAnalysisLine("CONSUMO", "${Formatters.formatNumber(average, 1)} km/L", "Este é o consumo médio disponível no histórico de abastecimentos; não foi calculada uma curva instantânea OBD para esta viagem."))
+        }
+
+        summary.avgCoolantTempC?.let { average ->
+            val peak = summary.maxCoolantTempC
+            add(
+                TripMetricAnalysisLine(
+                    "TEMPERATURA DO ARREFECIMENTO",
+                    "Média ${average.toInt()} °C • Máxima ${peak ?: "--"} °C",
+                    if ((peak ?: 0) >= 100) {
+                        "Foi registrada uma leitura de ${peak} °C. Vale acompanhar a evolução em outras viagens; este dado isolado não confirma defeito."
+                    } else {
+                        "As amostras disponíveis não registraram pico de 100 °C ou mais. O gráfico mostra a evolução da temperatura durante a viagem."
+                    }
+                )
+            )
+        }
+
+        summary.avgBatteryVoltageV?.let { average ->
+            add(
+                TripMetricAnalysisLine(
+                    "TENSÃO ELÉTRICA OBD",
+                    "Média ${Formatters.formatNumber(average, 2)} V • Faixa ${Formatters.formatNumber(summary.minBatteryVoltageV ?: average, 2)}–${Formatters.formatNumber(summary.maxBatteryVoltageV ?: average, 2)} V",
+                    "O valor é a tensão reportada pela ECU/adaptador ELM327. Ele não representa percentual de carga da bateria e deve ser interpretado como tendência de leitura, não como diagnóstico isolado."
+                )
+            )
+        }
+
+        add(
+            TripMetricAnalysisLine(
+                "COBERTURA DOS DADOS",
+                "${summary.samples.size} amostras de telemetria",
+                "Os gráficos usam somente pontos efetivamente registrados. Sensores sem leitura ou sem amostras suficientes são exibidos como indisponíveis, sem completar lacunas com valores fictícios."
+            )
+        )
+    }
+
+    AutovexMetallicPanel(
+        hasOrangeBottomGlow = true,
+        cutCornerSize = 10.dp,
+        testTag = "card_trip_metric_analysis"
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(
+                text = "ANÁLISE DA VIAGEM • INDICADOR POR INDICADOR",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = TextPrimary
+                )
+            )
+            analyses.forEach { line ->
+                AutovexInsetField(
+                    cutCornerSize = 5.dp,
+                    cornerRadius = 0.dp,
+                    hasAccentSeam = false,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = line.title,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = RajdhaniFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = ClusterNeonOrange
+                            )
+                        )
+                        Text(
+                            text = line.value,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary
+                            )
+                        )
+                        Text(
+                            text = line.interpretation,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = InterFontFamily,
+                                color = TextSecondary
+                            )
+                        )
+                    }
+                }
             }
         }
     }
