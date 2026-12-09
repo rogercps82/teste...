@@ -459,10 +459,10 @@ fun TripPerformanceSummaryScreen(
                 )
             }
 
-            if (summary.estimatedFuelLiters != null) {
+            summary.estimatedFuelLiters?.let { fuelLiters ->
                 item {
                     TripFuelSnapshotChartCard(
-                        estimatedFuelLiters = summary.estimatedFuelLiters,
+                        estimatedFuelLiters = fuelLiters,
                         tankCapacityLiters = summary.tankCapacityLiters
                     )
                 }
