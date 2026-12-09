@@ -149,7 +149,7 @@ class TollManagementViewModel(
                 _finishedWorkTrips.value = workTrips
                 if (_manualEntryState.value.isOpen) {
                     _manualEntryState.update { current ->
-                        applyWorkTripMatches(current, workTrips)
+                        applyWorkTripMatches(current, activeTrips)
                     }
                 }
             }
@@ -226,7 +226,7 @@ class TollManagementViewModel(
         val drafts = importSlice.drafts
         val multiSummary = buildMultiImportSummary(drafts)
         val resolvedManualState = if (manualOps.manualState.isOpen) {
-            applyWorkTripMatches(manualOps.manualState, db.finishedWorkTrips)
+            applyWorkTripMatches(manualOps.manualState, db.allTrips)
         } else {
             manualOps.manualState
         }
@@ -715,7 +715,7 @@ class TollManagementViewModel(
                 fieldsNeedingReview = current.fieldsNeedingReview - TollManualField.DATE,
                 formError = null
             )
-            applyWorkTripMatches(updated, _finishedWorkTrips.value)
+            applyWorkTripMatches(updated, _allTrips.value)
         }
     }
 
@@ -732,31 +732,34 @@ class TollManagementViewModel(
 
     fun onManualHighwayChanged(value: String) {
         _manualEntryState.update { current ->
-            current.copy(
+            val updated = current.copy(
                 highway = value,
                 fieldsNeedingReview = current.fieldsNeedingReview - TollManualField.HIGHWAY,
                 formError = null
             )
+            applyWorkTripMatches(updated, _allTrips.value)
         }
     }
 
     fun onManualPlazaChanged(value: String) {
         _manualEntryState.update { current ->
-            current.copy(
+            val updated = current.copy(
                 plaza = value,
                 fieldsNeedingReview = current.fieldsNeedingReview - TollManualField.PLAZA,
                 formError = null
             )
+            applyWorkTripMatches(updated, _allTrips.value)
         }
     }
 
     fun onManualConcessionaireChanged(value: String) {
         _manualEntryState.update { current ->
-            current.copy(
+            val updated = current.copy(
                 concessionaire = value,
                 fieldsNeedingReview = current.fieldsNeedingReview - TollManualField.CONCESSIONAIRE,
                 formError = null
             )
+            applyWorkTripMatches(updated, _allTrips.value)
         }
     }
 
@@ -1235,16 +1238,21 @@ class TollManagementViewModel(
 
     private fun applyWorkTripMatches(
         state: ManualTollEntryUiState,
-        finishedWorkTrips: List<TripEntryEntity>
+        availableTrips: List<TripEntryEntity>
     ): ManualTollEntryUiState {
-        val matches = computeMatchingWorkTrips(state.dateText, state.timeText, finishedWorkTrips)
-        val resolvedSelectedTripId = when {
-            state.hasUserTouchedTripSelection -> {
-                val chosen = state.selectedTripId
-                if (chosen != null && matches.any { it.id == chosen }) chosen else null
-            }
-            matches.size == 1 -> matches.single().id
-            else -> null
+        val matches = computeMatchingTrips(
+            dateText = state.dateText,
+            timeText = state.timeText,
+            concessionaire = state.concessionaire,
+            highway = state.highway,
+            plaza = state.plaza,
+            trips = availableTrips
+        )
+        val resolvedSelectedTripId = if (state.hasUserTouchedTripSelection) {
+            state.selectedTripId?.takeIf { selectedId -> matches.any { it.id == selectedId } }
+        } else {
+            // A sugestão nunca confirma o vínculo: o usuário precisa tocar na viagem.
+            null
         }
         return state.copy(
             matchingWorkTrips = matches,
@@ -1252,20 +1260,32 @@ class TollManagementViewModel(
         )
     }
 
-    private fun computeMatchingWorkTrips(
+    private fun computeMatchingTrips(
         dateText: String,
         timeText: String,
-        finishedWorkTrips: List<TripEntryEntity>
+        concessionaire: String,
+        highway: String,
+        plaza: String,
+        trips: List<TripEntryEntity>
     ): List<TripEntryEntity> {
         val normDate = VeloeTollParser.normalizeDateText(dateText)
         val normTime = VeloeTollParser.normalizeTimeText(timeText)
-        val ts = VeloeTollParser.parsePassageTimestamp(normDate, normTime) ?: return emptyList()
-        return finishedWorkTrips.filter { trip ->
-            trip.purpose == "TRABALHO" &&
-                trip.endTimestamp != null &&
-                trip.endOdometer != null &&
-                ts in trip.startTimestamp..trip.endTimestamp
-        }
+        val timestamp = VeloeTollParser.parsePassageTimestamp(normDate, normTime)
+            ?: return emptyList()
+        val suggestionInput = TollEntryEntity(
+            passageTimestamp = timestamp,
+            dateText = normDate,
+            timeText = normTime,
+            concessionaire = concessionaire,
+            highway = highway,
+            municipality = "",
+            amount = 0.01,
+            plaza = plaza,
+            entryOrigin = "MANUAL"
+        )
+        return TollTripSuggestionEngine.rankTripsForToll(suggestionInput, trips)
+            .suggestions
+            .map { it.trip }
     }
 
     private fun buildMultiImportSummary(drafts: List<TollImportDocumentDraft>): TollMultiImportSummary {
