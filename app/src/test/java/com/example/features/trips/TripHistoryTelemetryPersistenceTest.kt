@@ -88,6 +88,6 @@ class TripHistoryTelemetryPersistenceTest {
         assertEquals(true, saved.hasUnmeasuredGpsGap)
         assertEquals("GPS_PLUS_ODOMETER_RECOVERY", saved.distanceSource)
         assertNotNull(saved.performanceReportJson)
-        assertTrue(saved.performanceReportJson!!.contains("\\"tripId\\":$tripId"))
+        assertTrue(saved.performanceReportJson!!.contains("\"tripId\":$tripId"))
     }
 }
