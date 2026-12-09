@@ -3,6 +3,7 @@ package com.example.features.trips
 import android.app.Application
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -83,7 +84,9 @@ class TripPerformanceSummaryCodecTest {
             vehicleDisplayName = "Renault Sandero 1.0"
         )
 
-        val decoded = TripPerformanceSummaryCodec.decode(TripPerformanceSummaryCodec.encode(original))
+        val encoded = TripPerformanceSummaryCodec.encode(original)
+        assertTrue(encoded.startsWith("gzip1:"))
+        val decoded = TripPerformanceSummaryCodec.decode(encoded)
 
         assertNotNull(decoded)
         assertEquals(original.tripId, decoded!!.tripId)
