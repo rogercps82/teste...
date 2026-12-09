@@ -636,6 +636,22 @@ private fun TripMetricAnalysisCard(summary: CompletedTripPerformanceSummary) {
             )
         }
 
+        if (summary.usedGpsTelemetry) {
+            add(
+                TripMetricAnalysisLine(
+                    "COBERTURA GPS",
+                    if (summary.hasUnmeasuredGpsGap == true) "Houve perda de sinal durante o percurso" else "Dados GPS registrados",
+                    when (summary.hasUnmeasuredGpsGap) {
+                        true -> "O histórico identificou uma lacuna de sinal. O trecho sem coordenadas não é interpretado como tempo parado; a distância consolidada continua identificada pela sua fonte."
+                        false -> "Não foi sinalizada lacuna de GPS nas amostras armazenadas para esta viagem."
+                        else -> "O histórico não contém metadados suficientes para avaliar lacunas de sinal."
+                    }
+                )
+            )
+        } else {
+            add(TripMetricAnalysisLine("COBERTURA GPS", "Sem telemetria GPS", "A viagem não possui amostras GPS suficientes para análise de rota, velocidade ou cobertura."))
+        }
+
         val moving = summary.movingTimeMs
         val stopped = summary.stoppedTimeMs
         if (moving != null || stopped != null) {
@@ -686,7 +702,7 @@ private fun TripMetricAnalysisCard(summary: CompletedTripPerformanceSummary) {
                     }
                 )
             )
-        }
+        } ?: add(TripMetricAnalysisLine("CARGA DO MOTOR", "Indisponível", "Não foram registradas amostras válidas de carga do motor nesta viagem."))
 
         summary.avgRpm?.let { average ->
             add(
@@ -696,7 +712,7 @@ private fun TripMetricAnalysisCard(summary: CompletedTripPerformanceSummary) {
                     "${summary.rpmDistribution.ecoPct.toInt()}% das amostras ficaram até 2.500 RPM, ${summary.rpmDistribution.cruisePct.toInt()}% entre 2.501 e 3.800 RPM e ${summary.rpmDistribution.sportPct.toInt()}% acima de 3.800 RPM."
                 )
             )
-        }
+        } ?: add(TripMetricAnalysisLine("ROTAÇÃO DO MOTOR", "Indisponível", "Não foram registradas amostras válidas de RPM nesta viagem."))
 
         summary.avgInstantConsumptionKmL?.let { average ->
             add(
@@ -708,7 +724,7 @@ private fun TripMetricAnalysisCard(summary: CompletedTripPerformanceSummary) {
             )
         } ?: summary.avgConsumptionKmL?.let { average ->
             add(TripMetricAnalysisLine("CONSUMO", "${Formatters.formatNumber(average, 1)} km/L", "Este é o consumo médio disponível no histórico de abastecimentos; não foi calculada uma curva instantânea OBD para esta viagem."))
-        }
+        } ?: add(TripMetricAnalysisLine("CONSUMO", "Indisponível", "Não há amostras de consumo instantâneo OBD nem média de abastecimento disponível para esta viagem."))
 
         summary.avgCoolantTempC?.let { average ->
             val peak = summary.maxCoolantTempC
@@ -723,7 +739,7 @@ private fun TripMetricAnalysisCard(summary: CompletedTripPerformanceSummary) {
                     }
                 )
             )
-        }
+        } ?: add(TripMetricAnalysisLine("TEMPERATURA DO ARREFECIMENTO", "Indisponível", "O sensor de temperatura do líquido de arrefecimento não forneceu amostras válidas nesta viagem."))
 
         summary.avgBatteryVoltageV?.let { average ->
             add(
@@ -731,6 +747,16 @@ private fun TripMetricAnalysisCard(summary: CompletedTripPerformanceSummary) {
                     "TENSÃO ELÉTRICA OBD",
                     "Média ${Formatters.formatNumber(average, 2)} V • Faixa ${Formatters.formatNumber(summary.minBatteryVoltageV ?: average, 2)}–${Formatters.formatNumber(summary.maxBatteryVoltageV ?: average, 2)} V",
                     "O valor é a tensão reportada pela ECU/adaptador ELM327. Ele não representa percentual de carga da bateria e deve ser interpretado como tendência de leitura, não como diagnóstico isolado."
+                )
+            )
+        } ?: add(TripMetricAnalysisLine("TENSÃO ELÉTRICA OBD", "Indisponível", "O ELM327 não forneceu amostras recentes e válidas de tensão durante esta viagem."))
+
+        summary.scoreBreakdown.overallScore?.let { score ->
+            add(
+                TripMetricAnalysisLine(
+                    "ÍNDICE GERAL TRIP PERFORMANCE",
+                    "$score/100 • ${summary.scoreBreakdown.ratingLabel}",
+                    "O índice foi calculado somente com as dimensões que possuíam dados válidos. Ele resume os indicadores capturados e não substitui uma avaliação mecânica."
                 )
             )
         }
