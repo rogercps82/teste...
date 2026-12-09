@@ -13,6 +13,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,7 +65,8 @@ class TripHistoryTelemetryPersistenceTest {
             gpsLastFixTimestampMs = start + 7_000_000L,
             gpsLossDetectedAtMs = start + 7_900_000L,
             hasUnmeasuredGpsGap = true,
-            distanceSource = "GPS_PLUS_ODOMETER_RECOVERY"
+            distanceSource = "GPS_PLUS_ODOMETER_RECOVERY",
+            performanceReportJson = """{"version":1,"tripId":$tripId,"samples":[]}"""
         )
 
         tripRepository.finishTripWithTelemetry(
@@ -85,5 +87,7 @@ class TripHistoryTelemetryPersistenceTest {
         assertEquals(start + 7_900_000L, saved.gpsLossDetectedAtMs)
         assertEquals(true, saved.hasUnmeasuredGpsGap)
         assertEquals("GPS_PLUS_ODOMETER_RECOVERY", saved.distanceSource)
+        assertNotNull(saved.performanceReportJson)
+        assertTrue(saved.performanceReportJson!!.contains("\\\"tripId\\\":$tripId"))
     }
 }
