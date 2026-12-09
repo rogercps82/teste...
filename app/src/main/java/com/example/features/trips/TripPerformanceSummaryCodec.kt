@@ -22,6 +22,10 @@ object TripPerformanceSummaryCodec {
         put("endOdometerKm", summary.endOdometerKm)
         put("odometerDistanceKm", summary.odometerDistanceKm)
         putNullable("gpsDistanceKm", summary.gpsDistanceKm)
+        putNullable("gpsLastFixTimestampMs", summary.gpsLastFixTimestampMs)
+        putNullable("gpsLossDetectedAtMs", summary.gpsLossDetectedAtMs)
+        putNullable("hasUnmeasuredGpsGap", summary.hasUnmeasuredGpsGap)
+        putNullable("distanceSource", summary.distanceSource)
         put("ratePerKm", summary.ratePerKm)
         putNullable("estimatedReimbursement", summary.estimatedReimbursement)
         put("notes", summary.notes)
@@ -119,6 +123,10 @@ object TripPerformanceSummaryCodec {
             endOdometerKm = json.optDouble("endOdometerKm"),
             odometerDistanceKm = json.optDouble("odometerDistanceKm"),
             gpsDistanceKm = json.doubleOrNull("gpsDistanceKm"),
+            gpsLastFixTimestampMs = json.longOrNull("gpsLastFixTimestampMs"),
+            gpsLossDetectedAtMs = json.longOrNull("gpsLossDetectedAtMs"),
+            hasUnmeasuredGpsGap = if (json.has("hasUnmeasuredGpsGap") && !json.isNull("hasUnmeasuredGpsGap")) json.optBoolean("hasUnmeasuredGpsGap") else null,
+            distanceSource = json.optString("distanceSource").takeIf { it.isNotBlank() },
             ratePerKm = json.optDouble("ratePerKm", 0.99),
             estimatedReimbursement = json.doubleOrNull("estimatedReimbursement"),
             notes = json.optString("notes"),
