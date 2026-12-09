@@ -358,7 +358,7 @@ fun TripPerformanceSummaryScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             PerformanceKpiTile(
-                                label = "CONSUMO MÉDIO",
+                                label = "CONSUMO DISPONÍVEL",
                                 value = (summary.avgInstantConsumptionKmL ?: summary.avgConsumptionKmL)
                                     ?.let { "${Formatters.formatNumber(it, 1)} km/L" } ?: "--",
                                 accent = StatusGreen,
@@ -687,6 +687,8 @@ private fun TripMetricAnalysisCard(summary: CompletedTripPerformanceSummary) {
                 else -> "Apenas parte das métricas de velocidade foi capturada; a informação ausente não foi estimada."
             }
             add(TripMetricAnalysisLine("VELOCIDADE", speedValue, interpretation))
+        } else {
+            add(TripMetricAnalysisLine("VELOCIDADE", "Indisponível", "Não houve amostras GPS ou OBD suficientes para calcular velocidades média e máxima."))
         }
 
         summary.avgEngineLoadPct?.let { average ->
