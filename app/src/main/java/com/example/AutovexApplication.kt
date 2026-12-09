@@ -125,6 +125,7 @@ class AutovexApplication : Application() {
             tripRepository.getActiveTrip()
                 .distinctUntilChanged { old, new -> old?.id == new?.id }
                 .collect { activeTrip ->
+                    obdConnectionCoordinator.setActiveTripInProgress(activeTrip != null)
                     tripGpsTrackingCoordinator.handleActiveTripChanged(activeTrip)
                 }
         }
