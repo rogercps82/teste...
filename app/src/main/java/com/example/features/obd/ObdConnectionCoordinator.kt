@@ -1,3 +1,5 @@
+private const val BACKGROUND_IDLE_POLL_INTERVAL_MS = 1_000L
+
 package com.example.features.obd
 
 import com.example.core.datastore.PreferencesManager
@@ -30,7 +32,7 @@ class ObdConnectionCoordinator(
     private val preferencesManager: PreferencesManager? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val nowProvider: () -> Long = { System.currentTimeMillis() },
-    private val pollIntervalMs: Long = 220L,
+    private val pollIntervalMs: Long = 350L,
     private val reconnectDelayMs: Long = 1_500L
 ) {
     private val _snapshot = MutableStateFlow(ObdLiveSnapshot())
@@ -47,6 +49,12 @@ class ObdConnectionCoordinator(
 
     @Volatile
     private var activeFuelType: String? = null
+
+    @Volatile
+    private var appInForeground: Boolean = true
+
+    @Volatile
+    private var activeTripInProgress: Boolean = false
 
     private var lastDeviceAddress: String? = null
     private var lastDeviceName: String? = null
@@ -72,6 +80,14 @@ class ObdConnectionCoordinator(
                 refreshAvailabilityAndPairedDevices()
             }
         } ?: refreshAvailabilityAndPairedDevices()
+    }
+
+    fun setAppInForeground(inForeground: Boolean) {
+        appInForeground = inForeground
+    }
+
+    fun setActiveTripInProgress(active: Boolean) {
+        activeTripInProgress = active
     }
 
     fun updateActiveFuelType(fuelType: String?) {
@@ -641,7 +657,12 @@ class ObdConnectionCoordinator(
             }
 
             cycle++
-            delay(pollIntervalMs)
+            val effectivePollInterval = if (!appInForeground && !activeTripInProgress) {
+                maxOf(pollIntervalMs, BACKGROUND_IDLE_POLL_INTERVAL_MS)
+            } else {
+                pollIntervalMs
+            }
+            delay(effectivePollInterval)
         }
     }
 
