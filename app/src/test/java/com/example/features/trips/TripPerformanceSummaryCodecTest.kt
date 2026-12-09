@@ -40,8 +40,10 @@ class TripPerformanceSummaryCodecTest {
             maxSpeedKmh = 108.0,
             avgConsumptionKmL = 13.2,
             avgInstantConsumptionKmL = 12.8,
+            bestInstantConsumptionKmL = 15.4,
             avgEngineLoadPct = 42.0,
             maxEngineLoadPct = 78.0,
+            minEngineLoadPct = 12.0,
             engineLoadChangesCount = 5,
             engineLoadDistribution = EngineLoadDistribution(50.0, 40.0, 10.0),
             avgRpm = 2_650.0,
@@ -49,6 +51,11 @@ class TripPerformanceSummaryCodecTest {
             rpmDistribution = RpmBandDistribution(35.0, 55.0, 10.0),
             maxCoolantTempC = 94,
             avgCoolantTempC = 90.5,
+            tankCapacityLiters = 45.0,
+            estimatedFuelLiters = 18.5,
+            fuelBlocksLit = 4,
+            estimatedAutonomyKm = 240.0,
+            activeFuelLabel = "Gasolina",
             avgBatteryVoltageV = 14.1,
             minBatteryVoltageV = 13.7,
             maxBatteryVoltageV = 14.4,
@@ -95,6 +102,8 @@ class TripPerformanceSummaryCodecTest {
         assertEquals(original.distanceSource, decoded.distanceSource)
         assertEquals(original.hasUnmeasuredGpsGap, decoded.hasUnmeasuredGpsGap)
         assertEquals(original.avgBatteryVoltageV!!, decoded.avgBatteryVoltageV!!, 0.001)
+        assertEquals(original.estimatedAutonomyKm!!, decoded.estimatedAutonomyKm!!, 0.001)
+        assertEquals(original.minEngineLoadPct!!, decoded.minEngineLoadPct!!, 0.001)
         assertEquals(original.samples.size, decoded.samples.size)
         assertEquals(original.samples[1].batteryVoltageV!!, decoded.samples[1].batteryVoltageV!!, 0.001)
         assertEquals(original.scoreBreakdown.overallScore, decoded.scoreBreakdown.overallScore)
