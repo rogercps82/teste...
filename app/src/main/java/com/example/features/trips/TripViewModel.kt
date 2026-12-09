@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -602,14 +603,19 @@ class TripViewModel(
             val gps = telemetryBeforeFinish.gpsSnapshot.takeIf { it.tripId == tripId }
 
             // Congela o relatório antes de encerrar a sessão; o mesmo JSON fica salvo no registro da viagem.
-            val completedSummary = tripBeforeFinish?.let { trip ->
-                TripPerformanceAnalyticsEngine.buildCompletedSummary(
-                    trip = trip,
-                    endOdometer = endOdometer,
-                    endTimestamp = endTs,
-                    telemetry = telemetryBeforeFinish,
-                    session = sessionBeforeFinish
-                )
+            val completedSummary = withContext(Dispatchers.Default) {
+                tripBeforeFinish?.let { trip ->
+                    TripPerformanceAnalyticsEngine.buildCompletedSummary(
+                        trip = trip,
+                        endOdometer = endOdometer,
+                        endTimestamp = endTs,
+                        telemetry = telemetryBeforeFinish,
+                        session = sessionBeforeFinish
+                    )
+                }
+            }
+            val reportJson = completedSummary?.let { summary ->
+                withContext(Dispatchers.Default) { TripPerformanceSummaryCodec.encode(summary) }
             }
             val historyTelemetry = TripHistoryTelemetry(
                 gpsDistanceKm = gps?.distanceKm?.takeIf { it.isFinite() && it > 0.0 },
@@ -620,7 +626,7 @@ class TripViewModel(
                 gpsLossDetectedAtMs = gps?.gpsLossDetectedAtMs,
                 hasUnmeasuredGpsGap = gps?.hasUnmeasuredGpsGap,
                 distanceSource = if (gps?.distanceKm?.let { it > 0.0 } == true) "GPS" else "ODOMETER_ONLY",
-                performanceReportJson = completedSummary?.let(TripPerformanceSummaryCodec::encode)
+                performanceReportJson = reportJson
             )
 
             val res = tripRepository.finishTripWithTelemetry(
