@@ -442,7 +442,13 @@ fun TripManagementScreen(
                             items(uiState.filteredTrips, key = { it.trip.id }) { item ->
                                 TripItemCard(
                                     item = item,
-                                    onDetails = { detailItemTarget = item },
+                                    onDetails = {
+                                        if (item.trip.endTimestamp != null && item.trip.endOdometer != null) {
+                                            onOpenSavedTripReport(item.trip)
+                                        } else {
+                                            detailItemTarget = item
+                                        }
+                                    },
                                     onEdit = { onBeginEditingTrip(item.trip) },
                                     onDelete = { onDeleteTrip(item.trip.id) },
                                     modifier = Modifier.padding(horizontal = 14.dp)
