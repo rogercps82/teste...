@@ -15,6 +15,7 @@ import com.example.database.entity.RevenueEntryEntity
 import com.example.database.entity.RevenuePaymentEntity
 import com.example.database.entity.TollEntryEntity
 import com.example.database.entity.TripEntryEntity
+import com.example.database.entity.TripHistoryTelemetry
 import com.example.core.util.Formatters
 import com.example.domain.model.AmbiguousTollAlert
 import com.example.domain.model.BatchReimbursementPolicy
@@ -572,7 +573,7 @@ class TripViewModel(
     }
 
     fun requestFinishTrip(trip: TripEntryEntity) {
-        openSummaryAfterFinish = false
+        openSummaryAfterFinish = true
         operationalCoordinator.setPendingFinalizationTrip(trip.id)
     }
 
@@ -598,37 +599,111 @@ class TripViewModel(
                 ?: tripRepository.getById(tripId)
             val telemetryBeforeFinish = snapshotState.performanceTelemetry
             val sessionBeforeFinish = telemetryRecorder.sessionAnalytics.value
-            val shouldOpenSummary = openSummaryAfterFinish
+            val gps = telemetryBeforeFinish.gpsSnapshot.takeIf { it.tripId == tripId }
 
-            val res = tripRepository.finishTrip(
+            // Congela o relatório antes de encerrar a sessão; o mesmo JSON fica salvo no registro da viagem.
+            val completedSummary = tripBeforeFinish?.let { trip ->
+                TripPerformanceAnalyticsEngine.buildCompletedSummary(
+                    trip = trip,
+                    endOdometer = endOdometer,
+                    endTimestamp = endTs,
+                    telemetry = telemetryBeforeFinish,
+                    session = sessionBeforeFinish
+                )
+            }
+            val historyTelemetry = TripHistoryTelemetry(
+                gpsDistanceKm = gps?.distanceKm?.takeIf { it.isFinite() && it > 0.0 },
+                gpsMaxSpeedKmh = gps?.maxSpeedKmh,
+                gpsMovingTimeMs = gps?.computeEffectiveMovingTimeMs(endTs),
+                gpsStoppedTimeMs = gps?.computeEffectiveStoppedTimeMs(endTs),
+                gpsLastFixTimestampMs = gps?.lastFixTimestampMs,
+                gpsLossDetectedAtMs = gps?.gpsLossDetectedAtMs,
+                hasUnmeasuredGpsGap = gps?.hasUnmeasuredGpsGap,
+                distanceSource = if (gps?.distanceKm?.let { it > 0.0 } == true) "GPS" else "ODOMETER_ONLY",
+                performanceReportJson = completedSummary?.let(TripPerformanceSummaryCodec::encode)
+            )
+
+            val res = tripRepository.finishTripWithTelemetry(
                 tripId = tripId,
                 endOdometer = endOdometer,
-                endTimestamp = endTs
+                endTimestamp = endTs,
+                telemetry = historyTelemetry
             )
             res.onSuccess {
-                if (tripBeforeFinish != null) {
-                    val summary = TripPerformanceAnalyticsEngine.buildCompletedSummary(
-                        trip = tripBeforeFinish,
-                        endOdometer = endOdometer,
-                        endTimestamp = endTs,
-                        telemetry = telemetryBeforeFinish,
-                        session = sessionBeforeFinish
-                    )
-                    _completedTripSummary.value = summary
-                    if (shouldOpenSummary) {
-                        _pendingOpenTripSummary.value = true
-                    }
+                if (completedSummary != null) {
+                    _completedTripSummary.value = completedSummary
+                    _pendingOpenTripSummary.value = true
                 }
                 openSummaryAfterFinish = false
                 if (closeDay) {
                     markTodayClosed()
                 }
                 operationalCoordinator.setPendingFinalizationTrip(null)
-                _successMessage.value = "Deslocamento finalizado com sucesso."
+                _successMessage.value = "Deslocamento finalizado com relatório salvo."
             }.onFailure { err ->
                 _errorMessage.value = err.message ?: "Não foi possível finalizar o deslocamento."
             }
         }
+    }
+
+    fun openTripReport(trip: TripEntryEntity) {
+        if (trip.endTimestamp == null || trip.endOdometer == null) return
+        val saved = TripPerformanceSummaryCodec.decode(trip.performanceReportJson)
+            ?.takeIf { it.tripId == trip.id }
+        _completedTripSummary.value = saved ?: buildLegacyTripSummary(trip)
+    }
+
+    private fun buildLegacyTripSummary(trip: TripEntryEntity): CompletedTripPerformanceSummary {
+        val endTs = trip.endTimestamp ?: trip.startTimestamp
+        val endOdo = trip.endOdometer ?: trip.startOdometer
+        val duration = (endTs - trip.startTimestamp).coerceAtLeast(0L)
+        val distance = (endOdo - trip.startOdometer).coerceAtLeast(0.0)
+        val avgSpeed = if (duration >= 30_000L && distance > 0.0) {
+            (distance / (duration / 3_600_000.0)).takeIf { it.isFinite() && it <= 260.0 }
+        } else null
+        return CompletedTripPerformanceSummary(
+            tripId = trip.id,
+            origin = trip.origin,
+            destination = trip.destination,
+            purpose = trip.purpose,
+            startTimestamp = trip.startTimestamp,
+            endTimestamp = endTs,
+            startOdometerKm = trip.startOdometer,
+            endOdometerKm = endOdo,
+            odometerDistanceKm = distance,
+            gpsDistanceKm = trip.gpsDistanceKm,
+            ratePerKm = trip.ratePerKm,
+            estimatedReimbursement = if (trip.purpose.equals("TRABALHO", true)) distance * trip.ratePerKm else null,
+            notes = trip.notes,
+            totalDurationMs = duration,
+            movingTimeMs = trip.gpsMovingTimeMs,
+            stoppedTimeMs = trip.gpsStoppedTimeMs,
+            avgSpeedKmh = avgSpeed,
+            maxSpeedKmh = trip.gpsMaxSpeedKmh,
+            avgConsumptionKmL = null,
+            avgInstantConsumptionKmL = null,
+            avgEngineLoadPct = null,
+            maxEngineLoadPct = null,
+            engineLoadChangesCount = 0,
+            engineLoadDistribution = EngineLoadDistribution(),
+            avgRpm = null,
+            maxRpm = null,
+            rpmDistribution = RpmBandDistribution(),
+            maxCoolantTempC = null,
+            avgCoolantTempC = null,
+            avgBatteryVoltageV = null,
+            minBatteryVoltageV = null,
+            maxBatteryVoltageV = null,
+            scoreBreakdown = TripPerformanceScoreBreakdown(
+                overallScore = null,
+                ratingLabel = "SEM TELEMETRIA HISTÓRICA",
+                dimensions = emptyList()
+            ),
+            samples = emptyList(),
+            usedObdTelemetry = false,
+            usedGpsTelemetry = trip.gpsDistanceKm != null || trip.gpsMaxSpeedKmh != null,
+            vehicleDisplayName = uiState.value.performanceTelemetry.vehicleDisplayName
+        )
     }
 
     fun beginEditingTrip(trip: TripEntryEntity) {
