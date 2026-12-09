@@ -699,7 +699,7 @@ class TollManagementViewModel(
             dateText = Formatters.formatShortDate(now),
             timeText = Formatters.formatTimeOnly(now)
         )
-        _manualEntryState.value = applyWorkTripMatches(initial, _finishedWorkTrips.value)
+        _manualEntryState.value = applyWorkTripMatches(initial, _allTrips.value)
     }
 
     fun dismissManualTollDialog() {
@@ -726,7 +726,7 @@ class TollManagementViewModel(
                 fieldsNeedingReview = current.fieldsNeedingReview - TollManualField.TIME,
                 formError = null
             )
-            applyWorkTripMatches(updated, _finishedWorkTrips.value)
+            applyWorkTripMatches(updated, _allTrips.value)
         }
     }
 
@@ -850,7 +850,7 @@ class TollManagementViewModel(
                     fieldsNeedingReview = result.fieldsNeedingReview,
                     formError = null
                 )
-                applyWorkTripMatches(updated, _finishedWorkTrips.value)
+                applyWorkTripMatches(updated, _allTrips.value)
             }
         }
     }
@@ -885,7 +885,14 @@ class TollManagementViewModel(
             return
         }
 
-        val matchingTrips = computeMatchingWorkTrips(normDate, normTime, _finishedWorkTrips.value)
+        val matchingTrips = computeMatchingTrips(
+            dateText = normDate,
+            timeText = normTime,
+            concessionaire = trimmedConc,
+            highway = trimmedHighway,
+            plaza = trimmedPlaza,
+            trips = _allTrips.value
+        )
         val selectedTripId = state.selectedTripId
         if (selectedTripId != null && matchingTrips.none { it.id == selectedTripId }) {
             _manualEntryState.update {
