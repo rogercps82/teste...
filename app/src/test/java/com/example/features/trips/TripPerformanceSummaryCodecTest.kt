@@ -25,6 +25,10 @@ class TripPerformanceSummaryCodecTest {
             endOdometerKm = 100_082.5,
             odometerDistanceKm = 82.5,
             gpsDistanceKm = 81.9,
+            gpsLastFixTimestampMs = 1_780_003_590_000L,
+            gpsLossDetectedAtMs = null,
+            hasUnmeasuredGpsGap = false,
+            distanceSource = "GPS",
             ratePerKm = 0.99,
             estimatedReimbursement = null,
             notes = "Teste de relatório",
@@ -85,6 +89,8 @@ class TripPerformanceSummaryCodecTest {
         assertEquals(original.tripId, decoded!!.tripId)
         assertEquals(original.destination, decoded.destination)
         assertEquals(original.odometerDistanceKm, decoded.odometerDistanceKm, 0.001)
+        assertEquals(original.distanceSource, decoded.distanceSource)
+        assertEquals(original.hasUnmeasuredGpsGap, decoded.hasUnmeasuredGpsGap)
         assertEquals(original.avgBatteryVoltageV!!, decoded.avgBatteryVoltageV!!, 0.001)
         assertEquals(original.samples.size, decoded.samples.size)
         assertEquals(original.samples[1].batteryVoltageV!!, decoded.samples[1].batteryVoltageV!!, 0.001)
