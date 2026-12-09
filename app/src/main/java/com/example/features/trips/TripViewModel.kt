@@ -697,7 +697,7 @@ class TripViewModel(
             rpmDistribution = RpmBandDistribution(),
             maxCoolantTempC = null,
             avgCoolantTempC = null,
-            tankCapacityLiters = telemetryCapacityFallback(),
+            tankCapacityLiters = 45.0,
             estimatedFuelLiters = null,
             fuelBlocksLit = null,
             estimatedAutonomyKm = null,
