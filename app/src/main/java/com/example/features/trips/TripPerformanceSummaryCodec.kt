@@ -2,6 +2,12 @@ package com.example.features.trips
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.nio.charset.StandardCharsets
+import java.util.Base64
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 
 /**
  * Serializa o relatório completo no próprio registro da viagem.
@@ -10,7 +16,8 @@ import org.json.JSONObject
 object TripPerformanceSummaryCodec {
     private const val VERSION = 1
 
-    fun encode(summary: CompletedTripPerformanceSummary): String = JSONObject().apply {
+    fun encode(summary: CompletedTripPerformanceSummary): String {
+        val json = JSONObject().apply {
         put("version", VERSION)
         put("tripId", summary.tripId)
         put("origin", summary.origin)
@@ -87,12 +94,26 @@ object TripPerformanceSummaryCodec {
         put("usedObdTelemetry", summary.usedObdTelemetry)
         put("usedGpsTelemetry", summary.usedGpsTelemetry)
         put("vehicleDisplayName", summary.vehicleDisplayName)
-    }.toString()
+        }.toString()
+        val compressed = ByteArrayOutputStream().use { output ->
+            GZIPOutputStream(output).use { gzip ->
+                gzip.write(json.toByteArray(StandardCharsets.UTF_8))
+            }
+            output.toByteArray()
+        }
+        return "gzip1:" + Base64.getEncoder().encodeToString(compressed)
+    }
 
     fun decode(raw: String?): CompletedTripPerformanceSummary? {
         if (raw.isNullOrBlank()) return null
         return runCatching {
-        val json = JSONObject(raw)
+        val jsonText = if (raw.startsWith("gzip1:")) {
+            val compressed = Base64.getDecoder().decode(raw.removePrefix("gzip1:"))
+            GZIPInputStream(ByteArrayInputStream(compressed)).bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+        } else {
+            raw
+        }
+        val json = JSONObject(jsonText)
         if (json.optInt("version", 0) !in 1..VERSION) return@runCatching null
         val load = json.optJSONObject("engineLoadDistribution") ?: JSONObject()
         val rpm = json.optJSONObject("rpmDistribution") ?: JSONObject()
