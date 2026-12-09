@@ -589,13 +589,8 @@ internal fun EngineLoadChartCard(
             CinematicPoint(
                 label = formatElapsedAxisLabel(s.elapsedSec),
                 value = load,
-                subtitle = buildString {
-                    s.rpm?.let { append("${it.roundToInt()} RPM") }
-                    s.throttlePct?.let {
-                        if (isNotEmpty()) append(" • ")
-                        append("TPS ${it.roundToInt()}%")
-                    }
-                }
+                subtitle = s.rpm?.let { "${it.roundToInt()} RPM" } ?: "OBD"
+
             )
         }
     }
