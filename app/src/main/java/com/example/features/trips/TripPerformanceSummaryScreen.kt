@@ -459,6 +459,15 @@ fun TripPerformanceSummaryScreen(
                 )
             }
 
+            if (summary.estimatedFuelLiters != null) {
+                item {
+                    TripFuelSnapshotChartCard(
+                        estimatedFuelLiters = summary.estimatedFuelLiters,
+                        tankCapacityLiters = summary.tankCapacityLiters
+                    )
+                }
+            }
+
             // 4. Índice de Trip Performance da Viagem
             item {
                 TripPerformanceScoreCard(
