@@ -384,7 +384,7 @@ class ObdConnectionCoordinator(
      */
     fun evaluateSensorFreshness(nowMs: Long = nowProvider()) {
         updateSnapshot { cur ->
-            if (!cur.isConnected) return@update cur
+            if (!cur.isConnected) return@updateSnapshot cur
             recomputeWithFreshness(cur, nowMs)
         }
     }
