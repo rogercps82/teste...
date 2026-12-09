@@ -509,17 +509,25 @@ private fun TollWorkTripAssociationSelector(
     val fuelTheme = LocalFuelVisualTheme.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            text = "Deslocamento correspondente (Trabalho finalizado)",
+            text = "Sugestões de viagem para associar (Pessoal ou Trabalho)",
             style = MaterialTheme.typography.labelSmall.copy(
                 color = TextSecondary,
                 fontWeight = FontWeight.Bold
             )
         )
 
+        Text(
+            text = "Sugestões ordenadas por proximidade de horário e compatibilidade de local/rota. Nenhuma viagem será vinculada sem sua confirmação.",
+            style = MaterialTheme.typography.labelSmall.copy(
+                color = TextMuted,
+                fontSize = 10.sp
+            )
+        )
+
         when {
             matchingTrips.isEmpty() -> {
                 Text(
-                    text = "Nenhum deslocamento profissional finalizado coincide com esta data/horário. Será salvo como Sem vínculo.",
+                    text = "Nenhuma viagem próxima encontrada pela data, horário e local informado. Você poderá salvar sem vínculo.",
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = TextMuted,
                         fontSize = 10.sp
@@ -528,7 +536,7 @@ private fun TollWorkTripAssociationSelector(
             }
             matchingTrips.size > 1 && selectedTripId == null -> {
                 Text(
-                    text = "Mais de 1 deslocamento coincide com este horário. Selecione o correto ou mantenha Sem vínculo:",
+                    text = "Estas viagens são as mais compatíveis com a passagem. Confira o destino e o horário e toque na correta, ou mantenha Sem vínculo:",
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = TextPrimary,
                         fontWeight = FontWeight.SemiBold,
