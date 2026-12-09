@@ -779,6 +779,7 @@ class BackupManager(
                         if (t.gpsLossDetectedAtMs != null) put("gpsLossDetectedAtMs", t.gpsLossDetectedAtMs)
                         if (t.hasUnmeasuredGpsGap != null) put("hasUnmeasuredGpsGap", t.hasUnmeasuredGpsGap)
                         if (t.distanceSource != null) put("distanceSource", t.distanceSource)
+                        if (t.performanceReportJson != null) put("performanceReportJson", t.performanceReportJson)
                         put("purpose", t.purpose)
                         put("ratePerKm", t.ratePerKm)
                         put("tollCost", t.tollCost)
@@ -1590,6 +1591,7 @@ class BackupManager(
                             gpsLossDetectedAtMs = if (item.has("gpsLossDetectedAtMs") && !item.isNull("gpsLossDetectedAtMs")) item.optLong("gpsLossDetectedAtMs") else null,
                             hasUnmeasuredGpsGap = if (item.has("hasUnmeasuredGpsGap") && !item.isNull("hasUnmeasuredGpsGap")) item.optBoolean("hasUnmeasuredGpsGap") else null,
                             distanceSource = item.optString("distanceSource").takeIf { it.isNotBlank() },
+                            performanceReportJson = item.optString("performanceReportJson").takeIf { it.isNotBlank() },
                             purpose = item.optString("purpose", "TRABALHO"),
                             ratePerKm = rate,
                             tollCost = item.optDouble("tollCost", 0.0),

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.ElectricBolt
 import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Thermostat
@@ -588,13 +589,8 @@ internal fun EngineLoadChartCard(
             CinematicPoint(
                 label = formatElapsedAxisLabel(s.elapsedSec),
                 value = load,
-                subtitle = buildString {
-                    s.rpm?.let { append("${it.roundToInt()} RPM") }
-                    s.throttlePct?.let {
-                        if (isNotEmpty()) append(" • ")
-                        append("TPS ${it.roundToInt()}%")
-                    }
-                }
+                subtitle = s.rpm?.let { "${it.roundToInt()} RPM" } ?: "OBD"
+
             )
         }
     }
@@ -1059,6 +1055,166 @@ internal fun RpmAndEfficiencyChartsCard(
         }
     }
 }
+
+
+@Composable
+internal fun TripBatteryVoltageChartCard(
+    samples: List<TripTelemetrySample>,
+    averageVoltageV: Double?,
+    minimumVoltageV: Double?,
+    maximumVoltageV: Double?,
+    modifier: Modifier = Modifier
+) {
+    val points = remember(samples) {
+        samples.mapNotNull { sample ->
+            val voltage = sample.batteryVoltageV?.takeIf { it.isFinite() && it in 5.0..20.0 }
+                ?: return@mapNotNull null
+            CinematicPoint(
+                label = formatElapsedAxisLabel(sample.elapsedSec),
+                value = voltage,
+                subtitle = "Tensão informada pelo ELM327"
+            )
+        }
+    }
+    AutovexMetallicPanel(
+        modifier = modifier.fillMaxWidth(),
+        hasOrangeBottomGlow = false,
+        cutCornerSize = 10.dp,
+        testTag = "card_perf_chart_battery_voltage"
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ChartSectionHeader(
+                icon = Icons.Filled.ElectricBolt,
+                title = "TENSÃO ELÉTRICA REPORTADA PELO OBD",
+                subtitle = "Variação da tensão lida pelo ELM327 durante o deslocamento",
+                accentColor = ElectricBlue
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PerformanceKpiTile(
+                    label = "MÉDIA",
+                    value = averageVoltageV?.let { "${Formatters.formatNumber(it, 2)} V" } ?: "--",
+                    accent = ElectricBlue,
+                    modifier = Modifier.weight(1f)
+                )
+                PerformanceKpiTile(
+                    label = "MÍNIMA",
+                    value = minimumVoltageV?.let { "${Formatters.formatNumber(it, 2)} V" } ?: "--",
+                    accent = StatusAmber,
+                    modifier = Modifier.weight(1f)
+                )
+                PerformanceKpiTile(
+                    label = "MÁXIMA",
+                    value = maximumVoltageV?.let { "${Formatters.formatNumber(it, 2)} V" } ?: "--",
+                    accent = StatusGreen,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (points.size >= 2) {
+                AutovexCinematicLineChart(
+                    points = points,
+                    accentColor = ElectricBlue,
+                    valueFormatter = { "${Formatters.formatNumber(it, 2)} V" },
+                    referenceValue = averageVoltageV,
+                    referenceLabel = "Média",
+                    height = 136.dp,
+                    canvasTestTag = "chart_trip_battery_voltage",
+                    revealOnDataChange = false
+                )
+            } else {
+                EmptyPerformanceChartHint(
+                    text = "Não houve amostras suficientes de tensão OBD nesta viagem para formar uma curva."
+                )
+            }
+            Text(
+                text = "A leitura do ELM327 é a tensão informada pela ECU/adaptador; não representa diretamente o percentual de carga da bateria.",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = InterFontFamily,
+                    color = TextSecondary
+                )
+            )
+        }
+    }
+}
+
+@Composable
+internal fun TripDistanceComparisonChartCard(
+    odometerDistanceKm: Double,
+    gpsDistanceKm: Double?,
+    modifier: Modifier = Modifier
+) {
+    val points = buildList {
+        add(CinematicPoint("Odômetro", odometerDistanceKm.coerceAtLeast(0.0), "Distância pelo odômetro"))
+        gpsDistanceKm?.takeIf { it.isFinite() && it >= 0.0 }?.let {
+            add(CinematicPoint("GPS", it, "Distância calculada pelo GPS"))
+        }
+    }
+    AutovexMetallicPanel(
+        modifier = modifier.fillMaxWidth(),
+        hasOrangeBottomGlow = false,
+        cutCornerSize = 10.dp,
+        testTag = "card_trip_distance_comparison"
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChartSectionHeader(
+                icon = Icons.Filled.Route,
+                title = "DISTÂNCIA DO DESLOCAMENTO",
+                subtitle = "Comparação entre odômetro e GPS, quando disponível",
+                accentColor = ClusterNeonOrange
+            )
+            AutovexCinematicVerticalBarChart(
+                points = points,
+                accentColor = ClusterNeonOrange,
+                valueFormatter = { "${Formatters.formatNumber(it, 1)} km" },
+                height = 124.dp,
+                canvasTestTag = "chart_trip_distance_sources",
+                revealOnDataChange = false
+            )
+        }
+    }
+}
+
+
+
+@Composable
+internal fun TripFuelSnapshotChartCard(
+    estimatedFuelLiters: Double,
+    tankCapacityLiters: Double,
+    modifier: Modifier = Modifier
+) {
+    val capacity = tankCapacityLiters.takeIf { it.isFinite() && it > 0.0 } ?: return
+    val fuel = estimatedFuelLiters.takeIf { it.isFinite() && it >= 0.0 } ?: return
+    val points = listOf(
+        CinematicPoint("Estimado", fuel.coerceAtMost(capacity), "Combustível estimado no encerramento"),
+        CinematicPoint("Tanque", capacity, "Capacidade cadastrada do tanque")
+    )
+    AutovexMetallicPanel(
+        modifier = modifier.fillMaxWidth(),
+        hasOrangeBottomGlow = false,
+        cutCornerSize = 10.dp,
+        testTag = "card_trip_fuel_snapshot"
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChartSectionHeader(
+                icon = Icons.Filled.LocalGasStation,
+                title = "COMBUSTÍVEL ESTIMADO NO ENCERRAMENTO",
+                subtitle = "Estimativa de litros comparada à capacidade cadastrada do tanque",
+                accentColor = StatusGreen
+            )
+            AutovexCinematicVerticalBarChart(
+                points = points,
+                accentColor = StatusGreen,
+                valueFormatter = { "${Formatters.formatNumber(it, 1)} L" },
+                height = 124.dp,
+                canvasTestTag = "chart_trip_fuel_snapshot",
+                revealOnDataChange = false
+            )
+        }
+    }
+}
+
 
 @Composable
 internal fun ChartSectionHeader(

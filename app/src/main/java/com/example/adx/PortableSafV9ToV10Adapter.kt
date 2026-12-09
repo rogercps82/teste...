@@ -142,7 +142,8 @@ data class HistoricalTripData(
     val gpsLastFixTimestampMs: Long? = null,
     val gpsLossDetectedAtMs: Long? = null,
     val hasUnmeasuredGpsGap: Boolean? = null,
-    val distanceSource: String? = null
+    val distanceSource: String? = null,
+    val performanceReportJson: String? = null
 )
 
 data class HistoricalTollBatchData(
@@ -787,7 +788,8 @@ object PortableSafV9ToV10Adapter {
                         gpsLastFixTimestampMs = obj.optNullableLong("gpsLastFixTimestampMs"),
                         gpsLossDetectedAtMs = obj.optNullableLong("gpsLossDetectedAtMs"),
                         hasUnmeasuredGpsGap = if (obj.has("hasUnmeasuredGpsGap") && !obj.isNull("hasUnmeasuredGpsGap")) obj.optBoolean("hasUnmeasuredGpsGap") else null,
-                        distanceSource = obj.optOptionalString("distanceSource")
+                        distanceSource = obj.optOptionalString("distanceSource"),
+                        performanceReportJson = obj.optOptionalString("performanceReportJson")
                     )
                 )
             )
@@ -1455,7 +1457,7 @@ object PortableSafV9ToV10Adapter {
         "isResidence", "notes", "syncUuid", "syncUuidStrategy",
         "createdAt", "updatedAt", "deletedAt", "gpsDistanceKm", "gpsMaxSpeedKmh",
         "gpsMovingTimeMs", "gpsStoppedTimeMs", "odometerRecoveredDistanceKm",
-        "gpsLastFixTimestampMs", "gpsLossDetectedAtMs", "hasUnmeasuredGpsGap", "distanceSource"
+        "gpsLastFixTimestampMs", "gpsLossDetectedAtMs", "hasUnmeasuredGpsGap", "distanceSource", "performanceReportJson"
     )
     private val KNOWN_TOLL_BATCH_KEYS = setOf(
         "id", "vehicleId", "batchCode", "sourceFileName", "sourceFileSha256",
