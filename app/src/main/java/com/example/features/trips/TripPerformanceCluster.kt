@@ -83,6 +83,7 @@ fun TripPerformanceCluster(
     val instantConsumptionValue: Double?
     val coolantTempValue: Int?
     val fuelBlocksValue: Int?
+    val fuelProgressBarsValue: Double?
     val fuelLitersValue: Double?
     val autonomyKmValue: Double?
     val outsideTempStr: String
@@ -105,6 +106,7 @@ fun TripPerformanceCluster(
         instantConsumptionValue = demoState.instantConsumptionKmL
         coolantTempValue = demoState.coolantTempC
         fuelBlocksValue = demoState.fuelBlocks
+        fuelProgressBarsValue = demoState.fuelBlocks.toDouble()
         fuelLitersValue = demoState.demoFuelLiters
         autonomyKmValue = demoState.autonomyKm.toDouble()
         outsideTempStr = "${demoState.outsideTempC} °C"
@@ -145,6 +147,7 @@ fun TripPerformanceCluster(
         instantConsumptionValue = instantPair?.first
         coolantTempValue = telemetry.resolveCoolantTempC()
         fuelBlocksValue = telemetry.fuelBlocksLit
+        fuelProgressBarsValue = telemetry.fuelProgressBars
         fuelLitersValue = telemetry.estimatedFuelLiters
         autonomyKmValue = telemetry.estimatedAutonomyKm
         outsideTempStr = "-- °C"
@@ -245,6 +248,7 @@ fun TripPerformanceCluster(
                             instantConsumptionKmL = instantConsumptionValue,
                             coolantTempC = coolantTempValue,
                             fuelBlocks = fuelBlocksValue,
+                            fuelProgressBars = fuelProgressBarsValue,
                             fuelLiters = fuelLitersValue,
                             autonomyKm = autonomyKmValue,
                             modifier = Modifier
@@ -339,6 +343,7 @@ fun TripPerformanceCluster(
                                 )
                                 SegmentedFuelBar(
                                     litBlocks = fuelBlocksValue,
+                                    progressBars = fuelProgressBarsValue,
                                     autonomyKm = autonomyKmValue,
                                     fuelLiters = fuelLitersValue
                                 )
@@ -588,6 +593,7 @@ private fun RightTelemetryColumn(
     instantConsumptionKmL: Double?,
     coolantTempC: Int?,
     fuelBlocks: Int?,
+    fuelProgressBars: Double?,
     fuelLiters: Double?,
     autonomyKm: Double?,
     modifier: Modifier = Modifier
@@ -612,6 +618,7 @@ private fun RightTelemetryColumn(
 
         SegmentedFuelBar(
             litBlocks = fuelBlocks,
+            progressBars = fuelProgressBars,
             autonomyKm = autonomyKm,
             fuelLiters = fuelLiters
         )
