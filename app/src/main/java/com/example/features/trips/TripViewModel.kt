@@ -18,6 +18,7 @@ import com.example.database.entity.TripEntryEntity
 import com.example.database.entity.TripHistoryTelemetry
 import com.example.core.util.Formatters
 import com.example.domain.model.AmbiguousTollAlert
+import com.example.domain.model.BarAutonomySimulationRecord
 import com.example.domain.model.BatchReimbursementPolicy
 import com.example.domain.model.Vehicle
 import com.example.domain.model.DetailedTripReportRow
@@ -140,6 +141,7 @@ private data class TripRawInputs(
     val fuels: List<FuelEntryEntity>,
     val maintenances: List<MaintenanceEntryEntity>,
     val barLastSelection: Pair<Int?, String?> = null to null,
+    val barAutonomySimulations: List<BarAutonomySimulationRecord> = emptyList(),
     val gpsSnapshot: TripGpsLiveSnapshot = TripGpsLiveSnapshot(),
     val obdSnapshot: ObdLiveSnapshot = ObdLiveSnapshot()
 )
@@ -282,6 +284,13 @@ class TripViewModel(
         )
     }
 
+    private val rawInputsWithBarCalibrationFlow: Flow<TripRawInputs> = combine(
+        rawInputsFlow,
+        preferencesManager.barAutonomySimulations
+    ) { raw, calibrationRecords ->
+        raw.copy(barAutonomySimulations = calibrationRecords)
+    }
+
     private val controlsFlow: Flow<TripUiControls> = combine(
         combine(
             _selectedTab,
@@ -336,7 +345,7 @@ class TripViewModel(
     }
 
     val uiState: StateFlow<TripUiState> = combine(
-        rawInputsFlow,
+        rawInputsWithBarCalibrationFlow,
         controlsFlow,
         telemetryRecorder.sessionAnalytics
     ) { raw, ctrl, sessionAnalytics ->
@@ -416,6 +425,8 @@ class TripViewModel(
             vehicle = raw.vehicle,
             fuelEntries = raw.fuels,
             barLastSelection = raw.barLastSelection,
+            barAutonomySimulations = raw.barAutonomySimulations,
+            sessionAnalytics = sessionAnalytics,
             gpsSnapshot = raw.gpsSnapshot,
             obdSnapshot = raw.obdSnapshot
         )
