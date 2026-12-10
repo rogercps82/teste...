@@ -590,14 +590,21 @@ class ObdConnectionCoordinator(
         val canQueryPid: (Int) -> Boolean = { pid ->
             discoveredSupported.isEmpty() || pid in discoveredSupported
         }
-        // Dados úteis ao motorista + entradas necessárias ao cálculo real de consumo.
-        // Carga, acelerador e correções de mistura deixam de ocupar o ciclo de polling.
-        val slowPidsOrder = listOf(
-            Elm327ProtocolEngine.PID_COOLANT_TEMP,
+        // Os três PIDs abaixo alimentam o consumo instantâneo. Consultá-los em
+        // rodízio junto com temperatura/tensão fazia cada um ultrapassar a janela
+        // de validade de 12s, impedindo que MAF ou MAP+IAT+RPM ficassem válidos juntos.
+        // Mantemos esse pequeno grupo atualizado em todo ciclo, sem alterar o estado visual.
+        val consumptionPidsOrder = listOf(
             Elm327ProtocolEngine.PID_MAF_FLOW,
-            Elm327ProtocolEngine.PID_CONTROL_MODULE_VOLTAGE,
             Elm327ProtocolEngine.PID_INTAKE_MAP,
             Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP
+        ).filter(canQueryPid)
+
+        // Leituras de conforto ao motorista podem continuar em rodízio, sem bloquear
+        // o cálculo de consumo: temperatura do líquido e tensão da bateria.
+        val slowPidsOrder = listOf(
+            Elm327ProtocolEngine.PID_COOLANT_TEMP,
+            Elm327ProtocolEngine.PID_CONTROL_MODULE_VOLTAGE
         ).filter(canQueryPid)
 
         var cycle = 0
@@ -620,8 +627,12 @@ class ObdConnectionCoordinator(
                 }
             }
 
-            // A cada ciclo consulta um parâmetro lento (temperatura, mistura, carga, MAF/tensão)
-            // para manter todos os PIDs suportados dentro da janela de validade de 12 segundos.
+            // Atualiza todas as entradas do cálculo em cada ciclo. Assim, a janela
+            // de 12s não é consumida pelo rodízio de sensores não relacionados.
+            consumptionPidsOrder.forEach { pid ->
+                querySlowPid(session, pid)
+            }
+
             if (slowPidsOrder.isNotEmpty()) {
                 val slowPid = slowPidsOrder[slowCursor % slowPidsOrder.size]
                 slowCursor++
