@@ -798,7 +798,9 @@ object TripPerformanceAnalyticsEngine {
             rpmEcoTimeMs = session.rpmEcoTimeMs,
             rpmCruiseTimeMs = session.rpmCruiseTimeMs,
             rpmHighTimeMs = session.rpmHighTimeMs,
-            fuelType = fuelTypeAtStart
+            fuelType = fuelTypeAtStart,
+            obdMovingFuelLiters = session.obdMovingFuelLiters,
+            obdMovingDistanceKm = session.obdMovingDistanceKm
         )
 
         return CompletedTripPerformanceSummary(
