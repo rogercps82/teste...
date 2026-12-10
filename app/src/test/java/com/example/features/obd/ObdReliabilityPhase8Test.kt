@@ -319,6 +319,8 @@ class ObdReliabilityPhase8Test {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("obd_param_instant_consumption").performScrollTo()
             .assertTextContains("13,4 km/L", substring = true)
+        composeRule.onNodeWithTag("obd_param_instant_consumption_status", useUnmergedTree = true)
+            .assertTextContains("AO VIVO", substring = true)
         composeRule.onNodeWithTag("obd_param_coolant").performScrollTo()
             .assertTextContains("85 °C", substring = true)
         // Métricas técnicas que causavam consultas adicionais não aparecem na tela do motorista.
