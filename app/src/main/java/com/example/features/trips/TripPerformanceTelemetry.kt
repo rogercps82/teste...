@@ -555,13 +555,13 @@ object TripPerformanceTelemetryBuilder {
             }
         // A autonomia salva na abertura congela o volume inicial da viagem; mudanças posteriores
         // no seletor do simulador não deslocam artificialmente o nível durante o percurso.
-        val openingLiters = activeTrip?.autonomyStartKm
-            ?.takeIf { it.isFinite() && it >= 0.0 && referenceKmL != null }
-            ?.let { (it / referenceKmL).coerceIn(0.0, tankCapacity) }
-            ?: bars9?.let { level ->
-                Sandero10TelemetryPhysics.litersAtBarLevel(level, tankCapacity, calibration)
-            }
-            ?: smartOpeningLiters?.coerceIn(0.0, tankCapacity)
+        val openingLiters = referenceKmL?.let { reference ->
+            activeTrip?.autonomyStartKm
+                ?.takeIf { it.isFinite() && it >= 0.0 }
+                ?.let { (it / reference).coerceIn(0.0, tankCapacity) }
+        } ?: bars9?.let { level ->
+            Sandero10TelemetryPhysics.litersAtBarLevel(level, tankCapacity, calibration)
+        } ?: smartOpeningLiters?.coerceIn(0.0, tankCapacity)
 
         val tripFuelEstimate = if (activeTrip != null) {
             TripFuelEstimateEngine.calculate(
