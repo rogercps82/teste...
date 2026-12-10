@@ -6,6 +6,9 @@ import com.example.core.util.Formatters
 import com.example.database.entity.FuelEntryEntity
 import com.example.database.entity.TripEntryEntity
 import com.example.domain.model.BarAutonomyCalibrationEngine
+import com.example.domain.model.BarAutonomySimulationRecord
+import com.example.domain.model.ChartsAdvancedAnalytics
+import com.example.domain.model.FuelCalibrationSummary
 import com.example.domain.model.OpeningEfficiencyGaugeState
 import com.example.domain.model.OpeningEstimateState
 import com.example.domain.model.SmartOpeningConsumptionEvaluation
@@ -57,7 +60,9 @@ data class ClusterDynamicGradientSpec(
  * utilizadas no Digital Cluster do AUTOVEX.
  */
 object Sandero10TelemetryPhysics {
-    const val TANK_CAPACITY_LITERS: Double = AppConstants.DEFAULT_VEHICLE_TANK_CAPACITY // 50.0 L
+    const val TANK_CAPACITY_LITERS: Double = AppConstants.DEFAULT_VEHICLE_TANK_CAPACITY // fallback legado quando o cadastro não informa a capacidade
+    const val SANDERO_10_REFERENCE_TANK_LITERS: Double = 45.0
+    const val SANDERO_10_FALLBACK_LITERS_PER_BAR: Double = 5.0
     const val DEFAULT_BASELINE_KML: Double = 13.2
     const val MAX_INSTANT_KML: Double = 25.0
 
@@ -95,6 +100,59 @@ object Sandero10TelemetryPhysics {
         val safeCap = tankCapacityLiters.takeIf { it.isFinite() && it > 0.0 } ?: TANK_CAPACITY_LITERS
         val clamped = blocks.coerceIn(0, 8)
         return (clamped / 8.0) * safeCap
+    }
+
+    /**
+     * Volume de referência por pauzinho: prioriza exclusivamente observações reais
+     * consolidadas do simulador; níveis sem calibração usam 5 L por barra no tanque
+     * de referência de 45 L do Sandero 1.0, escalonados à capacidade cadastrada.
+     */
+    fun litersAtBarLevel(
+        barLevel: Int,
+        tankCapacityLiters: Double,
+        calibration: FuelCalibrationSummary?
+    ): Double {
+        val capacity = tankCapacityLiters.takeIf { it.isFinite() && it > 0.0 } ?: SANDERO_10_REFERENCE_TANK_LITERS
+        val level = barLevel.coerceIn(0, BarAutonomyCalibrationEngine.TOTAL_BARS)
+        if (level == 0) return 0.0
+        if (level == BarAutonomyCalibrationEngine.TOTAL_BARS) return capacity
+        val learned = calibration?.levels
+            ?.firstOrNull { it.barLevel == level && it.isCalibrated }
+            ?.learnedLiters
+            ?.takeIf { it.isFinite() && it >= 0.0 && it <= capacity }
+        val fallback = (level * SANDERO_10_FALLBACK_LITERS_PER_BAR) *
+            (capacity / SANDERO_10_REFERENCE_TANK_LITERS)
+        return (learned ?: fallback).coerceIn(0.0, capacity)
+    }
+
+    /** Converte litros restantes em barras fracionárias, interpolando entre os volumes calibrados. */
+    fun progressiveBarLevel(
+        litersRemaining: Double,
+        tankCapacityLiters: Double,
+        calibration: FuelCalibrationSummary?
+    ): Double {
+        val capacity = tankCapacityLiters.takeIf { it.isFinite() && it > 0.0 } ?: return 0.0
+        val liters = litersRemaining.takeIf { it.isFinite() }?.coerceIn(0.0, capacity) ?: return 0.0
+        if (liters <= 0.0) return 0.0
+        if (liters >= capacity) return 9.0
+        val points = (0..9).map { level ->
+            level to if (level == 0) 0.0 else litersAtBarLevel(level, capacity, calibration)
+        }
+        val monotonic = points.fold(mutableListOf<Pair<Int, Double>>()) { acc, point ->
+            val adjusted = point.first to max(point.second, acc.lastOrNull()?.second ?: 0.0)
+            acc.add(adjusted)
+            acc
+        }
+        for (index in 1 until monotonic.size) {
+            val (upperBar, upperLiters) = monotonic[index]
+            val (lowerBar, lowerLiters) = monotonic[index - 1]
+            if (liters <= upperLiters) {
+                val span = upperLiters - lowerLiters
+                val fraction = if (span > 0.0001) (liters - lowerLiters) / span else 0.0
+                return (lowerBar + fraction.coerceIn(0.0, 1.0)).coerceIn(0.0, 9.0)
+            }
+        }
+        return 9.0
     }
 
     /**
@@ -221,6 +279,8 @@ data class TripPerformanceLiveTelemetry(
     val estimatedAutonomyKm: Double? = null,
     val estimatedFuelLiters: Double? = null,
     val fuelBlocksLit: Int? = null,
+    val fuelProgressBars: Double? = null,
+    val fuelLevelSource: String? = null,
     val activeFuelLabel: String? = null,
     val gpsSnapshot: TripGpsLiveSnapshot = TripGpsLiveSnapshot(),
     val obdSnapshot: ObdLiveSnapshot = ObdLiveSnapshot()
@@ -407,6 +467,8 @@ object TripPerformanceTelemetryBuilder {
         vehicle: Vehicle?,
         fuelEntries: List<FuelEntryEntity>,
         barLastSelection: Pair<Int?, String?> = null to null,
+        barAutonomySimulations: List<BarAutonomySimulationRecord> = emptyList(),
+        sessionAnalytics: TripPerformanceSessionAnalytics = TripPerformanceSessionAnalytics(),
         gpsSnapshot: TripGpsLiveSnapshot = TripGpsLiveSnapshot(),
         obdSnapshot: ObdLiveSnapshot = ObdLiveSnapshot()
     ): TripPerformanceLiveTelemetry {
@@ -434,21 +496,6 @@ object TripPerformanceTelemetryBuilder {
         }?.takeIf { it.isFinite() && it > 0.0 }
 
         val bars9 = barLastSelection.first?.coerceIn(0, 9)
-        val fuelBlocks8 = bars9?.let { b ->
-            ((b / 9.0) * 8.0).roundToInt().coerceIn(0, 8)
-        }
-        val litersFromBars = bars9?.let { b ->
-            BarAutonomyCalibrationEngine.calculateInitialVolumeLiters(b, tankCapacity)
-        }
-
-        val estAutonomyKm = when (val est = openingTelemetry.estimateState) {
-            is OpeningEstimateState.Available -> est.estimatedRemainingDistanceKm.takeIf { it.isFinite() && it >= 0.0 }
-            else -> if (litersFromBars != null && avgKmL != null) {
-                BarAutonomyCalibrationEngine.calculateAutonomyKm(litersFromBars, avgKmL)
-            } else {
-                null
-            }
-        }
 
         val vehicleLabel = vehicle?.let {
             listOf(it.brand, it.model).filter { s -> s.isNotBlank() }.joinToString(" ").ifBlank { "Renault Sandero" }
@@ -457,6 +504,56 @@ object TripPerformanceTelemetryBuilder {
         val activeFuel = openingTelemetry.activeFuelType?.takeIf { it.isNotBlank() }
             ?: barLastSelection.second?.takeIf { it.isNotBlank() }
             ?: vehicle?.fuelType?.takeIf { it.isNotBlank() }
+        val normalizedFuel = activeFuel?.let { ChartsAdvancedAnalytics.normalizeFuelName(it) }
+        val calibration = if (normalizedFuel != null) {
+            BarAutonomyCalibrationEngine.buildFuelCalibrationSummary(
+                fuelName = normalizedFuel,
+                fuelKey = ChartsAdvancedAnalytics.fuelKey(normalizedFuel),
+                tankCapacityLiters = tankCapacity,
+                savedRecords = barAutonomySimulations,
+                fuelEntries = fuelEntries
+            )
+        } else null
+
+        val smartOpeningLiters = when (val estimate = openingTelemetry.estimateState) {
+            is OpeningEstimateState.Available -> {
+                val distance = estimate.estimatedRemainingDistanceKm
+                if (distance.isFinite() && distance >= 0.0 && avgKmL != null) distance / avgKmL else null
+            }
+            else -> null
+        }
+        val openingLiters = bars9?.let { level ->
+            litersAtBarLevel(level, tankCapacity, calibration)
+        } ?: smartOpeningLiters?.coerceIn(0.0, tankCapacity)
+
+        val tripFuelEstimate = if (activeTrip != null) {
+            TripFuelEstimateEngine.calculate(
+                distanceKm = tripDistanceKm,
+                historicalKmL = avgKmL,
+                idleTimeMs = sessionAnalytics.idleTimeMs,
+                estimatedIdleFuelLiters = sessionAnalytics.estimatedIdleFuelLiters.takeIf { sessionAnalytics.hasIdleTelemetry },
+                rpmEcoTimeMs = sessionAnalytics.rpmEcoTimeMs,
+                rpmCruiseTimeMs = sessionAnalytics.rpmCruiseTimeMs,
+                rpmHighTimeMs = sessionAnalytics.rpmHighTimeMs,
+                fuelType = activeTrip.fuelTypeAtStart ?: activeFuel
+            )
+        } else null
+        val consumedLiters = tripFuelEstimate?.totalLiters?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+        val remainingLiters = openingLiters?.let { (it - consumedLiters).coerceIn(0.0, tankCapacity) }
+        val progressBars = remainingLiters?.let { progressiveBarLevel(it, tankCapacity, calibration) }
+        val fuelBlocks9 = progressBars?.roundToInt()?.coerceIn(0, 9)
+
+        val smartAutonomy = when (val estimate = openingTelemetry.estimateState) {
+            is OpeningEstimateState.Available -> estimate.estimatedRemainingDistanceKm.takeIf { it.isFinite() && it >= 0.0 }
+            else -> null
+        }
+        val currentAutonomy = if (activeTrip != null && remainingLiters != null && avgKmL != null) {
+            BarAutonomyCalibrationEngine.calculateAutonomyKm(remainingLiters, avgKmL)
+        } else if (remainingLiters != null && avgKmL != null && bars9 != null) {
+            BarAutonomyCalibrationEngine.calculateAutonomyKm(remainingLiters, avgKmL)
+        } else {
+            smartAutonomy
+        }
 
         return TripPerformanceLiveTelemetry(
             activeTrip = activeTrip,
@@ -466,9 +563,16 @@ object TripPerformanceTelemetryBuilder {
             tripDistanceKm = tripDistanceKm,
             avgConsumptionKmL = avgKmL,
             instantConsumptionKmL = obdSnapshot.instantConsumptionKmL?.takeIf { obdSnapshot.isConnected },
-            estimatedAutonomyKm = estAutonomyKm,
-            estimatedFuelLiters = litersFromBars,
-            fuelBlocksLit = fuelBlocks8,
+            estimatedAutonomyKm = currentAutonomy,
+            estimatedFuelLiters = remainingLiters ?: openingLiters,
+            fuelBlocksLit = fuelBlocks9,
+            fuelProgressBars = progressBars,
+            fuelLevelSource = when {
+                bars9 != null && calibration?.levels?.any { it.isCalibrated } == true -> "CALIBRAÇÃO + ESTIMATIVA 1.0"
+                bars9 != null -> "CONSTANTE 1.0 • 5 L/BARRA"
+                smartOpeningLiters != null -> "AUTONOMIA HISTÓRICA"
+                else -> null
+            },
             activeFuelLabel = activeFuel,
             gpsSnapshot = gpsSnapshot,
             obdSnapshot = obdSnapshot
