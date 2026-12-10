@@ -23,7 +23,7 @@ data class TripFuelEstimate(
 object TripFuelEstimateEngine {
     const val DEFAULT_IDLE_RATE_LPH_AT_850_RPM = 0.65
     const val REFERENCE_IDLE_RPM = 850.0
-    const val IDLE_RPM_MIN = 500.0
+    const val IDLE_RPM_MIN = 500f
     const val STATIONARY_SPEED_MAX_KMH = 1.0
     const val IDLE_QUALIFICATION_MS = 5_000L
 
