@@ -26,6 +26,8 @@ object TripFuelEstimateEngine {
     const val IDLE_RPM_MIN = 500f
     const val STATIONARY_SPEED_MAX_KMH = 1.0
     const val IDLE_QUALIFICATION_MS = 5_000L
+    const val OBD_IDLE_SENSOR_FRESHNESS_MS = 3_000L
+    const val GPS_IDLE_SPEED_FRESHNESS_MS = 3_000L
 
     private const val ETHANOL_VOLUME_FACTOR = 1.18
     private const val DEFAULT_VOLUME_FACTOR = 1.0
