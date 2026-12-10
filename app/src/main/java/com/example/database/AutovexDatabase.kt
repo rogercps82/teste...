@@ -993,7 +993,7 @@ abstract class AutovexDatabase : RoomDatabase() {
             allowMainThreadQueries: Boolean = false
         ): AutovexDatabase {
             val appContext = context.applicationContext
-            // Bloqueio estrito pré-migração: se existir banco v1..v11 e o backup binário falhar,
+            // Bloqueio estrito pré-migração: se existir banco v1..v13 e o backup binário falhar,
             // a abertura/migração para Room v14 não é iniciada.
             val preBackupResult = PreMigrationDatabaseBackup.createBackupIfUpgradingFromLowerVersion(
                 context = appContext,
