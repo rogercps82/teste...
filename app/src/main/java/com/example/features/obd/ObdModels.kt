@@ -88,6 +88,7 @@ data class ObdLiveSnapshot(
     val pidLastUpdatedMs: Map<Int, Long> = emptyMap(),
     val dtcs: List<ObdDtcInfo> = emptyList(),
     val lastDtcReadTimestampMs: Long? = null,
+    val lastSuccessfulEcuResponseMs: Long? = null,
     val lastUpdatedMs: Long? = null
 ) {
     val isConnected: Boolean
@@ -133,6 +134,23 @@ data class ObdLiveSnapshot(
         nowMs: Long,
         maxAgeMs: Long = OBD_SENSOR_VALIDITY_TIMEOUT_MS
     ): Boolean = isTimestampFresh(getVoltageLastUpdatedMs(), nowMs, maxAgeMs)
+
+    /**
+     * Comunicação global com a ECU, independente dos sensores exigidos pelo cálculo de consumo.
+     */
+    fun getEcuCommunicationFreshnessState(
+        nowMs: Long,
+        maxAgeMs: Long = OBD_SENSOR_VALIDITY_TIMEOUT_MS
+    ): ObdSensorFreshnessState {
+        if (!isConnected) return ObdSensorFreshnessState.NO_UPDATE
+        val timestamp = lastSuccessfulEcuResponseMs
+            ?: return ObdSensorFreshnessState.NO_UPDATE
+        return if (isTimestampFresh(timestamp, nowMs, maxAgeMs)) {
+            ObdSensorFreshnessState.UPDATED
+        } else {
+            ObdSensorFreshnessState.STALE_SIGNAL
+        }
+    }
 
     fun getPidFreshnessState(
         pid: Int,
@@ -209,6 +227,15 @@ data class ObdLiveSnapshot(
         maxAgeMs: Long = OBD_SENSOR_VALIDITY_TIMEOUT_MS
     ): ObdSensorFreshnessState {
         if (!isConnected) return ObdSensorFreshnessState.NO_UPDATE
+
+        // Com velocidade válida abaixo de 3 km/h, o consumo não é calculável por projeto.
+        // Isso não representa falha da ECU nem sinal de consumo desatualizado.
+        val speedIsFresh = vehicleSpeedKmh != null &&
+            isPidFresh(Elm327ProtocolEngine.PID_VEHICLE_SPEED, nowMs, maxAgeMs)
+        if (speedIsFresh && vehicleSpeedKmh!! < 3) {
+            return ObdSensorFreshnessState.UPDATED
+        }
+
         if (areInstantConsumptionSensorsFresh(nowMs, maxAgeMs)) {
             return ObdSensorFreshnessState.UPDATED
         }
