@@ -56,7 +56,7 @@ data class ClusterDynamicGradientSpec(
 )
 
 /**
- * Regras físicas e de colorização dinâmica para o Renault Sandero 1.0 (tanque 50 L, 5 marchas)
+ * Regras físicas e de colorização dinâmica para o Renault Sandero 1.0 (tanque de referência 45 L, 5 marchas)
  * utilizadas no Digital Cluster do AUTOVEX.
  */
 object Sandero10TelemetryPhysics {
