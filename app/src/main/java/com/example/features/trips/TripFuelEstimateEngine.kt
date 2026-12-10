@@ -173,18 +173,16 @@ class TripMovingFuelTelemetryTracker {
         val rawKmL = instantKmL?.takeIf { sensorsFresh && it.isFinite() && it in 1.0..25.0 }
         val sampleTs = sampleTimestampMs?.takeIf { it > 0L }
         val isNewSample = sampleTs != null && sampleTs != lastSampleTimestampMs
-        val filteredKmL = if (rawKmL != null) {
-            val previous = lastFilteredKmL
-            val filtered = if (previous == null) rawKmL else {
-                val bounded = rawKmL.coerceIn(previous * 0.60, previous * 1.40)
-                previous + (bounded - previous) * 0.35
-            }
-            filtered.also { if (isNewSample) lastFilteredKmL = it }
-        } else null
-
         val previousTick = lastTickMs
         val previousSpeed = lastSpeedKmh
         val previousKmL = lastFilteredKmL
+        val filteredKmL = if (rawKmL != null) {
+            val previous = previousKmL
+            if (previous == null) rawKmL else {
+                val bounded = rawKmL.coerceIn(previous * 0.60, previous * 1.40)
+                previous + (bounded - previous) * 0.35
+            }
+        } else null
         if (isNewSample && previousTick != null && previousSpeed != null &&
             previousKmL != null && filteredKmL != null && speed != null &&
             nowMs > previousTick
@@ -205,7 +203,7 @@ class TripMovingFuelTelemetryTracker {
             lastSampleTimestampMs = sampleTs
             lastTickMs = nowMs
             lastSpeedKmh = speed
-            if (filteredKmL == null || speed == null) lastFilteredKmL = null
+            lastFilteredKmL = filteredKmL.takeIf { speed != null }
         } else if (rawKmL == null || speed == null) {
             // Sinal inválido interrompe a integração; não extrapola leitura antiga.
             lastTickMs = null
