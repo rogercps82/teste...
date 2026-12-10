@@ -1286,9 +1286,9 @@ internal fun SecondaryDualArcTelemetryDial(
 }
 
 /**
- * Barra de Combustível (parte inferior direita — base Sandero 1.0 tanque 50 L):
- * Ícone de bomba com cor dinâmica + barra segmentada em 8 blocos com degradê contínuo
- * (Reserva 1–2 Vermelho | Médio 3–4 Laranja/Âmbar | Bom/Cheio 5–8 Verde) + litros e autonomia em km.
+ * Barra de Combustível (parte inferior direita — base Sandero 1.0 tanque de referência 45 L):
+ * Ícone de bomba com cor dinâmica + nove segmentos de preenchimento progressivo
+ * (Reserva 1–2 Vermelho | Médio 3–4 Laranja/Âmbar | Bom/Cheio 5–9 Verde) + litros estimados e autonomia em km.
  */
 @Composable
 internal fun SegmentedFuelBar(
