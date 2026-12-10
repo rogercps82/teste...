@@ -590,14 +590,14 @@ class ObdConnectionCoordinator(
         val canQueryPid: (Int) -> Boolean = { pid ->
             discoveredSupported.isEmpty() || pid in discoveredSupported
         }
+        // Dados úteis ao motorista + entradas necessárias ao cálculo real de consumo.
+        // Carga, acelerador e correções de mistura deixam de ocupar o ciclo de polling.
         val slowPidsOrder = listOf(
             Elm327ProtocolEngine.PID_COOLANT_TEMP,
-            Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP,
-            Elm327ProtocolEngine.PID_ENGINE_LOAD,
-            Elm327ProtocolEngine.PID_STFT_B1,
-            Elm327ProtocolEngine.PID_LTFT_B1,
             Elm327ProtocolEngine.PID_MAF_FLOW,
-            Elm327ProtocolEngine.PID_CONTROL_MODULE_VOLTAGE
+            Elm327ProtocolEngine.PID_CONTROL_MODULE_VOLTAGE,
+            Elm327ProtocolEngine.PID_INTAKE_MAP,
+            Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP
         ).filter(canQueryPid)
 
         var cycle = 0
@@ -617,22 +617,6 @@ class ObdConnectionCoordinator(
                 val spd = Elm327ProtocolEngine.decodeVehicleSpeedKmh(raw)
                 updatePidValueOrUnsupported(Elm327ProtocolEngine.PID_VEHICLE_SPEED, raw, spd != null) { cur ->
                     cur.copy(vehicleSpeedKmh = spd)
-                }
-            }
-
-            if (canQueryPid(Elm327ProtocolEngine.PID_INTAKE_MAP)) {
-                val raw = session.sendCommand("010B")
-                val mapKpa = Elm327ProtocolEngine.decodeManifoldPressureKpa(raw)
-                updatePidValueOrUnsupported(Elm327ProtocolEngine.PID_INTAKE_MAP, raw, mapKpa != null) { cur ->
-                    cur.copy(manifoldPressureKpa = mapKpa)
-                }
-            }
-
-            if (canQueryPid(Elm327ProtocolEngine.PID_THROTTLE_POS)) {
-                val raw = session.sendCommand("0111")
-                val tps = Elm327ProtocolEngine.decodeThrottlePositionPct(raw)
-                updatePidValueOrUnsupported(Elm327ProtocolEngine.PID_THROTTLE_POS, raw, tps != null) { cur ->
-                    cur.copy(throttlePositionPct = tps)
                 }
             }
 
@@ -781,23 +765,25 @@ class ObdConnectionCoordinator(
         snapshot: ObdLiveSnapshot,
         nowMs: Long
     ): ObdLiveSnapshot {
-        val pruned = snapshot.expireStaleSensors(nowMs)
-        val calc = if (pruned.areInstantConsumptionSensorsFresh(nowMs)) {
+        // Keep the last valid PID values visible. Expiring them from the snapshot
+        // caused the ECU cards to alternate between numbers and placeholders.
+        // Consumption is still recalculated only while its required sensors are fresh.
+        val calc = if (snapshot.areInstantConsumptionSensorsFresh(nowMs)) {
             Elm327ProtocolEngine.computeReliableInstantConsumptionKmL(
-                speedKmh = pruned.vehicleSpeedKmh?.toDouble(),
-                mafGramsPerSec = pruned.mafGramsPerSec,
-                rpm = pruned.rpm,
-                manifoldPressureKpa = pruned.manifoldPressureKpa,
-                intakeAirTempC = pruned.intakeAirTempC,
+                speedKmh = snapshot.vehicleSpeedKmh?.toDouble(),
+                mafGramsPerSec = snapshot.mafGramsPerSec,
+                rpm = snapshot.rpm,
+                manifoldPressureKpa = snapshot.manifoldPressureKpa,
+                intakeAirTempC = snapshot.intakeAirTempC,
                 fuelType = activeFuelType,
-                shortTermFuelTrimPct = pruned.shortTermFuelTrimPct
+                shortTermFuelTrimPct = snapshot.shortTermFuelTrimPct
             )
         } else {
             null
         }
-        return pruned.copy(
-            instantConsumptionKmL = calc?.first,
-            instantConsumptionSource = calc?.second
+        return snapshot.copy(
+            instantConsumptionKmL = calc?.first ?: snapshot.instantConsumptionKmL,
+            instantConsumptionSource = calc?.second ?: snapshot.instantConsumptionSource
         )
     }
 
