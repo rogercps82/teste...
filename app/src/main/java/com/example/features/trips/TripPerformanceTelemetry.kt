@@ -116,13 +116,37 @@ object Sandero10TelemetryPhysics {
         val level = barLevel.coerceIn(0, BarAutonomyCalibrationEngine.TOTAL_BARS)
         if (level == 0) return 0.0
         if (level == BarAutonomyCalibrationEngine.TOTAL_BARS) return capacity
-        val learned = calibration?.levels
-            ?.firstOrNull { it.barLevel == level && it.isCalibrated }
-            ?.learnedLiters
-            ?.takeIf { it.isFinite() && it >= 0.0 && it <= capacity }
+        val calibratedPoints = calibration?.levels
+            ?.filter { it.barLevel in 1..8 && it.isCalibrated }
+            ?.mapNotNull { item ->
+                item.learnedLiters
+                    ?.takeIf { it.isFinite() && it >= 0.0 && it <= capacity }
+                    ?.let { item.barLevel to it }
+            }
+            ?.toMap()
+            .orEmpty()
+        calibratedPoints[level]?.let { return it }
+
+        val lowerAnchor = calibratedPoints.filterKeys { it < level }.maxByOrNull { it.key }
+        val upperAnchor = calibratedPoints.filterKeys { it > level }.minByOrNull { it.key }
+        val lowerLevel = lowerAnchor?.key ?: 0
+        val upperLevel = upperAnchor?.key ?: BarAutonomyCalibrationEngine.TOTAL_BARS
+        val lowerLiters = lowerAnchor?.value ?: 0.0
+        val upperLiters = upperAnchor?.value ?: capacity
         val fallback = (level * SANDERO_10_FALLBACK_LITERS_PER_BAR) *
             (capacity / SANDERO_10_REFERENCE_TANK_LITERS)
-        return (learned ?: fallback).coerceIn(0.0, capacity)
+
+        // A constante nunca pode ultrapassar uma barra calibrada vizinha.
+        // Mantém uma pequena separação entre níveis para que a interpolação continue progressiva.
+        val minimumGap = capacity / (BarAutonomyCalibrationEngine.TOTAL_BARS * 10.0)
+        val minAllowed = lowerLiters + minimumGap
+        val maxAllowed = upperLiters - minimumGap
+        if (minAllowed <= maxAllowed) {
+            return fallback.coerceIn(minAllowed, maxAllowed).coerceIn(0.0, capacity)
+        }
+
+        val levelFraction = (level - lowerLevel).toDouble() / (upperLevel - lowerLevel).toDouble()
+        return (lowerLiters + (upperLiters - lowerLiters) * levelFraction).coerceIn(0.0, capacity)
     }
 
     /** Converte litros restantes em barras fracionárias, interpolando entre os volumes calibrados. */
