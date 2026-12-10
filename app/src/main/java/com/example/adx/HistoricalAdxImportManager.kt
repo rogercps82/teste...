@@ -556,7 +556,12 @@ class HistoricalAdxImportManager(
                         incoming.gpsMovingTimeMs != null || incoming.gpsStoppedTimeMs != null ||
                         incoming.odometerRecoveredDistanceKm != null || incoming.gpsLastFixTimestampMs != null ||
                         incoming.gpsLossDetectedAtMs != null || incoming.hasUnmeasuredGpsGap != null ||
-                        incoming.distanceSource != null
+                        incoming.distanceSource != null ||
+                        incoming.fuelReferenceKmL != null || incoming.autonomyStartKm != null ||
+                        incoming.autonomyEndKm != null || incoming.estimatedDrivingFuelLiters != null ||
+                        incoming.idleTimeMs != null || incoming.estimatedIdleFuelLiters != null ||
+                        incoming.estimatedTotalFuelLiters != null || incoming.fuelTypeAtStart != null ||
+                        incoming.fuelEstimateMethod != null
                     ) {
                         database.tripDao().update(
                             existing.copy(
@@ -569,6 +574,15 @@ class HistoricalAdxImportManager(
                                 gpsLossDetectedAtMs = existing.gpsLossDetectedAtMs ?: incoming.gpsLossDetectedAtMs,
                                 hasUnmeasuredGpsGap = existing.hasUnmeasuredGpsGap ?: incoming.hasUnmeasuredGpsGap,
                                 distanceSource = existing.distanceSource ?: incoming.distanceSource,
+                                fuelReferenceKmL = existing.fuelReferenceKmL ?: incoming.fuelReferenceKmL,
+                                autonomyStartKm = existing.autonomyStartKm ?: incoming.autonomyStartKm,
+                                autonomyEndKm = existing.autonomyEndKm ?: incoming.autonomyEndKm,
+                                estimatedDrivingFuelLiters = existing.estimatedDrivingFuelLiters ?: incoming.estimatedDrivingFuelLiters,
+                                idleTimeMs = existing.idleTimeMs ?: incoming.idleTimeMs,
+                                estimatedIdleFuelLiters = existing.estimatedIdleFuelLiters ?: incoming.estimatedIdleFuelLiters,
+                                estimatedTotalFuelLiters = existing.estimatedTotalFuelLiters ?: incoming.estimatedTotalFuelLiters,
+                                fuelTypeAtStart = existing.fuelTypeAtStart ?: incoming.fuelTypeAtStart,
+                                fuelEstimateMethod = existing.fuelEstimateMethod ?: incoming.fuelEstimateMethod,
                                 updatedAt = maxOf(existing.updatedAt, incoming.updatedAt)
                             )
                         )
@@ -605,7 +619,16 @@ class HistoricalAdxImportManager(
                             gpsLastFixTimestampMs = t.gpsLastFixTimestampMs,
                             gpsLossDetectedAtMs = t.gpsLossDetectedAtMs,
                             hasUnmeasuredGpsGap = t.hasUnmeasuredGpsGap,
-                            distanceSource = t.distanceSource
+                            distanceSource = t.distanceSource,
+                            fuelReferenceKmL = t.fuelReferenceKmL,
+                            autonomyStartKm = t.autonomyStartKm,
+                            autonomyEndKm = t.autonomyEndKm,
+                            estimatedDrivingFuelLiters = t.estimatedDrivingFuelLiters,
+                            idleTimeMs = t.idleTimeMs,
+                            estimatedIdleFuelLiters = t.estimatedIdleFuelLiters,
+                            estimatedTotalFuelLiters = t.estimatedTotalFuelLiters,
+                            fuelTypeAtStart = t.fuelTypeAtStart,
+                            fuelEstimateMethod = t.fuelEstimateMethod
                         )
                     )
                     insertedCount++
