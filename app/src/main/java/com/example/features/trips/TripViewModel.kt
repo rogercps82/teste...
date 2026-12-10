@@ -632,7 +632,9 @@ class TripViewModel(
                 rpmEcoTimeMs = sessionBeforeFinish.rpmEcoTimeMs,
                 rpmCruiseTimeMs = sessionBeforeFinish.rpmCruiseTimeMs,
                 rpmHighTimeMs = sessionBeforeFinish.rpmHighTimeMs,
-                fuelType = fuelTypeAtStart
+                fuelType = fuelTypeAtStart,
+                obdMovingFuelLiters = sessionBeforeFinish.obdMovingFuelLiters,
+                obdMovingDistanceKm = sessionBeforeFinish.obdMovingDistanceKm
             )
             val gpsHistory = tripBeforeFinish?.let { trip ->
                 TripHistoryTelemetryCalculator.capture(
