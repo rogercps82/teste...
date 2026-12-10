@@ -600,11 +600,12 @@ class ObdConnectionCoordinator(
             Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP
         ).filter(canQueryPid)
 
-        // Leituras de conforto ao motorista podem continuar em rodízio, sem bloquear
-        // o cálculo de consumo: temperatura do líquido e tensão da bateria.
+        // Indicadores úteis ao motorista permanecem em rodízio, sem atrasar
+        // o grupo de sensores do consumo instantâneo.
         val slowPidsOrder = listOf(
             Elm327ProtocolEngine.PID_COOLANT_TEMP,
-            Elm327ProtocolEngine.PID_CONTROL_MODULE_VOLTAGE
+            Elm327ProtocolEngine.PID_CONTROL_MODULE_VOLTAGE,
+            Elm327ProtocolEngine.PID_ENGINE_LOAD
         ).filter(canQueryPid)
 
         var cycle = 0
