@@ -344,4 +344,90 @@ class ObdReliabilityPhase8Test {
         composeRule.onNodeWithTag("obd_param_rpm_status", useUnmergedTree = true)
             .assertTextContains("ATUALIZADO", substring = true)
     }
+
+    @Test
+    fun stationaryVehicle_keepsEcuLiveAndDoesNotMarkConsumptionAsStale() {
+        val now = 9_000_000L
+        val snapshot = ObdLiveSnapshot(
+            connectionState = ObdConnectionState.CONNECTED,
+            rpm = 850f,
+            vehicleSpeedKmh = 0,
+            coolantTempC = 88,
+            batteryVoltageV = 14.1,
+            pidLastUpdatedMs = mapOf(
+                Elm327ProtocolEngine.PID_ENGINE_RPM to now,
+                Elm327ProtocolEngine.PID_VEHICLE_SPEED to now,
+                Elm327ProtocolEngine.PID_COOLANT_TEMP to now,
+                OBD_ATRV_VOLTAGE_TIMESTAMP_KEY to now,
+                Elm327ProtocolEngine.PID_MAF_FLOW to now - OBD_SENSOR_VALIDITY_TIMEOUT_MS - 1L
+            ),
+            lastSuccessfulEcuResponseMs = now,
+            lastUpdatedMs = now
+        )
+
+        assertEquals(
+            ObdSensorFreshnessState.UPDATED,
+            snapshot.getEcuCommunicationFreshnessState(now)
+        )
+        assertEquals(
+            ObdSensorFreshnessState.UPDATED,
+            snapshot.getInstantConsumptionFreshnessState(now)
+        )
+        assertNull(snapshot.expireStaleSensors(now).instantConsumptionKmL)
+
+        val afterCommunicationTimeout = now + OBD_SENSOR_VALIDITY_TIMEOUT_MS + 1L
+        assertEquals(
+            ObdSensorFreshnessState.STALE_SIGNAL,
+            snapshot.getEcuCommunicationFreshnessState(afterCommunicationTimeout)
+        )
+    }
+
+    @Test
+    fun obdConnectScreen_stationaryVehicle_showsStableLiveEcuAndStoppedConsumption() {
+        val now = 10_000_000L
+        val snapshot = ObdLiveSnapshot(
+            connectionState = ObdConnectionState.CONNECTED,
+            selectedDeviceName = "ELM327 Sandero",
+            rpm = 850f,
+            vehicleSpeedKmh = 0,
+            coolantTempC = 88,
+            batteryVoltageV = 14.1,
+            pidLastUpdatedMs = mapOf(
+                Elm327ProtocolEngine.PID_ENGINE_RPM to now,
+                Elm327ProtocolEngine.PID_VEHICLE_SPEED to now,
+                Elm327ProtocolEngine.PID_COOLANT_TEMP to now,
+                OBD_ATRV_VOLTAGE_TIMESTAMP_KEY to now,
+                Elm327ProtocolEngine.PID_MAF_FLOW to now - OBD_SENSOR_VALIDITY_TIMEOUT_MS - 1L
+            ),
+            lastSuccessfulEcuResponseMs = now,
+            lastUpdatedMs = now
+        )
+
+        composeRule.setContent {
+            AutovexTheme(motionEnabledOverride = false) {
+                AutovexObdConnectScreen(
+                    uiState = snapshot,
+                    onRefreshDevices = {},
+                    onStartSearch = {},
+                    onStopSearch = {},
+                    onSelectDevice = {},
+                    onConnect = {},
+                    onDisconnect = {},
+                    onReconnect = {},
+                    onRefreshDiagnostics = {},
+                    onNavigateBack = {},
+                    nowProvider = { now }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("obd_param_instant_consumption").performScrollTo()
+            .assertTextContains("Veículo parado", substring = true)
+        composeRule.onNodeWithTag("obd_param_instant_consumption_status", useUnmergedTree = true)
+            .assertTextContains("AO VIVO", substring = true)
+        composeRule.onNodeWithTag("obd_live_summary_freshness_badge", useUnmergedTree = true)
+            .assertTextContains("AO VIVO", substring = true)
+    }
+
 }
