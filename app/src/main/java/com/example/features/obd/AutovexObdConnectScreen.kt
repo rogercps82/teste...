@@ -549,13 +549,6 @@ private fun ObdLiveParametersPanel(
         freshnessState = consumptionFreshness
     )
 
-    val anyUpdated = gridParameters.any { it.freshnessState == ObdSensorFreshnessState.UPDATED } ||
-        fuelTrimCard.freshnessState == ObdSensorFreshnessState.UPDATED ||
-        consumptionFreshness == ObdSensorFreshnessState.UPDATED
-    val anyStale = gridParameters.any { it.freshnessState == ObdSensorFreshnessState.STALE_SIGNAL } ||
-        fuelTrimCard.freshnessState == ObdSensorFreshnessState.STALE_SIGNAL ||
-        consumptionFreshness == ObdSensorFreshnessState.STALE_SIGNAL
-
     // O resumo representa a conexão global: um PID lento não deve fazer
     // todo o painel alternar para estado de falha enquanto outros seguem ao vivo.
     // O estado do cabeçalho representa a conexão Bluetooth, não a frequência de cada PID.
