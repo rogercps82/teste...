@@ -121,3 +121,121 @@ object TripFuelEstimateEngine {
         )
     }
 }
+
+
+data class TripIdleTelemetrySnapshot(
+    val idleTimeMs: Long = 0L,
+    val estimatedIdleFuelLiters: Double = 0.0,
+    val averageIdleRpm: Double? = null,
+    val rpmEcoTimeMs: Long = 0L,
+    val rpmCruiseTimeMs: Long = 0L,
+    val rpmHighTimeMs: Long = 0L
+)
+
+/**
+ * Acumula apenas intervalos em que RPM e velocidade estão válidos e recentes.
+ * Perda de GPS/OBD interrompe a contagem; nunca é interpretada como parada.
+ */
+class TripIdleTelemetryTracker {
+    private var lastValidTickMs: Long? = null
+    private var stationaryCandidateSinceMs: Long? = null
+    private var idleQualifiedThroughMs: Long? = null
+    private var idleTimeMs = 0L
+    private var idleFuelLiters = 0.0
+    private var idleRpmWeightedSum = 0.0
+    private var idleRpmWeightMs = 0L
+    private var ecoTimeMs = 0L
+    private var cruiseTimeMs = 0L
+    private var highTimeMs = 0L
+
+    @Synchronized
+    fun observe(
+        nowMs: Long,
+        speedKmh: Double?,
+        rpm: Float?,
+        speedFresh: Boolean,
+        rpmFresh: Boolean,
+        fuelType: String?
+    ): TripIdleTelemetrySnapshot {
+        val valid = speedFresh && rpmFresh &&
+            speedKmh != null && speedKmh.isFinite() && speedKmh >= 0.0 &&
+            rpm != null && rpm.isFinite() && rpm >= 0f
+        if (!valid) {
+            lastValidTickMs = null
+            stationaryCandidateSinceMs = null
+            idleQualifiedThroughMs = null
+            return snapshot()
+        }
+
+        val previousTick = lastValidTickMs
+        val deltaMs = if (previousTick != null && nowMs > previousTick) {
+            (nowMs - previousTick).coerceAtMost(5_000L)
+        } else {
+            0L
+        }
+        val stationaryWithEngineOn = speedKmh!! <= TripFuelEstimateEngine.STATIONARY_SPEED_MAX_KMH &&
+            rpm!! >= TripFuelEstimateEngine.IDLE_RPM_MIN
+
+        if (stationaryWithEngineOn) {
+            val candidate = stationaryCandidateSinceMs ?: nowMs.also {
+                stationaryCandidateSinceMs = it
+            }
+            val qualifiedAt = candidate + TripFuelEstimateEngine.IDLE_QUALIFICATION_MS
+            if (nowMs >= qualifiedAt) {
+                val previousQualified = idleQualifiedThroughMs
+                val countedMs = if (previousQualified == null) {
+                    0L
+                } else {
+                    (nowMs - previousQualified).coerceIn(0L, 5_000L)
+                }
+                if (countedMs > 0L) {
+                    val rate = TripFuelEstimateEngine.estimateIdleRateLitersPerHour(rpm, fuelType)
+                    if (rate != null) {
+                        idleTimeMs += countedMs
+                        idleFuelLiters += rate * (countedMs / 3_600_000.0)
+                        idleRpmWeightedSum += rpm.toDouble() * countedMs
+                        idleRpmWeightMs += countedMs
+                    }
+                }
+                idleQualifiedThroughMs = nowMs
+            }
+        } else {
+            stationaryCandidateSinceMs = null
+            idleQualifiedThroughMs = null
+            if (speedKmh >= 3.0 && rpm!! >= TripFuelEstimateEngine.IDLE_RPM_MIN && deltaMs > 0L) {
+                when {
+                    rpm <= 2_500f -> ecoTimeMs += deltaMs
+                    rpm <= 3_800f -> cruiseTimeMs += deltaMs
+                    else -> highTimeMs += deltaMs
+                }
+            }
+        }
+
+        lastValidTickMs = nowMs
+        return snapshot()
+    }
+
+    @Synchronized
+    fun snapshot(): TripIdleTelemetrySnapshot = TripIdleTelemetrySnapshot(
+        idleTimeMs = idleTimeMs,
+        estimatedIdleFuelLiters = idleFuelLiters,
+        averageIdleRpm = if (idleRpmWeightMs > 0L) idleRpmWeightedSum / idleRpmWeightMs else null,
+        rpmEcoTimeMs = ecoTimeMs,
+        rpmCruiseTimeMs = cruiseTimeMs,
+        rpmHighTimeMs = highTimeMs
+    )
+
+    @Synchronized
+    fun reset() {
+        lastValidTickMs = null
+        stationaryCandidateSinceMs = null
+        idleQualifiedThroughMs = null
+        idleTimeMs = 0L
+        idleFuelLiters = 0.0
+        idleRpmWeightedSum = 0.0
+        idleRpmWeightMs = 0L
+        ecoTimeMs = 0L
+        cruiseTimeMs = 0L
+        highTimeMs = 0L
+    }
+}
