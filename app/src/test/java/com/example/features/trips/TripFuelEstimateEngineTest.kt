@@ -81,6 +81,48 @@ class TripFuelEstimateEngineTest {
         assertNull(estimate.totalLiters)
         assertEquals("RPM_IDLE_MODEL_ONLY", estimate.source)
     }
+    @Test
+    fun calculateCombinesObdMeasuredSegmentsWithHistoricalFallbackWithoutDoubleCounting() {
+        val estimate = TripFuelEstimateEngine.calculate(
+            distanceKm = 100.0,
+            historicalKmL = 10.0,
+            idleTimeMs = 0L,
+            estimatedIdleFuelLiters = 0.0,
+            rpmEcoTimeMs = 0L,
+            rpmCruiseTimeMs = 0L,
+            rpmHighTimeMs = 0L,
+            fuelType = "Gasolina",
+            obdMovingFuelLiters = 5.0,
+            obdMovingDistanceKm = 40.0
+        )
+
+        assertEquals(5.0, estimate.obdMovingFuelLiters, 0.001)
+        assertEquals(40.0, estimate.obdMovingDistanceKm, 0.001)
+        assertEquals(11.0, estimate.drivingLiters!!, 0.001)
+        assertEquals(11.0, estimate.totalLiters!!, 0.001)
+        assertEquals("OBD_INSTANT_PLUS_HISTORICAL_FALLBACK", estimate.source)
+    }
+
+    @Test
+    fun calculateCapsObdCoveredDistanceToTripDistance() {
+        val estimate = TripFuelEstimateEngine.calculate(
+            distanceKm = 100.0,
+            historicalKmL = 10.0,
+            idleTimeMs = 0L,
+            estimatedIdleFuelLiters = 0.0,
+            rpmEcoTimeMs = 0L,
+            rpmCruiseTimeMs = 0L,
+            rpmHighTimeMs = 0L,
+            fuelType = "Gasolina",
+            obdMovingFuelLiters = 15.0,
+            obdMovingDistanceKm = 120.0
+        )
+
+        assertEquals(12.5, estimate.drivingLiters!!, 0.001)
+        assertEquals(100.0, estimate.obdMovingDistanceKm, 0.001)
+        assertEquals(12.5, estimate.totalLiters!!, 0.001)
+    }
+
 }
 
 class TripIdleTelemetryTrackerTest {
