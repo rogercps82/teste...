@@ -4,6 +4,7 @@ import com.example.domain.model.BarLevelCalibration
 import com.example.domain.model.CalibrationConfidenceStatus
 import com.example.domain.model.FuelCalibrationSummary
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TripFuelLevelProjectionTest {
@@ -52,6 +53,24 @@ class TripFuelLevelProjectionTest {
         )
 
         assertEquals(3.5, progress, 0.001)
+    }
+
+    @Test
+    fun calibratedAnchorIsNeverOverriddenByHigherFallbackVolume() {
+        val original = calibrationWithOnlyFourthBarMeasured()
+        val calibration = original.copy(
+            levels = original.levels.map { level ->
+                if (level.barLevel == 4) level.copy(learnedLiters = 12.0) else level
+            }
+        )
+
+        assertEquals(12.0, Sandero10TelemetryPhysics.litersAtBarLevel(4, 45.0, calibration), 0.001)
+        assertTrue(Sandero10TelemetryPhysics.litersAtBarLevel(3, 45.0, calibration) < 12.0)
+        assertEquals(
+            4.0,
+            Sandero10TelemetryPhysics.progressiveBarLevel(12.0, 45.0, calibration),
+            0.001
+        )
     }
 
     @Test
