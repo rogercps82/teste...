@@ -1339,7 +1339,7 @@ internal fun SegmentedFuelBar(
                 for (idx in 0 until totalBlocks) {
                     val x = idx * (blockW + gapPx)
                     val fillFraction = (safeProgress - idx).coerceIn(0.0, 1.0).toFloat()
-                    val isLit = litBlocks != null && fillFraction > 0.005f
+                    val isLit = (litBlocks != null || progressBars != null) && fillFraction > 0.005f
                     if (isLit) {
                         val filledWidth = (blockW * fillFraction).coerceAtLeast(0.5f)
                         drawRoundRect(
