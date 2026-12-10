@@ -533,7 +533,7 @@ object TripPerformanceTelemetryBuilder {
         // no seletor do simulador não deslocam artificialmente o nível durante o percurso.
         val openingLiters = activeTrip?.autonomyStartKm
             ?.takeIf { it.isFinite() && it >= 0.0 && referenceKmL != null }
-            ?.let { it / referenceKmL }
+            ?.let { (it / referenceKmL).coerceIn(0.0, tankCapacity) }
             ?: bars9?.let { level ->
                 Sandero10TelemetryPhysics.litersAtBarLevel(level, tankCapacity, calibration)
             }
