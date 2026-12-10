@@ -752,7 +752,10 @@ class ObdConnectionCoordinator(
             val nextTimes = cur.pidLastUpdatedMs.toMutableMap()
             val updated = if (decodedValid) {
                 nextTimes[pid] = now
-                updater(cur).copy(pidLastUpdatedMs = nextTimes)
+                updater(cur).copy(
+                    pidLastUpdatedMs = nextTimes,
+                    lastSuccessfulEcuResponseMs = now
+                )
             } else {
                 cur
             }
@@ -818,6 +821,7 @@ class ObdConnectionCoordinator(
         supportedPids = emptyMap(),
         pidLastUpdatedMs = emptyMap(),
         lastDtcReadTimestampMs = null,
+        lastSuccessfulEcuResponseMs = null,
         lastUpdatedMs = null
     )
 
