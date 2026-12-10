@@ -522,14 +522,26 @@ object TripPerformanceTelemetryBuilder {
             }
             else -> null
         }
-        val openingLiters = bars9?.let { level ->
-            litersAtBarLevel(level, tankCapacity, calibration)
-        } ?: smartOpeningLiters?.coerceIn(0.0, tankCapacity)
+        val referenceKmL = activeTrip?.fuelReferenceKmL
+            ?.takeIf { it.isFinite() && it > 0.0 } ?: avgKmL
+        val tripDistanceForFuel = tripDistanceKm?.takeIf { it.isFinite() && it > 0.0 }
+            ?: gpsSnapshot.distanceKm.takeIf {
+                activeTrip != null && gpsSnapshot.tripId == activeTrip.id && it.isFinite() && it > 0.0
+            }
+        // A autonomia salva na abertura congela o volume inicial da viagem; mudanças posteriores
+        // no seletor do simulador não deslocam artificialmente o nível durante o percurso.
+        val openingLiters = activeTrip?.autonomyStartKm
+            ?.takeIf { it.isFinite() && it >= 0.0 && referenceKmL != null }
+            ?.let { it / referenceKmL }
+            ?: bars9?.let { level ->
+                Sandero10TelemetryPhysics.litersAtBarLevel(level, tankCapacity, calibration)
+            }
+            ?: smartOpeningLiters?.coerceIn(0.0, tankCapacity)
 
         val tripFuelEstimate = if (activeTrip != null) {
             TripFuelEstimateEngine.calculate(
-                distanceKm = tripDistanceKm,
-                historicalKmL = avgKmL,
+                distanceKm = tripDistanceForFuel,
+                historicalKmL = referenceKmL,
                 idleTimeMs = sessionAnalytics.idleTimeMs,
                 estimatedIdleFuelLiters = sessionAnalytics.estimatedIdleFuelLiters.takeIf { sessionAnalytics.hasIdleTelemetry },
                 rpmEcoTimeMs = sessionAnalytics.rpmEcoTimeMs,
@@ -540,17 +552,17 @@ object TripPerformanceTelemetryBuilder {
         } else null
         val consumedLiters = tripFuelEstimate?.totalLiters?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
         val remainingLiters = openingLiters?.let { (it - consumedLiters).coerceIn(0.0, tankCapacity) }
-        val progressBars = remainingLiters?.let { progressiveBarLevel(it, tankCapacity, calibration) }
+        val progressBars = remainingLiters?.let { Sandero10TelemetryPhysics.progressiveBarLevel(it, tankCapacity, calibration) }
         val fuelBlocks9 = progressBars?.roundToInt()?.coerceIn(0, 9)
 
         val smartAutonomy = when (val estimate = openingTelemetry.estimateState) {
             is OpeningEstimateState.Available -> estimate.estimatedRemainingDistanceKm.takeIf { it.isFinite() && it >= 0.0 }
             else -> null
         }
-        val currentAutonomy = if (activeTrip != null && remainingLiters != null && avgKmL != null) {
-            BarAutonomyCalibrationEngine.calculateAutonomyKm(remainingLiters, avgKmL)
-        } else if (remainingLiters != null && avgKmL != null && bars9 != null) {
-            BarAutonomyCalibrationEngine.calculateAutonomyKm(remainingLiters, avgKmL)
+        val currentAutonomy = if (activeTrip != null && remainingLiters != null && referenceKmL != null) {
+            BarAutonomyCalibrationEngine.calculateAutonomyKm(remainingLiters, referenceKmL)
+        } else if (remainingLiters != null && referenceKmL != null && bars9 != null) {
+            BarAutonomyCalibrationEngine.calculateAutonomyKm(remainingLiters, referenceKmL)
         } else {
             smartAutonomy
         }
@@ -568,6 +580,7 @@ object TripPerformanceTelemetryBuilder {
             fuelBlocksLit = fuelBlocks9,
             fuelProgressBars = progressBars,
             fuelLevelSource = when {
+                activeTrip?.autonomyStartKm != null -> "AUTONOMIA DE PARTIDA + CONSUMO"
                 bars9 != null && calibration?.levels?.any { it.isCalibrated } == true -> "CALIBRAÇÃO + ESTIMATIVA 1.0"
                 bars9 != null -> "CONSTANTE 1.0 • 5 L/BARRA"
                 smartOpeningLiters != null -> "AUTONOMIA HISTÓRICA"
