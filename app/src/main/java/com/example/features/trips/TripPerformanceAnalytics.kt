@@ -244,13 +244,28 @@ class TripPerformanceTelemetryRecorder(
             gpsSnapshot.lastFixTimestampMs != null
         val rpmFresh = obdConnected &&
             obdSnapshot.rpm != null &&
-            obdSnapshot.isPidFresh(Elm327ProtocolEngine.PID_ENGINE_RPM, nowMillis)
+            obdSnapshot.isPidFresh(Elm327ProtocolEngine.PID_ENGINE_RPM, nowMillis, TripFuelEstimateEngine.OBD_IDLE_SENSOR_FRESHNESS_MS)
         val obdSpeedFresh = obdConnected &&
             obdSnapshot.vehicleSpeedKmh != null &&
             obdSnapshot.isPidFresh(Elm327ProtocolEngine.PID_VEHICLE_SPEED, nowMillis)
         val gpsFixFresh = hasMatchingGps && gpsSnapshot.lastFixTimestampMs?.let { ts ->
             nowMillis - ts in 0L..TripGpsMetricsEngine.SIGNAL_LOSS_TIMEOUT_MS
         } == true
+        val obdSpeedFreshForIdle = obdConnected &&
+            obdSnapshot.vehicleSpeedKmh != null &&
+            obdSnapshot.isPidFresh(
+                Elm327ProtocolEngine.PID_VEHICLE_SPEED,
+                nowMillis,
+                TripFuelEstimateEngine.OBD_IDLE_SENSOR_FRESHNESS_MS
+            )
+        val gpsFixFreshForIdle = hasMatchingGps && gpsSnapshot.lastFixTimestampMs?.let { ts ->
+            nowMillis - ts in 0L..TripFuelEstimateEngine.GPS_IDLE_SPEED_FRESHNESS_MS
+        } == true
+        val idleSpeedKmh = when {
+            obdSpeedFreshForIdle -> obdSnapshot.vehicleSpeedKmh!!.toDouble()
+            gpsFixFreshForIdle -> gpsSnapshot.computeEffectiveSpeedKmh(nowMillis)
+            else -> null
+        }
 
         val speedKmh: Double? = when {
             obdSpeedFresh -> obdSnapshot.vehicleSpeedKmh!!.toDouble()
@@ -260,9 +275,9 @@ class TripPerformanceTelemetryRecorder(
         val rpm = if (rpmFresh) obdSnapshot.rpm?.takeIf { it.isFinite() && it >= 0f } else null
         val idleTelemetry = idleTelemetryTracker.observe(
             nowMs = nowMillis,
-            speedKmh = speedKmh,
+            speedKmh = idleSpeedKmh,
             rpm = rpm,
-            speedFresh = speedKmh != null,
+            speedFresh = idleSpeedKmh != null,
             rpmFresh = rpm != null,
             fuelType = activeTrip?.fuelTypeAtStart
         )
