@@ -781,9 +781,20 @@ class ObdConnectionCoordinator(
         } else {
             null
         }
+        val speedIsFreshAndStopped = snapshot.vehicleSpeedKmh != null &&
+            snapshot.vehicleSpeedKmh < 3 &&
+            snapshot.isPidFresh(Elm327ProtocolEngine.PID_VEHICLE_SPEED, nowMs)
         return snapshot.copy(
-            instantConsumptionKmL = calc?.first ?: snapshot.instantConsumptionKmL,
-            instantConsumptionSource = calc?.second ?: snapshot.instantConsumptionSource
+            instantConsumptionKmL = when {
+                speedIsFreshAndStopped -> null
+                calc != null -> calc.first
+                else -> snapshot.instantConsumptionKmL
+            },
+            instantConsumptionSource = when {
+                speedIsFreshAndStopped -> null
+                calc != null -> calc.second
+                else -> snapshot.instantConsumptionSource
+            }
         )
     }
 
