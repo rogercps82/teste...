@@ -15,6 +15,7 @@ import com.example.database.entity.RevenueEntryEntity
 import com.example.database.entity.RevenuePaymentEntity
 import com.example.database.entity.TollEntryEntity
 import com.example.database.entity.TripEntryEntity
+import com.example.database.entity.TripHistoryTelemetry
 import com.example.core.util.Formatters
 import com.example.domain.model.AmbiguousTollAlert
 import com.example.domain.model.BatchReimbursementPolicy
@@ -43,6 +44,7 @@ import com.example.domain.repository.VehicleRepository
 import com.example.features.obd.ObdConnectionCoordinator
 import com.example.features.obd.ObdLiveSnapshot
 import com.example.features.trips.gps.TripGpsLiveSnapshot
+import com.example.features.trips.gps.TripHistoryTelemetryCalculator
 import com.example.features.trips.gps.TripGpsTrackingCoordinator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -561,8 +563,16 @@ class TripViewModel(
             )
             res.onSuccess { tripId ->
                 val trip = tripRepository.getById(tripId)
-                if (trip != null && isResidence) {
-                    tripRepository.updateTrip(trip.copy(isResidence = true))
+                if (trip != null) {
+                    val opening = uiState.value.performanceTelemetry
+                    tripRepository.updateTrip(
+                        trip.copy(
+                            isResidence = isResidence,
+                            fuelReferenceKmL = opening.avgConsumptionKmL,
+                            autonomyStartKm = opening.estimatedAutonomyKm,
+                            fuelTypeAtStart = opening.activeFuelLabel
+                        )
+                    )
                 }
                 _successMessage.value = "Deslocamento iniciado."
             }.onFailure { err ->
@@ -600,15 +610,49 @@ class TripViewModel(
             val sessionBeforeFinish = telemetryRecorder.sessionAnalytics.value
             val shouldOpenSummary = openSummaryAfterFinish
 
-            val res = tripRepository.finishTrip(
+            val fuelTypeAtStart = tripBeforeFinish?.fuelTypeAtStart ?: telemetryBeforeFinish.activeFuelLabel
+            val fuelReferenceKmL = tripBeforeFinish?.fuelReferenceKmL ?: telemetryBeforeFinish.avgConsumptionKmL
+            val distanceKm = tripBeforeFinish?.let { (endOdometer - it.startOdometer).coerceAtLeast(0.0) }
+            val fuelEstimate = TripFuelEstimateEngine.calculate(
+                distanceKm = distanceKm,
+                historicalKmL = fuelReferenceKmL,
+                idleTimeMs = sessionBeforeFinish.idleTimeMs,
+                estimatedIdleFuelLiters = sessionBeforeFinish.estimatedIdleFuelLiters.takeIf { sessionBeforeFinish.hasIdleTelemetry },
+                rpmEcoTimeMs = sessionBeforeFinish.rpmEcoTimeMs,
+                rpmCruiseTimeMs = sessionBeforeFinish.rpmCruiseTimeMs,
+                rpmHighTimeMs = sessionBeforeFinish.rpmHighTimeMs,
+                fuelType = fuelTypeAtStart
+            )
+            val gpsHistory = tripBeforeFinish?.let { trip ->
+                TripHistoryTelemetryCalculator.capture(
+                    snapshot = telemetryBeforeFinish.gpsSnapshot,
+                    tripId = trip.id,
+                    startOdometer = trip.startOdometer,
+                    endOdometer = endOdometer,
+                    endTimestamp = endTs
+                ).copy(
+                    fuelReferenceKmL = fuelReferenceKmL,
+                    autonomyStartKm = trip.autonomyStartKm,
+                    autonomyEndKm = telemetryBeforeFinish.estimatedAutonomyKm,
+                    estimatedDrivingFuelLiters = fuelEstimate.drivingLiters,
+                    idleTimeMs = sessionBeforeFinish.idleTimeMs.takeIf { sessionBeforeFinish.hasIdleTelemetry },
+                    estimatedIdleFuelLiters = fuelEstimate.idleLiters,
+                    estimatedTotalFuelLiters = fuelEstimate.totalLiters,
+                    fuelTypeAtStart = fuelTypeAtStart,
+                    fuelEstimateMethod = fuelEstimate.source
+                )
+            } ?: TripHistoryTelemetry()
+            val res = tripRepository.finishTripWithTelemetry(
                 tripId = tripId,
                 endOdometer = endOdometer,
-                endTimestamp = endTs
+                endTimestamp = endTs,
+                telemetry = gpsHistory
             )
             res.onSuccess {
                 if (tripBeforeFinish != null) {
+                    val savedTrip = tripRepository.getById(tripId) ?: tripBeforeFinish
                     val summary = TripPerformanceAnalyticsEngine.buildCompletedSummary(
-                        trip = tripBeforeFinish,
+                        trip = savedTrip,
                         endOdometer = endOdometer,
                         endTimestamp = endTs,
                         telemetry = telemetryBeforeFinish,
