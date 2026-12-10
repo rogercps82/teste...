@@ -501,7 +501,8 @@ object TripPerformanceTelemetryBuilder {
             listOf(it.brand, it.model).filter { s -> s.isNotBlank() }.joinToString(" ").ifBlank { "Renault Sandero" }
         } ?: "Renault Sandero"
 
-        val activeFuel = openingTelemetry.activeFuelType?.takeIf { it.isNotBlank() }
+        val activeFuel = activeTrip?.fuelTypeAtStart?.takeIf { it.isNotBlank() }
+            ?: openingTelemetry.activeFuelType?.takeIf { it.isNotBlank() }
             ?: barLastSelection.second?.takeIf { it.isNotBlank() }
             ?: vehicle?.fuelType?.takeIf { it.isNotBlank() }
         val normalizedFuel = activeFuel?.let { ChartsAdvancedAnalytics.normalizeFuelName(it) }
