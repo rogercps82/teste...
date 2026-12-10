@@ -223,7 +223,8 @@ class ObdReliabilityPhase8Test {
         val deadlineStale = System.currentTimeMillis() + 4_000L
         while (System.currentTimeMillis() < deadlineStale) {
             val s = coordinator.snapshot.value
-            if (s.intakeAirTempC == null && s.instantConsumptionKmL == null) break
+            if (s.getPidFreshnessState(Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP, fakeClock.get()) ==
+                ObdSensorFreshnessState.STALE_SIGNAL) break
             Thread.sleep(20L)
         }
 
@@ -241,7 +242,8 @@ class ObdReliabilityPhase8Test {
         val deadlineResume = System.currentTimeMillis() + 4_000L
         while (System.currentTimeMillis() < deadlineResume) {
             val s = coordinator.snapshot.value
-            if (s.intakeAirTempC == 28 && s.instantConsumptionKmL != null) break
+            if (s.getPidFreshnessState(Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP, fakeClock.get()) ==
+                ObdSensorFreshnessState.UPDATED && s.instantConsumptionKmL != null) break
             Thread.sleep(20L)
         }
         val resumed = coordinator.snapshot.value
@@ -341,7 +343,7 @@ class ObdReliabilityPhase8Test {
         composeRule.onNodeWithTag("obd_param_rpm").performScrollTo()
             .assertTextContains("3500 rpm", substring = true)
         composeRule.onNodeWithTag("obd_live_summary_freshness_badge", useUnmergedTree = true)
-            .assertTextContains("SEM LEITURA", substring = true)
+            .assertTextContains("AO VIVO", substring = true)
     }
 
     @Test
