@@ -1,6 +1,7 @@
 package com.example.features.trips
 
 import com.example.database.entity.TripEntryEntity
+import com.example.features.obd.Elm327ProtocolEngine
 import com.example.features.obd.ObdLiveSnapshot
 import com.example.features.trips.gps.TripGpsLiveSnapshot
 import com.example.features.trips.gps.TripGpsMetricsEngine
@@ -109,6 +110,13 @@ data class TripPerformanceSessionAnalytics(
     val bestInstantConsumptionKmL: Double? = null,
     val obdMovingTimeMs: Long = 0L,
     val obdStoppedTimeMs: Long = 0L,
+    val idleTimeMs: Long = 0L,
+    val estimatedIdleFuelLiters: Double = 0.0,
+    val averageIdleRpm: Double? = null,
+    val rpmEcoTimeMs: Long = 0L,
+    val rpmCruiseTimeMs: Long = 0L,
+    val rpmHighTimeMs: Long = 0L,
+    val hasIdleTelemetry: Boolean = false,
     val scoreBreakdown: TripPerformanceScoreBreakdown = TripPerformanceScoreBreakdown(
         overallScore = null,
         ratingLabel = "AGUARDANDO DADOS",
@@ -197,6 +205,7 @@ class TripPerformanceTelemetryRecorder(
     private var lastMotionAnalyticsPublishMs: Long = 0L
     private var accumulatedObdMovingTimeMs: Long = 0L
     private var accumulatedObdStoppedTimeMs: Long = 0L
+    private val idleTelemetryTracker = TripIdleTelemetryTracker()
 
     @Synchronized
     fun recordObservation(
@@ -213,6 +222,7 @@ class TripPerformanceTelemetryRecorder(
             lastMotionAnalyticsPublishMs = 0L
             accumulatedObdMovingTimeMs = 0L
             accumulatedObdStoppedTimeMs = 0L
+            idleTelemetryTracker.reset()
             _sessionAnalytics.value = TripPerformanceSessionAnalytics(
                 sessionTripId = targetTripId,
                 sessionStartedAtMs = activeTrip?.startTimestamp
@@ -223,13 +233,30 @@ class TripPerformanceTelemetryRecorder(
         val hasMatchingGps = activeTrip != null &&
             gpsSnapshot.tripId == activeTrip.id &&
             gpsSnapshot.lastFixTimestampMs != null
+        val rpmFresh = obdConnected &&
+            obdSnapshot.rpm != null &&
+            obdSnapshot.isPidFresh(Elm327ProtocolEngine.PID_ENGINE_RPM, nowMillis)
+        val obdSpeedFresh = obdConnected &&
+            obdSnapshot.vehicleSpeedKmh != null &&
+            obdSnapshot.isPidFresh(Elm327ProtocolEngine.PID_VEHICLE_SPEED, nowMillis)
+        val gpsFixFresh = hasMatchingGps && gpsSnapshot.lastFixTimestampMs?.let { ts ->
+            nowMillis - ts in 0L..TripGpsMetricsEngine.SIGNAL_LOSS_TIMEOUT_MS
+        } == true
 
         val speedKmh: Double? = when {
-            obdConnected && obdSnapshot.vehicleSpeedKmh != null -> obdSnapshot.vehicleSpeedKmh.toDouble()
-            hasMatchingGps -> gpsSnapshot.computeEffectiveSpeedKmh(nowMillis)
+            obdSpeedFresh -> obdSnapshot.vehicleSpeedKmh!!.toDouble()
+            gpsFixFresh -> gpsSnapshot.computeEffectiveSpeedKmh(nowMillis)
             else -> null
         }
-        val rpm = if (obdConnected) obdSnapshot.rpm?.takeIf { it.isFinite() && it >= 0f } else null
+        val rpm = if (rpmFresh) obdSnapshot.rpm?.takeIf { it.isFinite() && it >= 0f } else null
+        val idleTelemetry = idleTelemetryTracker.observe(
+            nowMs = nowMillis,
+            speedKmh = speedKmh,
+            rpm = rpm,
+            speedFresh = speedKmh != null,
+            rpmFresh = rpm != null,
+            fuelType = activeTrip?.fuelTypeAtStart
+        )
         val engineLoad = if (obdConnected) obdSnapshot.engineLoadPct?.takeIf { it.isFinite() && it in 0.0..100.0 } else null
         val throttle = if (obdConnected) obdSnapshot.throttlePositionPct?.takeIf { it.isFinite() && it in 0.0..100.0 } else null
         val coolant = if (obdConnected) obdSnapshot.coolantTempC else null
@@ -278,7 +305,14 @@ class TripPerformanceTelemetryRecorder(
                 _sessionAnalytics.update {
                     it.copy(
                         obdMovingTimeMs = nextObdMoving,
-                        obdStoppedTimeMs = nextObdStopped
+                        obdStoppedTimeMs = nextObdStopped,
+                        idleTimeMs = idleTelemetry.idleTimeMs,
+                        estimatedIdleFuelLiters = idleTelemetry.estimatedIdleFuelLiters,
+                        averageIdleRpm = idleTelemetry.averageIdleRpm,
+                        rpmEcoTimeMs = idleTelemetry.rpmEcoTimeMs,
+                        rpmCruiseTimeMs = idleTelemetry.rpmCruiseTimeMs,
+                        rpmHighTimeMs = idleTelemetry.rpmHighTimeMs,
+                        hasIdleTelemetry = idleTelemetry.idleTimeMs > 0L
                     )
                 }
                 lastMotionAnalyticsPublishMs = nowMillis
@@ -323,6 +357,14 @@ class TripPerformanceTelemetryRecorder(
             stoppedTimeMs = stoppedTimeForScore,
             obdMovingTimeMs = nextObdMoving,
             obdStoppedTimeMs = nextObdStopped
+        ).copy(
+            idleTimeMs = idleTelemetry.idleTimeMs,
+            estimatedIdleFuelLiters = idleTelemetry.estimatedIdleFuelLiters,
+            averageIdleRpm = idleTelemetry.averageIdleRpm,
+            rpmEcoTimeMs = idleTelemetry.rpmEcoTimeMs,
+            rpmCruiseTimeMs = idleTelemetry.rpmCruiseTimeMs,
+            rpmHighTimeMs = idleTelemetry.rpmHighTimeMs,
+            hasIdleTelemetry = idleTelemetry.idleTimeMs > 0L
         )
     }
 
@@ -334,6 +376,7 @@ class TripPerformanceTelemetryRecorder(
         lastMotionAnalyticsPublishMs = 0L
         accumulatedObdMovingTimeMs = 0L
         accumulatedObdStoppedTimeMs = 0L
+        idleTelemetryTracker.reset()
         _sessionAnalytics.value = TripPerformanceSessionAnalytics()
     }
 }
