@@ -176,7 +176,16 @@ data class CompletedTripPerformanceSummary(
     val samples: List<TripTelemetrySample>,
     val usedObdTelemetry: Boolean,
     val usedGpsTelemetry: Boolean,
-    val vehicleDisplayName: String
+    val vehicleDisplayName: String,
+    val fuelReferenceKmL: Double? = null,
+    val autonomyStartKm: Double? = null,
+    val autonomyEndKm: Double? = null,
+    val estimatedDrivingFuelLiters: Double? = null,
+    val idleTimeMs: Long? = null,
+    val estimatedIdleFuelLiters: Double? = null,
+    val estimatedTotalFuelLiters: Double? = null,
+    val fuelTypeAtStart: String? = null,
+    val fuelEstimateMethod: String? = null
 )
 
 /**
@@ -312,7 +321,7 @@ class TripPerformanceTelemetryRecorder(
                         rpmEcoTimeMs = idleTelemetry.rpmEcoTimeMs,
                         rpmCruiseTimeMs = idleTelemetry.rpmCruiseTimeMs,
                         rpmHighTimeMs = idleTelemetry.rpmHighTimeMs,
-                        hasIdleTelemetry = idleTelemetry.idleTimeMs > 0L
+                        hasIdleTelemetry = idleTelemetry.hasValidTelemetry
                     )
                 }
                 lastMotionAnalyticsPublishMs = nowMillis
@@ -718,6 +727,18 @@ object TripPerformanceAnalyticsEngine {
 
         val usedObd = session.samples.any { it.rpm != null || it.engineLoadPct != null || it.coolantTempC != null } ||
             telemetry.obdSnapshot.isConnected
+        val fuelTypeAtStart = trip.fuelTypeAtStart ?: telemetry.activeFuelLabel
+        val fuelReferenceKmL = trip.fuelReferenceKmL ?: telemetry.avgConsumptionKmL
+        val fuelEstimate = TripFuelEstimateEngine.calculate(
+            distanceKm = odoDistance,
+            historicalKmL = fuelReferenceKmL,
+            idleTimeMs = session.idleTimeMs,
+            estimatedIdleFuelLiters = session.estimatedIdleFuelLiters.takeIf { session.hasIdleTelemetry },
+            rpmEcoTimeMs = session.rpmEcoTimeMs,
+            rpmCruiseTimeMs = session.rpmCruiseTimeMs,
+            rpmHighTimeMs = session.rpmHighTimeMs,
+            fuelType = fuelTypeAtStart
+        )
 
         return CompletedTripPerformanceSummary(
             tripId = trip.id,
@@ -753,7 +774,16 @@ object TripPerformanceAnalyticsEngine {
             samples = session.samples,
             usedObdTelemetry = usedObd,
             usedGpsTelemetry = hasMatchingGps,
-            vehicleDisplayName = telemetry.vehicleDisplayName
+            vehicleDisplayName = telemetry.vehicleDisplayName,
+            fuelReferenceKmL = fuelReferenceKmL,
+            autonomyStartKm = trip.autonomyStartKm,
+            autonomyEndKm = telemetry.estimatedAutonomyKm,
+            estimatedDrivingFuelLiters = fuelEstimate.drivingLiters,
+            idleTimeMs = session.idleTimeMs.takeIf { session.hasIdleTelemetry },
+            estimatedIdleFuelLiters = fuelEstimate.idleLiters,
+            estimatedTotalFuelLiters = fuelEstimate.totalLiters,
+            fuelTypeAtStart = fuelTypeAtStart,
+            fuelEstimateMethod = fuelEstimate.source
         )
     }
 
