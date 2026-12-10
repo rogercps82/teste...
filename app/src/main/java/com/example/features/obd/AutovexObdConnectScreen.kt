@@ -620,11 +620,7 @@ private fun ObdLiveParametersPanel(
     // todo o painel alternar para estado de falha enquanto outros seguem ao vivo.
     // O estado do cabeçalho representa a conexão Bluetooth, não a frequência de cada PID.
     // Assim, sensores com ciclos diferentes não fazem o indicador global alternar.
-    val summaryFreshness = if (effectiveSnapshot.isConnected) {
-        ObdSensorFreshnessState.UPDATED
-    } else {
-        ObdSensorFreshnessState.NO_UPDATE
-    }
+    val summaryFreshness = effectiveSnapshot.getEcuCommunicationFreshnessState(nowMs)
 
     AutovexMetallicPanel(
         hasOrangeBottomGlow = false,
@@ -858,7 +854,7 @@ private fun ObdFeaturedConsumptionCard(
             footnoteColor = StatusGreen
         }
         isVehicleStoppedWithFreshSensors -> {
-            footnoteText = "Sensores atualizados. O cálculo em km/L inicia a partir de 3 km/h."
+            footnoteText = "ECU respondendo normalmente. O consumo em km/L aparece a partir de 3 km/h."
             footnoteColor = TextSecondary
         }
         isConnected && model.freshnessState == ObdSensorFreshnessState.STALE_SIGNAL -> {
@@ -914,10 +910,11 @@ private fun ObdFeaturedConsumptionCard(
 
             Text(
                 text = mainDisplay,
+                modifier = Modifier.height(38.dp),
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontFamily = if (isUpdatedWithConsumption) OrbitronFontFamily else RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (isUpdatedWithConsumption) 28.sp else 17.sp,
+                    fontSize = if (isUpdatedWithConsumption) 28.sp else 20.sp,
                     color = when {
                         isUpdatedWithConsumption -> Color.White
                         model.freshnessState == ObdSensorFreshnessState.STALE_SIGNAL -> StatusAmber
@@ -930,11 +927,14 @@ private fun ObdFeaturedConsumptionCard(
 
             Text(
                 text = footnoteText,
+                modifier = Modifier.heightIn(min = 30.dp),
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontFamily = InterFontFamily,
                     color = footnoteColor,
                     fontSize = 11.sp
-                )
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
