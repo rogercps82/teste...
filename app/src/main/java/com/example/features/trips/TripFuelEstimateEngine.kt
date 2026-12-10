@@ -103,7 +103,7 @@ object TripFuelEstimateEngine {
             max(0.0, it - baselineIdleFuel) * movingAdjustment
         }
         val idle = validIdle
-        val total = if (driving != null && idle != null) driving + idle else null
+        val total = driving?.plus(idle ?: baselineIdleFuel)
 
         val source = when {
             driving != null && idle != null -> "HISTORICAL_CYCLE_PLUS_RPM_IDLE_MODEL"
@@ -129,7 +129,8 @@ data class TripIdleTelemetrySnapshot(
     val averageIdleRpm: Double? = null,
     val rpmEcoTimeMs: Long = 0L,
     val rpmCruiseTimeMs: Long = 0L,
-    val rpmHighTimeMs: Long = 0L
+    val rpmHighTimeMs: Long = 0L,
+    val hasValidTelemetry: Boolean = false
 )
 
 /**
@@ -147,6 +148,7 @@ class TripIdleTelemetryTracker {
     private var ecoTimeMs = 0L
     private var cruiseTimeMs = 0L
     private var highTimeMs = 0L
+    private var hasValidTelemetry = false
 
     @Synchronized
     fun observe(
@@ -157,15 +159,15 @@ class TripIdleTelemetryTracker {
         rpmFresh: Boolean,
         fuelType: String?
     ): TripIdleTelemetrySnapshot {
-        val valid = speedFresh && rpmFresh &&
-            speedKmh != null && speedKmh.isFinite() && speedKmh >= 0.0 &&
-            rpm != null && rpm.isFinite() && rpm >= 0f
-        if (!valid) {
+        val safeSpeed = speedKmh?.takeIf { it.isFinite() && it >= 0.0 }
+        val safeRpm = rpm?.takeIf { it.isFinite() && it >= 0f }
+        if (!speedFresh || !rpmFresh || safeSpeed == null || safeRpm == null) {
             lastValidTickMs = null
             stationaryCandidateSinceMs = null
             idleQualifiedThroughMs = null
             return snapshot()
         }
+        hasValidTelemetry = true
 
         val previousTick = lastValidTickMs
         val deltaMs = if (previousTick != null && nowMs > previousTick) {
@@ -173,8 +175,8 @@ class TripIdleTelemetryTracker {
         } else {
             0L
         }
-        val stationaryWithEngineOn = speedKmh!! <= TripFuelEstimateEngine.STATIONARY_SPEED_MAX_KMH &&
-            rpm!! >= TripFuelEstimateEngine.IDLE_RPM_MIN
+        val stationaryWithEngineOn = safeSpeed <= TripFuelEstimateEngine.STATIONARY_SPEED_MAX_KMH &&
+            safeRpm >= TripFuelEstimateEngine.IDLE_RPM_MIN
 
         if (stationaryWithEngineOn) {
             val candidate = stationaryCandidateSinceMs ?: nowMs.also {
@@ -189,11 +191,11 @@ class TripIdleTelemetryTracker {
                     (nowMs - previousQualified).coerceIn(0L, 5_000L)
                 }
                 if (countedMs > 0L) {
-                    val rate = TripFuelEstimateEngine.estimateIdleRateLitersPerHour(rpm, fuelType)
+                    val rate = TripFuelEstimateEngine.estimateIdleRateLitersPerHour(safeRpm, fuelType)
                     if (rate != null) {
                         idleTimeMs += countedMs
                         idleFuelLiters += rate * (countedMs / 3_600_000.0)
-                        idleRpmWeightedSum += rpm.toDouble() * countedMs
+                        idleRpmWeightedSum += safeRpm.toDouble() * countedMs
                         idleRpmWeightMs += countedMs
                     }
                 }
@@ -202,10 +204,10 @@ class TripIdleTelemetryTracker {
         } else {
             stationaryCandidateSinceMs = null
             idleQualifiedThroughMs = null
-            if (speedKmh >= 3.0 && rpm!! >= TripFuelEstimateEngine.IDLE_RPM_MIN && deltaMs > 0L) {
+            if (safeSpeed >= 3.0 && safeRpm >= TripFuelEstimateEngine.IDLE_RPM_MIN && deltaMs > 0L) {
                 when {
-                    rpm <= 2_500f -> ecoTimeMs += deltaMs
-                    rpm <= 3_800f -> cruiseTimeMs += deltaMs
+                    safeRpm <= 2_500f -> ecoTimeMs += deltaMs
+                    safeRpm <= 3_800f -> cruiseTimeMs += deltaMs
                     else -> highTimeMs += deltaMs
                 }
             }
@@ -222,7 +224,8 @@ class TripIdleTelemetryTracker {
         averageIdleRpm = if (idleRpmWeightMs > 0L) idleRpmWeightedSum / idleRpmWeightMs else null,
         rpmEcoTimeMs = ecoTimeMs,
         rpmCruiseTimeMs = cruiseTimeMs,
-        rpmHighTimeMs = highTimeMs
+        rpmHighTimeMs = highTimeMs,
+        hasValidTelemetry = hasValidTelemetry
     )
 
     @Synchronized
@@ -237,5 +240,6 @@ class TripIdleTelemetryTracker {
         ecoTimeMs = 0L
         cruiseTimeMs = 0L
         highTimeMs = 0L
+        hasValidTelemetry = false
     }
 }
