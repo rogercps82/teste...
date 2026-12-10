@@ -142,7 +142,16 @@ data class HistoricalTripData(
     val gpsLastFixTimestampMs: Long? = null,
     val gpsLossDetectedAtMs: Long? = null,
     val hasUnmeasuredGpsGap: Boolean? = null,
-    val distanceSource: String? = null
+    val distanceSource: String? = null,
+    val fuelReferenceKmL: Double? = null,
+    val autonomyStartKm: Double? = null,
+    val autonomyEndKm: Double? = null,
+    val estimatedDrivingFuelLiters: Double? = null,
+    val idleTimeMs: Long? = null,
+    val estimatedIdleFuelLiters: Double? = null,
+    val estimatedTotalFuelLiters: Double? = null,
+    val fuelTypeAtStart: String? = null,
+    val fuelEstimateMethod: String? = null
 )
 
 data class HistoricalTollBatchData(
@@ -787,7 +796,16 @@ object PortableSafV9ToV10Adapter {
                         gpsLastFixTimestampMs = obj.optNullableLong("gpsLastFixTimestampMs"),
                         gpsLossDetectedAtMs = obj.optNullableLong("gpsLossDetectedAtMs"),
                         hasUnmeasuredGpsGap = if (obj.has("hasUnmeasuredGpsGap") && !obj.isNull("hasUnmeasuredGpsGap")) obj.optBoolean("hasUnmeasuredGpsGap") else null,
-                        distanceSource = obj.optOptionalString("distanceSource")
+                        distanceSource = obj.optOptionalString("distanceSource"),
+                        fuelReferenceKmL = obj.optNullableDouble("fuelReferenceKmL")?.takeIf { it.isFinite() && it > 0.0 },
+                        autonomyStartKm = obj.optNullableDouble("autonomyStartKm")?.takeIf { it.isFinite() && it >= 0.0 },
+                        autonomyEndKm = obj.optNullableDouble("autonomyEndKm")?.takeIf { it.isFinite() && it >= 0.0 },
+                        estimatedDrivingFuelLiters = obj.optNullableDouble("estimatedDrivingFuelLiters")?.takeIf { it.isFinite() && it >= 0.0 },
+                        idleTimeMs = obj.optNullableLong("idleTimeMs")?.coerceAtLeast(0L),
+                        estimatedIdleFuelLiters = obj.optNullableDouble("estimatedIdleFuelLiters")?.takeIf { it.isFinite() && it >= 0.0 },
+                        estimatedTotalFuelLiters = obj.optNullableDouble("estimatedTotalFuelLiters")?.takeIf { it.isFinite() && it >= 0.0 },
+                        fuelTypeAtStart = obj.optOptionalString("fuelTypeAtStart"),
+                        fuelEstimateMethod = obj.optOptionalString("fuelEstimateMethod")
                     )
                 )
             )
@@ -1456,7 +1474,7 @@ object PortableSafV9ToV10Adapter {
         "createdAt", "updatedAt", "deletedAt", "gpsDistanceKm", "gpsMaxSpeedKmh",
         "gpsMovingTimeMs", "gpsStoppedTimeMs", "odometerRecoveredDistanceKm",
         "gpsLastFixTimestampMs", "gpsLossDetectedAtMs", "hasUnmeasuredGpsGap", "distanceSource"
-    )
+    , "fuelReferenceKmL", "autonomyStartKm", "autonomyEndKm", "estimatedDrivingFuelLiters", "idleTimeMs", "estimatedIdleFuelLiters", "estimatedTotalFuelLiters", "fuelTypeAtStart", "fuelEstimateMethod")
     private val KNOWN_TOLL_BATCH_KEYS = setOf(
         "id", "vehicleId", "batchCode", "sourceFileName", "sourceFileSha256",
         "storedPdfPath", "weekStartMs", "weekEndMs", "weekLabel", "pageCount",
