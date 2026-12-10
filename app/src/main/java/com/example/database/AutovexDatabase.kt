@@ -994,22 +994,22 @@ abstract class AutovexDatabase : RoomDatabase() {
         ): AutovexDatabase {
             val appContext = context.applicationContext
             // Bloqueio estrito pré-migração: se existir banco v1..v11 e o backup binário falhar,
-            // a abertura/migração para Room v12 não é iniciada.
+            // a abertura/migração para Room v14 não é iniciada.
             val preBackupResult = PreMigrationDatabaseBackup.createBackupIfUpgradingFromLowerVersion(
                 context = appContext,
                 databaseName = databaseName,
-                targetVersion = 13,
+                targetVersion = 14,
                 backupDirOverride = backupDirOverride
             )
             if (preBackupResult.isFailure) {
                 val cause = preBackupResult.exceptionOrNull()
                 Log.e(
                     "AutovexDatabase",
-                    "Backup binário pré-migração obrigatório falhou; migração para v12 bloqueada.",
+                    "Backup binário pré-migração obrigatório falhou; migração para v14 bloqueada.",
                     cause
                 )
                 throw IllegalStateException(
-                    "Backup binário pré-migração obrigatório falhou antes da migração para Room v12: ${cause?.message ?: "erro desconhecido"}",
+                    "Backup binário pré-migração obrigatório falhou antes da migração para Room v14: ${cause?.message ?: "erro desconhecido"}",
                     cause
                 )
             }
