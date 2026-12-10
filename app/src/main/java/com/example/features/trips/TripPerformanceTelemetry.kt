@@ -139,8 +139,8 @@ object Sandero10TelemetryPhysics {
         // A constante nunca pode ultrapassar uma barra calibrada vizinha.
         // Mantém uma pequena separação entre níveis para que a interpolação continue progressiva.
         val minimumGap = capacity / (BarAutonomyCalibrationEngine.TOTAL_BARS * 10.0)
-        val minAllowed = lowerLiters + minimumGap
-        val maxAllowed = upperLiters - minimumGap
+        val minAllowed = lowerLiters + minimumGap * (level - lowerLevel)
+        val maxAllowed = upperLiters - minimumGap * (upperLevel - level)
         if (minAllowed <= maxAllowed) {
             return fallback.coerceIn(minAllowed, maxAllowed).coerceIn(0.0, capacity)
         }
