@@ -196,7 +196,8 @@ class ObdReliabilityPhase8Test {
         while (System.currentTimeMillis() < deadline1) {
             val s = coordinator.snapshot.value
             if (s.isConnected && s.instantConsumptionKmL != null &&
-                s.intakeAirTempC != null && s.manifoldPressureKpa != null) {
+                s.intakeAirTempC != null && s.manifoldPressureKpa != null &&
+                s.engineLoadPct != null) {
                 break
             }
             Thread.sleep(20L)
@@ -209,6 +210,8 @@ class ObdReliabilityPhase8Test {
         assertNotNull("MAP deve ser consultado e decodificado para o cálculo alternativo", healthy.manifoldPressureKpa)
         assertNotNull(healthy.getPidLastUpdatedMs(Elm327ProtocolEngine.PID_INTAKE_MAP))
         assertNotNull(healthy.getPidLastUpdatedMs(Elm327ProtocolEngine.PID_ENGINE_RPM))
+        assertEquals(22.0, healthy.engineLoadPct!!, 0.1)
+        assertNotNull("Carga do motor deve ser consultada e atualizada", healthy.getPidLastUpdatedMs(Elm327ProtocolEngine.PID_ENGINE_LOAD))
 
         // Sensor IAT (010F) passa a falhar enquanto os demais continuam respondendo
         failIntakeAirTemp.set(true)
@@ -275,6 +278,7 @@ class ObdReliabilityPhase8Test {
             statusMessage = "Conectado ao ELM327",
             rpm = 3500f,
             vehicleSpeedKmh = 88,
+            engineLoadPct = 22.0,
             coolantTempC = 85,
             intakeAirTempC = 30,
             manifoldPressureKpa = 60,
@@ -284,6 +288,7 @@ class ObdReliabilityPhase8Test {
             supportedPids = mapOf(
                 Elm327ProtocolEngine.PID_ENGINE_RPM to ObdPidSupportStatus.SUPPORTED,
                 Elm327ProtocolEngine.PID_VEHICLE_SPEED to ObdPidSupportStatus.SUPPORTED,
+                Elm327ProtocolEngine.PID_ENGINE_LOAD to ObdPidSupportStatus.SUPPORTED,
                 Elm327ProtocolEngine.PID_COOLANT_TEMP to ObdPidSupportStatus.SUPPORTED,
                 Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP to ObdPidSupportStatus.SUPPORTED,
                 Elm327ProtocolEngine.PID_INTAKE_MAP to ObdPidSupportStatus.SUPPORTED
@@ -291,6 +296,7 @@ class ObdReliabilityPhase8Test {
             pidLastUpdatedMs = mapOf(
                 Elm327ProtocolEngine.PID_ENGINE_RPM to baseTime + 3_000L,
                 Elm327ProtocolEngine.PID_VEHICLE_SPEED to baseTime + 3_000L,
+                Elm327ProtocolEngine.PID_ENGINE_LOAD to baseTime + 3_000L,
                 Elm327ProtocolEngine.PID_INTAKE_MAP to baseTime + 3_000L,
                 Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP to baseTime, // Vai expirar primeiro
                 Elm327ProtocolEngine.PID_COOLANT_TEMP to baseTime,
@@ -326,8 +332,10 @@ class ObdReliabilityPhase8Test {
             .assertTextContains("AO VIVO", substring = true)
         composeRule.onNodeWithTag("obd_param_coolant").performScrollTo()
             .assertTextContains("85 °C", substring = true)
-        // Métricas técnicas que causavam consultas adicionais não aparecem na tela do motorista.
-        composeRule.onNodeWithTag("obd_param_load").assertDoesNotExist()
+        composeRule.onNodeWithTag("obd_param_load").performScrollTo()
+            .assertTextContains("CARGA DO MOTOR", substring = true)
+            .assertTextContains("22 %", substring = true)
+        // Acelerador, IAT e MAP permanecem ocultos; só a carga útil ao motorista foi restaurada.
         composeRule.onNodeWithTag("obd_param_throttle").assertDoesNotExist()
         composeRule.onNodeWithTag("obd_param_iat").assertDoesNotExist()
         composeRule.onNodeWithTag("obd_param_map").assertDoesNotExist()
