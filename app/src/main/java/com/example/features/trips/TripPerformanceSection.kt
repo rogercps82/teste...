@@ -62,6 +62,7 @@ import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.LiquidCyan
 import com.example.ui.theme.LocalMotionEnabled
 import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.RajdhaniFontFamily
