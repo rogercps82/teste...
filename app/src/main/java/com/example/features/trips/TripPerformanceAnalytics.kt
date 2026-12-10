@@ -293,6 +293,15 @@ class TripPerformanceTelemetryRecorder(
             obdSnapshot.areInstantConsumptionSensorsFresh(nowMillis)
         val instantKmL = if (instantSensorsFresh) {
             obdSnapshot.instantConsumptionKmL?.takeIf { it.isFinite() && it in 1.0..25.0 }
+                ?: Elm327ProtocolEngine.computeReliableInstantConsumptionKmL(
+                    speedKmh = obdSnapshot.vehicleSpeedKmh?.toDouble(),
+                    mafGramsPerSec = obdSnapshot.mafGramsPerSec,
+                    rpm = obdSnapshot.rpm,
+                    manifoldPressureKpa = obdSnapshot.manifoldPressureKpa,
+                    intakeAirTempC = obdSnapshot.intakeAirTempC,
+                    fuelType = activeTrip?.fuelTypeAtStart,
+                    shortTermFuelTrimPct = obdSnapshot.shortTermFuelTrimPct
+                )?.first
         } else null
         val consumptionSampleTimestamp = listOfNotNull(
             obdSnapshot.getPidLastUpdatedMs(Elm327ProtocolEngine.PID_VEHICLE_SPEED),
