@@ -686,6 +686,10 @@ class ObdConnectionCoordinator(
                 val v = Elm327ProtocolEngine.decodeIntakeAirTempC(raw)
                 updatePidValueOrUnsupported(pid, raw, v != null) { it.copy(intakeAirTempC = v) }
             }
+            Elm327ProtocolEngine.PID_INTAKE_MAP -> {
+                val v = Elm327ProtocolEngine.decodeManifoldPressureKpa(raw)
+                updatePidValueOrUnsupported(pid, raw, v != null) { it.copy(manifoldPressureKpa = v) }
+            }
             Elm327ProtocolEngine.PID_ENGINE_LOAD -> {
                 val v = Elm327ProtocolEngine.decodeEngineLoadPct(raw)
                 updatePidValueOrUnsupported(pid, raw, v != null) { it.copy(engineLoadPct = v) }
