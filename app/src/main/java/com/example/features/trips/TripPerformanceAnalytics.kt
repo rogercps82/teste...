@@ -373,7 +373,7 @@ class TripPerformanceTelemetryRecorder(
             rpmEcoTimeMs = idleTelemetry.rpmEcoTimeMs,
             rpmCruiseTimeMs = idleTelemetry.rpmCruiseTimeMs,
             rpmHighTimeMs = idleTelemetry.rpmHighTimeMs,
-            hasIdleTelemetry = idleTelemetry.idleTimeMs > 0L
+            hasIdleTelemetry = idleTelemetry.hasValidTelemetry
         )
     }
 
