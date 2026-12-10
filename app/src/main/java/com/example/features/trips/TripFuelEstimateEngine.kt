@@ -97,11 +97,6 @@ object TripFuelEstimateEngine {
             validObdFuel
         }
         val fallbackDistance = validDistance?.let { max(0.0, it - obdDistanceUsed) }
-        val fallbackMovingFuel = if (fallbackDistance != null && validAverage != null) {
-            max(0.0, fallbackDistance / validAverage - baselineIdleFuelPlaceholder(idleTimeMs, fuelType)) * movingAdjustment
-        } else {
-            null
-        }
 
         val fuelFactor = if (fuelType?.contains("etanol", ignoreCase = true) == true) {
             ETHANOL_VOLUME_FACTOR
@@ -112,8 +107,9 @@ object TripFuelEstimateEngine {
         // apenas do trecho estimado pela média; o combustível OBD é tratado separadamente.
         val baselineIdleFuel = (idleTimeMs.coerceAtLeast(0L) / 3_600_000.0) *
             DEFAULT_IDLE_RATE_LPH_AT_850_RPM * fuelFactor
+        val fallbackIdleFuel = if ((fallbackDistance ?: 0.0) > 0.0) baselineIdleFuel else 0.0
         val fallbackDriving = if (fallbackDistance != null && validAverage != null) {
-            max(0.0, fallbackDistance / validAverage - baselineIdleFuel) * movingAdjustment
+            max(0.0, fallbackDistance / validAverage - fallbackIdleFuel) * movingAdjustment
         } else null
         val driving = when {
             fallbackDriving != null -> obdFuelUsed + fallbackDriving
@@ -121,7 +117,7 @@ object TripFuelEstimateEngine {
             else -> null
         }
         val idle = validIdle
-        val total = driving?.plus(idle ?: if (fallbackDriving != null) baselineIdleFuel else 0.0)
+        val total = driving?.plus(idle ?: fallbackIdleFuel)
 
         val source = when {
             validObdDistance > 0.0 && fallbackDriving != null -> "OBD_INSTANT_PLUS_HISTORICAL_FALLBACK"
