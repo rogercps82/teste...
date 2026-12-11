@@ -234,7 +234,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        autovexApp.obdConnectionCoordinator.setAppInForeground(true)
         autovexApp.tripGpsTrackingCoordinator.refreshStatus()
+    }
+
+    override fun onStop() {
+        autovexApp.obdConnectionCoordinator.setAppInForeground(false)
+        super.onStop()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

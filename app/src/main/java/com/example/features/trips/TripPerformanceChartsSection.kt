@@ -457,7 +457,8 @@ internal fun TripPerformanceScoreCard(
                             referenceValue = generalOverview.overallAvgSpeedKmh,
                             referenceLabel = "Média Geral",
                             height = 136.dp,
-                            canvasTestTag = "chart_general_avg_speed_trend"
+                            canvasTestTag = "chart_general_avg_speed_trend",
+                            revealOnDataChange = false
                         )
                     }
                 }
@@ -536,7 +537,8 @@ internal fun SpeedPerformanceChartCard(
                     referenceValue = avgSpeedKmh,
                     referenceLabel = "Média",
                     height = 148.dp,
-                    canvasTestTag = "chart_speed_timeline"
+                    canvasTestTag = "chart_speed_timeline",
+                    revealOnDataChange = false
                 )
             } else if (historicalPoints.size >= 2) {
                 Text(
@@ -559,7 +561,8 @@ internal fun SpeedPerformanceChartCard(
                     accentColor = ElectricBlue,
                     valueFormatter = { "${Formatters.formatNumber(it, 1)} km/h" },
                     height = 144.dp,
-                    canvasTestTag = "chart_speed_history_bars"
+                    canvasTestTag = "chart_speed_history_bars",
+                    revealOnDataChange = false
                 )
             } else {
                 EmptyPerformanceChartHint(
@@ -645,7 +648,8 @@ internal fun EngineLoadChartCard(
                     referenceValue = avgLoadPct,
                     referenceLabel = "Média",
                     height = 148.dp,
-                    canvasTestTag = "chart_engine_load_timeline"
+                    canvasTestTag = "chart_engine_load_timeline",
+                    revealOnDataChange = false
                 )
 
                 AutovexInsetField(
@@ -828,7 +832,8 @@ internal fun TravelVsStoppedChartCard(
                     accentColor = StatusGreen,
                     valueFormatter = { "${it.roundToInt()} min" },
                     height = 136.dp,
-                    canvasTestTag = "chart_trip_duration_history"
+                    canvasTestTag = "chart_trip_duration_history",
+                    revealOnDataChange = false
                 )
             } else {
                 EmptyPerformanceChartHint(
@@ -931,7 +936,8 @@ internal fun RpmAndEfficiencyChartsCard(
                         referenceValue = avgRpm,
                         referenceLabel = "Média",
                         height = 140.dp,
-                        canvasTestTag = "chart_rpm_timeline"
+                        canvasTestTag = "chart_rpm_timeline",
+                        revealOnDataChange = false
                     )
                     AutovexInsetField(
                         cutCornerSize = 5.dp,
@@ -992,7 +998,8 @@ internal fun RpmAndEfficiencyChartsCard(
                         referenceValue = avgInstantKmL,
                         referenceLabel = "Média",
                         height = 140.dp,
-                        canvasTestTag = "chart_instant_consumption_timeline"
+                        canvasTestTag = "chart_instant_consumption_timeline",
+                        revealOnDataChange = false
                     )
                 } else {
                     EmptyPerformanceChartHint(
@@ -1040,7 +1047,8 @@ internal fun RpmAndEfficiencyChartsCard(
                         referenceValue = 90.0,
                         referenceLabel = "Ideal 90°C",
                         height = 132.dp,
-                        canvasTestTag = "chart_coolant_timeline"
+                        canvasTestTag = "chart_coolant_timeline",
+                        revealOnDataChange = false
                     )
                 } else {
                     EmptyPerformanceChartHint(

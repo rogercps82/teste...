@@ -205,7 +205,8 @@ fun AutovexCinematicLineChart(
     interactiveTooltip: Boolean = true,
     referenceValue: Double? = null,
     referenceLabel: String? = null,
-    canvasTestTag: String? = null
+    canvasTestTag: String? = null,
+    revealOnDataChange: Boolean = true
 ) {
     val sanitized = remember(points) {
         points.filter { it.value.isFinite() }
@@ -214,7 +215,11 @@ fun AutovexCinematicLineChart(
 
     val motionEnabled = LocalMotionEnabled.current
     val reveal = rememberChartRevealProgress(
-        revealKey = sanitized.map { "${it.label}:${it.value}" } + referenceValue,
+        revealKey = if (revealOnDataChange) {
+            sanitized.map { "${it.label}:${it.value}" } + referenceValue
+        } else {
+            canvasTestTag ?: "cinematic_line_chart"
+        },
         durationMs = AutovexMotionTokens.LINE_CHART_DURATION_MS
     )
     val shimmer = rememberLiquidShimmerPhase("cinematic_line_shimmer")
@@ -500,13 +505,18 @@ fun AutovexCinematicVerticalBarChart(
     modifier: Modifier = Modifier,
     height: Dp = 140.dp,
     showAxes: Boolean = true,
-    canvasTestTag: String? = null
+    canvasTestTag: String? = null,
+    revealOnDataChange: Boolean = true
 ) {
     if (points.isEmpty()) return
 
     val motionEnabled = LocalMotionEnabled.current
     val reveal = rememberChartRevealProgress(
-        revealKey = points.map { "${it.label}:${it.value}" },
+        revealKey = if (revealOnDataChange) {
+            points.map { "${it.label}:${it.value}" }
+        } else {
+            canvasTestTag ?: "cinematic_vertical_bar_chart"
+        },
         durationMs = AutovexMotionTokens.BAR_CHART_DURATION_MS
     )
     val shimmer = rememberLiquidShimmerPhase("cinematic_vbar_shimmer")

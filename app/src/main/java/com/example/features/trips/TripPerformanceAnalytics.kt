@@ -179,6 +179,10 @@ class TripPerformanceTelemetryRecorder(
     private val maxSamples: Int = 120,
     private val minSampleIntervalMs: Long = 2_000L
 ) {
+    private companion object {
+        const val SIGNIFICANT_SAMPLE_INTERVAL_MS = 1_000L
+        const val MOTION_ANALYTICS_PUBLISH_INTERVAL_MS = 1_000L
+    }
     private val _sessionAnalytics = MutableStateFlow(TripPerformanceSessionAnalytics())
     val sessionAnalytics: StateFlow<TripPerformanceSessionAnalytics> = _sessionAnalytics.asStateFlow()
 
@@ -190,6 +194,9 @@ class TripPerformanceTelemetryRecorder(
 
     @Volatile
     private var lastMotionTickMs: Long? = null
+    private var lastMotionAnalyticsPublishMs: Long = 0L
+    private var accumulatedObdMovingTimeMs: Long = 0L
+    private var accumulatedObdStoppedTimeMs: Long = 0L
 
     @Synchronized
     fun recordObservation(
@@ -203,6 +210,9 @@ class TripPerformanceTelemetryRecorder(
             currentTripId = targetTripId
             lastSampleTimestampMs = 0L
             lastMotionTickMs = null
+            lastMotionAnalyticsPublishMs = 0L
+            accumulatedObdMovingTimeMs = 0L
+            accumulatedObdStoppedTimeMs = 0L
             _sessionAnalytics.value = TripPerformanceSessionAnalytics(
                 sessionTripId = targetTripId,
                 sessionStartedAtMs = activeTrip?.startTimestamp
@@ -234,16 +244,18 @@ class TripPerformanceTelemetryRecorder(
         val startedAt = prev.sessionStartedAtMs ?: activeTrip?.startTimestamp ?: nowMillis
 
         // Atualiza tempo em movimento / parado derivado de velocidade OBD (quando GPS não estiver ativo)
-        var nextObdMoving = prev.obdMovingTimeMs
-        var nextObdStopped = prev.obdStoppedTimeMs
+        var nextObdMoving = accumulatedObdMovingTimeMs
+        var nextObdStopped = accumulatedObdStoppedTimeMs
         if (obdConnected && speedKmh != null) {
             val prevTick = lastMotionTickMs
             if (prevTick != null && nowMillis > prevTick) {
                 val delta = (nowMillis - prevTick).coerceAtMost(15_000L)
                 if (speedKmh >= TripGpsMetricsEngine.MIN_MOVING_SPEED_KMH) {
                     nextObdMoving += delta
+                    accumulatedObdMovingTimeMs = nextObdMoving
                 } else {
                     nextObdStopped += delta
+                    accumulatedObdStoppedTimeMs = nextObdStopped
                 }
             }
             lastMotionTickMs = nowMillis
@@ -256,20 +268,26 @@ class TripPerformanceTelemetryRecorder(
             (engineLoad != null && lastRecorded.engineLoadPct != null && abs(engineLoad - lastRecorded.engineLoadPct) >= 10.0) ||
             (rpm != null && lastRecorded.rpm != null && abs(rpm - lastRecorded.rpm) >= 400f)
 
-        val shouldAppend = lastRecorded == null || elapsedSinceLast >= minSampleIntervalMs || significantChange
+        val shouldAppend = lastRecorded == null ||
+            elapsedSinceLast >= minSampleIntervalMs ||
+            (significantChange && elapsedSinceLast >= SIGNIFICANT_SAMPLE_INTERVAL_MS)
         if (!shouldAppend) {
-            if (nextObdMoving != prev.obdMovingTimeMs || nextObdStopped != prev.obdStoppedTimeMs) {
+            val motionTimeChanged = nextObdMoving != prev.obdMovingTimeMs ||
+                nextObdStopped != prev.obdStoppedTimeMs
+            if (motionTimeChanged && nowMillis - lastMotionAnalyticsPublishMs >= MOTION_ANALYTICS_PUBLISH_INTERVAL_MS) {
                 _sessionAnalytics.update {
                     it.copy(
                         obdMovingTimeMs = nextObdMoving,
                         obdStoppedTimeMs = nextObdStopped
                     )
                 }
+                lastMotionAnalyticsPublishMs = nowMillis
             }
             return
         }
 
         lastSampleTimestampMs = nowMillis
+        lastMotionAnalyticsPublishMs = nowMillis
         val newSample = TripTelemetrySample(
             timestampMs = nowMillis,
             elapsedSec = ((nowMillis - startedAt) / 1000L).toInt().coerceAtLeast(0),
@@ -313,6 +331,9 @@ class TripPerformanceTelemetryRecorder(
         currentTripId = null
         lastSampleTimestampMs = 0L
         lastMotionTickMs = null
+        lastMotionAnalyticsPublishMs = 0L
+        accumulatedObdMovingTimeMs = 0L
+        accumulatedObdStoppedTimeMs = 0L
         _sessionAnalytics.value = TripPerformanceSessionAnalytics()
     }
 }
