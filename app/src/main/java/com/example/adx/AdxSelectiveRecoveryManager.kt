@@ -53,7 +53,16 @@ private data class ParsedAuthorizedTrip(
     val gpsLastFixTimestampMs: Long?,
     val gpsLossDetectedAtMs: Long?,
     val hasUnmeasuredGpsGap: Boolean?,
-    val distanceSource: String?
+    val distanceSource: String?,
+    val fuelReferenceKmL: Double?,
+    val autonomyStartKm: Double?,
+    val autonomyEndKm: Double?,
+    val estimatedDrivingFuelLiters: Double?,
+    val idleTimeMs: Long?,
+    val estimatedIdleFuelLiters: Double?,
+    val estimatedTotalFuelLiters: Double?,
+    val fuelTypeAtStart: String?,
+    val fuelEstimateMethod: String?
 )
 
 private data class ParsedAuthorizedToll(
@@ -383,7 +392,12 @@ class AdxSelectiveRecoveryManager(
                         if (parsed.gpsDistanceKm != null || parsed.gpsMaxSpeedKmh != null ||
                             parsed.gpsMovingTimeMs != null || parsed.gpsStoppedTimeMs != null ||
                             parsed.odometerRecoveredDistanceKm != null || parsed.gpsLastFixTimestampMs != null ||
-                            parsed.gpsLossDetectedAtMs != null || parsed.distanceSource != null
+                            parsed.gpsLossDetectedAtMs != null || parsed.distanceSource != null ||
+                            parsed.fuelReferenceKmL != null || parsed.autonomyStartKm != null ||
+                            parsed.autonomyEndKm != null || parsed.estimatedDrivingFuelLiters != null ||
+                            parsed.idleTimeMs != null || parsed.estimatedIdleFuelLiters != null ||
+                            parsed.estimatedTotalFuelLiters != null || parsed.fuelTypeAtStart != null ||
+                            parsed.fuelEstimateMethod != null
                         ) {
                             database.tripDao().update(
                                 existing.copy(
@@ -396,6 +410,15 @@ class AdxSelectiveRecoveryManager(
                                     gpsLossDetectedAtMs = existing.gpsLossDetectedAtMs ?: parsed.gpsLossDetectedAtMs,
                                     hasUnmeasuredGpsGap = existing.hasUnmeasuredGpsGap ?: parsed.hasUnmeasuredGpsGap,
                                     distanceSource = existing.distanceSource ?: parsed.distanceSource,
+                                    fuelReferenceKmL = existing.fuelReferenceKmL ?: parsed.fuelReferenceKmL,
+                                    autonomyStartKm = existing.autonomyStartKm ?: parsed.autonomyStartKm,
+                                    autonomyEndKm = existing.autonomyEndKm ?: parsed.autonomyEndKm,
+                                    estimatedDrivingFuelLiters = existing.estimatedDrivingFuelLiters ?: parsed.estimatedDrivingFuelLiters,
+                                    idleTimeMs = existing.idleTimeMs ?: parsed.idleTimeMs,
+                                    estimatedIdleFuelLiters = existing.estimatedIdleFuelLiters ?: parsed.estimatedIdleFuelLiters,
+                                    estimatedTotalFuelLiters = existing.estimatedTotalFuelLiters ?: parsed.estimatedTotalFuelLiters,
+                                    fuelTypeAtStart = existing.fuelTypeAtStart ?: parsed.fuelTypeAtStart,
+                                    fuelEstimateMethod = existing.fuelEstimateMethod ?: parsed.fuelEstimateMethod,
                                     updatedAt = maxOf(existing.updatedAt, parsed.updatedAt)
                                 )
                             )
@@ -430,7 +453,16 @@ class AdxSelectiveRecoveryManager(
                                 gpsLastFixTimestampMs = parsed.gpsLastFixTimestampMs,
                                 gpsLossDetectedAtMs = parsed.gpsLossDetectedAtMs,
                                 hasUnmeasuredGpsGap = parsed.hasUnmeasuredGpsGap,
-                                distanceSource = parsed.distanceSource
+                                distanceSource = parsed.distanceSource,
+                                fuelReferenceKmL = parsed.fuelReferenceKmL,
+                                autonomyStartKm = parsed.autonomyStartKm,
+                                autonomyEndKm = parsed.autonomyEndKm,
+                                estimatedDrivingFuelLiters = parsed.estimatedDrivingFuelLiters,
+                                idleTimeMs = parsed.idleTimeMs,
+                                estimatedIdleFuelLiters = parsed.estimatedIdleFuelLiters,
+                                estimatedTotalFuelLiters = parsed.estimatedTotalFuelLiters,
+                                fuelTypeAtStart = parsed.fuelTypeAtStart,
+                                fuelEstimateMethod = parsed.fuelEstimateMethod
                             )
                         )
                         tripUuidToLocalId[tripUuid] = newTripId
@@ -1353,7 +1385,16 @@ class AdxSelectiveRecoveryManager(
             gpsLastFixTimestampMs = if (obj.has("gpsLastFixTimestampMs") && !obj.isNull("gpsLastFixTimestampMs")) obj.optLong("gpsLastFixTimestampMs") else null,
             gpsLossDetectedAtMs = if (obj.has("gpsLossDetectedAtMs") && !obj.isNull("gpsLossDetectedAtMs")) obj.optLong("gpsLossDetectedAtMs") else null,
             hasUnmeasuredGpsGap = if (obj.has("hasUnmeasuredGpsGap") && !obj.isNull("hasUnmeasuredGpsGap")) obj.optBoolean("hasUnmeasuredGpsGap") else null,
-            distanceSource = obj.optString("distanceSource").takeIf { it.isNotBlank() }
+            distanceSource = obj.optString("distanceSource").takeIf { it.isNotBlank() },
+            fuelReferenceKmL = obj.optDouble("fuelReferenceKmL", Double.NaN).takeIf { it.isFinite() && it > 0.0 },
+            autonomyStartKm = obj.optDouble("autonomyStartKm", Double.NaN).takeIf { it.isFinite() && it >= 0.0 },
+            autonomyEndKm = obj.optDouble("autonomyEndKm", Double.NaN).takeIf { it.isFinite() && it >= 0.0 },
+            estimatedDrivingFuelLiters = obj.optDouble("estimatedDrivingFuelLiters", Double.NaN).takeIf { it.isFinite() && it >= 0.0 },
+            idleTimeMs = if (obj.has("idleTimeMs") && !obj.isNull("idleTimeMs")) obj.optLong("idleTimeMs").coerceAtLeast(0L) else null,
+            estimatedIdleFuelLiters = obj.optDouble("estimatedIdleFuelLiters", Double.NaN).takeIf { it.isFinite() && it >= 0.0 },
+            estimatedTotalFuelLiters = obj.optDouble("estimatedTotalFuelLiters", Double.NaN).takeIf { it.isFinite() && it >= 0.0 },
+            fuelTypeAtStart = obj.optString("fuelTypeAtStart").takeIf { it.isNotBlank() },
+            fuelEstimateMethod = obj.optString("fuelEstimateMethod").takeIf { it.isNotBlank() }
         )
     }
 

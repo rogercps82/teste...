@@ -1286,18 +1286,19 @@ internal fun SecondaryDualArcTelemetryDial(
 }
 
 /**
- * Barra de Combustível (parte inferior direita — base Sandero 1.0 tanque 50 L):
- * Ícone de bomba com cor dinâmica + barra segmentada em 8 blocos com degradê contínuo
- * (Reserva 1–2 Vermelho | Médio 3–4 Laranja/Âmbar | Bom/Cheio 5–8 Verde) + litros e autonomia em km.
+ * Barra de Combustível (parte inferior direita — base Sandero 1.0 tanque de referência 45 L):
+ * Ícone de bomba com cor dinâmica + nove segmentos de preenchimento progressivo
+ * (Reserva 1–2 Vermelho | Médio 3–4 Laranja/Âmbar | Bom/Cheio 5–9 Verde) + litros estimados e autonomia em km.
  */
 @Composable
 internal fun SegmentedFuelBar(
     litBlocks: Int?,
+    progressBars: Double? = null,
     autonomyKm: Double?,
     fuelLiters: Double? = null,
     modifier: Modifier = Modifier
 ) {
-    val safeLit = (litBlocks ?: 0).coerceIn(0, 8)
+    val safeProgress = (progressBars ?: litBlocks?.toDouble() ?: 0.0).takeIf { it.isFinite() }?.coerceIn(0.0, 9.0) ?: 0.0
     val fuelGradient = Sandero10TelemetryPhysics.resolveFuelGradient(litBlocks)
     val autonomyText = if (autonomyKm != null && autonomyKm.isFinite()) {
         "${autonomyKm.toInt()} km"
@@ -1328,36 +1329,33 @@ internal fun SegmentedFuelBar(
                     .weight(1f)
                     .height(13.dp)
             ) {
-                val totalBlocks = 8
+                val totalBlocks = 9
                 val gapPx = 2.5.dp.toPx()
-                val blockW = ((size.width - gapPx * (totalBlocks - 1)) / totalBlocks).coerceAtLeast(4f)
+                val blockW = ((size.width - gapPx * (totalBlocks - 1)) / totalBlocks).coerceAtLeast(3f)
                 val blockH = size.height * 0.78f
                 val topY = (size.height - blockH) / 2f
                 val corner = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
-                val litEndX = if (safeLit > 0) {
-                    (safeLit * blockW + (safeLit - 1) * gapPx).coerceAtLeast(blockW)
-                } else {
-                    blockW
-                }
 
                 for (idx in 0 until totalBlocks) {
                     val x = idx * (blockW + gapPx)
-                    val isLit = litBlocks != null && idx < safeLit
+                    val fillFraction = (safeProgress - idx).coerceIn(0.0, 1.0).toFloat()
+                    val isLit = (litBlocks != null || progressBars != null) && fillFraction > 0.005f
                     if (isLit) {
+                        val filledWidth = (blockW * fillFraction).coerceAtLeast(0.5f)
                         drawRoundRect(
                             color = fuelGradient.accentColor.copy(alpha = 0.28f),
                             topLeft = Offset(x - 1f, topY - 1.5f),
-                            size = Size(blockW + 2f, blockH + 3f),
+                            size = Size(filledWidth + 2f, blockH + 3f),
                             cornerRadius = corner
                         )
                         drawRoundRect(
                             brush = Brush.horizontalGradient(
                                 colors = fuelGradient.colors,
                                 startX = 0f,
-                                endX = litEndX
+                                endX = blockW
                             ),
                             topLeft = Offset(x, topY),
-                            size = Size(blockW, blockH),
+                            size = Size(filledWidth, blockH),
                             cornerRadius = corner
                         )
                         // Brilho especular superior sutil em cada segmento aceso
@@ -1368,7 +1366,7 @@ internal fun SegmentedFuelBar(
                                 endY = topY + blockH * 0.55f
                             ),
                             topLeft = Offset(x, topY),
-                            size = Size(blockW, blockH * 0.55f),
+                            size = Size(filledWidth, blockH * 0.55f),
                             cornerRadius = corner
                         )
                     } else {
@@ -1400,9 +1398,9 @@ internal fun SegmentedFuelBar(
         }
 
         val volumeCaption = if (fuelLiters != null && fuelLiters.isFinite()) {
-            "Tanque 50 L • ~${String.format(Locale("pt", "BR"), "%.1f", fuelLiters)} L"
+            "ESTIMADO • ~${String.format(Locale("pt", "BR"), "%.1f", fuelLiters)} L RESTANTES"
         } else {
-            "Tanque 50 L • -- L"
+            "COMBUSTÍVEL ESTIMADO • -- L"
         }
         Text(
             text = volumeCaption,

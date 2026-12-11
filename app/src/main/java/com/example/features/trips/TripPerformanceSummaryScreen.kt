@@ -372,6 +372,93 @@ fun TripPerformanceSummaryScreen(
                             )
                         }
 
+                        if (summary.estimatedTotalFuelLiters != null ||
+                            summary.idleTimeMs != null ||
+                            summary.autonomyStartKm != null ||
+                            summary.autonomyEndKm != null
+                        ) {
+                            AutovexMetallicPanel(
+                                hasOrangeBottomGlow = false,
+                                cutCornerSize = 7.dp,
+                                testTag = "card_trip_summary_fuel"
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Text(
+                                        text = "COMBUSTÍVEL DA VIAGEM • ESTIMATIVA",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = RajdhaniFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TextPrimary
+                                        )
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        TripFuelSummaryMetric(
+                                            label = "TOTAL ESTIMADO",
+                                            value = summary.estimatedTotalFuelLiters?.let {
+                                                "${Formatters.formatNumber(it, 2)} L"
+                                            } ?: "--",
+                                            modifier = Modifier.weight(1f),
+                                            accent = StatusGreen
+                                        )
+                                        TripFuelSummaryMetric(
+                                            label = "MARCHA LENTA",
+                                            value = summary.idleTimeMs?.let {
+                                                TripPerformanceTelemetryBuilder.formatCompactDurationPtBr(it)
+                                            } ?: "--",
+                                            modifier = Modifier.weight(1f),
+                                            accent = ElectricBlue
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        TripFuelSummaryMetric(
+                                            label = "GASTO PARADO",
+                                            value = summary.estimatedIdleFuelLiters?.let {
+                                                "${Formatters.formatNumber(it, 2)} L"
+                                            } ?: "--",
+                                            modifier = Modifier.weight(1f),
+                                            accent = StatusAmber
+                                        )
+                                        TripFuelSummaryMetric(
+                                            label = "EM MOVIMENTO",
+                                            value = summary.estimatedDrivingFuelLiters?.let {
+                                                "${Formatters.formatNumber(it, 2)} L"
+                                            } ?: "--",
+                                            modifier = Modifier.weight(1f),
+                                            accent = LiquidCyan
+                                        )
+                                    }
+                                    Text(
+                                        text = "Autonomia: ${summary.autonomyStartKm?.let { "${Formatters.formatNumber(it, 0)} km" } ?: "--"} → ${summary.autonomyEndKm?.let { "${Formatters.formatNumber(it, 0)} km" } ?: "--"}",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = InterFontFamily,
+                                            color = TextSecondary
+                                        )
+                                    )
+                                    Text(
+                                        text = when (summary.fuelEstimateMethod) {
+                                            "HISTORICAL_CYCLE_PLUS_RPM_IDLE_MODEL" -> "Cálculo pela média histórica dos ciclos completos, com correção de RPM e marcha lenta."
+                                            "HISTORICAL_CYCLE" -> "Cálculo estimado pela média histórica dos ciclos completos."
+                                            "RPM_IDLE_MODEL_ONLY" -> "Somente a parcela estimada de marcha lenta por RPM."
+                                            else -> "Dados insuficientes para estimar o combustível total."
+                                        },
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = InterFontFamily,
+                                            color = TextSecondary
+                                        )
+                                    )
+                                }
+                            }
+                        }
+
                         if (summary.gpsDistanceKm != null) {
                             AutovexInsetField(
                                 cutCornerSize = 5.dp,
@@ -449,6 +536,11 @@ fun TripPerformanceSummaryScreen(
                         }
                     }
                 }
+            }
+
+            // Custos estimados do deslocamento e comparação com o histórico da mesma rota.
+            item {
+                TripCostSummaryCard(cost = summary.tripCost)
             }
 
             // 3. Índice de Trip Performance da Viagem
@@ -578,6 +670,135 @@ fun TripPerformanceSummaryScreen(
 }
 
 @Composable
+private fun TripCostSummaryCard(cost: TripCostBreakdown?) {
+    AutovexMetallicPanel(
+        hasOrangeBottomGlow = true,
+        cutCornerSize = 10.dp,
+        testTag = "card_trip_cost_summary"
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(
+                text = "CUSTO REAL ESTIMADO DO DESLOCAMENTO",
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = TextPrimary
+                )
+            )
+            if (cost == null) {
+                Text(
+                    text = "Dados de custo ainda não disponíveis.",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily, color = TextSecondary)
+                )
+            } else {
+                CostSummaryRow(
+                    label = "Combustível (" + String.format(Locale("pt", "BR"), "%.2f", cost.fuelLiters) + " L)",
+                    value = cost.fuelCost?.let { Formatters.formatCurrency(it) } ?: "Preço não disponível",
+                    accent = LiquidCyan
+                )
+                if (cost.idleTimeMs != null || cost.idleFuelLiters != null) {
+                    val idleMinutes = (cost.idleTimeMs ?: 0L) / 60_000L
+                    val idleLitersLabel = cost.idleFuelLiters?.let {
+                        " • " + String.format(Locale("pt", "BR"), "%.2f", it) + " L"
+                    } ?: ""
+                    CostSummaryRow(
+                        label = "Marcha lenta • " + idleMinutes + " min" + idleLitersLabel,
+                        value = cost.idleFuelCost?.let { Formatters.formatCurrency(it) } ?: "Sem estimativa",
+                        accent = StatusAmber
+                    )
+                }
+                CostSummaryRow(
+                    label = "Pedágios vinculados",
+                    value = Formatters.formatCurrency(cost.tollCost),
+                    accent = TextPrimary
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                CostSummaryRow(
+                    label = "CUSTO TOTAL",
+                    value = cost.totalCost?.let { Formatters.formatCurrency(it) } ?: "Estimativa incompleta",
+                    accent = ClusterNeonOrange,
+                    emphasize = true
+                )
+                CostSummaryRow(
+                    label = "Custo por quilômetro",
+                    value = cost.costPerKm?.let { Formatters.formatCurrency(it) + "/km" } ?: "Indisponível",
+                    accent = LiquidCyan,
+                    emphasize = true
+                )
+                if (cost.similarTripsCount > 0 && cost.averageSimilarCostPerKm != null) {
+                    CostSummaryRow(
+                        label = "Média de " + cost.similarTripsCount + " viagem(ns) iguais",
+                        value = Formatters.formatCurrency(cost.averageSimilarCostPerKm) + "/km",
+                        accent = TextSecondary
+                    )
+                    cost.savingsVsSimilarRoutes?.let { savings ->
+                        CostSummaryRow(
+                            label = if (savings >= 0.0) "Economia vs. histórico" else "Custo acima do histórico",
+                            value = Formatters.formatCurrency(kotlin.math.abs(savings)),
+                            accent = if (savings >= 0.0) StatusGreen else StatusAmber,
+                            emphasize = true
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "A comparação inteligente aparecerá após existir histórico concluído da mesma rota e modalidade.",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = InterFontFamily, color = TextSecondary)
+                    )
+                }
+                if (cost.oppositePurposeTripsCount > 0 && cost.averageOppositePurposeCostPerKm != null) {
+                    val otherPurpose = if (cost.oppositePurposeTripsCount == 1) "outra modalidade" else "outras modalidades"
+                    CostSummaryRow(
+                        label = "Comparação PESSOAL/WORK • " + cost.oppositePurposeTripsCount + " " + otherPurpose,
+                        value = Formatters.formatCurrency(cost.averageOppositePurposeCostPerKm) + "/km",
+                        accent = ElectricBlue
+                    )
+                }
+                if (!cost.isFuelCostComplete) {
+                    Text(
+                        text = "O custo total é parcial: não havia preço de combustível compatível registrado antes do encerramento.",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = InterFontFamily, color = StatusAmber)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CostSummaryRow(
+    label: String,
+    value: String,
+    accent: Color,
+    emphasize: Boolean = false
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = InterFontFamily,
+                fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Normal,
+                color = if (emphasize) TextPrimary else TextSecondary
+            ),
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = OrbitronFontFamily,
+                fontWeight = FontWeight.Bold,
+                color = accent
+            ),
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
 private fun SourceBadgeChip(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
@@ -608,6 +829,47 @@ private fun SourceBadgeChip(
                     fontWeight = FontWeight.Bold,
                     fontSize = 10.sp,
                     color = tint
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+
+@Composable
+private fun TripFuelSummaryMetric(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    accent: Color
+) {
+    AutovexInsetField(
+        cutCornerSize = 5.dp,
+        cornerRadius = 0.dp,
+        hasAccentSeam = false,
+        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp),
+        modifier = modifier
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.sp,
+                    color = TextSecondary
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = OrbitronFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = accent
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

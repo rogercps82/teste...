@@ -46,10 +46,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,7 +80,6 @@ import com.example.ui.theme.StatusRed
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -105,8 +100,6 @@ fun AutovexObdConnectScreen(
     nowProvider: () -> Long = { System.currentTimeMillis() }
 ) {
     val fuelTheme = LocalFuelVisualTheme.current
-    var nowMs by remember { mutableLongStateOf(nowProvider()) }
-
     val bluetoothEnableLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) {
@@ -121,18 +114,6 @@ fun AutovexObdConnectScreen(
 
     LaunchedEffect(Unit) {
         onRefreshDevices()
-    }
-
-    LaunchedEffect(uiState.isConnected, uiState.lastUpdatedMs, uiState.pidLastUpdatedMs) {
-        nowMs = nowProvider()
-    }
-
-    LaunchedEffect(uiState.isConnected) {
-        if (!uiState.isConnected) return@LaunchedEffect
-        while (true) {
-            delay(1_000L)
-            nowMs = nowProvider()
-        }
     }
 
     val requiredPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -221,7 +202,7 @@ fun AutovexObdConnectScreen(
             item {
                 ObdLiveParametersPanel(
                     uiState = uiState,
-                    nowMs = nowMs
+                    nowMs = uiState.lastUpdatedMs ?: nowProvider()
                 )
             }
 
@@ -266,7 +247,8 @@ private fun ObdConnectionControlPanel(
         hasOrangeBottomGlow = false,
         hasRivets = true,
         cutCornerSize = 10.dp,
-        testTag = "panel_obd_connection"
+        testTag = "panel_obd_connection",
+        animateEntrance = false
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AutovexInsetField(
@@ -508,11 +490,9 @@ private fun ObdLiveParametersPanel(
     uiState: ObdLiveSnapshot,
     nowMs: Long
 ) {
-    val effectiveSnapshot = if (uiState.isConnected) {
-        uiState.expireStaleSensors(nowMs)
-    } else {
-        uiState
-    }
+    // Preserve last valid values. Expiring each PID here made cards blink between
+    // numbers and placeholders while the ELM327 rotated through slower PIDs.
+    val effectiveSnapshot = uiState
 
     val gridParameters = listOf(
         ObdParameterCardModel(
@@ -532,48 +512,24 @@ private fun ObdLiveParametersPanel(
             freshnessState = effectiveSnapshot.getPidFreshnessState(Elm327ProtocolEngine.PID_VEHICLE_SPEED, nowMs)
         ),
         ObdParameterCardModel(
+            tag = "obd_param_load",
+            label = "CARGA DO MOTOR",
+            numberText = effectiveSnapshot.engineLoadPct?.roundToInt()?.toString(),
+            unitText = "%",
+            pidStatus = effectiveSnapshot.getPidStatus(Elm327ProtocolEngine.PID_ENGINE_LOAD),
+            freshnessState = effectiveSnapshot.getPidFreshnessState(Elm327ProtocolEngine.PID_ENGINE_LOAD, nowMs)
+        ),
+        ObdParameterCardModel(
             tag = "obd_param_coolant",
-            label = "ARREFECIMENTO (ÁGUA)",
+            label = "TEMPERATURA DO LÍQUIDO",
             numberText = effectiveSnapshot.coolantTempC?.let { "$it" },
             unitText = "°C",
             pidStatus = effectiveSnapshot.getPidStatus(Elm327ProtocolEngine.PID_COOLANT_TEMP),
             freshnessState = effectiveSnapshot.getPidFreshnessState(Elm327ProtocolEngine.PID_COOLANT_TEMP, nowMs)
         ),
         ObdParameterCardModel(
-            tag = "obd_param_load",
-            label = "CARGA DO MOTOR",
-            numberText = effectiveSnapshot.engineLoadPct?.let { Formatters.formatNumber(it, 1) },
-            unitText = "%",
-            pidStatus = effectiveSnapshot.getPidStatus(Elm327ProtocolEngine.PID_ENGINE_LOAD),
-            freshnessState = effectiveSnapshot.getPidFreshnessState(Elm327ProtocolEngine.PID_ENGINE_LOAD, nowMs)
-        ),
-        ObdParameterCardModel(
-            tag = "obd_param_throttle",
-            label = "POSIÇÃO ACELERADOR",
-            numberText = effectiveSnapshot.throttlePositionPct?.let { Formatters.formatNumber(it, 1) },
-            unitText = "%",
-            pidStatus = effectiveSnapshot.getPidStatus(Elm327ProtocolEngine.PID_THROTTLE_POS),
-            freshnessState = effectiveSnapshot.getPidFreshnessState(Elm327ProtocolEngine.PID_THROTTLE_POS, nowMs)
-        ),
-        ObdParameterCardModel(
-            tag = "obd_param_iat",
-            label = "TEMP. AR ADMISSÃO",
-            numberText = effectiveSnapshot.intakeAirTempC?.let { "$it" },
-            unitText = "°C",
-            pidStatus = effectiveSnapshot.getPidStatus(Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP),
-            freshnessState = effectiveSnapshot.getPidFreshnessState(Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP, nowMs)
-        ),
-        ObdParameterCardModel(
-            tag = "obd_param_map",
-            label = "PRESSÃO COLETOR (MAP)",
-            numberText = effectiveSnapshot.manifoldPressureKpa?.let { "$it" },
-            unitText = "kPa",
-            pidStatus = effectiveSnapshot.getPidStatus(Elm327ProtocolEngine.PID_INTAKE_MAP),
-            freshnessState = effectiveSnapshot.getPidFreshnessState(Elm327ProtocolEngine.PID_INTAKE_MAP, nowMs)
-        ),
-        ObdParameterCardModel(
             tag = "obd_param_voltage",
-            label = "TENSÃO ELÉTRICA",
+            label = "TENSÃO DA BATERIA",
             numberText = effectiveSnapshot.batteryVoltageV?.let {
                 String.format(Locale("pt", "BR"), "%.2f", it)
             },
@@ -585,32 +541,6 @@ private fun ObdLiveParametersPanel(
             },
             freshnessState = effectiveSnapshot.getVoltageFreshnessState(nowMs)
         )
-    )
-
-    val stft = effectiveSnapshot.shortTermFuelTrimPct
-    val ltft = effectiveSnapshot.longTermFuelTrimPct
-    val trimFormatted = when {
-        stft != null && ltft != null ->
-            "CP ${Formatters.formatNumber(stft, 1)}%  |  LP ${Formatters.formatNumber(ltft, 1)}%"
-        stft != null -> "CP ${Formatters.formatNumber(stft, 1)}%"
-        ltft != null -> "LP ${Formatters.formatNumber(ltft, 1)}%"
-        else -> null
-    }
-    val trimStatus = when {
-        effectiveSnapshot.getPidStatus(Elm327ProtocolEngine.PID_STFT_B1) == ObdPidSupportStatus.UNSUPPORTED &&
-            effectiveSnapshot.getPidStatus(Elm327ProtocolEngine.PID_LTFT_B1) == ObdPidSupportStatus.UNSUPPORTED ->
-            ObdPidSupportStatus.UNSUPPORTED
-        trimFormatted != null -> ObdPidSupportStatus.SUPPORTED
-        else -> effectiveSnapshot.getPidStatus(Elm327ProtocolEngine.PID_STFT_B1)
-    }
-    val fuelTrimCard = ObdParameterCardModel(
-        tag = "obd_param_fuel_trim",
-        label = "CORREÇÃO DE COMBUSTÍVEL (STFT / LTFT)",
-        numberText = trimFormatted,
-        unitText = null,
-        pidStatus = trimStatus,
-        freshnessState = effectiveSnapshot.getFuelTrimFreshnessState(nowMs),
-        fullValueOverride = trimFormatted
     )
 
     val consumptionFreshness = effectiveSnapshot.getInstantConsumptionFreshnessState(nowMs)
@@ -627,24 +557,18 @@ private fun ObdLiveParametersPanel(
         freshnessState = consumptionFreshness
     )
 
-    val anyUpdated = gridParameters.any { it.freshnessState == ObdSensorFreshnessState.UPDATED } ||
-        fuelTrimCard.freshnessState == ObdSensorFreshnessState.UPDATED ||
-        consumptionFreshness == ObdSensorFreshnessState.UPDATED
-    val anyStale = gridParameters.any { it.freshnessState == ObdSensorFreshnessState.STALE_SIGNAL } ||
-        fuelTrimCard.freshnessState == ObdSensorFreshnessState.STALE_SIGNAL ||
-        consumptionFreshness == ObdSensorFreshnessState.STALE_SIGNAL
-
-    val summaryFreshness = when {
-        anyUpdated && !anyStale -> ObdSensorFreshnessState.UPDATED
-        anyStale -> ObdSensorFreshnessState.STALE_SIGNAL
-        else -> ObdSensorFreshnessState.NO_UPDATE
-    }
+    // O resumo representa a conexão global: um PID lento não deve fazer
+    // todo o painel alternar para estado de falha enquanto outros seguem ao vivo.
+    // O estado do cabeçalho representa a conexão Bluetooth, não a frequência de cada PID.
+    // Assim, sensores com ciclos diferentes não fazem o indicador global alternar.
+    val summaryFreshness = effectiveSnapshot.getEcuCommunicationFreshnessState(nowMs)
 
     AutovexMetallicPanel(
         hasOrangeBottomGlow = false,
         hasRivets = true,
         cutCornerSize = 10.dp,
-        testTag = "panel_obd_live_parameters"
+        testTag = "panel_obd_live_parameters",
+        animateEntrance = false
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
@@ -707,14 +631,6 @@ private fun ObdLiveParametersPanel(
                 }
             }
 
-            // Card amplo para Correções de Combustível (CP / LP)
-            ObdSensorParameterCard(
-                isConnected = effectiveSnapshot.isConnected,
-                model = fuelTrimCard,
-                valueFontSize = 19.sp,
-                minHeight = 96.dp,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }
@@ -727,12 +643,10 @@ private fun ObdSensorParameterCard(
     valueFontSize: TextUnit = 23.sp,
     minHeight: androidx.compose.ui.unit.Dp = 112.dp
 ) {
-    val isFreshWithValue = isConnected &&
-        model.freshnessState == ObdSensorFreshnessState.UPDATED &&
-        model.numberText != null
+    val hasLastValue = isConnected && model.numberText != null
 
     val valueAnnotated: AnnotatedString = when {
-        isFreshWithValue -> buildAnnotatedString {
+        hasLastValue -> buildAnnotatedString {
             withStyle(
                 SpanStyle(
                     fontFamily = OrbitronFontFamily,
@@ -762,12 +676,7 @@ private fun ObdSensorParameterCard(
         else -> AnnotatedString("Aguardando")
     }
 
-    val fallbackColor = when {
-        isFreshWithValue -> Color.White
-        model.freshnessState == ObdSensorFreshnessState.STALE_SIGNAL -> StatusAmber
-        model.pidStatus == ObdPidSupportStatus.UNSUPPORTED && isConnected -> StatusAmber
-        else -> TextMuted
-    }
+    val fallbackColor = if (hasLastValue) Color.White else TextMuted
 
     AutovexInsetField(
         cutCornerSize = 6.dp,
@@ -799,20 +708,15 @@ private fun ObdSensorParameterCard(
             Text(
                 text = valueAnnotated,
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = if (isFreshWithValue) OrbitronFontFamily else RajdhaniFontFamily,
+                    fontFamily = if (hasLastValue) OrbitronFontFamily else RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (isFreshWithValue) valueFontSize else 15.sp,
+                    fontSize = if (hasLastValue) valueFontSize else 15.sp,
                     color = fallbackColor
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
-            ObdFreshnessBadge(
-                state = model.freshnessState,
-                compact = false,
-                testTag = "${model.tag}_status"
-            )
         }
     }
 }
@@ -824,9 +728,7 @@ private fun ObdFeaturedConsumptionCard(
     sourceLabel: String?,
     vehicleSpeedKmh: Int?
 ) {
-    val isUpdatedWithConsumption = isConnected &&
-        model.freshnessState == ObdSensorFreshnessState.UPDATED &&
-        model.numberText != null
+    val hasLastConsumptionValue = isConnected && model.numberText != null
 
     val isVehicleStoppedWithFreshSensors = isConnected &&
         model.freshnessState == ObdSensorFreshnessState.UPDATED &&
@@ -835,7 +737,7 @@ private fun ObdFeaturedConsumptionCard(
         vehicleSpeedKmh < 3
 
     val mainDisplay: AnnotatedString = when {
-        isUpdatedWithConsumption -> buildAnnotatedString {
+        hasLastConsumptionValue -> buildAnnotatedString {
             withStyle(
                 SpanStyle(
                     fontFamily = OrbitronFontFamily,
@@ -866,17 +768,17 @@ private fun ObdFeaturedConsumptionCard(
     val footnoteText: String
     val footnoteColor: Color
     when {
-        isUpdatedWithConsumption -> {
-            footnoteText = "Origem real: ${sourceLabel ?: "ECU ELM327"} • Todos os sensores atualizados"
-            footnoteColor = StatusGreen
+        hasLastConsumptionValue -> {
+            footnoteText = "Último cálculo válido • Origem: ${sourceLabel ?: "ECU ELM327"}"
+            footnoteColor = TextSecondary
         }
         isVehicleStoppedWithFreshSensors -> {
-            footnoteText = "Sensores atualizados. O cálculo em km/L inicia a partir de 3 km/h."
+            footnoteText = "ECU respondendo normalmente. O consumo em km/L aparece a partir de 3 km/h."
             footnoteColor = TextSecondary
         }
         isConnected && model.freshnessState == ObdSensorFreshnessState.STALE_SIGNAL -> {
-            footnoteText = "Exibição suspensa: um ou mais sensores necessários excederam 12s sem atualização. Será retomada automaticamente quando o sinal voltar."
-            footnoteColor = StatusAmber
+            footnoteText = "Aguardando nova leitura válida dos sensores de consumo."
+            footnoteColor = TextSecondary
         }
         isConnected -> {
             footnoteText = "Calculado somente quando velocidade (>= 3 km/h) e MAF ou MAP + IAT + RPM estiverem atualizados."
@@ -918,6 +820,8 @@ private fun ObdFeaturedConsumptionCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.width(8.dp))
+                // Indicador fixo, sem animação: informa a validade do cálculo
+                // sem reintroduzir o pisca-pisca dos cards da ECU.
                 ObdFreshnessBadge(
                     state = model.freshnessState,
                     compact = true,
@@ -927,12 +831,13 @@ private fun ObdFeaturedConsumptionCard(
 
             Text(
                 text = mainDisplay,
+                modifier = Modifier.height(38.dp),
                 style = MaterialTheme.typography.headlineSmall.copy(
-                    fontFamily = if (isUpdatedWithConsumption) OrbitronFontFamily else RajdhaniFontFamily,
+                    fontFamily = if (hasLastConsumptionValue) OrbitronFontFamily else RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (isUpdatedWithConsumption) 28.sp else 17.sp,
+                    fontSize = if (hasLastConsumptionValue) 28.sp else 20.sp,
                     color = when {
-                        isUpdatedWithConsumption -> Color.White
+                        hasLastConsumptionValue -> Color.White
                         model.freshnessState == ObdSensorFreshnessState.STALE_SIGNAL -> StatusAmber
                         else -> TextMuted
                     }
@@ -943,11 +848,14 @@ private fun ObdFeaturedConsumptionCard(
 
             Text(
                 text = footnoteText,
+                modifier = Modifier.heightIn(min = 30.dp),
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontFamily = InterFontFamily,
                     color = footnoteColor,
                     fontSize = 11.sp
-                )
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -960,12 +868,15 @@ private fun ObdFreshnessBadge(
     testTag: String
 ) {
     val (label, accentColor) = when (state) {
-        ObdSensorFreshnessState.UPDATED -> "ATUALIZADO" to StatusGreen
+        ObdSensorFreshnessState.UPDATED -> "AO VIVO" to StatusGreen
         ObdSensorFreshnessState.STALE_SIGNAL -> {
-            if (compact) "DESATUALIZADO" to StatusAmber
-            else "SINAL DO SENSOR DESATUALIZADO" to StatusAmber
+            if (compact) "SEM LEITURA" to TextSecondary
+            else "SEM LEITURA RECENTE" to TextSecondary
         }
-        ObdSensorFreshnessState.NO_UPDATE -> "SEM ATUALIZAÇÃO" to StatusAmber
+        ObdSensorFreshnessState.NO_UPDATE -> {
+            if (compact) "AGUARDANDO" to TextSecondary
+            else "AGUARDANDO LEITURA" to TextSecondary
+        }
     }
 
     Surface(
@@ -1011,7 +922,8 @@ private fun ObdDiagnosticsPanel(
         hasOrangeBottomGlow = false,
         hasRivets = true,
         cutCornerSize = 10.dp,
-        testTag = "panel_obd_diagnostics"
+        testTag = "panel_obd_diagnostics",
+        animateEntrance = false
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(

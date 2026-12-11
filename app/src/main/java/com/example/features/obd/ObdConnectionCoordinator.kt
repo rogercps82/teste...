@@ -33,8 +33,19 @@ class ObdConnectionCoordinator(
     private val pollIntervalMs: Long = 350L,
     private val reconnectDelayMs: Long = 1_500L
 ) {
+    // Estado interno recebe cada resposta do ELM327; a UI recebe apenas snapshots consolidados.
     private val _snapshot = MutableStateFlow(ObdLiveSnapshot())
-    val snapshot: StateFlow<ObdLiveSnapshot> = _snapshot.asStateFlow()
+    private val _publishedSnapshot = MutableStateFlow(_snapshot.value)
+    val snapshot: StateFlow<ObdLiveSnapshot> = _publishedSnapshot.asStateFlow()
+
+    /** Atualiza o estado interno e, por padrão, publica imediatamente mudanças não telemétricas. */
+    private fun updateSnapshot(
+        publishImmediately: Boolean = true,
+        transform: (ObdLiveSnapshot) -> ObdLiveSnapshot
+    ) {
+        _snapshot.update(transform)
+        if (publishImmediately) _publishedSnapshot.value = _snapshot.value
+    }
 
     @Volatile
     private var activeSession: ObdTransportSession? = null
@@ -66,7 +77,7 @@ class ObdConnectionCoordinator(
                 if (saved != null) {
                     lastDeviceName = saved.first
                     lastDeviceAddress = saved.second
-                    _snapshot.update { cur ->
+                    updateSnapshot { cur ->
                         if (cur.selectedDeviceAddress == null) {
                             cur.copy(
                                 selectedDeviceName = saved.first,
@@ -100,7 +111,7 @@ class ObdConnectionCoordinator(
         val hasConnect = gateway.hasConnectPermission()
         val paired = if (supported && hasConnect) gateway.getPairedDevices() else emptyList()
 
-        _snapshot.update { cur ->
+        updateSnapshot { cur ->
             val mergedDevices = mergeDeviceLists(paired, cur.availableDevices.filter { !it.isPaired })
             val nextState = when {
                 cur.isConnected || cur.isConnectingOrInitializing -> cur.connectionState
@@ -131,7 +142,7 @@ class ObdConnectionCoordinator(
         refreshAvailabilityAndPairedDevices()
         if (!gateway.isBluetoothSupported()) return
         if (!gateway.hasConnectPermission() || !gateway.hasScanPermission()) {
-            _snapshot.update {
+            updateSnapshot {
                 it.copy(
                     connectionState = ObdConnectionState.PERMISSION_REQUIRED,
                     isScanning = false,
@@ -141,7 +152,7 @@ class ObdConnectionCoordinator(
             return
         }
         if (!gateway.isBluetoothEnabled()) {
-            _snapshot.update {
+            updateSnapshot {
                 it.copy(
                     connectionState = ObdConnectionState.BLUETOOTH_DISABLED,
                     isScanning = false,
@@ -152,7 +163,7 @@ class ObdConnectionCoordinator(
         }
 
         val paired = gateway.getPairedDevices()
-        _snapshot.update {
+        updateSnapshot {
             it.copy(
                 connectionState = if (it.isConnected) ObdConnectionState.CONNECTED else ObdConnectionState.SEARCHING_DEVICES,
                 isScanning = true,
@@ -164,12 +175,12 @@ class ObdConnectionCoordinator(
 
         val started = gateway.startDiscovery(
             onDeviceFound = { found ->
-                _snapshot.update { cur ->
+                updateSnapshot { cur ->
                     cur.copy(availableDevices = mergeDeviceLists(cur.availableDevices, listOf(found)))
                 }
             },
             onFinished = {
-                _snapshot.update { cur ->
+                updateSnapshot { cur ->
                     val finishedState = if (cur.isConnected) {
                         ObdConnectionState.CONNECTED
                     } else {
@@ -191,7 +202,7 @@ class ObdConnectionCoordinator(
         )
 
         if (!started) {
-            _snapshot.update { cur ->
+            updateSnapshot { cur ->
                 cur.copy(
                     connectionState = if (cur.isConnected) ObdConnectionState.CONNECTED else ObdConnectionState.DISCONNECTED,
                     isScanning = false,
@@ -207,7 +218,7 @@ class ObdConnectionCoordinator(
 
     fun stopDeviceSearch() {
         gateway.stopDiscovery()
-        _snapshot.update { cur ->
+        updateSnapshot { cur ->
             cur.copy(
                 isScanning = false,
                 connectionState = if (cur.connectionState == ObdConnectionState.SEARCHING_DEVICES) {
@@ -222,7 +233,7 @@ class ObdConnectionCoordinator(
     fun selectDevice(device: ObdBluetoothDeviceItem) {
         lastDeviceAddress = device.address
         lastDeviceName = device.name
-        _snapshot.update {
+        updateSnapshot {
             it.copy(
                 selectedDeviceName = device.name,
                 selectedDeviceAddress = device.address,
@@ -245,7 +256,7 @@ class ObdConnectionCoordinator(
             ?: targetAddress
 
         if (targetAddress.isNullOrBlank()) {
-            _snapshot.update {
+            updateSnapshot {
                 it.copy(
                     lastErrorMessage = "Selecione primeiro um adaptador ELM327 na lista de dispositivos.",
                     statusMessage = "Nenhum adaptador selecionado."
@@ -255,7 +266,7 @@ class ObdConnectionCoordinator(
         }
 
         if (!gateway.isBluetoothSupported()) {
-            _snapshot.update {
+            updateSnapshot {
                 it.copy(
                     connectionState = ObdConnectionState.ERROR,
                     statusMessage = "Bluetooth indisponível neste dispositivo."
@@ -264,7 +275,7 @@ class ObdConnectionCoordinator(
             return
         }
         if (!gateway.hasConnectPermission()) {
-            _snapshot.update {
+            updateSnapshot {
                 it.copy(
                     connectionState = ObdConnectionState.PERMISSION_REQUIRED,
                     statusMessage = "Permissão de Bluetooth necessária para conectar ao ELM327."
@@ -273,7 +284,7 @@ class ObdConnectionCoordinator(
             return
         }
         if (!gateway.isBluetoothEnabled()) {
-            _snapshot.update {
+            updateSnapshot {
                 it.copy(
                     connectionState = ObdConnectionState.BLUETOOTH_DISABLED,
                     statusMessage = "Bluetooth desativado. Ative para conectar ao adaptador."
@@ -289,7 +300,7 @@ class ObdConnectionCoordinator(
         connectionJob?.cancel()
         closeActiveSessionOnly()
 
-        _snapshot.update {
+        updateSnapshot {
             it.copy(
                 connectionState = ObdConnectionState.CONNECTING,
                 selectedDeviceName = targetName,
@@ -315,7 +326,7 @@ class ObdConnectionCoordinator(
         val addr = _snapshot.value.selectedDeviceAddress ?: lastDeviceAddress
         val name = _snapshot.value.selectedDeviceName ?: lastDeviceName
         if (addr.isNullOrBlank()) {
-            _snapshot.update {
+            updateSnapshot {
                 it.copy(statusMessage = "Selecione um adaptador ELM327 antes de reconectar.")
             }
             return
@@ -335,7 +346,7 @@ class ObdConnectionCoordinator(
         connectionJob?.cancel()
         connectionJob = null
         closeActiveSessionOnly()
-        _snapshot.update { cur ->
+        updateSnapshot { cur ->
             cur.copy(
                 connectionState = ObdConnectionState.DISCONNECTED,
                 protocolName = null,
@@ -372,8 +383,8 @@ class ObdConnectionCoordinator(
      * qualquer leitura ou cálculo de consumo instantâneo com sinal desatualizado.
      */
     fun evaluateSensorFreshness(nowMs: Long = nowProvider()) {
-        _snapshot.update { cur ->
-            if (!cur.isConnected) return@update cur
+        updateSnapshot { cur ->
+            if (!cur.isConnected) return@updateSnapshot cur
             recomputeWithFreshness(cur, nowMs)
         }
     }
@@ -381,7 +392,7 @@ class ObdConnectionCoordinator(
     fun refreshDiagnosticsReadOnly() {
         val session = activeSession
         if (session == null || !session.isConnected) {
-            _snapshot.update {
+            updateSnapshot {
                 it.copy(statusMessage = "Conecte-se ao ELM327 antes de consultar códigos de falha.")
             }
             return
@@ -390,7 +401,7 @@ class ObdConnectionCoordinator(
             runCatching {
                 readDiagnosticsInternal(session)
             }.onFailure { err ->
-                _snapshot.update {
+                updateSnapshot {
                     it.copy(lastErrorMessage = "Falha ao ler códigos de falha: ${err.message ?: "erro de comunicação"}")
                 }
             }
@@ -412,7 +423,7 @@ class ObdConnectionCoordinator(
 
         while (scope.isActive && !userRequestedDisconnect) {
             if (attempt > 0) {
-                _snapshot.update {
+                updateSnapshot {
                     it.clearLiveTelemetry().copy(
                         connectionState = ObdConnectionState.RECONNECTING,
                         statusMessage = "Conexão perdida. Reconectando ao ELM327 ($attempt/$maxReconnectAttempts)..."
@@ -428,7 +439,7 @@ class ObdConnectionCoordinator(
                 val errMsg = openResult.exceptionOrNull()?.message
                     ?: "Não foi possível abrir canal Bluetooth com $deviceName."
                 if (attempt == 0 || attempt >= maxReconnectAttempts) {
-                    _snapshot.update {
+                    updateSnapshot {
                         it.clearLiveTelemetry().copy(
                             connectionState = ObdConnectionState.ERROR,
                             lastErrorMessage = errMsg,
@@ -443,7 +454,7 @@ class ObdConnectionCoordinator(
 
             activeSession = session
             try {
-                _snapshot.update {
+                updateSnapshot {
                     it.clearLiveTelemetry().copy(
                         connectionState = ObdConnectionState.INITIALIZING_ECU,
                         statusMessage = "Inicializando ELM327 e identificando parâmetros da ECU..."
@@ -496,7 +507,7 @@ class ObdConnectionCoordinator(
                 )
                 val connectedAtMs = nowProvider()
 
-                _snapshot.update { cur ->
+                updateSnapshot { cur ->
                     val nextTimes = if (initialVoltage != null) {
                         mapOf(OBD_ATRV_VOLTAGE_TIMESTAMP_KEY to connectedAtMs)
                     } else {
@@ -532,7 +543,7 @@ class ObdConnectionCoordinator(
                 closeActiveSessionOnly()
                 attempt++
                 if (attempt > maxReconnectAttempts) {
-                    _snapshot.update {
+                    updateSnapshot {
                         it.clearLiveTelemetry().copy(
                             connectionState = ObdConnectionState.DISCONNECTED,
                             lastErrorMessage = "Não foi possível reconectar ao adaptador ELM327.",
@@ -549,7 +560,7 @@ class ObdConnectionCoordinator(
                 if (userRequestedDisconnect) return
                 attempt++
                 if (attempt > maxReconnectAttempts) {
-                    _snapshot.update {
+                    updateSnapshot {
                         it.clearLiveTelemetry().copy(
                             connectionState = ObdConnectionState.ERROR,
                             lastErrorMessage = io.message ?: "Conexão Bluetooth perdida com o ELM327.",
@@ -560,7 +571,7 @@ class ObdConnectionCoordinator(
                 }
             } catch (ex: Exception) {
                 closeActiveSessionOnly()
-                _snapshot.update {
+                updateSnapshot {
                     it.clearLiveTelemetry().copy(
                         connectionState = ObdConnectionState.ERROR,
                         lastErrorMessage = ex.message ?: "Erro de comunicação com a central eletrônica.",
@@ -579,14 +590,22 @@ class ObdConnectionCoordinator(
         val canQueryPid: (Int) -> Boolean = { pid ->
             discoveredSupported.isEmpty() || pid in discoveredSupported
         }
+        // Os três PIDs abaixo alimentam o consumo instantâneo. Consultá-los em
+        // rodízio junto com temperatura/tensão fazia cada um ultrapassar a janela
+        // de validade de 12s, impedindo que MAF ou MAP+IAT+RPM ficassem válidos juntos.
+        // Mantemos esse pequeno grupo atualizado em todo ciclo, sem alterar o estado visual.
+        val consumptionPidsOrder = listOf(
+            Elm327ProtocolEngine.PID_MAF_FLOW,
+            Elm327ProtocolEngine.PID_INTAKE_MAP,
+            Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP
+        ).filter(canQueryPid)
+
+        // Indicadores úteis ao motorista permanecem em rodízio, sem atrasar
+        // o grupo de sensores do consumo instantâneo.
         val slowPidsOrder = listOf(
             Elm327ProtocolEngine.PID_COOLANT_TEMP,
-            Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP,
-            Elm327ProtocolEngine.PID_ENGINE_LOAD,
-            Elm327ProtocolEngine.PID_STFT_B1,
-            Elm327ProtocolEngine.PID_LTFT_B1,
-            Elm327ProtocolEngine.PID_MAF_FLOW,
-            Elm327ProtocolEngine.PID_CONTROL_MODULE_VOLTAGE
+            Elm327ProtocolEngine.PID_CONTROL_MODULE_VOLTAGE,
+            Elm327ProtocolEngine.PID_ENGINE_LOAD
         ).filter(canQueryPid)
 
         var cycle = 0
@@ -609,24 +628,12 @@ class ObdConnectionCoordinator(
                 }
             }
 
-            if (canQueryPid(Elm327ProtocolEngine.PID_INTAKE_MAP)) {
-                val raw = session.sendCommand("010B")
-                val mapKpa = Elm327ProtocolEngine.decodeManifoldPressureKpa(raw)
-                updatePidValueOrUnsupported(Elm327ProtocolEngine.PID_INTAKE_MAP, raw, mapKpa != null) { cur ->
-                    cur.copy(manifoldPressureKpa = mapKpa)
-                }
+            // Atualiza todas as entradas do cálculo em cada ciclo. Assim, a janela
+            // de 12s não é consumida pelo rodízio de sensores não relacionados.
+            consumptionPidsOrder.forEach { pid ->
+                querySlowPid(session, pid)
             }
 
-            if (canQueryPid(Elm327ProtocolEngine.PID_THROTTLE_POS)) {
-                val raw = session.sendCommand("0111")
-                val tps = Elm327ProtocolEngine.decodeThrottlePositionPct(raw)
-                updatePidValueOrUnsupported(Elm327ProtocolEngine.PID_THROTTLE_POS, raw, tps != null) { cur ->
-                    cur.copy(throttlePositionPct = tps)
-                }
-            }
-
-            // A cada ciclo consulta um parâmetro lento (temperatura, mistura, carga, MAF/tensão)
-            // para manter todos os PIDs suportados dentro da janela de validade de 12 segundos.
             if (slowPidsOrder.isNotEmpty()) {
                 val slowPid = slowPidsOrder[slowCursor % slowPidsOrder.size]
                 slowCursor++
@@ -636,7 +643,7 @@ class ObdConnectionCoordinator(
                 if (!canQueryPid(Elm327ProtocolEngine.PID_CONTROL_MODULE_VOLTAGE)) {
                     val v = Elm327ProtocolEngine.parseAtRvVoltage(session.sendCommand("ATRV"))
                     val now = nowProvider()
-                    _snapshot.update { cur ->
+                    updateSnapshot(publishImmediately = false) { cur ->
                         val updated = if (v != null) {
                             val nextTimes = cur.pidLastUpdatedMs.toMutableMap()
                             nextTimes[OBD_ATRV_VOLTAGE_TIMESTAMP_KEY] = now
@@ -652,9 +659,11 @@ class ObdConnectionCoordinator(
             // Expira leituras antigas (> 12s) e calcula consumo instantâneo apenas se todos os
             // sensores necessários estiverem atualizados.
             val now = nowProvider()
-            _snapshot.update { cur ->
+            updateSnapshot(publishImmediately = false) { cur ->
                 recomputeWithFreshness(cur, now).copy(lastUpdatedMs = now)
             }
+            // Publica uma vez por ciclo, após reunir as respostas dos PIDs consultados.
+            _publishedSnapshot.value = _snapshot.value
 
             cycle++
             val effectivePollInterval = if (!appInForeground && !activeTripInProgress) {
@@ -677,6 +686,10 @@ class ObdConnectionCoordinator(
             Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP -> {
                 val v = Elm327ProtocolEngine.decodeIntakeAirTempC(raw)
                 updatePidValueOrUnsupported(pid, raw, v != null) { it.copy(intakeAirTempC = v) }
+            }
+            Elm327ProtocolEngine.PID_INTAKE_MAP -> {
+                val v = Elm327ProtocolEngine.decodeManifoldPressureKpa(raw)
+                updatePidValueOrUnsupported(pid, raw, v != null) { it.copy(manifoldPressureKpa = v) }
             }
             Elm327ProtocolEngine.PID_ENGINE_LOAD -> {
                 val v = Elm327ProtocolEngine.decodeEngineLoadPct(raw)
@@ -718,7 +731,7 @@ class ObdConnectionCoordinator(
             pendingCodes.forEach { add(ObdDtcPortugueseCatalog.explain(it, isPending = true)) }
         }
 
-        _snapshot.update { cur ->
+        updateSnapshot { cur ->
             cur.copy(
                 milActive = monitorStatus?.first ?: (confirmedCodes.isNotEmpty()),
                 ecuDtcCount = monitorStatus?.second ?: dtcList.size,
@@ -735,11 +748,14 @@ class ObdConnectionCoordinator(
         updater: (ObdLiveSnapshot) -> ObdLiveSnapshot
     ) {
         val now = nowProvider()
-        _snapshot.update { cur ->
+        updateSnapshot(publishImmediately = false) { cur ->
             val nextTimes = cur.pidLastUpdatedMs.toMutableMap()
             val updated = if (decodedValid) {
                 nextTimes[pid] = now
-                updater(cur).copy(pidLastUpdatedMs = nextTimes)
+                updater(cur).copy(
+                    pidLastUpdatedMs = nextTimes,
+                    lastSuccessfulEcuResponseMs = now
+                )
             } else {
                 cur
             }
@@ -765,23 +781,36 @@ class ObdConnectionCoordinator(
         snapshot: ObdLiveSnapshot,
         nowMs: Long
     ): ObdLiveSnapshot {
-        val pruned = snapshot.expireStaleSensors(nowMs)
-        val calc = if (pruned.areInstantConsumptionSensorsFresh(nowMs)) {
+        // Keep the last valid PID values visible. Expiring them from the snapshot
+        // caused the ECU cards to alternate between numbers and placeholders.
+        // Consumption is still recalculated only while its required sensors are fresh.
+        val calc = if (snapshot.areInstantConsumptionSensorsFresh(nowMs)) {
             Elm327ProtocolEngine.computeReliableInstantConsumptionKmL(
-                speedKmh = pruned.vehicleSpeedKmh?.toDouble(),
-                mafGramsPerSec = pruned.mafGramsPerSec,
-                rpm = pruned.rpm,
-                manifoldPressureKpa = pruned.manifoldPressureKpa,
-                intakeAirTempC = pruned.intakeAirTempC,
+                speedKmh = snapshot.vehicleSpeedKmh?.toDouble(),
+                mafGramsPerSec = snapshot.mafGramsPerSec,
+                rpm = snapshot.rpm,
+                manifoldPressureKpa = snapshot.manifoldPressureKpa,
+                intakeAirTempC = snapshot.intakeAirTempC,
                 fuelType = activeFuelType,
-                shortTermFuelTrimPct = pruned.shortTermFuelTrimPct
+                shortTermFuelTrimPct = snapshot.shortTermFuelTrimPct
             )
         } else {
             null
         }
-        return pruned.copy(
-            instantConsumptionKmL = calc?.first,
-            instantConsumptionSource = calc?.second
+        val speedIsFreshAndStopped = snapshot.vehicleSpeedKmh != null &&
+            snapshot.vehicleSpeedKmh < 3 &&
+            snapshot.isPidFresh(Elm327ProtocolEngine.PID_VEHICLE_SPEED, nowMs)
+        return snapshot.copy(
+            instantConsumptionKmL = when {
+                speedIsFreshAndStopped -> null
+                calc != null -> calc.first
+                else -> snapshot.instantConsumptionKmL
+            },
+            instantConsumptionSource = when {
+                speedIsFreshAndStopped -> null
+                calc != null -> calc.second
+                else -> snapshot.instantConsumptionSource
+            }
         )
     }
 
@@ -805,6 +834,7 @@ class ObdConnectionCoordinator(
         supportedPids = emptyMap(),
         pidLastUpdatedMs = emptyMap(),
         lastDtcReadTimestampMs = null,
+        lastSuccessfulEcuResponseMs = null,
         lastUpdatedMs = null
     )
 

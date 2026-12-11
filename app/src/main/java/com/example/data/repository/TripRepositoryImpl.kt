@@ -160,7 +160,16 @@ class TripRepositoryImpl(
                 gpsLastFixTimestampMs = telemetry?.gpsLastFixTimestampMs,
                 gpsLossDetectedAtMs = telemetry?.gpsLossDetectedAtMs,
                 hasUnmeasuredGpsGap = telemetry?.hasUnmeasuredGpsGap,
-                distanceSource = telemetry?.distanceSource ?: "ODOMETER_ONLY"
+                distanceSource = telemetry?.distanceSource ?: "ODOMETER_ONLY",
+                fuelReferenceKmL = telemetry?.fuelReferenceKmL ?: trip.fuelReferenceKmL,
+                autonomyStartKm = telemetry?.autonomyStartKm ?: trip.autonomyStartKm,
+                autonomyEndKm = telemetry?.autonomyEndKm,
+                estimatedDrivingFuelLiters = telemetry?.estimatedDrivingFuelLiters,
+                idleTimeMs = telemetry?.idleTimeMs,
+                estimatedIdleFuelLiters = telemetry?.estimatedIdleFuelLiters,
+                estimatedTotalFuelLiters = telemetry?.estimatedTotalFuelLiters,
+                fuelTypeAtStart = telemetry?.fuelTypeAtStart ?: trip.fuelTypeAtStart,
+                fuelEstimateMethod = telemetry?.fuelEstimateMethod
             )
             database.withTransaction {
                 val txEvents = mutableListOf<AdxMutationEvent>()
@@ -685,6 +694,15 @@ class TripRepositoryImpl(
         put("destination", trip.destination)
         putDecimal("startOdometer", trip.startOdometer)
         putDecimal("endOdometer", trip.endOdometer)
+        putDecimal("fuelReferenceKmL", trip.fuelReferenceKmL)
+        putDecimal("autonomyStartKm", trip.autonomyStartKm)
+        putDecimal("autonomyEndKm", trip.autonomyEndKm)
+        putDecimal("estimatedDrivingFuelLiters", trip.estimatedDrivingFuelLiters)
+        put("idleTimeMs", trip.idleTimeMs)
+        putDecimal("estimatedIdleFuelLiters", trip.estimatedIdleFuelLiters)
+        putDecimal("estimatedTotalFuelLiters", trip.estimatedTotalFuelLiters)
+        put("fuelTypeAtStart", trip.fuelTypeAtStart)
+        put("fuelEstimateMethod", trip.fuelEstimateMethod)
         put("purpose", trip.purpose)
         putCents("ratePerKmCents", trip.ratePerKm)
         put("updatedAt", trip.updatedAt)

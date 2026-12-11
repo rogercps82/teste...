@@ -1,0 +1,145 @@
+package com.example.features.trips
+
+import com.example.database.entity.FuelEntryEntity
+import com.example.database.entity.TollEntryEntity
+import com.example.database.entity.TripEntryEntity
+import java.text.Normalizer
+import java.util.Locale
+
+/** Custos estimados sem inventar preço ou consumo quando os dados não estão disponíveis. */
+data class TripCostBreakdown(
+    val fuelLiters: Double,
+    val fuelPricePerLiter: Double?,
+    val fuelCost: Double?,
+    val tollCost: Double,
+    val idleTimeMs: Long?,
+    val idleFuelLiters: Double?,
+    val idleFuelCost: Double?,
+    val totalCost: Double?,
+    val costPerKm: Double?,
+    val similarTripsCount: Int,
+    val averageSimilarCostPerKm: Double?,
+    val savingsVsSimilarRoutes: Double?,
+    val oppositePurposeTripsCount: Int,
+    val averageOppositePurposeCostPerKm: Double?,
+    val differenceVsOtherPurposePerKm: Double?,
+    val isFuelCostComplete: Boolean
+)
+
+object TripCostAnalyticsEngine {
+    fun calculate(
+        trip: TripEntryEntity,
+        distanceKm: Double,
+        fuelType: String?,
+        estimatedFuelLiters: Double?,
+        idleFuelLiters: Double?,
+        idleTimeMs: Long?,
+        fuelEntries: List<FuelEntryEntity>,
+        tollEntries: List<TollEntryEntity>,
+        historicalTrips: List<TripEntryEntity>
+    ): TripCostBreakdown {
+        val distance = distanceKm.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+        val liters = estimatedFuelLiters?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+        val idleLiters = idleFuelLiters?.takeIf { it.isFinite() && it >= 0.0 }
+        val price = resolveFuelPrice(fuelEntries, fuelType, trip.endTimestamp ?: trip.startTimestamp)
+        val fuelCost = price?.let { liters * it }
+        val idleCost = if (price != null && idleLiters != null) idleLiters * price else null
+        val tollCost = tollEntries.asSequence()
+            .filter { it.deletedAt == null && it.tripId == trip.id && it.amount.isFinite() && it.amount >= 0.0 }
+            .sumOf { it.amount }
+        val hasEstimate = estimatedFuelLiters?.let { it.isFinite() && it >= 0.0 } == true
+        val complete = hasEstimate && price != null
+        val total = if (complete) (fuelCost ?: 0.0) + tollCost else null
+        val perKm = total?.takeIf { distance > 0.0 }?.div(distance)
+
+        val comparable = historicalTrips.asSequence()
+            .filter { it.id != trip.id && it.deletedAt == null && it.endTimestamp != null && it.endOdometer != null }
+            .filter {
+                normalizeRoute(it.origin) == normalizeRoute(trip.origin) &&
+                    normalizeRoute(it.destination) == normalizeRoute(trip.destination)
+            }
+            .filter { it.purpose.equals(trip.purpose, ignoreCase = true) }
+            .mapNotNull { old ->
+                val oldDistance = ((old.endOdometer ?: old.startOdometer) - old.startOdometer)
+                    .takeIf { it.isFinite() && it > 0.0 } ?: return@mapNotNull null
+                val oldLiters = old.estimatedTotalFuelLiters
+                    ?: old.estimatedDrivingFuelLiters?.let { it + (old.estimatedIdleFuelLiters ?: 0.0) }
+                    ?: return@mapNotNull null
+                val oldPrice = resolveFuelPrice(
+                    fuelEntries, old.fuelTypeAtStart, old.endTimestamp ?: old.startTimestamp
+                ) ?: return@mapNotNull null
+                val oldTolls = tollEntries.asSequence()
+                    .filter { it.deletedAt == null && it.tripId == old.id && it.amount.isFinite() && it.amount >= 0.0 }
+                    .sumOf { it.amount }
+                (oldLiters * oldPrice + oldTolls) / oldDistance
+            }
+            .filter { it.isFinite() && it >= 0.0 }
+            .toList()
+        val similarAverage = comparable.takeIf { it.isNotEmpty() }?.average()
+        val savings = if (perKm != null && similarAverage != null) {
+            (similarAverage - perKm) * distance
+        } else null
+        val oppositePurposeCosts = historicalTrips.asSequence()
+            .filter { it.id != trip.id && it.deletedAt == null && it.endTimestamp != null && it.endOdometer != null }
+            .filter {
+                normalizeRoute(it.origin) == normalizeRoute(trip.origin) &&
+                    normalizeRoute(it.destination) == normalizeRoute(trip.destination)
+            }
+            .filter { !it.purpose.equals(trip.purpose, ignoreCase = true) }
+            .mapNotNull { old ->
+                val oldDistance = ((old.endOdometer ?: old.startOdometer) - old.startOdometer)
+                    .takeIf { it.isFinite() && it > 0.0 } ?: return@mapNotNull null
+                val oldLiters = old.estimatedTotalFuelLiters
+                    ?: old.estimatedDrivingFuelLiters?.let { it + (old.estimatedIdleFuelLiters ?: 0.0) }
+                    ?: return@mapNotNull null
+                val oldPrice = resolveFuelPrice(
+                    fuelEntries, old.fuelTypeAtStart, old.endTimestamp ?: old.startTimestamp
+                ) ?: return@mapNotNull null
+                val oldTolls = tollEntries.asSequence()
+                    .filter { it.deletedAt == null && it.tripId == old.id && it.amount.isFinite() && it.amount >= 0.0 }
+                    .sumOf { it.amount }
+                (oldLiters * oldPrice + oldTolls) / oldDistance
+            }
+            .filter { it.isFinite() && it >= 0.0 }
+            .toList()
+        val oppositeAverage = oppositePurposeCosts.takeIf { it.isNotEmpty() }?.average()
+
+        return TripCostBreakdown(
+            fuelLiters = liters,
+            fuelPricePerLiter = price,
+            fuelCost = fuelCost,
+            tollCost = tollCost,
+            idleTimeMs = idleTimeMs?.takeIf { it >= 0L },
+            idleFuelLiters = idleLiters,
+            idleFuelCost = idleCost,
+            totalCost = total,
+            costPerKm = perKm,
+            similarTripsCount = comparable.size,
+            averageSimilarCostPerKm = similarAverage,
+            savingsVsSimilarRoutes = savings,
+            oppositePurposeTripsCount = oppositePurposeCosts.size,
+            averageOppositePurposeCostPerKm = oppositeAverage,
+            differenceVsOtherPurposePerKm = if (perKm != null && oppositeAverage != null) perKm - oppositeAverage else null,
+            isFuelCostComplete = complete
+        )
+    }
+
+    private fun resolveFuelPrice(entries: List<FuelEntryEntity>, fuelType: String?, atOrBefore: Long): Double? {
+        val target = normalizeFuel(fuelType)
+        return entries.asSequence()
+            .filter { it.deletedAt == null && it.timestamp <= atOrBefore }
+            .filter { it.pricePerLiter.isFinite() && it.pricePerLiter > 0.0 }
+            .filter { target.isBlank() || normalizeFuel(it.fuelType) == target }
+            .maxByOrNull { it.timestamp }
+            ?.pricePerLiter
+    }
+
+    private fun normalizeFuel(value: String?): String = value.orEmpty().trim().lowercase(Locale.ROOT)
+
+    private fun normalizeRoute(value: String): String =
+        Normalizer.normalize(value.trim(), Normalizer.Form.NFD)
+            .replace("\\p{Mn}+".toRegex(), "")
+            .lowercase(Locale.ROOT)
+            .replace("[^a-z0-9]+".toRegex(), " ")
+            .trim()
+}

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -194,7 +195,9 @@ class ObdReliabilityPhase8Test {
         val deadline1 = System.currentTimeMillis() + 5_000L
         while (System.currentTimeMillis() < deadline1) {
             val s = coordinator.snapshot.value
-            if (s.isConnected && s.instantConsumptionKmL != null && s.intakeAirTempC != null) {
+            if (s.isConnected && s.instantConsumptionKmL != null &&
+                s.intakeAirTempC != null && s.manifoldPressureKpa != null &&
+                s.engineLoadPct != null) {
                 break
             }
             Thread.sleep(20L)
@@ -204,7 +207,11 @@ class ObdReliabilityPhase8Test {
         assertTrue(healthy.isConnected)
         assertNotNull(healthy.instantConsumptionKmL)
         assertNotNull(healthy.getPidLastUpdatedMs(Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP))
+        assertNotNull("MAP deve ser consultado e decodificado para o cálculo alternativo", healthy.manifoldPressureKpa)
+        assertNotNull(healthy.getPidLastUpdatedMs(Elm327ProtocolEngine.PID_INTAKE_MAP))
         assertNotNull(healthy.getPidLastUpdatedMs(Elm327ProtocolEngine.PID_ENGINE_RPM))
+        assertEquals(22.0, healthy.engineLoadPct!!, 0.1)
+        assertNotNull("Carga do motor deve ser consultada e atualizada", healthy.getPidLastUpdatedMs(Elm327ProtocolEngine.PID_ENGINE_LOAD))
 
         // Sensor IAT (010F) passa a falhar enquanto os demais continuam respondendo
         failIntakeAirTemp.set(true)
@@ -222,14 +229,18 @@ class ObdReliabilityPhase8Test {
         val deadlineStale = System.currentTimeMillis() + 4_000L
         while (System.currentTimeMillis() < deadlineStale) {
             val s = coordinator.snapshot.value
-            if (s.intakeAirTempC == null && s.instantConsumptionKmL == null) break
+            if (s.getPidFreshnessState(Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP, fakeClock.get()) ==
+                ObdSensorFreshnessState.STALE_SIGNAL) break
             Thread.sleep(20L)
         }
 
         val staleState = coordinator.snapshot.value
-        assertNull("IAT expirado após 12s não deve permanecer visível", staleState.intakeAirTempC)
-        assertNull("Consumo instantâneo deve parar quando sensor necessário fica desatualizado", staleState.instantConsumptionKmL)
-        assertNull(staleState.instantConsumptionSource)
+        assertEquals("Último valor de IAT fica estável na tela", 28, staleState.intakeAirTempC)
+        assertNotNull("Último cálculo fica disponível como referência, sem ser marcado como atual", staleState.instantConsumptionKmL)
+        assertEquals(
+            ObdSensorFreshnessState.STALE_SIGNAL,
+            staleState.getPidFreshnessState(Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP, fakeClock.get())
+        )
         assertNotNull("RPM recente continua sendo exibido", staleState.rpm)
 
         // Restabelece leitura válida de IAT -> consumo instantâneo deve retornar automaticamente
@@ -237,7 +248,8 @@ class ObdReliabilityPhase8Test {
         val deadlineResume = System.currentTimeMillis() + 4_000L
         while (System.currentTimeMillis() < deadlineResume) {
             val s = coordinator.snapshot.value
-            if (s.intakeAirTempC == 28 && s.instantConsumptionKmL != null) break
+            if (s.getPidFreshnessState(Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP, fakeClock.get()) ==
+                ObdSensorFreshnessState.UPDATED && s.instantConsumptionKmL != null) break
             Thread.sleep(20L)
         }
         val resumed = coordinator.snapshot.value
@@ -255,7 +267,7 @@ class ObdReliabilityPhase8Test {
     }
 
     @Test
-    fun obdConnectScreen_showsGreenAtualizadoAndAmberDesatualizadoWithoutStaleNumbers() {
+    fun obdConnectScreen_keepsLastValuesVisibleAndUsesOnlyDriverFacingCards() {
         val baseTime = 5_000_000L
         var uiNowMs by mutableStateOf(baseTime + 4_000L)
         val liveSnapshot = ObdLiveSnapshot(
@@ -266,6 +278,7 @@ class ObdReliabilityPhase8Test {
             statusMessage = "Conectado ao ELM327",
             rpm = 3500f,
             vehicleSpeedKmh = 88,
+            engineLoadPct = 22.0,
             coolantTempC = 85,
             intakeAirTempC = 30,
             manifoldPressureKpa = 60,
@@ -275,6 +288,7 @@ class ObdReliabilityPhase8Test {
             supportedPids = mapOf(
                 Elm327ProtocolEngine.PID_ENGINE_RPM to ObdPidSupportStatus.SUPPORTED,
                 Elm327ProtocolEngine.PID_VEHICLE_SPEED to ObdPidSupportStatus.SUPPORTED,
+                Elm327ProtocolEngine.PID_ENGINE_LOAD to ObdPidSupportStatus.SUPPORTED,
                 Elm327ProtocolEngine.PID_COOLANT_TEMP to ObdPidSupportStatus.SUPPORTED,
                 Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP to ObdPidSupportStatus.SUPPORTED,
                 Elm327ProtocolEngine.PID_INTAKE_MAP to ObdPidSupportStatus.SUPPORTED
@@ -282,11 +296,13 @@ class ObdReliabilityPhase8Test {
             pidLastUpdatedMs = mapOf(
                 Elm327ProtocolEngine.PID_ENGINE_RPM to baseTime + 3_000L,
                 Elm327ProtocolEngine.PID_VEHICLE_SPEED to baseTime + 3_000L,
+                Elm327ProtocolEngine.PID_ENGINE_LOAD to baseTime + 3_000L,
                 Elm327ProtocolEngine.PID_INTAKE_MAP to baseTime + 3_000L,
                 Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP to baseTime, // Vai expirar primeiro
                 Elm327ProtocolEngine.PID_COOLANT_TEMP to baseTime,
                 OBD_ATRV_VOLTAGE_TIMESTAMP_KEY to baseTime + 3_000L
             ),
+            lastSuccessfulEcuResponseMs = baseTime + 3_000L,
             lastUpdatedMs = baseTime + 3_000L
         )
         var snapshotState by mutableStateOf(liveSnapshot)
@@ -313,15 +329,16 @@ class ObdReliabilityPhase8Test {
         composeRule.onNodeWithTag("obd_param_instant_consumption").performScrollTo()
             .assertTextContains("13,4 km/L", substring = true)
         composeRule.onNodeWithTag("obd_param_instant_consumption_status", useUnmergedTree = true)
-            .assertTextContains("ATUALIZADO", substring = true)
+            .assertTextContains("AO VIVO", substring = true)
         composeRule.onNodeWithTag("obd_param_coolant").performScrollTo()
             .assertTextContains("85 °C", substring = true)
-        composeRule.onNodeWithTag("obd_param_coolant_status", useUnmergedTree = true)
-            .assertTextContains("ATUALIZADO", substring = true)
-        // Sensor sem nenhuma leitura recebida ainda exibe SEM ATUALIZAÇÃO
         composeRule.onNodeWithTag("obd_param_load").performScrollTo()
-        composeRule.onNodeWithTag("obd_param_load_status", useUnmergedTree = true)
-            .assertTextContains("SEM ATUALIZAÇÃO", substring = true)
+            .assertTextContains("CARGA DO MOTOR", substring = true)
+            .assertTextContains("22 %", substring = true)
+        // Acelerador, IAT e MAP permanecem ocultos; só a carga útil ao motorista foi restaurada.
+        composeRule.onNodeWithTag("obd_param_throttle").assertDoesNotExist()
+        composeRule.onNodeWithTag("obd_param_iat").assertDoesNotExist()
+        composeRule.onNodeWithTag("obd_param_map").assertDoesNotExist()
 
         // Avança o relógio para 12.500ms após baseTime -> Coolant e IAT passam do limite de 12s
         composeRule.runOnUiThread {
@@ -330,18 +347,99 @@ class ObdReliabilityPhase8Test {
         }
         composeRule.waitForIdle()
 
+        // Mesmo após a janela de validade, o último número permanece estável na tela.
         composeRule.onNodeWithTag("obd_param_coolant").performScrollTo()
-            .assertTextContains("--", substring = true)
-        composeRule.onNodeWithTag("obd_param_coolant_status", useUnmergedTree = true)
-            .assertTextContains("SINAL DO SENSOR DESATUALIZADO", substring = true)
+            .assertTextContains("85 °C", substring = true)
         composeRule.onNodeWithTag("obd_param_instant_consumption").performScrollTo()
-            .assertTextContains("--", substring = true)
-        composeRule.onNodeWithTag("obd_param_instant_consumption_status", useUnmergedTree = true)
-            .assertTextContains("DESATUALIZADO", substring = true)
-        // RPM ainda está dentro dos 12s (9.5s atrás) -> mantém ATUALIZADO
+            .assertTextContains("13,4 km/L", substring = true)
+        // RPM ainda está dentro dos 12s e também permanece estável.
         composeRule.onNodeWithTag("obd_param_rpm").performScrollTo()
             .assertTextContains("3500 rpm", substring = true)
-        composeRule.onNodeWithTag("obd_param_rpm_status", useUnmergedTree = true)
-            .assertTextContains("ATUALIZADO", substring = true)
+        composeRule.onNodeWithTag("obd_live_summary_freshness_badge", useUnmergedTree = true)
+            .assertTextContains("AO VIVO", substring = true)
     }
+
+    @Test
+    fun stationaryVehicle_keepsEcuLiveAndDoesNotMarkConsumptionAsStale() {
+        val now = 9_000_000L
+        val snapshot = ObdLiveSnapshot(
+            connectionState = ObdConnectionState.CONNECTED,
+            rpm = 850f,
+            vehicleSpeedKmh = 0,
+            coolantTempC = 88,
+            batteryVoltageV = 14.1,
+            pidLastUpdatedMs = mapOf(
+                Elm327ProtocolEngine.PID_ENGINE_RPM to now,
+                Elm327ProtocolEngine.PID_VEHICLE_SPEED to now,
+                Elm327ProtocolEngine.PID_COOLANT_TEMP to now,
+                OBD_ATRV_VOLTAGE_TIMESTAMP_KEY to now,
+                Elm327ProtocolEngine.PID_MAF_FLOW to now - OBD_SENSOR_VALIDITY_TIMEOUT_MS - 1L
+            ),
+            lastSuccessfulEcuResponseMs = now,
+            lastUpdatedMs = now
+        )
+
+        assertEquals(
+            ObdSensorFreshnessState.UPDATED,
+            snapshot.getEcuCommunicationFreshnessState(now)
+        )
+        assertEquals(
+            ObdSensorFreshnessState.UPDATED,
+            snapshot.getInstantConsumptionFreshnessState(now)
+        )
+        assertNull(snapshot.expireStaleSensors(now).instantConsumptionKmL)
+
+        val afterCommunicationTimeout = now + OBD_SENSOR_VALIDITY_TIMEOUT_MS + 1L
+        assertEquals(
+            ObdSensorFreshnessState.STALE_SIGNAL,
+            snapshot.getEcuCommunicationFreshnessState(afterCommunicationTimeout)
+        )
+    }
+
+    @Test
+    fun obdConnectScreen_stationaryVehicle_showsStableLiveEcuAndStoppedConsumption() {
+        val now = 10_000_000L
+        val snapshot = ObdLiveSnapshot(
+            connectionState = ObdConnectionState.CONNECTED,
+            selectedDeviceName = "ELM327 Sandero",
+            rpm = 850f,
+            vehicleSpeedKmh = 0,
+            coolantTempC = 88,
+            batteryVoltageV = 14.1,
+            pidLastUpdatedMs = mapOf(
+                Elm327ProtocolEngine.PID_ENGINE_RPM to now,
+                Elm327ProtocolEngine.PID_VEHICLE_SPEED to now,
+                Elm327ProtocolEngine.PID_COOLANT_TEMP to now,
+                OBD_ATRV_VOLTAGE_TIMESTAMP_KEY to now,
+                Elm327ProtocolEngine.PID_MAF_FLOW to now - OBD_SENSOR_VALIDITY_TIMEOUT_MS - 1L
+            ),
+            lastSuccessfulEcuResponseMs = now,
+            lastUpdatedMs = now
+        )
+
+        composeRule.setContent {
+            AutovexTheme(motionEnabledOverride = false) {
+                AutovexObdConnectScreen(
+                    uiState = snapshot,
+                    onRefreshDevices = {},
+                    onStartSearch = {},
+                    onStopSearch = {},
+                    onSelectDevice = {},
+                    onConnect = {},
+                    onDisconnect = {},
+                    onReconnect = {},
+                    onRefreshDiagnostics = {},
+                    onNavigateBack = {},
+                    nowProvider = { now }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("obd_param_instant_consumption").performScrollTo()
+            .assertTextContains("Veículo parado", substring = true)
+        composeRule.onNodeWithTag("obd_live_summary_freshness_badge", useUnmergedTree = true)
+            .assertTextContains("AO VIVO", substring = true)
+    }
+
 }

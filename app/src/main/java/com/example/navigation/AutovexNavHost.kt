@@ -914,6 +914,7 @@ fun AutovexNavHost(
                         onOpenTripSummary = {
                             navController.navigate(AutovexDestination.TripPerformanceSummary.route)
                         },
+                        onSetCurrentFuelBars = { bars -> vm.setCurrentFuelBars(bars) },
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }

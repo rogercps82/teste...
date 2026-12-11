@@ -67,6 +67,13 @@ data class ManualOdometerChangeRecord(
     val source: String
 )
 
+data class TripFuelLevelReference(
+    val bars: Int,
+    val fuelName: String?,
+    val odometerKm: Double?,
+    val timestampMs: Long
+)
+
 open class PreferencesManager(private val context: Context) {
 
     /** Snapshot imutável para compensar falhas em restaurações coordenadas com o Room. */
@@ -104,6 +111,11 @@ open class PreferencesManager(private val context: Context) {
         val KEY_BAR_SIMULATOR_HISTORY_JSON = stringPreferencesKey("key_bar_simulator_history_json")
         val KEY_BAR_SIMULATOR_LAST_BARS = intPreferencesKey("key_bar_simulator_last_bars")
         val KEY_BAR_SIMULATOR_LAST_FUEL = stringPreferencesKey("key_bar_simulator_last_fuel")
+        // Referência manual do nível real do tanque, separada da calibração do simulador.
+        val KEY_TRIP_FUEL_REFERENCE_BARS = intPreferencesKey("key_trip_fuel_reference_bars")
+        val KEY_TRIP_FUEL_REFERENCE_FUEL = stringPreferencesKey("key_trip_fuel_reference_fuel")
+        val KEY_TRIP_FUEL_REFERENCE_ODOMETER = doublePreferencesKey("key_trip_fuel_reference_odometer")
+        val KEY_TRIP_FUEL_REFERENCE_TIMESTAMP = longPreferencesKey("key_trip_fuel_reference_timestamp")
         // Rastreador local de alterações do backup (independente do ADX 1.0 FINANCIAL_CORE)
         val KEY_LOCAL_BACKUP_CHANGE_SEQ = longPreferencesKey("key_local_backup_change_seq")
         val KEY_LOCAL_BACKUP_LAST_CHANGE_TS = longPreferencesKey("key_local_backup_last_change_ts")
@@ -271,6 +283,43 @@ open class PreferencesManager(private val context: Context) {
             bars to fuel
         }
         .distinctUntilChanged()
+
+    val tripFuelLevelReference: Flow<TripFuelLevelReference?> = context.dataStore.data
+        .map { preferences ->
+            val bars = preferences[KEY_TRIP_FUEL_REFERENCE_BARS] ?: return@map null
+            TripFuelLevelReference(
+                bars = bars.coerceIn(0, BarAutonomyCalibrationEngine.TOTAL_BARS),
+                fuelName = preferences[KEY_TRIP_FUEL_REFERENCE_FUEL],
+                odometerKm = preferences[KEY_TRIP_FUEL_REFERENCE_ODOMETER]
+                    ?.takeIf { it.isFinite() && it >= 0.0 },
+                timestampMs = preferences[KEY_TRIP_FUEL_REFERENCE_TIMESTAMP] ?: 0L
+            )
+        }
+        .distinctUntilChanged()
+
+    open suspend fun saveTripFuelLevelReference(
+        bars: Int,
+        fuelName: String?,
+        odometerKm: Double?,
+        timestampMs: Long = System.currentTimeMillis()
+    ) {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_TRIP_FUEL_REFERENCE_BARS] =
+                bars.coerceIn(0, BarAutonomyCalibrationEngine.TOTAL_BARS)
+            fuelName?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                preferences[KEY_TRIP_FUEL_REFERENCE_FUEL] = it
+            } ?: preferences.remove(KEY_TRIP_FUEL_REFERENCE_FUEL)
+            odometerKm?.takeIf { it.isFinite() && it >= 0.0 }?.let {
+                preferences[KEY_TRIP_FUEL_REFERENCE_ODOMETER] = it
+            } ?: preferences.remove(KEY_TRIP_FUEL_REFERENCE_ODOMETER)
+            preferences[KEY_TRIP_FUEL_REFERENCE_TIMESTAMP] = timestampMs
+            preferences.appendLocalBackupChangeLocked(
+                source = "TRIP_FUEL_LEVEL_REFERENCE",
+                operation = BackupSourceCatalog.OP_UPDATE,
+                timestampMs = timestampMs
+            )
+        }
+    }
 
     data class BarAutonomyBackupSnapshot(
         val rawHistoryJson: String?,
