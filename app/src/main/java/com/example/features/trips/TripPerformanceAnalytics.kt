@@ -677,7 +677,7 @@ object TripPerformanceAnalyticsEngine {
                     key = "driving_smoothness",
                     label = "Suavidade de Condução",
                     score = score,
-                    caption = "$" + "{abruptChanges} variação(ões) brusca(s) detectada(s)"
+                    caption = "Variações bruscas: " + abruptChanges
                 )
             }
         }
@@ -692,7 +692,7 @@ object TripPerformanceAnalyticsEngine {
                 key = "idle_efficiency",
                 label = "Gestão de Marcha Lenta",
                 score = score,
-                caption = "$" + "{(idleRatio * 100.0).roundToInt()}% do tempo em marcha lenta"
+                caption = (idleRatio * 100.0).roundToInt().toString() + "% do tempo em marcha lenta"
             )
         }
 
