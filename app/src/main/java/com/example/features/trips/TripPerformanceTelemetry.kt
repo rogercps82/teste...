@@ -3,6 +3,7 @@ package com.example.features.trips
 import androidx.compose.ui.graphics.Color
 import com.example.core.constants.AppConstants
 import com.example.core.util.Formatters
+import com.example.core.datastore.TripFuelLevelReference
 import com.example.database.entity.FuelEntryEntity
 import com.example.database.entity.TripEntryEntity
 import com.example.domain.model.BarAutonomyCalibrationEngine
@@ -177,6 +178,17 @@ object Sandero10TelemetryPhysics {
             }
         }
         return 9.0
+    }
+
+    /**
+     * Quilometragem consumida desde uma referência de odômetro.
+     * Não depende de haver TripEntry: inclui automaticamente deslocamentos PESSOAIS
+     * reconciliados, viagens WORK e qualquer outro trecho refletido no hodômetro.
+     */
+    fun distanceSinceOdometerReference(referenceOdometerKm: Double?, currentOdometerKm: Double?): Double? {
+        val reference = referenceOdometerKm?.takeIf { it.isFinite() && it >= 0.0 } ?: return null
+        val current = currentOdometerKm?.takeIf { it.isFinite() && it >= reference } ?: return null
+        return current - reference
     }
 
     /**
@@ -566,6 +578,7 @@ object TripPerformanceTelemetryBuilder {
         fuelEntries: List<FuelEntryEntity>,
         barLastSelection: Pair<Int?, String?> = null to null,
         barAutonomySimulations: List<BarAutonomySimulationRecord> = emptyList(),
+        fuelLevelReference: TripFuelLevelReference? = null,
         sessionAnalytics: TripPerformanceSessionAnalytics = TripPerformanceSessionAnalytics(),
         gpsSnapshot: TripGpsLiveSnapshot = TripGpsLiveSnapshot(),
         obdSnapshot: ObdLiveSnapshot = ObdLiveSnapshot()
@@ -638,6 +651,25 @@ object TripPerformanceTelemetryBuilder {
                 fuelType = activeFuel
             )
         } else null
+        val matchingFuelKey = activeFuel?.takeIf { it.isNotBlank() }?.let(ChartsAdvancedAnalytics::fuelKey)
+        val latestMatchingRefuelTimestamp = fuelEntries.asSequence()
+            .filter { it.deletedAt == null && it.liters > 0.0 }
+            .filter { matchingFuelKey == null || ChartsAdvancedAnalytics.fuelKey(it.fuelType) == matchingFuelKey }
+            .maxOfOrNull { it.timestamp } ?: Long.MIN_VALUE
+        val manualReferenceIsNewest = fuelLevelReference != null &&
+            fuelLevelReference.timestampMs >= latestMatchingRefuelTimestamp
+        val manualReferenceLiters = if (activeTrip == null && manualReferenceIsNewest) {
+            val referenceLiters = Sandero10TelemetryPhysics.litersAtBarLevel(
+                fuelLevelReference!!.bars, tankCapacity, calibration
+            )
+            val distanceSinceReference = if (currentOdo != null && fuelLevelReference.odometerKm != null) {
+                (currentOdo - fuelLevelReference.odometerKm).coerceAtLeast(0.0)
+            } else 0.0
+            val consumedSinceReference = if (referenceKmL != null && referenceKmL > 0.0) {
+                distanceSinceReference / referenceKmL
+            } else 0.0
+            (referenceLiters - consumedSinceReference).coerceIn(0.0, tankCapacity)
+        } else null
         val openingLiters = if (activeTrip != null) {
             referenceKmL?.let { reference ->
                 activeTrip.autonomyStartKm
@@ -647,7 +679,8 @@ object TripPerformanceTelemetryBuilder {
                 Sandero10TelemetryPhysics.litersAtBarLevel(level, tankCapacity, calibration)
             } ?: smartOpeningLiters?.coerceIn(0.0, tankCapacity)
         } else {
-            refuelBasedOpeningLiters
+            manualReferenceLiters
+                ?: refuelBasedOpeningLiters
                 ?: bars9?.let { level -> Sandero10TelemetryPhysics.litersAtBarLevel(level, tankCapacity, calibration) }
                 ?: smartOpeningLiters?.coerceIn(0.0, tankCapacity)
         }
@@ -711,6 +744,7 @@ object TripPerformanceTelemetryBuilder {
             fuelProgressBars = progressBars,
             fuelLevelSource = when {
                 remainingAfterTripRefuels != null -> "ABASTECIMENTOS + CONSUMO HISTÓRICO"
+                manualReferenceLiters != null -> "AJUSTE MANUAL + CONSUMO DESDE O AJUSTE"
                 refuelBasedOpeningLiters != null -> "ABASTECIMENTOS + CONSUMO HISTÓRICO"
                 activeTrip?.autonomyStartKm != null -> "AUTONOMIA DE PARTIDA + CONSUMO"
                 bars9 != null && calibration?.levels?.any { it.isCalibrated } == true -> "CALIBRAÇÃO + ESTIMATIVA 1.0"

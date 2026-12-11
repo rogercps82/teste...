@@ -26,6 +26,17 @@ class TripFuelLevelPersistenceTest {
     )
 
     @Test
+    fun manualFuelReferenceCountsAutomaticPersonalAndWorkMileageWithoutTripEntries() {
+        // Sem TripEntry iniciada: o avanço do hodômetro já representa o percurso PESSOAL automático.
+        assertEquals(
+            125.0,
+            Sandero10TelemetryPhysics.distanceSinceOdometerReference(2_000.0, 2_125.0)!!,
+            0.001
+        )
+        assertNull(Sandero10TelemetryPhysics.distanceSinceOdometerReference(2_125.0, 2_000.0))
+    }
+
+    @Test
     fun reconstructsTankLevelFromLastFullFillAndLaterPartialFills() {
         val result = Sandero10TelemetryPhysics.estimateRemainingFuelLitersFromRefuels(
             fuelEntries = listOf(

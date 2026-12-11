@@ -146,6 +146,7 @@ fun TripManagementScreen(
     onOpenObdConnect: () -> Unit = {},
     onRequestFinishTripFromPerformance: (TripEntryEntity) -> Unit = onRequestFinishTrip,
     onOpenTripSummary: () -> Unit = {},
+    onSetCurrentFuelBars: (Int) -> Unit = {},
     onConsumePendingTripSummary: () -> Unit = {},
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -374,7 +375,8 @@ fun TripManagementScreen(
                                 uiState = uiState,
                                 onRefreshGpsStatus = onRefreshGpsStatus,
                                 onOpenObdConnect = onOpenObdConnect,
-                                onRequestFinishTrip = onRequestFinishTripFromPerformance
+                                onRequestFinishTrip = onRequestFinishTripFromPerformance,
+                                onSetCurrentFuelBars = onSetCurrentFuelBars
                             )
                         }
                     }
