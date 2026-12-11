@@ -634,8 +634,10 @@ private fun ObdLiveParametersPanel(
         fuelTrimCard.freshnessState == ObdSensorFreshnessState.STALE_SIGNAL ||
         consumptionFreshness == ObdSensorFreshnessState.STALE_SIGNAL
 
+    // O resumo representa a conexão global: um PID lento não deve fazer
+    // todo o painel alternar para estado de falha enquanto outros seguem ao vivo.
     val summaryFreshness = when {
-        anyUpdated && !anyStale -> ObdSensorFreshnessState.UPDATED
+        anyUpdated -> ObdSensorFreshnessState.UPDATED
         anyStale -> ObdSensorFreshnessState.STALE_SIGNAL
         else -> ObdSensorFreshnessState.NO_UPDATE
     }
@@ -960,12 +962,15 @@ private fun ObdFreshnessBadge(
     testTag: String
 ) {
     val (label, accentColor) = when (state) {
-        ObdSensorFreshnessState.UPDATED -> "ATUALIZADO" to StatusGreen
+        ObdSensorFreshnessState.UPDATED -> "AO VIVO" to StatusGreen
         ObdSensorFreshnessState.STALE_SIGNAL -> {
-            if (compact) "DESATUALIZADO" to StatusAmber
-            else "SINAL DO SENSOR DESATUALIZADO" to StatusAmber
+            if (compact) "SINAL FRACO" to StatusAmber
+            else "SEM SINAL DO SENSOR" to StatusAmber
         }
-        ObdSensorFreshnessState.NO_UPDATE -> "SEM ATUALIZAÇÃO" to StatusAmber
+        ObdSensorFreshnessState.NO_UPDATE -> {
+            if (compact) "AGUARDANDO" to TextSecondary
+            else "AGUARDANDO LEITURA" to TextSecondary
+        }
     }
 
     Surface(
