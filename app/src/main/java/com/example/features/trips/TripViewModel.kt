@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.core.datastore.PreferencesManager
+import com.example.core.datastore.TripFuelLevelReference
 import com.example.core.pdf.GeneratedTripPdf
 import com.example.core.pdf.TripPdfExporter
 import com.example.core.pdf.TripPdfModality
@@ -126,7 +127,8 @@ data class TripUiState(
     val performanceSessionAnalytics: TripPerformanceSessionAnalytics = TripPerformanceSessionAnalytics(),
     val generalPerformanceOverview: GeneralTripPerformanceOverview = GeneralTripPerformanceOverview(),
     val completedTripSummary: CompletedTripPerformanceSummary? = null,
-    val pendingOpenTripSummary: Boolean = false
+    val pendingOpenTripSummary: Boolean = false,
+    val fuelLevelReference: TripFuelLevelReference? = null
 )
 
 private data class TripRawInputs(
@@ -143,7 +145,8 @@ private data class TripRawInputs(
     val barLastSelection: Pair<Int?, String?> = null to null,
     val barAutonomySimulations: List<BarAutonomySimulationRecord> = emptyList(),
     val gpsSnapshot: TripGpsLiveSnapshot = TripGpsLiveSnapshot(),
-    val obdSnapshot: ObdLiveSnapshot = ObdLiveSnapshot()
+    val obdSnapshot: ObdLiveSnapshot = ObdLiveSnapshot(),
+    val fuelLevelReference: TripFuelLevelReference? = null
 )
 
 private data class TripUiControls(
@@ -285,10 +288,12 @@ class TripViewModel(
     }
 
     private val rawInputsWithBarCalibrationFlow: Flow<TripRawInputs> = combine(
-        rawInputsFlow,
-        preferencesManager.barAutonomySimulations
-    ) { raw, calibrationRecords ->
-        raw.copy(barAutonomySimulations = calibrationRecords)
+        combine(rawInputsFlow, preferencesManager.barAutonomySimulations) { raw, calibrationRecords ->
+            raw.copy(barAutonomySimulations = calibrationRecords)
+        },
+        preferencesManager.tripFuelLevelReference
+    ) { raw, reference ->
+        raw.copy(fuelLevelReference = reference)
     }
 
     private val controlsFlow: Flow<TripUiControls> = combine(
@@ -426,6 +431,7 @@ class TripViewModel(
             fuelEntries = raw.fuels,
             barLastSelection = raw.barLastSelection,
             barAutonomySimulations = raw.barAutonomySimulations,
+            fuelLevelReference = raw.fuelLevelReference,
             sessionAnalytics = sessionAnalytics,
             gpsSnapshot = raw.gpsSnapshot,
             obdSnapshot = raw.obdSnapshot
@@ -482,7 +488,8 @@ class TripViewModel(
             performanceSessionAnalytics = sessionAnalytics,
             generalPerformanceOverview = generalPerformanceOverview,
             completedTripSummary = ctrl.completedTripSummary,
-            pendingOpenTripSummary = ctrl.pendingOpenTripSummary
+            pendingOpenTripSummary = ctrl.pendingOpenTripSummary,
+            fuelLevelReference = raw.fuelLevelReference
         )
     }
         .flowOn(Dispatchers.Default)
@@ -544,6 +551,22 @@ class TripViewModel(
 
     fun refreshGpsStatus() {
         gpsTrackingCoordinator?.refreshStatus()
+    }
+
+    fun setCurrentFuelBars(bars: Int) {
+        viewModelScope.launch {
+            val state = uiState.value
+            val fuelName = state.activeTrip?.fuelTypeAtStart
+                ?: state.performanceTelemetry.activeFuelLabel
+                ?: state.vehicleDisplayLabel
+            val odometer = state.currentVehicleOdometer.takeIf { it.isFinite() && it >= 0.0 }
+            preferencesManager.saveTripFuelLevelReference(
+                bars = bars.coerceIn(0, 9),
+                fuelName = fuelName,
+                odometerKm = odometer
+            )
+            _successMessage.value = "Nível atual do tanque salvo: ${bars.coerceIn(0, 9)}/9."
+        }
     }
 
     fun setHomeAddress(address: String) {
