@@ -1,6 +1,8 @@
 package com.example.features.trips
 
 import com.example.database.entity.TripEntryEntity
+import com.example.database.entity.FuelEntryEntity
+import com.example.database.entity.TollEntryEntity
 import com.example.features.obd.Elm327ProtocolEngine
 import com.example.features.obd.ObdLiveSnapshot
 import com.example.features.trips.gps.TripGpsLiveSnapshot
@@ -188,7 +190,8 @@ data class CompletedTripPerformanceSummary(
     val estimatedIdleFuelLiters: Double? = null,
     val estimatedTotalFuelLiters: Double? = null,
     val fuelTypeAtStart: String? = null,
-    val fuelEstimateMethod: String? = null
+    val fuelEstimateMethod: String? = null,
+    val tripCost: TripCostBreakdown? = null
 )
 
 /**
@@ -527,7 +530,8 @@ object TripPerformanceAnalyticsEngine {
             baselineKmL = baselineKmL,
             maxCoolantTempC = maxCoolant,
             avgSpeedKmh = avgSpeed,
-            maxSpeedKmh = maxSpeed
+            maxSpeedKmh = maxSpeed,
+            samples = samples
         )
 
         return TripPerformanceSessionAnalytics(
@@ -564,7 +568,10 @@ object TripPerformanceAnalyticsEngine {
         baselineKmL: Double = Sandero10TelemetryPhysics.DEFAULT_BASELINE_KML,
         maxCoolantTempC: Int?,
         avgSpeedKmh: Double?,
-        maxSpeedKmh: Double?
+        maxSpeedKmh: Double?,
+        samples: List<TripTelemetrySample> = emptyList(),
+        idleTimeMs: Long? = null,
+        totalDurationMs: Long? = null
     ): TripPerformanceScoreBreakdown {
         val dims = mutableListOf<PerformanceDimensionMetric>()
 
@@ -644,6 +651,48 @@ object TripPerformanceAnalyticsEngine {
                 label = "Regularidade Velocidade",
                 score = consistency,
                 caption = "Méd ${avgSpeedKmh.roundToInt()} / Máx ${maxSpeedKmh.roundToInt()} km/h"
+            )
+        }
+
+        // Suavidade de condução: variações fortes entre amostras próximas.
+        val speedSamples = samples.mapNotNull { sample ->
+            sample.speedKmh?.takeIf { it.isFinite() && it >= 0.0 }?.let { sample.timestampMs to it }
+        }.sortedBy { it.first }
+        if (speedSamples.size >= 4) {
+            var transitions = 0
+            var abruptChanges = 0
+            for (index in 1 until speedSamples.size) {
+                val previous = speedSamples[index - 1]
+                val current = speedSamples[index]
+                val deltaMs = current.first - previous.first
+                if (deltaMs in 1L..10_000L) {
+                    transitions++
+                    if (kotlin.math.abs(current.second - previous.second) >= 18.0) abruptChanges++
+                }
+            }
+            if (transitions >= 3) {
+                val abruptRatio = abruptChanges.toDouble() / transitions.toDouble()
+                val score = (100.0 - abruptRatio * 80.0).roundToInt().coerceIn(20, 100)
+                dims += PerformanceDimensionMetric(
+                    key = "driving_smoothness",
+                    label = "Suavidade de Condução",
+                    score = score,
+                    caption = "$" + "{abruptChanges} variação(ões) brusca(s) detectada(s)"
+                )
+            }
+        }
+
+        // Marcha lenta só pontua quando a telemetria e a duração são confiáveis.
+        val trackedDuration = totalDurationMs?.takeIf { it >= 300_000L }
+        val reliableIdle = idleTimeMs?.takeIf { it >= 0L }
+        if (trackedDuration != null && reliableIdle != null) {
+            val idleRatio = (reliableIdle.toDouble() / trackedDuration.toDouble()).coerceIn(0.0, 1.0)
+            val score = (100.0 - idleRatio * 160.0).roundToInt().coerceIn(30, 100)
+            dims += PerformanceDimensionMetric(
+                key = "idle_efficiency",
+                label = "Gestão de Marcha Lenta",
+                score = score,
+                caption = "$" + "{(idleRatio * 100.0).roundToInt()}% do tempo em marcha lenta"
             )
         }
 
@@ -728,7 +777,10 @@ object TripPerformanceAnalyticsEngine {
         endOdometer: Double,
         endTimestamp: Long,
         telemetry: TripPerformanceLiveTelemetry,
-        session: TripPerformanceSessionAnalytics
+        session: TripPerformanceSessionAnalytics,
+        fuelEntries: List<FuelEntryEntity> = emptyList(),
+        tollEntries: List<TollEntryEntity> = emptyList(),
+        historicalTrips: List<TripEntryEntity> = emptyList()
     ): CompletedTripPerformanceSummary {
         val odoDistance = (endOdometer - trip.startOdometer).coerceAtLeast(0.0)
         val totalDurationMs = max(0L, endTimestamp - trip.startTimestamp)
@@ -783,7 +835,10 @@ object TripPerformanceAnalyticsEngine {
             baselineKmL = telemetry.avgConsumptionKmL ?: Sandero10TelemetryPhysics.DEFAULT_BASELINE_KML,
             maxCoolantTempC = session.maxCoolantTempC,
             avgSpeedKmh = avgSpeedKmh,
-            maxSpeedKmh = maxSpeedKmh
+            maxSpeedKmh = maxSpeedKmh,
+            samples = session.samples,
+            idleTimeMs = session.idleTimeMs.takeIf { session.hasIdleTelemetry },
+            totalDurationMs = totalDurationMs
         )
 
         val usedObd = session.samples.any { it.rpm != null || it.engineLoadPct != null || it.coolantTempC != null } ||
@@ -801,6 +856,18 @@ object TripPerformanceAnalyticsEngine {
             fuelType = fuelTypeAtStart,
             obdMovingFuelLiters = session.obdMovingFuelLiters,
             obdMovingDistanceKm = session.obdMovingDistanceKm
+        )
+
+        val tripCost = TripCostAnalyticsEngine.calculate(
+            trip = trip,
+            distanceKm = odoDistance,
+            fuelType = fuelTypeAtStart,
+            estimatedFuelLiters = fuelEstimate.totalLiters,
+            idleFuelLiters = fuelEstimate.idleLiters,
+            idleTimeMs = session.idleTimeMs.takeIf { session.hasIdleTelemetry },
+            fuelEntries = fuelEntries,
+            tollEntries = tollEntries,
+            historicalTrips = historicalTrips
         )
 
         return CompletedTripPerformanceSummary(
@@ -846,7 +913,8 @@ object TripPerformanceAnalyticsEngine {
             estimatedIdleFuelLiters = fuelEstimate.idleLiters,
             estimatedTotalFuelLiters = fuelEstimate.totalLiters,
             fuelTypeAtStart = fuelTypeAtStart,
-            fuelEstimateMethod = fuelEstimate.source
+            fuelEstimateMethod = fuelEstimate.source,
+            tripCost = tripCost
         )
     }
 
