@@ -112,7 +112,7 @@ class TripCostAnalyticsTest {
         val keys = score.dimensions.map { it.key }.toSet()
         kotlin.test.assertTrue("driving_smoothness" in keys)
         kotlin.test.assertTrue("idle_efficiency" in keys)
-        kotlin.test.assertTrue(score.overallScore in 0..100)
+        kotlin.test.assertNotNull(score.overallScore).also { kotlin.test.assertTrue(it in 0..100) }
     }
 
     private fun trip(
