@@ -713,7 +713,7 @@ private fun TripCostSummaryCard(cost: TripCostBreakdown?) {
                     value = Formatters.formatCurrency(cost.tollCost),
                     accent = TextPrimary
                 )
-                Divider(color = Color(0xFF46515C).copy(alpha = 0.65f))
+                Spacer(modifier = Modifier.height(2.dp))
                 CostSummaryRow(
                     label = "CUSTO TOTAL",
                     value = cost.totalCost?.let { Formatters.formatCurrency(it) } ?: "Estimativa incompleta",
