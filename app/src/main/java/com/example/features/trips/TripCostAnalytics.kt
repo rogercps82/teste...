@@ -20,6 +20,9 @@ data class TripCostBreakdown(
     val similarTripsCount: Int,
     val averageSimilarCostPerKm: Double?,
     val savingsVsSimilarRoutes: Double?,
+    val oppositePurposeTripsCount: Int,
+    val averageOppositePurposeCostPerKm: Double?,
+    val differenceVsOtherPurposePerKm: Double?,
     val isFuelCostComplete: Boolean
 )
 
@@ -76,6 +79,30 @@ object TripCostAnalyticsEngine {
         val savings = if (perKm != null && similarAverage != null) {
             (similarAverage - perKm) * distance
         } else null
+        val oppositePurposeCosts = historicalTrips.asSequence()
+            .filter { it.id != trip.id && it.deletedAt == null && it.endTimestamp != null && it.endOdometer != null }
+            .filter {
+                normalizeRoute(it.origin) == normalizeRoute(trip.origin) &&
+                    normalizeRoute(it.destination) == normalizeRoute(trip.destination)
+            }
+            .filter { !it.purpose.equals(trip.purpose, ignoreCase = true) }
+            .mapNotNull { old ->
+                val oldDistance = ((old.endOdometer ?: old.startOdometer) - old.startOdometer)
+                    .takeIf { it.isFinite() && it > 0.0 } ?: return@mapNotNull null
+                val oldLiters = old.estimatedTotalFuelLiters
+                    ?: old.estimatedDrivingFuelLiters?.let { it + (old.estimatedIdleFuelLiters ?: 0.0) }
+                    ?: return@mapNotNull null
+                val oldPrice = resolveFuelPrice(
+                    fuelEntries, old.fuelTypeAtStart, old.endTimestamp ?: old.startTimestamp
+                ) ?: return@mapNotNull null
+                val oldTolls = tollEntries.asSequence()
+                    .filter { it.deletedAt == null && it.tripId == old.id && it.amount.isFinite() && it.amount >= 0.0 }
+                    .sumOf { it.amount }
+                (oldLiters * oldPrice + oldTolls) / oldDistance
+            }
+            .filter { it.isFinite() && it >= 0.0 }
+            .toList()
+        val oppositeAverage = oppositePurposeCosts.takeIf { it.isNotEmpty() }?.average()
 
         return TripCostBreakdown(
             fuelLiters = liters,
@@ -90,6 +117,9 @@ object TripCostAnalyticsEngine {
             similarTripsCount = comparable.size,
             averageSimilarCostPerKm = similarAverage,
             savingsVsSimilarRoutes = savings,
+            oppositePurposeTripsCount = oppositePurposeCosts.size,
+            averageOppositePurposeCostPerKm = oppositeAverage,
+            differenceVsOtherPurposePerKm = if (perKm != null && oppositeAverage != null) perKm - oppositeAverage else null,
             isFuelCostComplete = complete
         )
     }
