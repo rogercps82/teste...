@@ -180,6 +180,80 @@ object Sandero10TelemetryPhysics {
     }
 
     /**
+     * Reconstrói o nível atual do tanque a partir do último abastecimento de tanque cheio,
+     * somando abastecimentos parciais posteriores e descontando a distância pelo consumo histórico.
+     * Assim o nível não depende do seletor temporário do simulador e sobrevive a novas viagens/reinícios.
+     */
+    fun estimateRemainingFuelLitersFromRefuels(
+        fuelEntries: List<FuelEntryEntity>,
+        currentOdometerKm: Double,
+        tankCapacityLiters: Double,
+        historicalKmL: Double?,
+        fuelType: String?
+    ): Double? {
+        val capacity = tankCapacityLiters.takeIf { it.isFinite() && it > 0.0 } ?: return null
+        val currentOdo = currentOdometerKm.takeIf { it.isFinite() && it >= 0.0 } ?: return null
+        val kmPerLiter = historicalKmL?.takeIf { it.isFinite() && it > 0.0 } ?: return null
+        val targetFuelKey = fuelType?.takeIf { it.isNotBlank() }?.let(ChartsAdvancedAnalytics::fuelKey)
+        val entries = fuelEntries.asSequence()
+            .filter { it.deletedAt == null && it.odometer.isFinite() && it.odometer >= 0.0 &&
+                it.liters.isFinite() && it.liters > 0.0 && it.odometer <= currentOdo }
+            .filter { entry ->
+                targetFuelKey == null || ChartsAdvancedAnalytics.fuelKey(entry.fuelType) == targetFuelKey
+            }
+            .sortedWith(compareBy<FuelEntryEntity> { it.odometer }.thenBy { it.timestamp })
+            .toList()
+        val lastFullIndex = entries.indexOfLast { it.isFullTank }
+        if (lastFullIndex < 0) return null
+
+        var liters = capacity
+        var lastOdo = entries[lastFullIndex].odometer
+        for (entry in entries.drop(lastFullIndex + 1)) {
+            val segmentKm = (entry.odometer - lastOdo).coerceAtLeast(0.0)
+            liters = (liters - segmentKm / kmPerLiter).coerceAtLeast(0.0)
+            liters = if (entry.isFullTank) capacity else (liters + entry.liters).coerceAtMost(capacity)
+            lastOdo = max(lastOdo, entry.odometer)
+        }
+        val finalDistanceKm = (currentOdo - lastOdo).coerceAtLeast(0.0)
+        return (liters - finalDistanceKm / kmPerLiter).coerceIn(0.0, capacity)
+    }
+
+    /** Aplica abastecimentos feitos durante a viagem, preservando a queda entre cada parada. */
+    fun applyTripRefuelsToRemainingLiters(
+        openingLiters: Double,
+        tripStartOdometerKm: Double,
+        currentOdometerKm: Double,
+        tripStartTimestampMs: Long,
+        fuelEntries: List<FuelEntryEntity>,
+        tankCapacityLiters: Double,
+        historicalKmL: Double?,
+        fuelType: String?
+    ): Double? {
+        val capacity = tankCapacityLiters.takeIf { it.isFinite() && it > 0.0 } ?: return null
+        val kmPerLiter = historicalKmL?.takeIf { it.isFinite() && it > 0.0 } ?: return null
+        if (!openingLiters.isFinite() || !tripStartOdometerKm.isFinite() ||
+            !currentOdometerKm.isFinite() || currentOdometerKm < tripStartOdometerKm) return null
+        val targetFuelKey = fuelType?.takeIf { it.isNotBlank() }?.let(ChartsAdvancedAnalytics::fuelKey)
+        val refuels = fuelEntries.asSequence()
+            .filter { it.deletedAt == null && it.timestamp >= tripStartTimestampMs &&
+                it.odometer.isFinite() && it.odometer in tripStartOdometerKm..currentOdometerKm &&
+                it.liters.isFinite() && it.liters > 0.0 }
+            .filter { entry -> targetFuelKey == null || ChartsAdvancedAnalytics.fuelKey(entry.fuelType) == targetFuelKey }
+            .sortedWith(compareBy<FuelEntryEntity> { it.odometer }.thenBy { it.timestamp })
+            .toList()
+        if (refuels.isEmpty()) return null
+        var liters = openingLiters.coerceIn(0.0, capacity)
+        var lastOdo = tripStartOdometerKm
+        for (entry in refuels) {
+            liters = (liters - (entry.odometer - lastOdo).coerceAtLeast(0.0) / kmPerLiter).coerceAtLeast(0.0)
+            liters = if (entry.isFullTank) capacity else (liters + entry.liters).coerceAtMost(capacity)
+            lastOdo = max(lastOdo, entry.odometer)
+        }
+        return (liters - (currentOdometerKm - lastOdo).coerceAtLeast(0.0) / kmPerLiter)
+            .coerceIn(0.0, capacity)
+    }
+
+    /**
      * Calcula a autonomia estimada (km) do Sandero 1.0 com base nos litros restantes e consumo médio.
      */
     fun calculateSanderoAutonomyKm(
@@ -555,13 +629,28 @@ object TripPerformanceTelemetryBuilder {
             }
         // A autonomia salva na abertura congela o volume inicial da viagem; mudanças posteriores
         // no seletor do simulador não deslocam artificialmente o nível durante o percurso.
-        val openingLiters = referenceKmL?.let { reference ->
-            activeTrip?.autonomyStartKm
-                ?.takeIf { it.isFinite() && it >= 0.0 }
-                ?.let { (it / reference).coerceIn(0.0, tankCapacity) }
-        } ?: bars9?.let { level ->
-            Sandero10TelemetryPhysics.litersAtBarLevel(level, tankCapacity, calibration)
-        } ?: smartOpeningLiters?.coerceIn(0.0, tankCapacity)
+        val refuelBasedOpeningLiters = if (activeTrip == null && currentOdo != null) {
+            Sandero10TelemetryPhysics.estimateRemainingFuelLitersFromRefuels(
+                fuelEntries = fuelEntries,
+                currentOdometerKm = currentOdo,
+                tankCapacityLiters = tankCapacity,
+                historicalKmL = referenceKmL,
+                fuelType = activeFuel
+            )
+        } else null
+        val openingLiters = if (activeTrip != null) {
+            referenceKmL?.let { reference ->
+                activeTrip.autonomyStartKm
+                    ?.takeIf { it.isFinite() && it >= 0.0 }
+                    ?.let { (it / reference).coerceIn(0.0, tankCapacity) }
+            } ?: bars9?.let { level ->
+                Sandero10TelemetryPhysics.litersAtBarLevel(level, tankCapacity, calibration)
+            } ?: smartOpeningLiters?.coerceIn(0.0, tankCapacity)
+        } else {
+            refuelBasedOpeningLiters
+                ?: bars9?.let { level -> Sandero10TelemetryPhysics.litersAtBarLevel(level, tankCapacity, calibration) }
+                ?: smartOpeningLiters?.coerceIn(0.0, tankCapacity)
+        }
 
         val tripFuelEstimate = if (activeTrip != null) {
             TripFuelEstimateEngine.calculate(
@@ -578,7 +667,23 @@ object TripPerformanceTelemetryBuilder {
             )
         } else null
         val consumedLiters = tripFuelEstimate?.totalLiters?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
-        val remainingLiters = openingLiters?.let { (it - consumedLiters).coerceIn(0.0, tankCapacity) }
+        val odometerForFuel = currentOdo ?: activeTrip?.let { trip ->
+            tripDistanceForFuel?.takeIf { it.isFinite() && it >= 0.0 }?.let { trip.startOdometer + it }
+        }
+        val remainingAfterTripRefuels = if (activeTrip != null && openingLiters != null && odometerForFuel != null) {
+            Sandero10TelemetryPhysics.applyTripRefuelsToRemainingLiters(
+                openingLiters = openingLiters,
+                tripStartOdometerKm = activeTrip.startOdometer,
+                currentOdometerKm = odometerForFuel,
+                tripStartTimestampMs = activeTrip.startTimestamp,
+                fuelEntries = fuelEntries,
+                tankCapacityLiters = tankCapacity,
+                historicalKmL = referenceKmL,
+                fuelType = activeTrip.fuelTypeAtStart ?: activeFuel
+            )
+        } else null
+        val remainingLiters = remainingAfterTripRefuels
+            ?: openingLiters?.let { (it - consumedLiters).coerceIn(0.0, tankCapacity) }
         val progressBars = remainingLiters?.let { Sandero10TelemetryPhysics.progressiveBarLevel(it, tankCapacity, calibration) }
         val fuelBlocks9 = progressBars?.roundToInt()?.coerceIn(0, 9)
 
@@ -586,9 +691,7 @@ object TripPerformanceTelemetryBuilder {
             is OpeningEstimateState.Available -> estimate.estimatedRemainingDistanceKm.takeIf { it.isFinite() && it >= 0.0 }
             else -> null
         }
-        val currentAutonomy = if (activeTrip != null && remainingLiters != null && referenceKmL != null) {
-            BarAutonomyCalibrationEngine.calculateAutonomyKm(remainingLiters, referenceKmL)
-        } else if (remainingLiters != null && referenceKmL != null && bars9 != null) {
+        val currentAutonomy = if (remainingLiters != null && referenceKmL != null) {
             BarAutonomyCalibrationEngine.calculateAutonomyKm(remainingLiters, referenceKmL)
         } else {
             smartAutonomy
@@ -607,6 +710,8 @@ object TripPerformanceTelemetryBuilder {
             fuelBlocksLit = fuelBlocks9,
             fuelProgressBars = progressBars,
             fuelLevelSource = when {
+                remainingAfterTripRefuels != null -> "ABASTECIMENTOS + CONSUMO HISTÓRICO"
+                refuelBasedOpeningLiters != null -> "ABASTECIMENTOS + CONSUMO HISTÓRICO"
                 activeTrip?.autonomyStartKm != null -> "AUTONOMIA DE PARTIDA + CONSUMO"
                 bars9 != null && calibration?.levels?.any { it.isCalibrated } == true -> "CALIBRAÇÃO + ESTIMATIVA 1.0"
                 bars9 != null -> "CONSTANTE 1.0 • 5 L/BARRA"
