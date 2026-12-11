@@ -90,6 +90,7 @@ fun TripPerformanceSection(
     onRefreshGpsStatus: () -> Unit = {},
     onOpenObdConnect: () -> Unit = {},
     onRequestFinishTrip: (TripEntryEntity) -> Unit = {},
+    onSetCurrentFuelBars: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val activeTrip = uiState.activeTrip
@@ -103,6 +104,9 @@ fun TripPerformanceSection(
     var showPreviewWhenNoTrip by remember { mutableStateOf(false) }
     var demoState by remember { mutableStateOf(TripPerformanceDemoState()) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var selectedFuelBars by remember(uiState.fuelLevelReference?.bars) {
+        mutableStateOf((uiState.fuelLevelReference?.bars ?: 2).coerceIn(0, 9).toFloat())
+    }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -296,6 +300,13 @@ fun TripPerformanceSection(
                     }
                 }
             }
+
+            FuelLevelReferenceCard(
+                selectedBars = selectedFuelBars,
+                savedBars = uiState.fuelLevelReference?.bars,
+                onBarsChange = { selectedFuelBars = it },
+                onSave = { onSetCurrentFuelBars(selectedFuelBars.roundToInt()) }
+            )
 
             if (isObdLive) {
                 TripPerformanceCluster(
