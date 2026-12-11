@@ -181,6 +181,17 @@ object Sandero10TelemetryPhysics {
     }
 
     /**
+     * Quilometragem consumida desde uma referência de odômetro.
+     * Não depende de haver TripEntry: inclui automaticamente deslocamentos PESSOAIS
+     * reconciliados, viagens WORK e qualquer outro trecho refletido no hodômetro.
+     */
+    fun distanceSinceOdometerReference(referenceOdometerKm: Double?, currentOdometerKm: Double?): Double? {
+        val reference = referenceOdometerKm?.takeIf { it.isFinite() && it >= 0.0 } ?: return null
+        val current = currentOdometerKm?.takeIf { it.isFinite() && it >= reference } ?: return null
+        return current - reference
+    }
+
+    /**
      * Reconstrói o nível atual do tanque a partir do último abastecimento de tanque cheio,
      * somando abastecimentos parciais posteriores e descontando a distância pelo consumo histórico.
      * Assim o nível não depende do seletor temporário do simulador e sobrevive a novas viagens/reinícios.
