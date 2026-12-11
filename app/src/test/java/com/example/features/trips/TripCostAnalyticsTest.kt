@@ -86,6 +86,35 @@ class TripCostAnalyticsTest {
         assertEquals(false, result.isFuelCostComplete)
     }
 
+    @Test
+    fun efficiencyIndexIncludesDrivingSmoothnessAndReliableIdleTime() {
+        val samples = listOf(
+            TripTelemetrySample(1_000L, 1, speedKmh = 10.0),
+            TripTelemetrySample(3_000L, 3, speedKmh = 35.0),
+            TripTelemetrySample(5_000L, 5, speedKmh = 62.0),
+            TripTelemetrySample(7_000L, 7, speedKmh = 65.0)
+        )
+        val score = TripPerformanceAnalyticsEngine.computePerformanceScore(
+            movingTimeMs = 8L * 60_000L,
+            stoppedTimeMs = 2L * 60_000L,
+            avgEngineLoadPct = 42.0,
+            engineLoadDistribution = EngineLoadDistribution(lightPct = 40.0, moderatePct = 50.0, highPct = 10.0),
+            rpmDistribution = RpmBandDistribution(ecoPct = 50.0, cruisePct = 40.0, sportPct = 10.0),
+            avgInstantKmL = 13.0,
+            maxCoolantTempC = 88,
+            avgSpeedKmh = 48.0,
+            maxSpeedKmh = 65.0,
+            samples = samples,
+            idleTimeMs = 2L * 60_000L,
+            totalDurationMs = 10L * 60_000L
+        )
+
+        val keys = score.dimensions.map { it.key }.toSet()
+        kotlin.test.assertTrue("driving_smoothness" in keys)
+        kotlin.test.assertTrue("idle_efficiency" in keys)
+        kotlin.test.assertTrue(score.overallScore in 0..100)
+    }
+
     private fun trip(
         id: Long,
         origin: String = "Origem",
