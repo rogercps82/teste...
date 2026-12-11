@@ -558,7 +558,6 @@ class TripViewModel(
             val state = uiState.value
             val fuelName = state.activeTrip?.fuelTypeAtStart
                 ?: state.performanceTelemetry.activeFuelLabel
-                ?: state.vehicleDisplayLabel
             val odometer = state.currentVehicleOdometer.takeIf { it.isFinite() && it >= 0.0 }
             preferencesManager.saveTripFuelLevelReference(
                 bars = bars.coerceIn(0, 9),
