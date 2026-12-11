@@ -746,6 +746,14 @@ private fun TripCostSummaryCard(cost: TripCostBreakdown?) {
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = InterFontFamily, color = TextSecondary)
                     )
                 }
+                if (cost.oppositePurposeTripsCount > 0 && cost.averageOppositePurposeCostPerKm != null) {
+                    val otherPurpose = if (cost.oppositePurposeTripsCount == 1) "outra modalidade" else "outras modalidades"
+                    CostSummaryRow(
+                        label = "Comparação PESSOAL/WORK • " + cost.oppositePurposeTripsCount + " " + otherPurpose,
+                        value = Formatters.formatCurrency(cost.averageOppositePurposeCostPerKm) + "/km",
+                        accent = ElectricBlue
+                    )
+                }
                 if (!cost.isFuelCostComplete) {
                     Text(
                         text = "O custo total é parcial: não havia preço de combustível compatível registrado antes do encerramento.",
