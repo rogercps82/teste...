@@ -538,6 +538,11 @@ fun TripPerformanceSummaryScreen(
                 }
             }
 
+            // Custos estimados do deslocamento e comparação com o histórico da mesma rota.
+            item {
+                TripCostSummaryCard(cost = summary.tripCost)
+            }
+
             // 3. Índice de Trip Performance da Viagem
             item {
                 TripPerformanceScoreCard(
@@ -661,6 +666,127 @@ fun TripPerformanceSummaryScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun TripCostSummaryCard(cost: TripCostBreakdown?) {
+    AutovexMetallicPanel(
+        hasOrangeBottomGlow = true,
+        cutCornerSize = 10.dp,
+        testTag = "card_trip_cost_summary"
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(
+                text = "CUSTO REAL ESTIMADO DO DESLOCAMENTO",
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = TextPrimary
+                )
+            )
+            if (cost == null) {
+                Text(
+                    text = "Dados de custo ainda não disponíveis.",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily, color = TextSecondary)
+                )
+            } else {
+                CostSummaryRow(
+                    label = "Combustível (" + String.format(Locale("pt", "BR"), "%.2f", cost.fuelLiters) + " L)",
+                    value = cost.fuelCost?.let { Formatters.formatCurrency(it) } ?: "Preço não disponível",
+                    accent = LiquidCyan
+                )
+                if (cost.idleTimeMs != null || cost.idleFuelLiters != null) {
+                    val idleMinutes = (cost.idleTimeMs ?: 0L) / 60_000L
+                    val idleLitersLabel = cost.idleFuelLiters?.let {
+                        " • " + String.format(Locale("pt", "BR"), "%.2f", it) + " L"
+                    } ?: ""
+                    CostSummaryRow(
+                        label = "Marcha lenta • " + idleMinutes + " min" + idleLitersLabel,
+                        value = cost.idleFuelCost?.let { Formatters.formatCurrency(it) } ?: "Sem estimativa",
+                        accent = StatusAmber
+                    )
+                }
+                CostSummaryRow(
+                    label = "Pedágios vinculados",
+                    value = Formatters.formatCurrency(cost.tollCost),
+                    accent = TextPrimary
+                )
+                Divider(color = Color(0xFF46515C).copy(alpha = 0.65f))
+                CostSummaryRow(
+                    label = "CUSTO TOTAL",
+                    value = cost.totalCost?.let { Formatters.formatCurrency(it) } ?: "Estimativa incompleta",
+                    accent = ClusterNeonOrange,
+                    emphasize = true
+                )
+                CostSummaryRow(
+                    label = "Custo por quilômetro",
+                    value = cost.costPerKm?.let { Formatters.formatCurrency(it) + "/km" } ?: "Indisponível",
+                    accent = LiquidCyan,
+                    emphasize = true
+                )
+                if (cost.similarTripsCount > 0 && cost.averageSimilarCostPerKm != null) {
+                    CostSummaryRow(
+                        label = "Média de " + cost.similarTripsCount + " viagem(ns) iguais",
+                        value = Formatters.formatCurrency(cost.averageSimilarCostPerKm) + "/km",
+                        accent = TextSecondary
+                    )
+                    cost.savingsVsSimilarRoutes?.let { savings ->
+                        CostSummaryRow(
+                            label = if (savings >= 0.0) "Economia vs. histórico" else "Custo acima do histórico",
+                            value = Formatters.formatCurrency(kotlin.math.abs(savings)),
+                            accent = if (savings >= 0.0) StatusGreen else StatusAmber,
+                            emphasize = true
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "A comparação inteligente aparecerá após existir histórico concluído da mesma rota e modalidade.",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = InterFontFamily, color = TextSecondary)
+                    )
+                }
+                if (!cost.isFuelCostComplete) {
+                    Text(
+                        text = "O custo total é parcial: não havia preço de combustível compatível registrado antes do encerramento.",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = InterFontFamily, color = StatusAmber)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CostSummaryRow(
+    label: String,
+    value: String,
+    accent: Color,
+    emphasize: Boolean = false
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = InterFontFamily,
+                fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Normal,
+                color = if (emphasize) TextPrimary else TextSecondary
+            ),
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = OrbitronFontFamily,
+                fontWeight = FontWeight.Bold,
+                color = accent
+            ),
+            maxLines = 1
+        )
     }
 }
 
