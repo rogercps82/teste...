@@ -812,6 +812,13 @@ private fun ObdFeaturedConsumptionCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.width(8.dp))
+                // Indicador fixo, sem animação: informa a validade do cálculo
+                // sem reintroduzir o pisca-pisca dos cards da ECU.
+                ObdFreshnessBadge(
+                    state = model.freshnessState,
+                    compact = true,
+                    testTag = "${model.tag}_status"
+                )
             }
 
             Text(

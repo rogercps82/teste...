@@ -195,7 +195,8 @@ class ObdReliabilityPhase8Test {
         val deadline1 = System.currentTimeMillis() + 5_000L
         while (System.currentTimeMillis() < deadline1) {
             val s = coordinator.snapshot.value
-            if (s.isConnected && s.instantConsumptionKmL != null && s.intakeAirTempC != null) {
+            if (s.isConnected && s.instantConsumptionKmL != null &&
+                s.intakeAirTempC != null && s.manifoldPressureKpa != null) {
                 break
             }
             Thread.sleep(20L)
@@ -205,6 +206,8 @@ class ObdReliabilityPhase8Test {
         assertTrue(healthy.isConnected)
         assertNotNull(healthy.instantConsumptionKmL)
         assertNotNull(healthy.getPidLastUpdatedMs(Elm327ProtocolEngine.PID_INTAKE_AIR_TEMP))
+        assertNotNull("MAP deve ser consultado e decodificado para o cálculo alternativo", healthy.manifoldPressureKpa)
+        assertNotNull(healthy.getPidLastUpdatedMs(Elm327ProtocolEngine.PID_INTAKE_MAP))
         assertNotNull(healthy.getPidLastUpdatedMs(Elm327ProtocolEngine.PID_ENGINE_RPM))
 
         // Sensor IAT (010F) passa a falhar enquanto os demais continuam respondendo
@@ -319,6 +322,8 @@ class ObdReliabilityPhase8Test {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("obd_param_instant_consumption").performScrollTo()
             .assertTextContains("13,4 km/L", substring = true)
+        composeRule.onNodeWithTag("obd_param_instant_consumption_status", useUnmergedTree = true)
+            .assertTextContains("AO VIVO", substring = true)
         composeRule.onNodeWithTag("obd_param_coolant").performScrollTo()
             .assertTextContains("85 °C", substring = true)
         // Métricas técnicas que causavam consultas adicionais não aparecem na tela do motorista.
