@@ -57,6 +57,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.sample
@@ -686,12 +687,16 @@ class TripViewModel(
             res.onSuccess {
                 if (tripBeforeFinish != null) {
                     val savedTrip = tripRepository.getById(tripId) ?: tripBeforeFinish
+                    val finishInputs = rawInputsWithBarCalibrationFlow.first()
                     val summary = TripPerformanceAnalyticsEngine.buildCompletedSummary(
                         trip = savedTrip,
                         endOdometer = endOdometer,
                         endTimestamp = endTs,
                         telemetry = telemetryBeforeFinish,
-                        session = sessionBeforeFinish
+                        session = sessionBeforeFinish,
+                        fuelEntries = finishInputs.fuels,
+                        tollEntries = finishInputs.tolls,
+                        historicalTrips = finishInputs.trips
                     )
                     _completedTripSummary.value = summary
                     if (shouldOpenSummary) {
