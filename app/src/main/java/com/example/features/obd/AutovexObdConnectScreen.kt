@@ -512,6 +512,14 @@ private fun ObdLiveParametersPanel(
             freshnessState = effectiveSnapshot.getPidFreshnessState(Elm327ProtocolEngine.PID_VEHICLE_SPEED, nowMs)
         ),
         ObdParameterCardModel(
+            tag = "obd_param_load",
+            label = "CARGA DO MOTOR",
+            numberText = effectiveSnapshot.engineLoadPct?.roundToInt()?.toString(),
+            unitText = "%",
+            pidStatus = effectiveSnapshot.getPidStatus(Elm327ProtocolEngine.PID_ENGINE_LOAD),
+            freshnessState = effectiveSnapshot.getPidFreshnessState(Elm327ProtocolEngine.PID_ENGINE_LOAD, nowMs)
+        ),
+        ObdParameterCardModel(
             tag = "obd_param_coolant",
             label = "TEMPERATURA DO LÍQUIDO",
             numberText = effectiveSnapshot.coolantTempC?.let { "$it" },

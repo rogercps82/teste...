@@ -17,7 +17,9 @@ data class TripFuelEstimate(
     val idleLiters: Double?,
     val totalLiters: Double?,
     val movingRpmAdjustment: Double,
-    val source: String
+    val source: String,
+    val obdMovingFuelLiters: Double = 0.0,
+    val obdMovingDistanceKm: Double = 0.0
 )
 
 object TripFuelEstimateEngine {
@@ -64,7 +66,9 @@ object TripFuelEstimateEngine {
         rpmEcoTimeMs: Long,
         rpmCruiseTimeMs: Long,
         rpmHighTimeMs: Long,
-        fuelType: String?
+        fuelType: String?,
+        obdMovingFuelLiters: Double? = null,
+        obdMovingDistanceKm: Double? = null
     ): TripFuelEstimate {
         val validDistance = distanceKm?.takeIf { it.isFinite() && it >= 0.0 }
         val validAverage = historicalKmL?.takeIf { it.isFinite() && it > 0.0 }
@@ -84,30 +88,40 @@ object TripFuelEstimateEngine {
             1.0
         }
 
-        val baselineTripFuel = if (validDistance != null && validAverage != null) {
-            validDistance / validAverage
+        val validObdFuel = obdMovingFuelLiters?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+        val validObdDistance = obdMovingDistanceKm?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+        val obdDistanceUsed = if (validDistance != null) minOf(validDistance, validObdDistance) else validObdDistance
+        val obdFuelUsed = if (validObdDistance > 0.0 && obdDistanceUsed < validObdDistance) {
+            validObdFuel * (obdDistanceUsed / validObdDistance)
         } else {
-            null
+            validObdFuel
         }
+        val fallbackDistance = validDistance?.let { max(0.0, it - obdDistanceUsed) }
 
         val fuelFactor = if (fuelType?.contains("etanol", ignoreCase = true) == true) {
             ETHANOL_VOLUME_FACTOR
         } else {
             DEFAULT_VOLUME_FACTOR
         }
-        // A média real do ciclo já inclui o uso normal em marcha lenta. Subtraímos
-        // uma parcela-base a 850 RPM antes de substituí-la pela estimativa observada,
-        // evitando somar a marcha lenta duas vezes.
+        // A média histórica inclui uso normal em marcha lenta. Removemos a parcela-base
+        // apenas do trecho estimado pela média; o combustível OBD é tratado separadamente.
         val baselineIdleFuel = (idleTimeMs.coerceAtLeast(0L) / 3_600_000.0) *
             DEFAULT_IDLE_RATE_LPH_AT_850_RPM * fuelFactor
-
-        val driving = baselineTripFuel?.let {
-            max(0.0, it - baselineIdleFuel) * movingAdjustment
+        val fallbackIdleFuel = if ((fallbackDistance ?: 0.0) > 0.0) baselineIdleFuel else 0.0
+        val fallbackDriving = if (fallbackDistance != null && validAverage != null) {
+            max(0.0, fallbackDistance / validAverage - fallbackIdleFuel) * movingAdjustment
+        } else null
+        val driving = when {
+            fallbackDriving != null -> obdFuelUsed + fallbackDriving
+            validDistance != null && validObdDistance > 0.0 -> obdFuelUsed
+            else -> null
         }
         val idle = validIdle
-        val total = driving?.plus(idle ?: baselineIdleFuel)
+        val total = driving?.plus(idle ?: fallbackIdleFuel)
 
         val source = when {
+            validObdDistance > 0.0 && fallbackDriving != null -> "OBD_INSTANT_PLUS_HISTORICAL_FALLBACK"
+            validObdDistance > 0.0 && driving != null -> "OBD_INSTANT"
             driving != null && idle != null -> "HISTORICAL_CYCLE_PLUS_RPM_IDLE_MODEL"
             driving != null -> "HISTORICAL_CYCLE"
             idle != null -> "RPM_IDLE_MODEL_ONLY"
@@ -119,11 +133,105 @@ object TripFuelEstimateEngine {
             idleLiters = idle,
             totalLiters = total,
             movingRpmAdjustment = movingAdjustment,
-            source = source
+            source = source,
+            obdMovingFuelLiters = obdFuelUsed,
+            obdMovingDistanceKm = obdDistanceUsed
         )
     }
 }
 
+
+data class TripMovingFuelTelemetrySnapshot(
+    val obdMovingFuelLiters: Double = 0.0,
+    val obdMovingDistanceKm: Double = 0.0,
+    val obdSampleCount: Int = 0
+)
+
+/**
+ * Integra consumo instantâneo apenas quando velocidade e sensores de consumo OBD
+ * estão frescos. Usa distância por velocidade x tempo, filtro exponencial e rejeita
+ * intervalos longos ou amostras repetidas; o restante do percurso fica para a média histórica.
+ */
+class TripMovingFuelTelemetryTracker {
+    private var lastSampleTimestampMs: Long? = null
+    private var lastTickMs: Long? = null
+    private var lastSpeedKmh: Double? = null
+    private var lastFilteredKmL: Double? = null
+    private var accumulatedFuelLiters = 0.0
+    private var accumulatedDistanceKm = 0.0
+    private var sampleCount = 0
+
+    @Synchronized
+    fun observe(
+        nowMs: Long,
+        sampleTimestampMs: Long?,
+        speedKmh: Double?,
+        instantKmL: Double?,
+        sensorsFresh: Boolean
+    ): TripMovingFuelTelemetrySnapshot {
+        val speed = speedKmh?.takeIf { it.isFinite() && it in 3.0..260.0 }
+        val rawKmL = instantKmL?.takeIf { sensorsFresh && it.isFinite() && it in 1.0..25.0 }
+        val sampleTs = sampleTimestampMs?.takeIf { it > 0L }
+        val isNewSample = sampleTs != null && sampleTs != lastSampleTimestampMs
+        val previousTick = lastTickMs
+        val previousSpeed = lastSpeedKmh
+        val previousKmL = lastFilteredKmL
+        val filteredKmL = if (rawKmL != null) {
+            val previous = previousKmL
+            if (previous == null) rawKmL else {
+                val bounded = rawKmL.coerceIn(previous * 0.60, previous * 1.40)
+                previous + (bounded - previous) * 0.35
+            }
+        } else null
+        if (isNewSample && previousTick != null && previousSpeed != null &&
+            previousKmL != null && filteredKmL != null && speed != null &&
+            nowMs > previousTick
+        ) {
+            val deltaMs = nowMs - previousTick
+            if (deltaMs in 250L..5_000L) {
+                val distance = ((previousSpeed + speed) / 2.0) * (deltaMs / 3_600_000.0)
+                if (distance > 0.0 && distance <= 0.35) {
+                    val litersPerKm = ((1.0 / previousKmL) + (1.0 / filteredKmL)) / 2.0
+                    accumulatedDistanceKm += distance
+                    accumulatedFuelLiters += distance * litersPerKm
+                    sampleCount++
+                }
+            }
+        }
+
+        if (isNewSample) {
+            lastSampleTimestampMs = sampleTs
+            lastTickMs = nowMs
+            lastSpeedKmh = speed
+            lastFilteredKmL = filteredKmL.takeIf { speed != null }
+        } else if (rawKmL == null || speed == null) {
+            // Sinal inválido interrompe a integração; não extrapola leitura antiga.
+            lastTickMs = null
+            lastSpeedKmh = null
+            lastFilteredKmL = null
+        }
+
+        return snapshot()
+    }
+
+    @Synchronized
+    fun snapshot() = TripMovingFuelTelemetrySnapshot(
+        obdMovingFuelLiters = accumulatedFuelLiters,
+        obdMovingDistanceKm = accumulatedDistanceKm,
+        obdSampleCount = sampleCount
+    )
+
+    @Synchronized
+    fun reset() {
+        lastSampleTimestampMs = null
+        lastTickMs = null
+        lastSpeedKmh = null
+        lastFilteredKmL = null
+        accumulatedFuelLiters = 0.0
+        accumulatedDistanceKm = 0.0
+        sampleCount = 0
+    }
+}
 
 data class TripIdleTelemetrySnapshot(
     val idleTimeMs: Long = 0L,

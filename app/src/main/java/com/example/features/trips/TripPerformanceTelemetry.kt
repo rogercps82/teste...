@@ -572,7 +572,9 @@ object TripPerformanceTelemetryBuilder {
                 rpmEcoTimeMs = sessionAnalytics.rpmEcoTimeMs,
                 rpmCruiseTimeMs = sessionAnalytics.rpmCruiseTimeMs,
                 rpmHighTimeMs = sessionAnalytics.rpmHighTimeMs,
-                fuelType = activeTrip.fuelTypeAtStart ?: activeFuel
+                fuelType = activeTrip.fuelTypeAtStart ?: activeFuel,
+                obdMovingFuelLiters = sessionAnalytics.obdMovingFuelLiters,
+                obdMovingDistanceKm = sessionAnalytics.obdMovingDistanceKm
             )
         } else null
         val consumedLiters = tripFuelEstimate?.totalLiters?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
