@@ -32,6 +32,7 @@ fun AutovexMetallicPanel(
     cutCornerSize: Dp = 12.dp,
     accentColor: Color = LocalFuelVisualTheme.current.primary,
     testTag: String = "metallic_panel",
+    animateEntrance: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val isHeaderPlate = cutCornerSize <= 0.dp
@@ -44,7 +45,7 @@ fun AutovexMetallicPanel(
     Box(
         modifier = modifier
             .testTag(testTag)
-            .autovexMetallicEntrance()
+            .then(if (animateEntrance) Modifier.autovexMetallicEntrance() else Modifier)
             .fillMaxWidth()
             .drawWithCache {
                 val cutPx = effectiveCutDp.toPx().coerceAtMost(minOf(size.width, size.height) * 0.30f)

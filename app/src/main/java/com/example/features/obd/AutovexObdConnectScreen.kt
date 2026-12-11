@@ -46,10 +46,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,7 +80,6 @@ import com.example.ui.theme.StatusRed
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -105,8 +100,6 @@ fun AutovexObdConnectScreen(
     nowProvider: () -> Long = { System.currentTimeMillis() }
 ) {
     val fuelTheme = LocalFuelVisualTheme.current
-    var nowMs by remember { mutableLongStateOf(nowProvider()) }
-
     val bluetoothEnableLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) {
@@ -121,18 +114,6 @@ fun AutovexObdConnectScreen(
 
     LaunchedEffect(Unit) {
         onRefreshDevices()
-    }
-
-    LaunchedEffect(uiState.isConnected, uiState.lastUpdatedMs, uiState.pidLastUpdatedMs) {
-        nowMs = nowProvider()
-    }
-
-    LaunchedEffect(uiState.isConnected) {
-        if (!uiState.isConnected) return@LaunchedEffect
-        while (true) {
-            delay(1_000L)
-            nowMs = nowProvider()
-        }
     }
 
     val requiredPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -221,7 +202,7 @@ fun AutovexObdConnectScreen(
             item {
                 ObdLiveParametersPanel(
                     uiState = uiState,
-                    nowMs = nowMs
+                    nowMs = uiState.lastUpdatedMs ?: nowProvider()
                 )
             }
 
@@ -266,7 +247,8 @@ private fun ObdConnectionControlPanel(
         hasOrangeBottomGlow = false,
         hasRivets = true,
         cutCornerSize = 10.dp,
-        testTag = "panel_obd_connection"
+        testTag = "panel_obd_connection",
+        animateEntrance = false
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AutovexInsetField(
@@ -636,17 +618,20 @@ private fun ObdLiveParametersPanel(
 
     // O resumo representa a conexão global: um PID lento não deve fazer
     // todo o painel alternar para estado de falha enquanto outros seguem ao vivo.
-    val summaryFreshness = when {
-        anyUpdated -> ObdSensorFreshnessState.UPDATED
-        anyStale -> ObdSensorFreshnessState.STALE_SIGNAL
-        else -> ObdSensorFreshnessState.NO_UPDATE
+    // O estado do cabeçalho representa a conexão Bluetooth, não a frequência de cada PID.
+    // Assim, sensores com ciclos diferentes não fazem o indicador global alternar.
+    val summaryFreshness = if (effectiveSnapshot.isConnected) {
+        ObdSensorFreshnessState.UPDATED
+    } else {
+        ObdSensorFreshnessState.NO_UPDATE
     }
 
     AutovexMetallicPanel(
         hasOrangeBottomGlow = false,
         hasRivets = true,
         cutCornerSize = 10.dp,
-        testTag = "panel_obd_live_parameters"
+        testTag = "panel_obd_live_parameters",
+        animateEntrance = false
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
@@ -964,8 +949,8 @@ private fun ObdFreshnessBadge(
     val (label, accentColor) = when (state) {
         ObdSensorFreshnessState.UPDATED -> "AO VIVO" to StatusGreen
         ObdSensorFreshnessState.STALE_SIGNAL -> {
-            if (compact) "SINAL FRACO" to StatusAmber
-            else "SEM SINAL DO SENSOR" to StatusAmber
+            if (compact) "SEM LEITURA" to TextSecondary
+            else "SEM LEITURA RECENTE" to TextSecondary
         }
         ObdSensorFreshnessState.NO_UPDATE -> {
             if (compact) "AGUARDANDO" to TextSecondary
@@ -1016,7 +1001,8 @@ private fun ObdDiagnosticsPanel(
         hasOrangeBottomGlow = false,
         hasRivets = true,
         cutCornerSize = 10.dp,
-        testTag = "panel_obd_diagnostics"
+        testTag = "panel_obd_diagnostics",
+        animateEntrance = false
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
