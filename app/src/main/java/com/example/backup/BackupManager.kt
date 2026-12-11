@@ -779,6 +779,15 @@ class BackupManager(
                         if (t.gpsLossDetectedAtMs != null) put("gpsLossDetectedAtMs", t.gpsLossDetectedAtMs)
                         if (t.hasUnmeasuredGpsGap != null) put("hasUnmeasuredGpsGap", t.hasUnmeasuredGpsGap)
                         if (t.distanceSource != null) put("distanceSource", t.distanceSource)
+                        if (t.fuelReferenceKmL != null) put("fuelReferenceKmL", t.fuelReferenceKmL)
+                        if (t.autonomyStartKm != null) put("autonomyStartKm", t.autonomyStartKm)
+                        if (t.autonomyEndKm != null) put("autonomyEndKm", t.autonomyEndKm)
+                        if (t.estimatedDrivingFuelLiters != null) put("estimatedDrivingFuelLiters", t.estimatedDrivingFuelLiters)
+                        if (t.idleTimeMs != null) put("idleTimeMs", t.idleTimeMs)
+                        if (t.estimatedIdleFuelLiters != null) put("estimatedIdleFuelLiters", t.estimatedIdleFuelLiters)
+                        if (t.estimatedTotalFuelLiters != null) put("estimatedTotalFuelLiters", t.estimatedTotalFuelLiters)
+                        if (t.fuelTypeAtStart != null) put("fuelTypeAtStart", t.fuelTypeAtStart)
+                        if (t.fuelEstimateMethod != null) put("fuelEstimateMethod", t.fuelEstimateMethod)
                         put("purpose", t.purpose)
                         put("ratePerKm", t.ratePerKm)
                         put("tollCost", t.tollCost)
@@ -1590,6 +1599,15 @@ class BackupManager(
                             gpsLossDetectedAtMs = if (item.has("gpsLossDetectedAtMs") && !item.isNull("gpsLossDetectedAtMs")) item.optLong("gpsLossDetectedAtMs") else null,
                             hasUnmeasuredGpsGap = if (item.has("hasUnmeasuredGpsGap") && !item.isNull("hasUnmeasuredGpsGap")) item.optBoolean("hasUnmeasuredGpsGap") else null,
                             distanceSource = item.optString("distanceSource").takeIf { it.isNotBlank() },
+                            fuelReferenceKmL = item.optDouble("fuelReferenceKmL", Double.NaN).takeIf { it.isFinite() && it > 0.0 },
+                            autonomyStartKm = item.optDouble("autonomyStartKm", Double.NaN).takeIf { it.isFinite() && it >= 0.0 },
+                            autonomyEndKm = item.optDouble("autonomyEndKm", Double.NaN).takeIf { it.isFinite() && it >= 0.0 },
+                            estimatedDrivingFuelLiters = item.optDouble("estimatedDrivingFuelLiters", Double.NaN).takeIf { it.isFinite() && it >= 0.0 },
+                            idleTimeMs = if (item.has("idleTimeMs") && !item.isNull("idleTimeMs")) item.optLong("idleTimeMs").coerceAtLeast(0L) else null,
+                            estimatedIdleFuelLiters = item.optDouble("estimatedIdleFuelLiters", Double.NaN).takeIf { it.isFinite() && it >= 0.0 },
+                            estimatedTotalFuelLiters = item.optDouble("estimatedTotalFuelLiters", Double.NaN).takeIf { it.isFinite() && it >= 0.0 },
+                            fuelTypeAtStart = item.optString("fuelTypeAtStart").takeIf { it.isNotBlank() },
+                            fuelEstimateMethod = item.optString("fuelEstimateMethod").takeIf { it.isNotBlank() },
                             purpose = item.optString("purpose", "TRABALHO"),
                             ratePerKm = rate,
                             tollCost = item.optDouble("tollCost", 0.0),

@@ -64,7 +64,16 @@ class TripHistoryTelemetryPersistenceTest {
             gpsLastFixTimestampMs = start + 7_000_000L,
             gpsLossDetectedAtMs = start + 7_900_000L,
             hasUnmeasuredGpsGap = true,
-            distanceSource = "GPS_PLUS_ODOMETER_RECOVERY"
+            distanceSource = "GPS_PLUS_ODOMETER_RECOVERY",
+            fuelReferenceKmL = 12.4,
+            autonomyStartKm = 310.0,
+            autonomyEndKm = 118.0,
+            estimatedDrivingFuelLiters = 14.2,
+            idleTimeMs = 420_000L,
+            estimatedIdleFuelLiters = 0.09,
+            estimatedTotalFuelLiters = 14.29,
+            fuelTypeAtStart = "Gasolina Comum",
+            fuelEstimateMethod = "HISTORICAL_CYCLE_PLUS_RPM_IDLE_MODEL"
         )
 
         tripRepository.finishTripWithTelemetry(
@@ -85,5 +94,14 @@ class TripHistoryTelemetryPersistenceTest {
         assertEquals(start + 7_900_000L, saved.gpsLossDetectedAtMs)
         assertEquals(true, saved.hasUnmeasuredGpsGap)
         assertEquals("GPS_PLUS_ODOMETER_RECOVERY", saved.distanceSource)
+        assertEquals(12.4, saved.fuelReferenceKmL!!, 0.001)
+        assertEquals(310.0, saved.autonomyStartKm!!, 0.001)
+        assertEquals(118.0, saved.autonomyEndKm!!, 0.001)
+        assertEquals(14.2, saved.estimatedDrivingFuelLiters!!, 0.001)
+        assertEquals(420_000L, saved.idleTimeMs)
+        assertEquals(0.09, saved.estimatedIdleFuelLiters!!, 0.001)
+        assertEquals(14.29, saved.estimatedTotalFuelLiters!!, 0.001)
+        assertEquals("Gasolina Comum", saved.fuelTypeAtStart)
+        assertEquals("HISTORICAL_CYCLE_PLUS_RPM_IDLE_MODEL", saved.fuelEstimateMethod)
     }
 }

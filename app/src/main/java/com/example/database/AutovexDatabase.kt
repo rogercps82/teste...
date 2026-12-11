@@ -71,7 +71,7 @@ import java.util.Locale
         AdxConsumedReceiptEntity::class,
         AdxPairingKeyEntity::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = true
 )
 abstract class AutovexDatabase : RoomDatabase() {
@@ -695,6 +695,20 @@ abstract class AutovexDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_13_14 = object : androidx.room.migration.Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN fuelReferenceKmL REAL")
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN autonomyStartKm REAL")
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN autonomyEndKm REAL")
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN estimatedDrivingFuelLiters REAL")
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN idleTimeMs INTEGER")
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN estimatedIdleFuelLiters REAL")
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN estimatedTotalFuelLiters REAL")
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN fuelTypeAtStart TEXT")
+                db.execSQL("ALTER TABLE trip_entries ADD COLUMN fuelEstimateMethod TEXT")
+            }
+        }
+
         val MIGRATION_11_12 = object : androidx.room.migration.Migration(11, 12) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 migrate11To12(db)
@@ -979,23 +993,23 @@ abstract class AutovexDatabase : RoomDatabase() {
             allowMainThreadQueries: Boolean = false
         ): AutovexDatabase {
             val appContext = context.applicationContext
-            // Bloqueio estrito pré-migração: se existir banco v1..v11 e o backup binário falhar,
-            // a abertura/migração para Room v12 não é iniciada.
+            // Bloqueio estrito pré-migração: se existir banco v1..v13 e o backup binário falhar,
+            // a abertura/migração para Room v14 não é iniciada.
             val preBackupResult = PreMigrationDatabaseBackup.createBackupIfUpgradingFromLowerVersion(
                 context = appContext,
                 databaseName = databaseName,
-                targetVersion = 13,
+                targetVersion = 14,
                 backupDirOverride = backupDirOverride
             )
             if (preBackupResult.isFailure) {
                 val cause = preBackupResult.exceptionOrNull()
                 Log.e(
                     "AutovexDatabase",
-                    "Backup binário pré-migração obrigatório falhou; migração para v12 bloqueada.",
+                    "Backup binário pré-migração obrigatório falhou; migração para v14 bloqueada.",
                     cause
                 )
                 throw IllegalStateException(
-                    "Backup binário pré-migração obrigatório falhou antes da migração para Room v12: ${cause?.message ?: "erro desconhecido"}",
+                    "Backup binário pré-migração obrigatório falhou antes da migração para Room v14: ${cause?.message ?: "erro desconhecido"}",
                     cause
                 )
             }
@@ -1029,7 +1043,8 @@ abstract class AutovexDatabase : RoomDatabase() {
                     MIGRATION_9_10,
                     MIGRATION_10_11,
                     MIGRATION_11_12,
-                    MIGRATION_12_13
+                    MIGRATION_12_13,
+                    MIGRATION_13_14
                 )
             if (allowMainThreadQueries) {
                 builder.allowMainThreadQueries()

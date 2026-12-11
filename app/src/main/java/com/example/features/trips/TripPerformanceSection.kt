@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.core.util.Formatters
 import com.example.database.entity.TripEntryEntity
 import com.example.features.trips.gps.TripGpsSignalStatus
 import com.example.ui.animations.rememberLifecycleActive
@@ -61,6 +62,7 @@ import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.opticalLiquidGlassChip
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.LiquidCyan
 import com.example.ui.theme.LocalMotionEnabled
 import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.RajdhaniFontFamily
@@ -373,6 +375,12 @@ fun TripPerformanceSection(
                 isDemoMode = isDemoMode,
                 demoState = demoState,
                 nowMillis = nowMillis
+            )
+
+            TripFuelLiveCard(
+                trip = activeTrip,
+                telemetry = uiState.performanceTelemetry,
+                session = uiState.performanceSessionAnalytics
             )
 
             DemoControlsCard(
@@ -1104,5 +1112,140 @@ private fun DemoSliderRow(
                 .fillMaxWidth()
                 .testTag(sliderTag)
         )
+    }
+}
+
+
+@Composable
+private fun TripFuelLiveCard(
+    trip: TripEntryEntity,
+    telemetry: TripPerformanceLiveTelemetry,
+    session: TripPerformanceSessionAnalytics
+) {
+    val fuelType = trip.fuelTypeAtStart ?: telemetry.activeFuelLabel
+    val estimate = TripFuelEstimateEngine.calculate(
+        distanceKm = telemetry.resolveDisplayDistanceKm() ?: telemetry.tripDistanceKm,
+        historicalKmL = trip.fuelReferenceKmL ?: telemetry.avgConsumptionKmL,
+        idleTimeMs = session.idleTimeMs,
+        estimatedIdleFuelLiters = session.estimatedIdleFuelLiters.takeIf { session.hasIdleTelemetry },
+        rpmEcoTimeMs = session.rpmEcoTimeMs,
+        rpmCruiseTimeMs = session.rpmCruiseTimeMs,
+        rpmHighTimeMs = session.rpmHighTimeMs,
+        fuelType = fuelType
+    )
+    val idleDuration = if (session.hasIdleTelemetry) {
+        TripPerformanceTelemetryBuilder.formatCompactDurationPtBr(session.idleTimeMs)
+    } else "--"
+    val idleFuel = estimate.idleLiters?.let { "${Formatters.formatNumber(it, 2)} L" } ?: "--"
+    val totalFuel = estimate.totalLiters?.let { "${Formatters.formatNumber(it, 2)} L" } ?: "--"
+    val currentAutonomy = telemetry.estimatedAutonomyKm?.let {
+        "${Formatters.formatNumber(it, 0)} km"
+    } ?: "--"
+
+    AutovexMetallicPanel(
+        hasOrangeBottomGlow = false,
+        cutCornerSize = 8.dp,
+        testTag = "card_trip_fuel_monitor"
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "FUEL MONITOR • ESTIMATIVAS DA VIAGEM",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.7.sp,
+                    color = TextPrimary
+                )
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TripFuelMetric(
+                    label = "COMBUSTÍVEL TOTAL",
+                    value = totalFuel,
+                    modifier = Modifier.weight(1f),
+                    accent = StatusGreen
+                )
+                TripFuelMetric(
+                    label = "MARCHA LENTA",
+                    value = idleDuration,
+                    modifier = Modifier.weight(1f),
+                    accent = ElectricBlue
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TripFuelMetric(
+                    label = "GASTO PARADO",
+                    value = idleFuel,
+                    modifier = Modifier.weight(1f),
+                    accent = StatusAmber
+                )
+                TripFuelMetric(
+                    label = "AUTONOMIA ATUAL",
+                    value = currentAutonomy,
+                    modifier = Modifier.weight(1f),
+                    accent = LiquidCyan
+                )
+            }
+            Text(
+                text = when (estimate.source) {
+                    "HISTORICAL_CYCLE_PLUS_RPM_IDLE_MODEL" -> "Base: média dos ciclos completos • ajuste por RPM • estimativa"
+                    "HISTORICAL_CYCLE" -> "Base: média histórica de abastecimentos • estimativa"
+                    "RPM_IDLE_MODEL_ONLY" -> "Somente estimativa de marcha lenta por RPM"
+                    else -> "Aguardando média histórica e/ou leituras válidas de RPM e velocidade"
+                },
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = InterFontFamily,
+                    color = TextSecondary
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun TripFuelMetric(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    accent: Color
+) {
+    AutovexInsetField(
+        cutCornerSize = 5.dp,
+        cornerRadius = 0.dp,
+        hasAccentSeam = false,
+        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 8.dp),
+        modifier = modifier
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.sp,
+                    color = TextSecondary
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = OrbitronFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = accent
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
