@@ -289,9 +289,18 @@ class TripPerformanceTelemetryRecorder(
             rpmFresh = rpm != null,
             fuelType = activeTrip?.fuelTypeAtStart
         )
-        val engineLoad = if (obdConnected) obdSnapshot.engineLoadPct?.takeIf { it.isFinite() && it in 0.0..100.0 } else null
-        val throttle = if (obdConnected) obdSnapshot.throttlePositionPct?.takeIf { it.isFinite() && it in 0.0..100.0 } else null
-        val coolant = if (obdConnected) obdSnapshot.coolantTempC else null
+        val engineLoad = if (
+            obdConnected &&
+            obdSnapshot.isPidFresh(Elm327ProtocolEngine.PID_ENGINE_LOAD, nowMillis)
+        ) obdSnapshot.engineLoadPct?.takeIf { it.isFinite() && it in 0.0..100.0 } else null
+        val throttle = if (
+            obdConnected &&
+            obdSnapshot.isPidFresh(Elm327ProtocolEngine.PID_THROTTLE_POS, nowMillis)
+        ) obdSnapshot.throttlePositionPct?.takeIf { it.isFinite() && it in 0.0..100.0 } else null
+        val coolant = if (
+            obdConnected &&
+            obdSnapshot.isPidFresh(Elm327ProtocolEngine.PID_COOLANT_TEMP, nowMillis)
+        ) obdSnapshot.coolantTempC else null
         val instantSensorsFresh = obdConnected &&
             obdSnapshot.areInstantConsumptionSensorsFresh(nowMillis)
         val instantKmL = if (instantSensorsFresh) {
