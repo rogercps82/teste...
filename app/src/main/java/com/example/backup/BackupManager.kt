@@ -600,6 +600,7 @@ class BackupManager(
         val closedDays = preferencesManager.closedDays.first()
         val manualTollAssignments = preferencesManager.getManuallyAssignedTollIdsSync()
         val odometerHistory = preferencesManager.manualOdometerHistory.first()
+        val preTripChecklistJson = preferencesManager.exportPreTripChecklistJson()
         val barSimulatorSnapshot = preferencesManager.readBarAutonomySnapshotStrict()
         val barSimulatorHistoryJson = BarAutonomyCalibrationEngine.encodeRecordsToJson(barSimulatorSnapshot.records)
         val barSimulatorAssociatedCount = barSimulatorSnapshot.records.count {
@@ -996,6 +997,7 @@ class BackupManager(
                 put("closed_days", JSONArray(closedDays.sorted()))
                 put("manual_toll_assignments", JSONArray(manualTollAssignments.sorted()))
                 put("odometer_change_history_json", preferencesManager.exportOdometerHistoryToJsonArray(odometerHistory))
+                preTripChecklistJson?.let { put("pretrip_checklist_json", it) }
                 put("bar_simulator_history_json", JSONArray(barSimulatorHistoryJson))
                 barSimulatorSnapshot.lastBars?.let { put("bar_simulator_last_bars", it) }
                 barSimulatorSnapshot.lastFuel?.let { put("bar_simulator_last_fuel", it) }
@@ -2172,6 +2174,10 @@ class BackupManager(
                             }
                         }
                         preferencesManager.restoreManualTollAssignments(manualTollIds)
+                        val checklistRaw = if (prefsObj.has("pretrip_checklist_json") && !prefsObj.isNull("pretrip_checklist_json")) {
+                            prefsObj.optString("pretrip_checklist_json").takeIf { it.isNotBlank() }
+                        } else null
+                        preferencesManager.restorePreTripChecklistJson(checklistRaw)
 
                         if (prefsObj.has("odometer_change_history_json") && !prefsObj.isNull("odometer_change_history_json")) {
                             val rawOdo = prefsObj.opt("odometer_change_history_json")
