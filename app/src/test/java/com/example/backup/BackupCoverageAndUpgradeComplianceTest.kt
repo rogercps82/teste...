@@ -670,6 +670,45 @@ class BackupCoverageAndUpgradeComplianceTest {
         assertNotNull(reportD2.lastRestoreTimestampMs)
     }
 
+    @Test
+    fun completedGpsRouteArchive_isIncludedInPortableBackupAndRestored() = runBlocking {
+        seedVehicleAndFuel()
+        val completedAt = System.currentTimeMillis()
+        val snapshot = JSONObject()
+            .put("tripId", 404L)
+            .put("routePoints", org.json.JSONArray()
+                .put(JSONObject().put("lat", -23.5505).put("lon", -46.6333).put("ts", completedAt - 10_000L))
+                .put(JSONObject().put("lat", -23.5510).put("lon", -46.6340).put("ts", completedAt - 5_000L))
+            )
+            .toString()
+
+        assertTrue(
+            preferencesManager.saveCompletedTripGpsRouteSnapshot(
+                tripId = 404L,
+                snapshotJson = snapshot,
+                completedAtMs = completedAt
+            )
+        )
+
+        val out = ByteArrayOutputStream()
+        assertTrue(backupManager.exportBackupToStream(out).isSuccess)
+        val backupJson = JSONObject(out.toString(Charsets.UTF_8.name()))
+        val exportedRoutes = backupJson.getJSONObject("preferences")
+            .getString("trip_gps_route_history_json")
+        assertTrue(exportedRoutes.contains("\"tripId\":404"))
+
+        preferencesManager.restoreCompletedTripGpsRoutesJson(null)
+        assertNull(preferencesManager.exportCompletedTripGpsRoutesJson())
+
+        assertTrue(
+            backupManager.importBackupFromStream(ByteArrayInputStream(out.toByteArray())).isSuccess
+        )
+        val restored = preferencesManager.exportCompletedTripGpsRoutesJson()
+        assertNotNull(restored)
+        assertTrue(restored!!.contains("\"tripId\":404"))
+        assertTrue(restored.contains("\"routePoints\""))
+    }
+
     // ============================================================================================
     // TESTE E — Isolamento total do ADX 1.0 e coerência do catálogo único
     // ============================================================================================
