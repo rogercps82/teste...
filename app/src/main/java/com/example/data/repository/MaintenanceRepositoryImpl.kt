@@ -544,6 +544,59 @@ class MaintenanceRepositoryImpl(
         }
     }
 
+    override suspend fun addTireServiceEntry(
+        input: com.example.domain.model.TireServiceInput,
+        completedDate: Long,
+        completedKm: Double
+    ): Long = writeMutex.withLock {
+        require(input.serviceTypeId in setOf("ROTATION", "ALIGNMENT", "BALANCING")) { "Tipo de serviço de pneus inválido." }
+        require(completedDate > 0L && completedKm.isFinite() && completedKm >= 0.0) { "Data ou quilometragem inválida." }
+        require(input.workshop.length <= 120 && input.notes.length <= 1200) { "Texto do serviço excede o limite." }
+        val title = when (input.serviceTypeId) {
+            "ROTATION" -> "Rodízio de pneus"
+            "ALIGNMENT" -> "Alinhamento"
+            else -> "Balanceamento"
+        }
+        database.withTransaction {
+            val duplicate = maintenanceDao.findRecentDuplicate(title, completedKm, 0.0, completedDate)
+            if (duplicate != null) return@withTransaction duplicate.id
+            val now = System.currentTimeMillis()
+            val notesJson = org.json.JSONObject()
+                .put("schemaVersion", 1)
+                .put("serviceType", input.serviceTypeId)
+                .put("notes", input.notes.trim())
+                .toString()
+            val entry = MaintenanceEntryEntity(
+                vehicleId = AppConstants.SINGLE_VEHICLE_ID,
+                timestamp = completedDate,
+                odometer = completedKm,
+                title = title,
+                serviceType = "INSPECTION",
+                workshop = input.workshop.trim(),
+                cost = 0.0,
+                nextDueKm = null,
+                nextDueDate = null,
+                isCompleted = true,
+                notes = notesJson,
+                planId = null,
+                planItemKey = "AUTOVEX_TIRE_SERVICE_" + input.serviceTypeId,
+                isCorrective = false,
+                updatedAt = now
+            )
+            val id = maintenanceDao.insert(entry)
+            AdxOutboxRecorder.recordSingleMutationInCurrentTx(
+                database = database,
+                txOrigin = "REPOSITORY_TIRE_SERVICE",
+                entityType = AdxProtocol.ENTITY_MAINTENANCE_ENTRIES,
+                entitySyncUuid = entry.syncUuid,
+                operation = AdxProtocol.OP_CREATE,
+                payloadJson = maintenancePayload(entry),
+                timestampMillis = now
+            )
+            id
+        }
+    }
+
     override suspend fun updateMaintenanceEntry(entry: MaintenanceEntryEntity) {
         writeMutex.withLock {
             require(entry.title.trim().isNotEmpty()) { "Informe o nome do serviço." }
