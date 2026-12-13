@@ -40,8 +40,10 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -95,6 +97,7 @@ fun AutovexObdConnectScreen(
     onDisconnect: () -> Unit,
     onReconnect: () -> Unit,
     onRefreshDiagnostics: () -> Unit,
+    onClearDtcCodes: () -> Unit = {},
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     nowProvider: () -> Long = { System.currentTimeMillis() }
@@ -210,7 +213,8 @@ fun AutovexObdConnectScreen(
             item {
                 ObdDiagnosticsPanel(
                     uiState = uiState,
-                    onRefreshDiagnostics = onRefreshDiagnostics
+                    onRefreshDiagnostics = onRefreshDiagnostics,
+                    onClearDtcCodes = onClearDtcCodes
                 )
             }
 
@@ -916,8 +920,32 @@ private fun ObdFreshnessBadge(
 @Composable
 private fun ObdDiagnosticsPanel(
     uiState: ObdLiveSnapshot,
-    onRefreshDiagnostics: () -> Unit
+    onRefreshDiagnostics: () -> Unit,
+    onClearDtcCodes: () -> Unit
 ) {
+    var showClearConfirmation by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+
+    if (showClearConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirmation = false },
+            title = { Text("Apagar códigos da central?") },
+            text = {
+                Text(
+                    "O AUTOVEX enviará o comando OBD-II 04 à ECU. Isso não repara a causa da falha e pode apagar dados de diagnóstico e reiniciar monitores de emissões. Faça isso somente com o veículo parado, motor desligado e ignição ligada, com bateria estável. Os códigos atuais serão relidos após a operação. Deseja continuar?"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showClearConfirmation = false
+                    onClearDtcCodes()
+                }) { Text("CONFIRMAR APAGAMENTO") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirmation = false }) { Text("CANCELAR") }
+            }
+        )
+    }
+
     AutovexMetallicPanel(
         hasOrangeBottomGlow = false,
         hasRivets = true,
@@ -943,7 +971,7 @@ private fun ObdDiagnosticsPanel(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "DIAGNÓSTICO DE FALHAS (SOMENTE LEITURA)",
+                        text = "DIAGNÓSTICO E CORREÇÃO DE FALHAS",
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
@@ -971,7 +999,7 @@ private fun ObdDiagnosticsPanel(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "Modo seguro somente leitura: consulta falhas confirmadas (03) e pendentes (07) sem limpar códigos nem alterar a central eletrônica.",
+                        text = "Consulta DTCs confirmados e pendentes. A limpeza é uma operação separada, executada somente após sua confirmação; apagar o código não corrige a causa do defeito.",
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontFamily = InterFontFamily,
                             color = TextSecondary,
@@ -1006,6 +1034,18 @@ private fun ObdDiagnosticsPanel(
                     ),
                     modifier = Modifier.testTag("obd_dtc_summary")
                 )
+
+                if (uiState.dtcs.isNotEmpty()) {
+                    ObdActionChipButton(
+                        label = "APAGAR CÓDIGOS NA ECU",
+                        icon = Icons.Filled.WarningAmber,
+                        selected = true,
+                        accent = StatusRed,
+                        onClick = { showClearConfirmation = true },
+                        testTag = "btn_obd_clear_dtcs",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
 
             if (!uiState.isConnected && uiState.dtcs.isEmpty()) {
