@@ -914,6 +914,10 @@ fun AutovexNavHost(
                         onOpenTripSummary = {
                             navController.navigate(AutovexDestination.TripPerformanceSummary.route)
                         },
+                        onOpenSavedTripReport = { trip ->
+                            vm.openTripReport(trip)
+                            navController.navigate(AutovexDestination.TripPerformanceSummary.route)
+                        },
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }

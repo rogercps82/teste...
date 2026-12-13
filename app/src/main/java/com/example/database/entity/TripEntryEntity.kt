@@ -54,5 +54,6 @@ data class TripEntryEntity(
     val gpsLastFixTimestampMs: Long? = null,
     val gpsLossDetectedAtMs: Long? = null,
     val hasUnmeasuredGpsGap: Boolean? = null,
-    val distanceSource: String? = null
+    val distanceSource: String? = null,
+    val performanceReportJson: String? = null
 )

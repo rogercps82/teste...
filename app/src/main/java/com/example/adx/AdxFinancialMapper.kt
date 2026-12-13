@@ -312,6 +312,7 @@ object AdxFinancialMapper {
             put("gpsLossDetectedAtMs", entity.gpsLossDetectedAtMs)
             put("hasUnmeasuredGpsGap", entity.hasUnmeasuredGpsGap)
             put("distanceSource", entity.distanceSource)
+            put("performanceReportJson", entity.performanceReportJson)
             put("purpose", entity.purpose)
             put("modality", modality)
             put("ratePerKmCents", appliedRateCents)

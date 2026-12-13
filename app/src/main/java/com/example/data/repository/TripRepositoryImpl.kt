@@ -160,7 +160,8 @@ class TripRepositoryImpl(
                 gpsLastFixTimestampMs = telemetry?.gpsLastFixTimestampMs,
                 gpsLossDetectedAtMs = telemetry?.gpsLossDetectedAtMs,
                 hasUnmeasuredGpsGap = telemetry?.hasUnmeasuredGpsGap,
-                distanceSource = telemetry?.distanceSource ?: "ODOMETER_ONLY"
+                distanceSource = telemetry?.distanceSource ?: "ODOMETER_ONLY",
+                performanceReportJson = telemetry?.performanceReportJson
             )
             database.withTransaction {
                 val txEvents = mutableListOf<AdxMutationEvent>()
@@ -688,6 +689,7 @@ class TripRepositoryImpl(
         put("purpose", trip.purpose)
         putCents("ratePerKmCents", trip.ratePerKm)
         put("updatedAt", trip.updatedAt)
+        put("performanceReportJson", trip.performanceReportJson)
     }
 
     private fun tollLinkPayload(toll: com.example.database.entity.TollEntryEntity) = AdxCanonicalJson.obj {
