@@ -31,7 +31,7 @@ fun TireManagementPanel(
     history: List<TireInspectionRecord>,
     serviceHistory: List<TireServiceRecord>,
     batteryHistory: List<BatteryInspectionRecord>,
-    currentOdometerKm: Double,
+    currentOdometerKm: Double?,
     isSaving: Boolean,
     onSave: (
         Set<TirePosition>,
@@ -42,6 +42,9 @@ fun TireManagementPanel(
     ) -> Unit,
     onSaveService: (TireServiceType, String, String) -> Unit,
     onSaveBattery: (String, BatteryCondition, String, String) -> Unit,
+    preTripChecked: Set<PreTripCheck>,
+    onPreTripChecklistChanged: (Set<PreTripCheck>) -> Unit,
+    onResetPreTripChecklist: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedTires by remember { mutableStateOf(setOf(TirePosition.FRONT_LEFT)) }
@@ -100,7 +103,7 @@ fun TireManagementPanel(
                 fontSize = 14.sp
             )
             Text(
-                "Quilometragem atual: ${Formatters.formatNumber(currentOdometerKm, 0)} km",
+                currentOdometerKm?.let { "Quilometragem atual: ${Formatters.formatNumber(it, 0)} km" } ?: "Quilometragem atual não informada",
                 color = Color(0xFFB7C0C7),
                 fontSize = 12.sp
             )
@@ -250,7 +253,6 @@ fun TireManagementPanel(
         var batteryCondition by remember { mutableStateOf(BatteryCondition.ATTENTION) }
         var batteryWorkshop by remember { mutableStateOf("") }
         var batteryNotes by remember { mutableStateOf("") }
-        var preTripChecked by remember { mutableStateOf(emptySet<PreTripCheck>()) }
 
         Column(
             modifier = Modifier.fillMaxWidth().background(Color(0xFF171D22), RoundedCornerShape(14.dp))
@@ -280,9 +282,9 @@ fun TireManagementPanel(
                 label = { Text("Observações") }, minLines = 2, modifier = Modifier.fillMaxWidth())
             Button(
                 onClick = { onSaveBattery(batteryVoltage, batteryCondition, batteryWorkshop, batteryNotes) },
-                enabled = !isSaving && batteryVoltage.isNotBlank(), modifier = Modifier.fillMaxWidth(),
+                enabled = !isSaving && batteryVoltage.isNotBlank() && currentOdometerKm != null, modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF781F), contentColor = Color.Black)
-            ) { Text(if (isSaving) "SALVANDO..." else "REGISTRAR INSPEÇÃO DA BATERIA") }
+            ) { Text(if (isSaving) "SALVANDO..." else if (currentOdometerKm == null) "ATUALIZE A QUILOMETRAGEM PARA REGISTRAR" else "REGISTRAR INSPEÇÃO DA BATERIA") }
             if (batteryHistory.isEmpty()) {
                 Text("Nenhuma inspeção de bateria registrada.", color = Color(0xFFB7C0C7), fontSize = 11.sp)
             } else {
@@ -301,13 +303,14 @@ fun TireManagementPanel(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text("CHECKLIST INTELIGENTE PRÉ-VIAGEM", color = Color(0xFFFF781F), fontWeight = FontWeight.Bold)
+            Text("As marcações ficam salvas durante o dia atual. Antes de uma nova viagem, reinicie o checklist e faça as conferências novamente.", color = Color(0xFFB7C0C7), fontSize = 11.sp)
             Text("${preTripChecked.size}/${PreTripCheck.entries.size} verificações concluídas", color = Color.White, fontWeight = FontWeight.Bold)
             PreTripCheck.entries.forEach { check ->
                 val checked = check in preTripChecked
                 Column(
                     modifier = Modifier.fillMaxWidth()
                         .background(if (checked) Color(0xFF26352F) else Color(0xFF222A30), RoundedCornerShape(8.dp))
-                        .clickable { preTripChecked = if (checked) preTripChecked - check else preTripChecked + check }
+                        .clickable { onPreTripChecklistChanged(if (checked) preTripChecked - check else preTripChecked + check) }
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
@@ -320,7 +323,7 @@ fun TireManagementPanel(
                 else "Marque cada item somente depois de verificar fisicamente. Itens não verificados permanecem pendentes.",
                 color = Color(0xFFFFC08A), fontSize = 11.sp
             )
-            Button(onClick = { preTripChecked = emptySet() }, enabled = preTripChecked.isNotEmpty(),
+            Button(onClick = onResetPreTripChecklist, enabled = preTripChecked.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF303940), contentColor = Color.White)
             ) { Text("REINICIAR CHECKLIST") }
