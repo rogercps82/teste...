@@ -36,6 +36,8 @@ object BatteryInspectionCodec {
             .toString()
     }
 
+    fun isBatteryEntry(entry: MaintenanceEntryEntity): Boolean = entry.planItemKey == PLAN_KEY
+
     fun decode(entry: MaintenanceEntryEntity): BatteryInspectionRecord? {
         if (entry.planItemKey != PLAN_KEY) return null
         return runCatching {
