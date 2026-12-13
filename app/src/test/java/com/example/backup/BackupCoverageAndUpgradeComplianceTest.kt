@@ -541,6 +541,15 @@ class BackupCoverageAndUpgradeComplianceTest {
             )
         }
 
+        // 8. Checklist pré-viagem: deve marcar backup desatualizado e sobreviver ao ciclo exportar/restaurar.
+        assertOutdatedAfter("PRETRIP_CHECKLIST") {
+            preferencesManager.savePreTripChecklist(setOf("TIRES", "BRAKES"))
+        }
+        val checklistBytes = exportPortableAndAssertUpToDate()
+        preferencesManager.savePreTripChecklist(setOf("LIGHTS"))
+        assertTrue(backupManager.importBackupFromStream(ByteArrayInputStream(checklistBytes)).isSuccess)
+        assertEquals(setOf("TIRES", "BRAKES"), preferencesManager.preTripChecklist.first())
+
         // 8. Preferências operacionais exportadas
         assertOutdatedAfter("prefs.auto_backup_enabled") {
             preferencesManager.setAutoBackupEnabled(false)
@@ -672,7 +681,7 @@ class BackupCoverageAndUpgradeComplianceTest {
             .toSet()
         assertEquals(AdxProtocol.FINANCIAL_CORE_ENTITIES.toSet(), catalogAdxEntities)
         assertEquals(12, BackupSourceCatalog.adxMonitoredSources.size)
-        assertEquals(7, BackupSourceCatalog.localTrackerMonitoredSources.size)
+        assertEquals(8, BackupSourceCatalog.localTrackerMonitoredSources.size)
         assertTrue(BackupSourceCatalog.exportedUnmonitoredSources.isEmpty())
         assertEquals(3, BackupSourceCatalog.excludedFromBackupSources.size)
 

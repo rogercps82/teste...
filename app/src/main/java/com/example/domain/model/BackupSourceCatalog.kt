@@ -48,6 +48,7 @@ object BackupSourceCatalog {
     const val SOURCE_TELEMETRY_LIMITS = "telemetry_limits"
     const val SOURCE_BAR_SIMULATOR_CALIBRATION = "bar_simulator_calibration"
     const val SOURCE_EXPORTED_PREFERENCES = "exported_preferences"
+    const val SOURCE_PRETRIP_CHECKLIST = "PRETRIP_CHECKLIST"
 
     // Operações registradas pelo rastreador local
     const val OP_CREATE = "CREATE"
@@ -200,6 +201,13 @@ object BackupSourceCatalog {
             id = SOURCE_EXPORTED_PREFERENCES,
             label = "Preferências operacionais exportadas (auto_backup, alertas, endereço, dias fechados e pedágios manuais)",
             jsonSectionKey = "preferences",
+            exportedInPortableSaf = true,
+            monitoringMode = BackupSourceMonitoringMode.LOCAL_BACKUP_TRACKER
+        ),
+        BackupSourceDescriptor(
+            id = SOURCE_PRETRIP_CHECKLIST,
+            label = "Checklist diário pré-viagem (pretrip_checklist_json)",
+            jsonSectionKey = "preferences.pretrip_checklist_json",
             exportedInPortableSaf = true,
             monitoringMode = BackupSourceMonitoringMode.LOCAL_BACKUP_TRACKER
         ),
