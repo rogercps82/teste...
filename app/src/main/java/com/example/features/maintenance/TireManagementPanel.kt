@@ -28,6 +28,7 @@ import com.example.core.util.Formatters
 @Composable
 fun TireManagementPanel(
     history: List<TireInspectionRecord>,
+    serviceHistory: List<TireServiceRecord>,
     currentOdometerKm: Double,
     isSaving: Boolean,
     onSave: (
@@ -37,6 +38,7 @@ fun TireManagementPanel(
         TireCondition,
         String
     ) -> Unit,
+    onSaveService: (TireServiceType, String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedTires by remember { mutableStateOf(setOf(TirePosition.FRONT_LEFT)) }
@@ -44,6 +46,9 @@ fun TireManagementPanel(
     var treadDepthMm by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var condition by remember { mutableStateOf(TireCondition.GOOD) }
+    var serviceType by remember { mutableStateOf(TireServiceType.ROTATION) }
+    var serviceWorkshop by remember { mutableStateOf("") }
+    var serviceNotes by remember { mutableStateOf("") }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -146,6 +151,60 @@ fun TireManagementPanel(
                 )
             ) {
                 Text(if (isSaving) "SALVANDO..." else "SALVAR INSPEÇÃO", fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF171D22), RoundedCornerShape(14.dp))
+                .border(1.dp, Color(0xFF56616A), RoundedCornerShape(14.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("RODÍZIO, ALINHAMENTO E BALANCEAMENTO", color = Color(0xFFFF781F), fontWeight = FontWeight.Bold)
+            Text("Registre os serviços na quilometragem atual. Eles ficam no histórico de pneus e não geram despesa financeira automaticamente.", color = Color(0xFFB7C0C7), fontSize = 12.sp)
+            TireServiceType.entries.forEach { option ->
+                Button(
+                    onClick = { serviceType = option },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (serviceType == option) Color(0xFF8B421C) else Color(0xFF303940),
+                        contentColor = Color.White
+                    )
+                ) { Text(option.label.uppercase()) }
+            }
+            OutlinedTextField(
+                value = serviceWorkshop,
+                onValueChange = { serviceWorkshop = it.take(120) },
+                label = { Text("Oficina / local (opcional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = serviceNotes,
+                onValueChange = { serviceNotes = it.take(1200) },
+                label = { Text("Observações / padrão de rodízio") },
+                placeholder = { Text("Ex.: cruzado, dianteira para traseira, pneus direcionais...") },
+                minLines = 2,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Button(
+                onClick = { onSaveService(serviceType, serviceWorkshop, serviceNotes) },
+                enabled = !isSaving,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF781F), contentColor = Color.Black)
+            ) { Text(if (isSaving) "SALVANDO..." else "REGISTRAR SERVIÇO") }
+            Text("HISTÓRICO DE SERVIÇOS DE PNEUS", color = Color(0xFFFF781F), fontWeight = FontWeight.Bold)
+            if (serviceHistory.isEmpty()) {
+                Text("Nenhum serviço de pneus registrado.", color = Color(0xFFB7C0C7), fontSize = 11.sp)
+            } else {
+                serviceHistory.sortedByDescending { it.completedAt }.take(8).forEach { record ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("${record.serviceType.label.uppercase()} • ${Formatters.formatNumber(record.odometerKm, 0)} km", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(listOf(record.workshop, record.notes).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "Sem observações" }, color = Color(0xFFB7C0C7), fontSize = 11.sp)
+                    }
+                }
             }
         }
 
