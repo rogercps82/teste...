@@ -197,6 +197,15 @@ fun MaintenanceScreen(
                                     modifier = Modifier.weight(1f),
                                     testTag = "tab_maintenance_history"
                                 )
+                                AutovexIndustrialButton(
+                                    text = "PNEUS",
+                                    icon = Icons.Filled.Build,
+                                    type = if (uiState.selectedTab == 2) IndustrialButtonType.ORANGE_PRIMARY else IndustrialButtonType.STEEL_SECONDARY,
+                                    isSelected = uiState.selectedTab == 2,
+                                    onClick = { viewModel.selectTab(2) },
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "tab_maintenance_tires"
+                                )
                             }
                         }
 
@@ -257,7 +266,7 @@ fun MaintenanceScreen(
                                     onDeleteCustom = { viewModel.requestDeleteCustomPlan(snapshot.plan) }
                                 )
                             }
-                        } else {
+                        } else if (uiState.selectedTab == 1) {
                             item {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     AutovexIndustrialButton(
@@ -291,6 +300,15 @@ fun MaintenanceScreen(
                                         onDelete = { viewModel.requestDeleteHistory(entry) }
                                     )
                                 }
+                            }
+                        } else {
+                            item {
+                                TireManagementPanel(
+                                    history = uiState.tireHistory,
+                                    currentOdometerKm = uiState.vehicle?.currentOdometer ?: 0.0,
+                                    isSaving = uiState.isSubmitting,
+                                    onSave = viewModel::saveTireInspection
+                                )
                             }
                         }
 
