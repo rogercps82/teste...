@@ -169,6 +169,12 @@ class MaintenanceViewModel(
         condition: TireCondition,
         notes: String
     ) {
+        val completedKm = _uiState.value.vehicle?.currentOdometer
+            ?.takeIf { it.isFinite() && it >= 0.0 }
+        if (completedKm == null) {
+            _uiState.update { it.copy(errorMessage = "Atualize a quilometragem do veículo antes de registrar a inspeção dos pneus. Nenhum registro foi salvo.") }
+            return
+        }
         if (positions.isEmpty()) {
             _uiState.update { it.copy(errorMessage = "Selecione ao menos um pneu.") }
             return
@@ -201,7 +207,7 @@ class MaintenanceViewModel(
                 val saved = maintenanceRepository.addTireInspectionEntries(
                     entries = inputs,
                     completedDate = System.currentTimeMillis(),
-                    completedKm = _uiState.value.vehicle?.currentOdometer ?: 0.0
+                    completedKm = completedKm
                 )
                 _uiState.update { it.copy(isSubmitting = false, userMessage = "Inspeção registrada para $saved pneu(s).") }
                 onMaintenanceUpdated()
@@ -254,6 +260,12 @@ class MaintenanceViewModel(
     }
 
     fun saveTireService(type: TireServiceType, workshop: String, notes: String) {
+        val completedKm = _uiState.value.vehicle?.currentOdometer
+            ?.takeIf { it.isFinite() && it >= 0.0 }
+        if (completedKm == null) {
+            _uiState.update { it.copy(errorMessage = "Atualize a quilometragem do veículo antes de registrar o serviço dos pneus. Nenhum registro foi salvo.") }
+            return
+        }
         if (workshop.length > 120 || notes.length > 1200) {
             _uiState.update { it.copy(errorMessage = "Revise os limites de texto do serviço.") }
             return
@@ -265,7 +277,7 @@ class MaintenanceViewModel(
                 maintenanceRepository.addTireServiceEntry(
                     input = com.example.domain.model.TireServiceInput(type.name, workshop, notes),
                     completedDate = System.currentTimeMillis(),
-                    completedKm = _uiState.value.vehicle?.currentOdometer ?: 0.0
+                    completedKm = completedKm
                 )
                 _uiState.update { it.copy(isSubmitting = false, userMessage = "${type.label} registrado no histórico de pneus.") }
                 onMaintenanceUpdated()
