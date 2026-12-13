@@ -1092,6 +1092,28 @@ private fun ObdDiagnosticsPanel(
                     }
                 }
             }
+
+            if (uiState.dtcsBeforeLastClear.isNotEmpty()) {
+                Text(
+                    text = "REGISTRO ANTERIOR À ÚLTIMA LIMPEZA",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = TextSecondary
+                    )
+                )
+                Text(
+                    text = "Códigos preservados para comparação após o comando de limpeza.",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = InterFontFamily,
+                        color = TextSecondary,
+                        fontSize = 10.sp
+                    )
+                )
+                uiState.dtcsBeforeLastClear.forEach { dtc ->
+                    ObdDtcExplanationCard(dtc = dtc)
+                }
+            }
         }
     }
 }
