@@ -81,3 +81,40 @@ object TireInspectionCodec {
     fun isTireEntry(entry: MaintenanceEntryEntity): Boolean =
         entry.planItemKey?.startsWith(PLAN_KEY_PREFIX) == true
 }
+
+enum class TireServiceType(val label: String) {
+    ROTATION("Rodízio"),
+    ALIGNMENT("Alinhamento"),
+    BALANCING("Balanceamento");
+
+    companion object {
+        fun fromId(id: String?): TireServiceType? = entries.firstOrNull { it.name == id }
+    }
+}
+
+data class TireServiceRecord(
+    val serviceType: TireServiceType,
+    val workshop: String,
+    val notes: String,
+    val completedAt: Long,
+    val odometerKm: Double
+)
+
+object TireServiceCodec {
+    const val PLAN_KEY_PREFIX = "AUTOVEX_TIRE_SERVICE_"
+
+    fun decode(entry: MaintenanceEntryEntity): TireServiceRecord? {
+        val key = entry.planItemKey ?: return null
+        if (!key.startsWith(PLAN_KEY_PREFIX)) return null
+        return runCatching {
+            val json = JSONObject(entry.notes)
+            if (json.optInt("schemaVersion") != 1) return null
+            val type = TireServiceType.fromId(json.optString("serviceType")) ?: return null
+            if (key != PLAN_KEY_PREFIX + type.name) return null
+            TireServiceRecord(type, entry.workshop, json.optString("notes"), entry.timestamp, entry.odometer)
+        }.getOrNull()
+    }
+
+    fun isServiceEntry(entry: MaintenanceEntryEntity): Boolean =
+        entry.planItemKey?.startsWith(PLAN_KEY_PREFIX) == true
+}
