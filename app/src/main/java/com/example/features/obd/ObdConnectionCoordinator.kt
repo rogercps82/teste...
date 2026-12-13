@@ -65,6 +65,9 @@ class ObdConnectionCoordinator(
     @Volatile
     private var activeTripInProgress: Boolean = false
 
+    @Volatile
+    private var clearingDtcCodes: Boolean = false
+
     private val backgroundIdlePollIntervalMs: Long = 1_000L
 
     private var lastDeviceAddress: String? = null
@@ -404,6 +407,75 @@ class ObdConnectionCoordinator(
                 updateSnapshot {
                     it.copy(lastErrorMessage = "Falha ao ler códigos de falha: ${err.message ?: "erro de comunicação"}")
                 }
+            }
+        }
+    }
+
+    /**
+     * Limpa DTCs somente após confirmação explícita na interface. A operação usa um canal
+     * dedicado do transporte (Mode 04), nunca o sendCommand genérico, e relê a ECU em seguida.
+     */
+    @Synchronized
+    fun clearDtcCodes() {
+        val session = activeSession
+        if (session == null || !session.isConnected) {
+            updateSnapshot {
+                it.copy(lastErrorMessage = "Conecte-se ao ELM327 antes de apagar códigos de falha.")
+            }
+            return
+        }
+        if (clearingDtcCodes) return
+        clearingDtcCodes = true
+        scope.launch {
+            var ecuAcceptedClear = false
+            updateSnapshot {
+                it.copy(
+                    lastErrorMessage = null,
+                    statusMessage = "Solicitando limpeza dos códigos à central eletrônica..."
+                )
+            }
+            try {
+                val response = session.sendClearDtcCommand(timeoutMs = 5_000L)
+                if (!Elm327ProtocolEngine.isClearDtcResponseSuccessful(response)) {
+                    throw IOException(
+                        "A ECU não confirmou a limpeza. Resposta: ${response.trim().ifBlank { "sem resposta" }}"
+                    )
+                }
+                ecuAcceptedClear = true
+                updateSnapshot {
+                    it.copy(
+                        dtcsBeforeLastClear = it.dtcs,
+                        lastDtcClearTimestampMs = nowProvider()
+                    )
+                }
+                readDiagnosticsInternal(session)
+                updateSnapshot {
+                    it.copy(
+                        statusMessage = if (it.dtcs.isEmpty()) {
+                            "Comando aceito pela ECU. Nova leitura concluída; nenhum DTC confirmado ou pendente foi retornado."
+                        } else {
+                            "Comando aceito, mas ainda há códigos registrados. Verifique falhas permanentes ou causas ainda presentes."
+                        },
+                        lastErrorMessage = null
+                    )
+                }
+            } catch (err: Exception) {
+                updateSnapshot {
+                    it.copy(
+                        statusMessage = if (ecuAcceptedClear) {
+                            "A ECU aceitou a limpeza, mas não foi possível concluir a releitura dos códigos."
+                        } else {
+                            "A operação de limpeza não foi confirmada pela central."
+                        },
+                        lastErrorMessage = if (ecuAcceptedClear) {
+                            "A limpeza foi aceita; falha ao confirmar o resultado: ${err.message ?: "erro de comunicação"}"
+                        } else {
+                            "Não foi possível apagar os códigos: ${err.message ?: "falha de comunicação"}"
+                        }
+                    )
+                }
+            } finally {
+                clearingDtcCodes = false
             }
         }
     }

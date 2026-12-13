@@ -40,11 +40,17 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,6 +101,7 @@ fun AutovexObdConnectScreen(
     onDisconnect: () -> Unit,
     onReconnect: () -> Unit,
     onRefreshDiagnostics: () -> Unit,
+    onClearDtcCodes: () -> Unit = {},
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     nowProvider: () -> Long = { System.currentTimeMillis() }
@@ -210,7 +217,8 @@ fun AutovexObdConnectScreen(
             item {
                 ObdDiagnosticsPanel(
                     uiState = uiState,
-                    onRefreshDiagnostics = onRefreshDiagnostics
+                    onRefreshDiagnostics = onRefreshDiagnostics,
+                    onClearDtcCodes = onClearDtcCodes
                 )
             }
 
@@ -916,8 +924,32 @@ private fun ObdFreshnessBadge(
 @Composable
 private fun ObdDiagnosticsPanel(
     uiState: ObdLiveSnapshot,
-    onRefreshDiagnostics: () -> Unit
+    onRefreshDiagnostics: () -> Unit,
+    onClearDtcCodes: () -> Unit
 ) {
+    var showClearConfirmation by remember { mutableStateOf(false) }
+
+    if (showClearConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirmation = false },
+            title = { Text("Apagar códigos da central?") },
+            text = {
+                Text(
+                    "O comando OBD-II 04 solicita à ECU apagar todos os códigos apagáveis (confirmados e pendentes) em uma única operação; não é possível escolher um código individual. Isso não repara a causa da falha, pode apagar dados de diagnóstico e reiniciar monitores de emissões. Faça somente com o veículo parado, motor desligado, ignição ligada e bateria estável. Códigos permanentes ou falhas ainda presentes podem continuar ou reaparecer. Deseja continuar?"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showClearConfirmation = false
+                    onClearDtcCodes()
+                }) { Text("CONFIRMAR APAGAMENTO") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirmation = false }) { Text("CANCELAR") }
+            }
+        )
+    }
+
     AutovexMetallicPanel(
         hasOrangeBottomGlow = false,
         hasRivets = true,
@@ -943,7 +975,7 @@ private fun ObdDiagnosticsPanel(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "DIAGNÓSTICO DE FALHAS (SOMENTE LEITURA)",
+                        text = "DIAGNÓSTICO E CORREÇÃO DE FALHAS",
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontFamily = RajdhaniFontFamily,
                             fontWeight = FontWeight.Bold,
@@ -971,7 +1003,7 @@ private fun ObdDiagnosticsPanel(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "Modo seguro somente leitura: consulta falhas confirmadas (03) e pendentes (07) sem limpar códigos nem alterar a central eletrônica.",
+                        text = "Consulta DTCs confirmados e pendentes. A limpeza é uma operação separada, executada somente após sua confirmação; apagar o código não corrige a causa do defeito.",
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontFamily = InterFontFamily,
                             color = TextSecondary,
@@ -1006,6 +1038,18 @@ private fun ObdDiagnosticsPanel(
                     ),
                     modifier = Modifier.testTag("obd_dtc_summary")
                 )
+
+                if (uiState.dtcs.isNotEmpty()) {
+                    ObdActionChipButton(
+                        label = "APAGAR CÓDIGOS NA ECU",
+                        icon = Icons.Filled.WarningAmber,
+                        selected = true,
+                        accent = StatusRed,
+                        onClick = { showClearConfirmation = true },
+                        testTag = "btn_obd_clear_dtcs",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
 
             if (!uiState.isConnected && uiState.dtcs.isEmpty()) {
@@ -1050,6 +1094,28 @@ private fun ObdDiagnosticsPanel(
                     uiState.dtcs.forEach { dtc ->
                         ObdDtcExplanationCard(dtc = dtc)
                     }
+                }
+            }
+
+            if (uiState.dtcsBeforeLastClear.isNotEmpty()) {
+                Text(
+                    text = "REGISTRO ANTERIOR À ÚLTIMA LIMPEZA",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = TextSecondary
+                    )
+                )
+                Text(
+                    text = "Códigos preservados para comparação após o comando de limpeza.",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = InterFontFamily,
+                        color = TextSecondary,
+                        fontSize = 10.sp
+                    )
+                )
+                uiState.dtcsBeforeLastClear.forEach { dtc ->
+                    ObdDtcExplanationCard(dtc = dtc)
                 }
             }
         }
