@@ -306,10 +306,12 @@ fun MaintenanceScreen(
                                 TireManagementPanel(
                                     history = uiState.tireHistory,
                                     serviceHistory = uiState.tireServiceHistory,
+                                    batteryHistory = uiState.batteryHistory,
                                     currentOdometerKm = uiState.vehicle?.currentOdometer ?: 0.0,
                                     isSaving = uiState.isSubmitting,
                                     onSave = viewModel::saveTireInspection,
-                                    onSaveService = viewModel::saveTireService
+                                    onSaveService = viewModel::saveTireService,
+                                    onSaveBattery = viewModel::saveBatteryInspection
                                 )
                             }
                         }

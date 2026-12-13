@@ -81,6 +81,7 @@ class MaintenanceViewModel(
                         historyEntries = history,
                         tireHistory = history.mapNotNull(TireInspectionCodec::decode),
                         tireServiceHistory = history.mapNotNull(TireServiceCodec::decode),
+                        batteryHistory = history.mapNotNull(BatteryInspectionCodec::decode),
                         filteredHistory = filtered
                     )
                 }
@@ -94,7 +95,7 @@ class MaintenanceViewModel(
         itemFilter: String
     ): List<MaintenanceEntryEntity> {
         return entries.filter { entry ->
-            if (TireInspectionCodec.isTireEntry(entry)) return@filter false
+            if (TireInspectionCodec.isTireEntry(entry) || TireServiceCodec.isServiceEntry(entry) || BatteryInspectionCodec.isBatteryEntry(entry)) return@filter false
             val matchesItem = itemFilter.equals("TODOS", ignoreCase = true) ||
                 entry.planItemKey.equals(itemFilter, ignoreCase = true) ||
                 entry.title.equals(itemFilter, ignoreCase = true)
@@ -176,6 +177,40 @@ class MaintenanceViewModel(
                 onMaintenanceUpdated()
             } catch (error: Exception) {
                 _uiState.update { it.copy(isSubmitting = false, errorMessage = error.message ?: "Não foi possível salvar a inspeção.") }
+            } finally {
+                writeMutex.unlock()
+            }
+        }
+    }
+
+    fun saveBatteryInspection(voltageInput: String, condition: BatteryCondition, workshop: String, notes: String) {
+        val voltage = MaintenanceDomainUtils.parseDecimalInput(voltageInput)
+        if (voltage == null || voltage !in 0.0..30.0) {
+            _uiState.update { it.copy(errorMessage = "Informe uma tensão válida da bateria em volts.") }
+            return
+        }
+        if (workshop.length > 120 || notes.length > 1200) {
+            _uiState.update { it.copy(errorMessage = "Revise os limites de texto da inspeção.") }
+            return
+        }
+        viewModelScope.launch {
+            if (!writeMutex.tryLock()) return@launch
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null, userMessage = null) }
+            try {
+                maintenanceRepository.addBatteryInspection(
+                    input = com.example.domain.model.BatteryInspectionInput(
+                        voltage = voltage,
+                        conditionId = condition.name,
+                        workshop = workshop,
+                        notes = notes
+                    ),
+                    completedDate = System.currentTimeMillis(),
+                    completedKm = _uiState.value.vehicle?.currentOdometer ?: 0.0
+                )
+                _uiState.update { it.copy(isSubmitting = false, userMessage = "Inspeção da bateria registrada no histórico.") }
+                onMaintenanceUpdated()
+            } catch (error: Exception) {
+                _uiState.update { it.copy(isSubmitting = false, errorMessage = error.message ?: "Não foi possível registrar a bateria.") }
             } finally {
                 writeMutex.unlock()
             }
