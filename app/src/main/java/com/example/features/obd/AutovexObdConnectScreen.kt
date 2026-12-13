@@ -931,7 +931,7 @@ private fun ObdDiagnosticsPanel(
             title = { Text("Apagar códigos da central?") },
             text = {
                 Text(
-                    "O AUTOVEX enviará o comando OBD-II 04 à ECU. Isso não repara a causa da falha e pode apagar dados de diagnóstico e reiniciar monitores de emissões. Faça isso somente com o veículo parado, motor desligado e ignição ligada, com bateria estável. Os códigos atuais serão relidos após a operação. Deseja continuar?"
+                    "O comando OBD-II 04 solicita à ECU apagar todos os códigos apagáveis (confirmados e pendentes) em uma única operação; não é possível escolher um código individual. Isso não repara a causa da falha, pode apagar dados de diagnóstico e reiniciar monitores de emissões. Faça somente com o veículo parado, motor desligado, ignição ligada e bateria estável. Códigos permanentes ou falhas ainda presentes podem continuar ou reaparecer. Deseja continuar?"
                 )
             },
             confirmButton = {
