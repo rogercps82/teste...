@@ -131,6 +131,7 @@ open class PreferencesManager(private val context: Context) {
         val KEY_OBD_LAST_DEVICE_NAME = stringPreferencesKey("key_obd_last_device_name")
         val KEY_OBD_LAST_DEVICE_ADDRESS = stringPreferencesKey("key_obd_last_device_address")
         val KEY_PRETRIP_CHECKLIST_JSON = stringPreferencesKey("key_pretrip_checklist_json")
+        val KEY_COMPLETED_TRIP_GPS_ROUTES_JSON = stringPreferencesKey("key_completed_trip_gps_routes_json")
         private const val MAX_LOCAL_BACKUP_LOG_EVENTS = 100
     }
 
@@ -904,6 +905,115 @@ open class PreferencesManager(private val context: Context) {
             preferences[KEY_SESSION_START_KM] = 0.0
             preferences[KEY_SESSION_FUEL_COUNT] = 0
             preferences[KEY_SESSION_LITERS] = 0.0
+        }
+    }
+
+    /** Stores a bounded archive of completed GPS routes without changing the Room schema. */
+    open suspend fun saveCompletedTripGpsRouteSnapshot(
+        tripId: Long,
+        snapshotJson: String,
+        completedAtMs: Long
+    ): Boolean {
+        if (tripId <= 0L || completedAtMs <= 0L) return false
+        val incoming = runCatching {
+            val snapshot = JSONObject(snapshotJson)
+            require(snapshot.optLong("tripId", -1L) == tripId)
+            val points = snapshot.optJSONArray("routePoints") ?: JSONArray()
+            val safePoints = JSONArray()
+            for (index in 0 until points.length()) {
+                val point = points.optJSONObject(index) ?: continue
+                val lat = point.optDouble("lat", Double.NaN)
+                val lon = point.optDouble("lon", Double.NaN)
+                val ts = point.optLong("ts", -1L)
+                if (lat.isFinite() && lat in -90.0..90.0 &&
+                    lon.isFinite() && lon in -180.0..180.0 && ts > 0L
+                ) {
+                    safePoints.put(JSONObject().put("lat", lat).put("lon", lon).put("ts", ts))
+                }
+            }
+            require(safePoints.length() >= 2)
+            JSONObject()
+                .put("tripId", tripId)
+                .put("completedAtMs", completedAtMs)
+                .put("routePoints", safePoints)
+        }.getOrNull() ?: return false
+
+        return runCatching {
+            context.dataStore.edit { preferences ->
+                val root = runCatching {
+                    JSONObject(preferences[KEY_COMPLETED_TRIP_GPS_ROUTES_JSON] ?: "{}")
+                }.getOrElse { JSONObject() }
+                val existing = root.optJSONArray("routes") ?: JSONArray()
+                val byTrip = linkedMapOf<Long, JSONObject>()
+                for (index in 0 until existing.length()) {
+                    val item = existing.optJSONObject(index) ?: continue
+                    val id = item.optLong("tripId", -1L)
+                    if (id > 0L && id != tripId) byTrip[id] = item
+                }
+                byTrip[tripId] = incoming
+                val retained = byTrip.values.sortedBy { it.optLong("completedAtMs", 0L) }.takeLast(40)
+                val routes = JSONArray().apply { retained.forEach { put(it) } }
+                preferences[KEY_COMPLETED_TRIP_GPS_ROUTES_JSON] = JSONObject()
+                    .put("schemaVersion", 1)
+                    .put("routes", routes)
+                    .toString()
+                preferences.appendLocalBackupChangeLocked(
+                    source = "TRIP_GPS_ROUTE_HISTORY",
+                    operation = BackupSourceCatalog.OP_UPDATE,
+                    timestampMs = completedAtMs
+                )
+            }
+            true
+        }.getOrDefault(false)
+    }
+
+    suspend fun exportCompletedTripGpsRoutesJson(): String? =
+        context.dataStore.data.first()[KEY_COMPLETED_TRIP_GPS_ROUTES_JSON]
+
+    /** Validates imported route archives and bounds both route count and points per route. */
+    open suspend fun restoreCompletedTripGpsRoutesJson(raw: String?) {
+        val validated = raw?.let { value ->
+            runCatching {
+                val root = JSONObject(value)
+                require(root.optInt("schemaVersion", 0) == 1)
+                val source = root.optJSONArray("routes") ?: JSONArray()
+                val routesById = linkedMapOf<Long, JSONObject>()
+                for (index in 0 until source.length()) {
+                    val item = source.optJSONObject(index) ?: continue
+                    val id = item.optLong("tripId", -1L)
+                    val completedAt = item.optLong("completedAtMs", -1L)
+                    if (id <= 0L || completedAt <= 0L) continue
+                    val sourcePoints = item.optJSONArray("routePoints") ?: JSONArray()
+                    val points = JSONArray()
+                    for (pointIndex in 0 until sourcePoints.length()) {
+                        val point = sourcePoints.optJSONObject(pointIndex) ?: continue
+                        val lat = point.optDouble("lat", Double.NaN)
+                        val lon = point.optDouble("lon", Double.NaN)
+                        val ts = point.optLong("ts", -1L)
+                        if (lat.isFinite() && lat in -90.0..90.0 &&
+                            lon.isFinite() && lon in -180.0..180.0 && ts > 0L &&
+                            points.length() < 500
+                        ) {
+                            points.put(JSONObject().put("lat", lat).put("lon", lon).put("ts", ts))
+                        }
+                    }
+                    if (points.length() >= 2) {
+                        routesById[id] = JSONObject()
+                            .put("tripId", id)
+                            .put("completedAtMs", completedAt)
+                            .put("routePoints", points)
+                    }
+                }
+                val routes = JSONArray().apply {
+                    routesById.values.sortedBy { it.optLong("completedAtMs", 0L) }
+                        .takeLast(40).forEach { put(it) }
+                }
+                JSONObject().put("schemaVersion", 1).put("routes", routes).toString()
+            }.getOrNull()
+        }
+        context.dataStore.edit { preferences ->
+            if (validated == null) preferences.remove(KEY_COMPLETED_TRIP_GPS_ROUTES_JSON)
+            else preferences[KEY_COMPLETED_TRIP_GPS_ROUTES_JSON] = validated
         }
     }
 
