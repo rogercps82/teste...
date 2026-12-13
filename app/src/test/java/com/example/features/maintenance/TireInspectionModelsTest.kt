@@ -42,6 +42,31 @@ class TireInspectionModelsTest {
     }
 
     @Test
+    fun tireServiceCodec_roundTripsRotationAlignmentAndBalancingMetadata() {
+        val entry = MaintenanceEntryEntity(
+            timestamp = 1_700_000_000_000L,
+            odometer = 25000.0,
+            title = "Rodízio de pneus",
+            serviceType = "INSPECTION",
+            workshop = "Auto Center",
+            notes = org.json.JSONObject()
+                .put("schemaVersion", 1)
+                .put("serviceType", "ROTATION")
+                .put("notes", "Padrão cruzado")
+                .toString(),
+            planItemKey = TireServiceCodec.PLAN_KEY_PREFIX + "ROTATION"
+        )
+
+        val decoded = TireServiceCodec.decode(entry)
+
+        assertNotNull(decoded)
+        assertEquals(TireServiceType.ROTATION, decoded!!.serviceType)
+        assertEquals("Auto Center", decoded.workshop)
+        assertEquals("Padrão cruzado", decoded.notes)
+        assertEquals(25000.0, decoded.odometerKm, 0.001)
+    }
+
+    @Test
     fun codec_ignoresNonTireMaintenanceHistory() {
         val entry = MaintenanceEntryEntity(
             title = "Troca de óleo",
