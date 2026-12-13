@@ -415,6 +415,7 @@ class ObdConnectionCoordinator(
      * Limpa DTCs somente após confirmação explícita na interface. A operação usa um canal
      * dedicado do transporte (Mode 04), nunca o sendCommand genérico, e relê a ECU em seguida.
      */
+    @Synchronized
     fun clearDtcCodes() {
         val session = activeSession
         if (session == null || !session.isConnected) {
@@ -426,6 +427,7 @@ class ObdConnectionCoordinator(
         if (clearingDtcCodes) return
         clearingDtcCodes = true
         scope.launch {
+            var ecuAcceptedClear = false
             updateSnapshot {
                 it.copy(
                     lastErrorMessage = null,
@@ -439,6 +441,7 @@ class ObdConnectionCoordinator(
                         "A ECU não confirmou a limpeza. Resposta: ${response.trim().ifBlank { "sem resposta" }}"
                     )
                 }
+                ecuAcceptedClear = true
                 updateSnapshot {
                     it.copy(
                         dtcsBeforeLastClear = it.dtcs,
@@ -459,8 +462,16 @@ class ObdConnectionCoordinator(
             } catch (err: Exception) {
                 updateSnapshot {
                     it.copy(
-                        statusMessage = "A operação de limpeza não foi concluída.",
-                        lastErrorMessage = "Não foi possível apagar os códigos: ${err.message ?: "falha de comunicação"}"
+                        statusMessage = if (ecuAcceptedClear) {
+                            "A ECU aceitou a limpeza, mas não foi possível concluir a releitura dos códigos."
+                        } else {
+                            "A operação de limpeza não foi confirmada pela central."
+                        },
+                        lastErrorMessage = if (ecuAcceptedClear) {
+                            "A limpeza foi aceita; falha ao confirmar o resultado: ${err.message ?: "erro de comunicação"}"
+                        } else {
+                            "Não foi possível apagar os códigos: ${err.message ?: "falha de comunicação"}"
+                        }
                     )
                 }
             } finally {
