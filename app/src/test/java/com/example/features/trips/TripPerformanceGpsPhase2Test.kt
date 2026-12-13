@@ -597,4 +597,40 @@ class TripPerformanceGpsPhase2Test {
         assertEquals(2, allTrips.size)
         assertFalse(allTrips.any { it.endTimestamp == null })
     }
+
+    @Test
+    fun gpsEngine_persistsBoundedRoutePointsAndReadsLegacySnapshotsWithoutRoute() {
+        val t0 = 1_750_000_000_000L
+        var snap = TripGpsLiveSnapshot(tripId = 77L)
+        snap = TripGpsMetricsEngine.processFix(snap, -23.5505, -46.6333, 5f, 0f, t0)
+        assertEquals(1, snap.routePoints.size)
+
+        var lat = -23.5505
+        var timestamp = t0
+        repeat(TripGpsMetricsEngine.MAX_ROUTE_POINTS + 25) {
+            lat += 0.0001
+            timestamp += 5_000L
+            snap = TripGpsMetricsEngine.processFix(
+                current = snap,
+                latitude = lat,
+                longitude = -46.6333,
+                accuracyMeters = 5f,
+                reportedSpeedMps = 5f,
+                timestampMs = timestamp
+            )
+        }
+        assertTrue(snap.routePoints.size <= TripGpsMetricsEngine.MAX_ROUTE_POINTS)
+        assertEquals(lat, snap.routePoints.last().latitude, 0.000001)
+
+        val restored = TripGpsMetricsEngine.decodeSnapshotJson(
+            TripGpsMetricsEngine.encodeSnapshotJson(snap)
+        )
+        assertEquals(snap.routePoints, restored?.routePoints)
+
+        val legacy = """{"tripId":77,"distanceKm":1.25,"movingTimeMs":1000}"""
+        val legacyRestored = TripGpsMetricsEngine.decodeSnapshotJson(legacy)
+        assertEquals(1.25, legacyRestored?.distanceKm ?: 0.0, 0.001)
+        assertTrue(legacyRestored?.routePoints.isNullOrEmpty())
+    }
+
 }
