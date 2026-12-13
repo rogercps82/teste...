@@ -11,6 +11,7 @@ import com.example.domain.model.MaintenanceCriterion
 import com.example.domain.model.MaintenanceDomainUtils
 import com.example.domain.model.TireInspectionInput
 import com.example.domain.model.TireServiceInput
+import com.example.domain.model.BatteryInspectionInput
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -81,6 +82,26 @@ class MaintenanceRepositoryTest {
         val entry = database.maintenanceDao().getById(id)!!
         assertEquals("Rodízio de pneus", entry.title)
         assertEquals("AUTOVEX_TIRE_SERVICE_ROTATION", entry.planItemKey)
+        assertEquals(0.0, entry.cost, 0.001)
+        assertEquals(0, database.financialDao().getAllListSync().size)
+    }
+
+    @Test
+    fun batteryInspection_isPersistedAndDoesNotCreateFinancialExpense() = runBlocking {
+        val id = repository.addBatteryInspection(
+            input = BatteryInspectionInput(
+                voltage = 12.6,
+                conditionId = "GOOD",
+                workshop = "Auto Center",
+                notes = "Teste após repouso"
+            ),
+            completedDate = 1_700_000_000_000L,
+            completedKm = 12600.0
+        )
+
+        val entry = database.maintenanceDao().getById(id)!!
+        assertEquals("Inspeção da bateria", entry.title)
+        assertEquals("AUTOVEX_BATTERY_INSPECTION", entry.planItemKey)
         assertEquals(0.0, entry.cost, 0.001)
         assertEquals(0, database.financialDao().getAllListSync().size)
     }
