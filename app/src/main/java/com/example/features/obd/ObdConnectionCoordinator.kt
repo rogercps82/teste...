@@ -439,6 +439,12 @@ class ObdConnectionCoordinator(
                         "A ECU não confirmou a limpeza. Resposta: ${response.trim().ifBlank { "sem resposta" }}"
                     )
                 }
+                updateSnapshot {
+                    it.copy(
+                        dtcsBeforeLastClear = it.dtcs,
+                        lastDtcClearTimestampMs = nowProvider()
+                    )
+                }
                 readDiagnosticsInternal(session)
                 updateSnapshot {
                     it.copy(
