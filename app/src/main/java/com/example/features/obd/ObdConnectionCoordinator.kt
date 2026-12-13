@@ -65,6 +65,9 @@ class ObdConnectionCoordinator(
     @Volatile
     private var activeTripInProgress: Boolean = false
 
+    @Volatile
+    private var clearingDtcCodes: Boolean = false
+
     private val backgroundIdlePollIntervalMs: Long = 1_000L
 
     private var lastDeviceAddress: String? = null
@@ -420,6 +423,8 @@ class ObdConnectionCoordinator(
             }
             return
         }
+        if (clearingDtcCodes) return
+        clearingDtcCodes = true
         scope.launch {
             updateSnapshot {
                 it.copy(
@@ -452,6 +457,8 @@ class ObdConnectionCoordinator(
                         lastErrorMessage = "Não foi possível apagar os códigos: ${err.message ?: "falha de comunicação"}"
                     )
                 }
+            } finally {
+                clearingDtcCodes = false
             }
         }
     }
