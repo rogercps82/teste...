@@ -87,7 +87,9 @@ data class ObdLiveSnapshot(
     val supportedPids: Map<Int, ObdPidSupportStatus> = emptyMap(),
     val pidLastUpdatedMs: Map<Int, Long> = emptyMap(),
     val dtcs: List<ObdDtcInfo> = emptyList(),
+    val dtcsBeforeLastClear: List<ObdDtcInfo> = emptyList(),
     val lastDtcReadTimestampMs: Long? = null,
+    val lastDtcClearTimestampMs: Long? = null,
     val lastSuccessfulEcuResponseMs: Long? = null,
     val lastUpdatedMs: Long? = null
 ) {
