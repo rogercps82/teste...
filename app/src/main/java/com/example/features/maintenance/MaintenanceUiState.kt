@@ -16,6 +16,7 @@ data class MaintenanceUiState(
     val tireHistory: List<TireInspectionRecord> = emptyList(),
     val tireServiceHistory: List<TireServiceRecord> = emptyList(),
     val batteryHistory: List<BatteryInspectionRecord> = emptyList(),
+    val preTripChecked: Set<PreTripCheck> = emptySet(),
     val filteredHistory: List<MaintenanceEntryEntity> = emptyList(),
     val selectedTab: Int = 0, // 0 = Plano Preventivo, 1 = Histórico de Serviços
     val historySearchQuery: String = "",
