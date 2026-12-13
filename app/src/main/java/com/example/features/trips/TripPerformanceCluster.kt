@@ -222,7 +222,7 @@ fun TripPerformanceCluster(
 
                         NeonVerticalDivider(modifier = Modifier.fillMaxHeight().padding(vertical = 8.dp))
 
-                        // Coluna Central (Conta-giros, Velocímetro Digital, Marcha e START/STOP)
+                        // Coluna Central (Conta-giros, Velocímetro Digital e START/STOP)
                         Box(
                             modifier = Modifier
                                 .weight(0.42f)
@@ -235,6 +235,7 @@ fun TripPerformanceCluster(
                                 gearDisplay = gearDisplay,
                                 isStartStopReady = isDemoMode || activeTrip != null || telemetry.obdSnapshot.isConnected,
                                 speedUnitLabel = speedUnitLabel,
+                                showGearIndicator = false,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .widthIn(max = 260.dp)
@@ -294,6 +295,7 @@ fun TripPerformanceCluster(
                                 gearDisplay = gearDisplay,
                                 isStartStopReady = isDemoMode || activeTrip != null || telemetry.obdSnapshot.isConnected,
                                 speedUnitLabel = speedUnitLabel,
+                                showGearIndicator = false,
                                 modifier = Modifier.size(234.dp)
                             )
                         }
