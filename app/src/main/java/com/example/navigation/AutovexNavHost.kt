@@ -943,6 +943,7 @@ fun AutovexNavHost(
                         onDisconnect = { vm.disconnect() },
                         onReconnect = { vm.reconnect() },
                         onRefreshDiagnostics = { vm.refreshDiagnosticsReadOnly() },
+                        onClearDtcCodes = { vm.clearDtcCodes() },
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }
