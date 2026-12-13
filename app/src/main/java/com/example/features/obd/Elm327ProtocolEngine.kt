@@ -91,6 +91,25 @@ object Elm327ProtocolEngine {
         return trimmed
     }
 
+    /**
+     * Autoriza exclusivamente o comando OBD-II Mode 04, chamado apenas pela ação explícita
+     * "Apagar códigos" após confirmação do usuário. O comando nunca é aceito pelo canal genérico.
+     */
+    fun assertClearDtcCommand(command: String): String {
+        val normalized = command.trim().uppercase(Locale.US).replace("\\s+".toRegex(), "")
+        require(normalized == "04") {
+            "Somente o comando OBD-II 04 pode ser usado nesta operação autorizada."
+        }
+        return "04"
+    }
+
+    fun isClearDtcResponseSuccessful(rawResponse: String): Boolean {
+        if (hasProtocolError(rawResponse)) return false
+        return cleanResponseLines(rawResponse).any { line ->
+            line.replace(" ", "").uppercase(Locale.US).startsWith("44")
+        }
+    }
+
     fun hasProtocolError(rawResponse: String): Boolean {
         val upper = rawResponse.uppercase(Locale.US)
         return ERROR_TOKENS.any { token -> upper.contains(token) } || upper.trim() == "?"
