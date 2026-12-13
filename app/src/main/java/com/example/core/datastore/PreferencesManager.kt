@@ -321,6 +321,34 @@ open class PreferencesManager(private val context: Context) {
         savePreTripChecklist(emptySet(), timestampMs)
     }
 
+    /** Raw, versioned checklist snapshot for PORTABLE_SAF export. */
+    suspend fun exportPreTripChecklistJson(): String? =
+        context.dataStore.data.first()[KEY_PRETRIP_CHECKLIST_JSON]
+
+    /** Restores only a validated checklist snapshot; null clears it for legacy backups. */
+    open suspend fun restorePreTripChecklistJson(raw: String?) {
+        val validated = raw?.let { value ->
+            runCatching {
+                val root = JSONObject(value)
+                require(root.optInt("schemaVersion", 0) == 1)
+                val date = root.optString("date")
+                require(runCatching { LocalDate.parse(date) }.isSuccess)
+                val items = root.optJSONArray("checked") ?: JSONArray()
+                val allowed = setOf("TIRES", "LIGHTS", "BRAKES", "FLUIDS", "WIPERS", "SAFETY", "BATTERY")
+                val safeItems = JSONArray()
+                for (index in 0 until items.length()) {
+                    val id = items.optString(index)
+                    if (id in allowed) safeItems.put(id)
+                }
+                JSONObject().put("schemaVersion", 1).put("date", date).put("checked", safeItems).toString()
+            }.getOrNull()
+        }
+        context.dataStore.edit { preferences ->
+            if (validated == null) preferences.remove(KEY_PRETRIP_CHECKLIST_JSON)
+            else preferences[KEY_PRETRIP_CHECKLIST_JSON] = validated
+        }
+    }
+
     val tripFuelLevelReference: Flow<TripFuelLevelReference?> = context.dataStore.data
         .map { preferences ->
             val bars = preferences[KEY_TRIP_FUEL_REFERENCE_BARS] ?: return@map null
