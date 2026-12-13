@@ -303,7 +303,7 @@ open class PreferencesManager(private val context: Context) {
         val allowed = setOf("TIRES", "LIGHTS", "BRAKES", "FLUIDS", "WIPERS", "SAFETY", "BATTERY")
         val safeIds = checkedIds.intersect(allowed)
         context.dataStore.edit { preferences ->
-            val items = JSONArray().apply { safeIds.sorted().forEach(::put) }
+            val items = JSONArray().apply { safeIds.sorted().forEach { put(it) } }
             preferences[KEY_PRETRIP_CHECKLIST_JSON] = JSONObject()
                 .put("schemaVersion", 1)
                 .put("date", LocalDate.now().toString())
