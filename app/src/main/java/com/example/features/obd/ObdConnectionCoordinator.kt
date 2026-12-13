@@ -408,6 +408,54 @@ class ObdConnectionCoordinator(
         }
     }
 
+    /**
+     * Limpa DTCs somente após confirmação explícita na interface. A operação usa um canal
+     * dedicado do transporte (Mode 04), nunca o sendCommand genérico, e relê a ECU em seguida.
+     */
+    fun clearDtcCodes() {
+        val session = activeSession
+        if (session == null || !session.isConnected) {
+            updateSnapshot {
+                it.copy(lastErrorMessage = "Conecte-se ao ELM327 antes de apagar códigos de falha.")
+            }
+            return
+        }
+        scope.launch {
+            updateSnapshot {
+                it.copy(
+                    lastErrorMessage = null,
+                    statusMessage = "Solicitando limpeza dos códigos à central eletrônica..."
+                )
+            }
+            try {
+                val response = session.sendClearDtcCommand(timeoutMs = 5_000L)
+                if (!Elm327ProtocolEngine.isClearDtcResponseSuccessful(response)) {
+                    throw IOException(
+                        "A ECU não confirmou a limpeza. Resposta: ${response.trim().ifBlank { "sem resposta" }}"
+                    )
+                }
+                readDiagnosticsInternal(session)
+                updateSnapshot {
+                    it.copy(
+                        statusMessage = if (it.dtcs.isEmpty()) {
+                            "Comando aceito pela ECU. Nova leitura concluída; nenhum DTC confirmado ou pendente foi retornado."
+                        } else {
+                            "Comando aceito, mas ainda há códigos registrados. Verifique falhas permanentes ou causas ainda presentes."
+                        },
+                        lastErrorMessage = null
+                    )
+                }
+            } catch (err: Exception) {
+                updateSnapshot {
+                    it.copy(
+                        statusMessage = "A operação de limpeza não foi concluída.",
+                        lastErrorMessage = "Não foi possível apagar os códigos: ${err.message ?: "falha de comunicação"}"
+                    )
+                }
+            }
+        }
+    }
+
     fun release() {
         disconnect(userInitiated = true)
         gateway.release()
