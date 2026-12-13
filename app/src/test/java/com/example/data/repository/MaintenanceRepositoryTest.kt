@@ -10,6 +10,7 @@ import com.example.database.entity.VehicleEntity
 import com.example.domain.model.MaintenanceCriterion
 import com.example.domain.model.MaintenanceDomainUtils
 import com.example.domain.model.TireInspectionInput
+import com.example.domain.model.TireServiceInput
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -63,6 +64,25 @@ class MaintenanceRepositoryTest {
         val plans = database.maintenancePlanDao().getAllListSync()
         assertEquals(5, plans.size)
         assertTrue(plans.all { it.criterion == MaintenanceCriterion.NONE.id })
+    }
+
+    @Test
+    fun tireServiceHistory_isPersistedAndDoesNotCreateFinancialExpense() = runBlocking {
+        val id = repository.addTireServiceEntry(
+            input = TireServiceInput(
+                serviceTypeId = "ROTATION",
+                workshop = "Auto Center",
+                notes = "Padrão cruzado"
+            ),
+            completedDate = 1_700_000_000_000L,
+            completedKm = 12500.0
+        )
+
+        val entry = database.maintenanceDao().getById(id)!!
+        assertEquals("Rodízio de pneus", entry.title)
+        assertEquals("AUTOVEX_TIRE_SERVICE_ROTATION", entry.planItemKey)
+        assertEquals(0.0, entry.cost, 0.001)
+        assertEquals(0, database.financialDao().getAllListSync().size)
     }
 
     @Test

@@ -80,6 +80,7 @@ class MaintenanceViewModel(
                         summary = summary,
                         historyEntries = history,
                         tireHistory = history.mapNotNull(TireInspectionCodec::decode),
+                        tireServiceHistory = history.mapNotNull(TireServiceCodec::decode),
                         filteredHistory = filtered
                     )
                 }
@@ -175,6 +176,30 @@ class MaintenanceViewModel(
                 onMaintenanceUpdated()
             } catch (error: Exception) {
                 _uiState.update { it.copy(isSubmitting = false, errorMessage = error.message ?: "Não foi possível salvar a inspeção.") }
+            } finally {
+                writeMutex.unlock()
+            }
+        }
+    }
+
+    fun saveTireService(type: TireServiceType, workshop: String, notes: String) {
+        if (workshop.length > 120 || notes.length > 1200) {
+            _uiState.update { it.copy(errorMessage = "Revise os limites de texto do serviço.") }
+            return
+        }
+        viewModelScope.launch {
+            if (!writeMutex.tryLock()) return@launch
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null, userMessage = null) }
+            try {
+                maintenanceRepository.addTireServiceEntry(
+                    input = com.example.domain.model.TireServiceInput(type.name, workshop, notes),
+                    completedDate = System.currentTimeMillis(),
+                    completedKm = _uiState.value.vehicle?.currentOdometer ?: 0.0
+                )
+                _uiState.update { it.copy(isSubmitting = false, userMessage = "${type.label} registrado no histórico de pneus.") }
+                onMaintenanceUpdated()
+            } catch (error: Exception) {
+                _uiState.update { it.copy(isSubmitting = false, errorMessage = error.message ?: "Não foi possível registrar o serviço.") }
             } finally {
                 writeMutex.unlock()
             }
