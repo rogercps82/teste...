@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.core.constants.AppConstants
+import com.example.core.datastore.PreferencesManager
 import com.example.database.entity.MaintenanceEntryEntity
 import com.example.database.entity.MaintenancePlanEntity
 import com.example.domain.model.MaintenanceCriterion
@@ -25,20 +26,23 @@ import java.util.UUID
 class MaintenanceViewModel(
     private val maintenanceRepository: MaintenanceRepository,
     private val vehicleRepository: VehicleRepository,
-    private val onMaintenanceUpdated: () -> Unit = {}
+    private val onMaintenanceUpdated: () -> Unit = {},
+    private val preferencesManager: PreferencesManager? = null
 ) : ViewModel() {
 
     class Factory(
         private val maintenanceRepository: MaintenanceRepository,
         private val vehicleRepository: VehicleRepository,
-        private val onMaintenanceUpdated: () -> Unit = {}
+        private val onMaintenanceUpdated: () -> Unit = {},
+        private val preferencesManager: PreferencesManager? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return MaintenanceViewModel(
                 maintenanceRepository = maintenanceRepository,
                 vehicleRepository = vehicleRepository,
-                onMaintenanceUpdated = onMaintenanceUpdated
+                onMaintenanceUpdated = onMaintenanceUpdated,
+                preferencesManager = preferencesManager
             ) as T
         }
     }
@@ -86,6 +90,32 @@ class MaintenanceViewModel(
                     )
                 }
             }
+        }
+    }
+
+    init {
+        preferencesManager?.let { manager ->
+            viewModelScope.launch {
+                manager.preTripChecklist.collect { ids ->
+                    val checked = ids.mapNotNull { id -> PreTripCheck.entries.firstOrNull { it.name == id } }.toSet()
+                    _uiState.update { it.copy(preTripChecked = checked) }
+                }
+            }
+        }
+    }
+
+    fun updatePreTripChecklist(checked: Set<PreTripCheck>) {
+        val safeChecked = checked.intersect(PreTripCheck.entries.toSet())
+        _uiState.update { it.copy(preTripChecked = safeChecked) }
+        preferencesManager?.let { manager ->
+            viewModelScope.launch { manager.savePreTripChecklist(safeChecked.map { it.name }.toSet()) }
+        }
+    }
+
+    fun resetPreTripChecklist() {
+        _uiState.update { it.copy(preTripChecked = emptySet()) }
+        preferencesManager?.let { manager ->
+            viewModelScope.launch { manager.resetPreTripChecklist() }
         }
     }
 
@@ -139,6 +169,12 @@ class MaintenanceViewModel(
         condition: TireCondition,
         notes: String
     ) {
+        val completedKm = _uiState.value.vehicle?.currentOdometer
+            ?.takeIf { it.isFinite() && it >= 0.0 }
+        if (completedKm == null) {
+            _uiState.update { it.copy(errorMessage = "Atualize a quilometragem do veículo antes de registrar a inspeção dos pneus. Nenhum registro foi salvo.") }
+            return
+        }
         if (positions.isEmpty()) {
             _uiState.update { it.copy(errorMessage = "Selecione ao menos um pneu.") }
             return
@@ -171,7 +207,7 @@ class MaintenanceViewModel(
                 val saved = maintenanceRepository.addTireInspectionEntries(
                     entries = inputs,
                     completedDate = System.currentTimeMillis(),
-                    completedKm = _uiState.value.vehicle?.currentOdometer ?: 0.0
+                    completedKm = completedKm
                 )
                 _uiState.update { it.copy(isSubmitting = false, userMessage = "Inspeção registrada para $saved pneu(s).") }
                 onMaintenanceUpdated()
@@ -184,6 +220,12 @@ class MaintenanceViewModel(
     }
 
     fun saveBatteryInspection(voltageInput: String, condition: BatteryCondition, workshop: String, notes: String) {
+        val completedKm = _uiState.value.vehicle?.currentOdometer
+            ?.takeIf { it.isFinite() && it >= 0.0 }
+        if (completedKm == null) {
+            _uiState.update { it.copy(errorMessage = "Atualize a quilometragem do veículo antes de registrar a inspeção da bateria. Nenhum registro foi salvo.") }
+            return
+        }
         val voltage = MaintenanceDomainUtils.parseDecimalInput(voltageInput)
         if (voltage == null || voltage !in 0.0..30.0) {
             _uiState.update { it.copy(errorMessage = "Informe uma tensão válida da bateria em volts.") }
@@ -205,7 +247,7 @@ class MaintenanceViewModel(
                         notes = notes
                     ),
                     completedDate = System.currentTimeMillis(),
-                    completedKm = _uiState.value.vehicle?.currentOdometer ?: 0.0
+                    completedKm = completedKm
                 )
                 _uiState.update { it.copy(isSubmitting = false, userMessage = "Inspeção da bateria registrada no histórico.") }
                 onMaintenanceUpdated()
@@ -218,6 +260,12 @@ class MaintenanceViewModel(
     }
 
     fun saveTireService(type: TireServiceType, workshop: String, notes: String) {
+        val completedKm = _uiState.value.vehicle?.currentOdometer
+            ?.takeIf { it.isFinite() && it >= 0.0 }
+        if (completedKm == null) {
+            _uiState.update { it.copy(errorMessage = "Atualize a quilometragem do veículo antes de registrar o serviço dos pneus. Nenhum registro foi salvo.") }
+            return
+        }
         if (workshop.length > 120 || notes.length > 1200) {
             _uiState.update { it.copy(errorMessage = "Revise os limites de texto do serviço.") }
             return
@@ -229,7 +277,7 @@ class MaintenanceViewModel(
                 maintenanceRepository.addTireServiceEntry(
                     input = com.example.domain.model.TireServiceInput(type.name, workshop, notes),
                     completedDate = System.currentTimeMillis(),
-                    completedKm = _uiState.value.vehicle?.currentOdometer ?: 0.0
+                    completedKm = completedKm
                 )
                 _uiState.update { it.copy(isSubmitting = false, userMessage = "${type.label} registrado no histórico de pneus.") }
                 onMaintenanceUpdated()

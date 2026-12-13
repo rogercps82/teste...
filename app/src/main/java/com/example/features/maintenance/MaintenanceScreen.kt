@@ -307,11 +307,14 @@ fun MaintenanceScreen(
                                     history = uiState.tireHistory,
                                     serviceHistory = uiState.tireServiceHistory,
                                     batteryHistory = uiState.batteryHistory,
-                                    currentOdometerKm = uiState.vehicle?.currentOdometer ?: 0.0,
+                                    currentOdometerKm = uiState.vehicle?.currentOdometer,
                                     isSaving = uiState.isSubmitting,
                                     onSave = viewModel::saveTireInspection,
                                     onSaveService = viewModel::saveTireService,
-                                    onSaveBattery = viewModel::saveBatteryInspection
+                                    onSaveBattery = viewModel::saveBatteryInspection,
+                                    preTripChecked = uiState.preTripChecked,
+                                    onPreTripChecklistChanged = viewModel::updatePreTripChecklist,
+                                    onResetPreTripChecklist = viewModel::resetPreTripChecklist
                                 )
                             }
                         }

@@ -84,7 +84,8 @@ class MainActivity : ComponentActivity() {
             vehicleRepository = autovexApp.vehicleRepository,
             onMaintenanceUpdated = {
                 MaintenanceNotificationWorker.triggerImmediateCheck(applicationContext)
-            }
+            },
+            preferencesManager = autovexApp.preferencesManager
         )
     }
 
