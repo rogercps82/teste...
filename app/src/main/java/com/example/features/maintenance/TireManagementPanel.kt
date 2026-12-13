@@ -149,14 +149,14 @@ fun TireManagementPanel(
             Button(
                 onClick = { onSave(selectedTires, pressurePsi, treadDepthMm, condition, notes) },
                 enabled = !isSaving && selectedTires.isNotEmpty() &&
-                    (pressurePsi.isNotBlank() || treadDepthMm.isNotBlank() || notes.isNotBlank()),
+                    currentOdometerKm != null && (pressurePsi.isNotBlank() || treadDepthMm.isNotBlank() || notes.isNotBlank()),
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFFFF781F),
                     contentColor = Color.Black
                 )
             ) {
-                Text(if (isSaving) "SALVANDO..." else "SALVAR INSPEÇÃO", fontWeight = FontWeight.Bold)
+                Text(if (isSaving) "SALVANDO..." else if (currentOdometerKm == null) "ATUALIZE A QUILOMETRAGEM" else "SALVAR INSPEÇÃO", fontWeight = FontWeight.Bold)
             }
         }
 
@@ -197,10 +197,10 @@ fun TireManagementPanel(
             )
             Button(
                 onClick = { onSaveService(serviceType, serviceWorkshop, serviceNotes) },
-                enabled = !isSaving,
+                enabled = !isSaving && currentOdometerKm != null,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF781F), contentColor = Color.Black)
-            ) { Text(if (isSaving) "SALVANDO..." else "REGISTRAR SERVIÇO") }
+            ) { Text(if (isSaving) "SALVANDO..." else if (currentOdometerKm == null) "ATUALIZE A QUILOMETRAGEM" else "REGISTRAR SERVIÇO") }
             Text("HISTÓRICO DE SERVIÇOS DE PNEUS", color = Color(0xFFFF781F), fontWeight = FontWeight.Bold)
             if (serviceHistory.isEmpty()) {
                 Text("Nenhum serviço de pneus registrado.", color = Color(0xFFB7C0C7), fontSize = 11.sp)
