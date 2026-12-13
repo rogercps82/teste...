@@ -42,6 +42,10 @@ class ObdConnectViewModel(
         coordinator.refreshDiagnosticsReadOnly()
     }
 
+    fun clearDtcCodes() {
+        coordinator.clearDtcCodes()
+    }
+
     fun evaluateSensorFreshness() {
         coordinator.evaluateSensorFreshness()
     }
