@@ -27,6 +27,12 @@ import java.util.UUID
 interface ObdTransportSession {
     val isConnected: Boolean
     suspend fun sendCommand(command: String, timeoutMs: Long = 2_000L): String
+
+    /** Dedicated destructive operation; unsupported transports remain fail-closed by default. */
+    suspend fun sendClearDtcCommand(timeoutMs: Long = 4_000L): String {
+        throw UnsupportedOperationException("Este adaptador não oferece limpeza de códigos de falha.")
+    }
+
     fun close()
 }
 
@@ -313,8 +319,21 @@ private class AndroidBluetoothSocketSession(
         get() = !closed && socket.isConnected
 
     override suspend fun sendCommand(command: String, timeoutMs: Long): String =
-        withContext(Dispatchers.IO) {
-            val safeCommand = Elm327ProtocolEngine.assertReadOnlyCommand(command)
+        sendCommandInternal(
+            safeCommand = Elm327ProtocolEngine.assertReadOnlyCommand(command),
+            timeoutMs = timeoutMs
+        )
+
+    override suspend fun sendClearDtcCommand(timeoutMs: Long): String =
+        sendCommandInternal(
+            safeCommand = Elm327ProtocolEngine.assertClearDtcCommand("04"),
+            timeoutMs = timeoutMs
+        )
+
+    private suspend fun sendCommandInternal(
+        safeCommand: String,
+        timeoutMs: Long
+    ): String = withContext(Dispatchers.IO) {
             mutex.withLock {
                 if (!isConnected) {
                     throw IOException("Conexão Bluetooth ELM327 encerrada.")
