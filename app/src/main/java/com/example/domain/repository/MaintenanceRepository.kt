@@ -44,7 +44,8 @@ interface MaintenanceRepository {
         completedKm: Double
     ): Int
     suspend fun addTireServiceEntry(input: com.example.domain.model.TireServiceInput, completedDate: Long, completedKm: Double): Long
-    suspend fun addBatteryInspection(input: com.example.domain.model.BatteryInspectionInput, completedDate: Long, completedKm: Double): Long
+    suspend fun addBatteryInspection(input: com.example.domain.model.BatteryInspectionInput, completedDate: Long, completedKm: Double): Long =
+        throw UnsupportedOperationException("Inspeção da bateria não implementada por este repositório.")
     suspend fun updateMaintenanceEntry(entry: MaintenanceEntryEntity)
     suspend fun deleteMaintenanceEntry(id: Long)
     suspend fun copyPlanConfiguration(
