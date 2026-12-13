@@ -9,6 +9,7 @@ import com.example.database.entity.MaintenancePlanEntity
 import com.example.database.entity.VehicleEntity
 import com.example.domain.model.MaintenanceCriterion
 import com.example.domain.model.MaintenanceDomainUtils
+import com.example.domain.model.TireInspectionInput
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -232,5 +233,26 @@ class MaintenanceRepositoryTest {
         assertTrue(updatedRegular.isCorrective)
         assertTrue(database.maintenanceDao().getById(planCompletionId)!!.isCorrective)
         assertEquals(1590.0, database.financialDao().getAllListSync().sumOf { it.amount }, 0.001)
+    }
+    @Test
+    fun addTireInspectionEntries_persistsEachSelectedTireWithoutCreatingFinancialExpenses() = runBlocking {
+        val inputs = listOf(
+            TireInspectionInput("FRONT_LEFT", "Dianteiro esquerdo", "{\"schemaVersion\":1,\"pressurePsi\":32}"),
+            TireInspectionInput("FRONT_RIGHT", "Dianteiro direito", "{\"schemaVersion\":1,\"pressurePsi\":32}"),
+            TireInspectionInput("REAR_LEFT", "Traseiro esquerdo", "{\"schemaVersion\":1,\"pressurePsi\":30}"),
+            TireInspectionInput("REAR_RIGHT", "Traseiro direito", "{\"schemaVersion\":1,\"pressurePsi\":30}")
+        )
+        val saved = repository.addTireInspectionEntries(
+            entries = inputs,
+            completedDate = 1_700_000_000_000L,
+            completedKm = 12000.0
+        )
+
+        assertEquals(4, saved)
+        val history = database.maintenanceDao().getAllListSync()
+        assertEquals(4, history.size)
+        assertTrue(history.all { it.planItemKey?.startsWith("AUTOVEX_TIRE_") == true })
+        assertTrue(history.all { it.serviceType == "INSPECTION" && it.cost == 0.0 })
+        assertTrue(database.financialDao().getAllListSync().isEmpty())
     }
 }
