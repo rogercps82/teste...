@@ -79,6 +79,7 @@ class MaintenanceViewModel(
                         planSnapshots = snapshots,
                         summary = summary,
                         historyEntries = history,
+                        tireHistory = history.mapNotNull(TireInspectionCodec::decode),
                         filteredHistory = filtered
                     )
                 }
@@ -92,6 +93,7 @@ class MaintenanceViewModel(
         itemFilter: String
     ): List<MaintenanceEntryEntity> {
         return entries.filter { entry ->
+            if (TireInspectionCodec.isTireEntry(entry)) return@filter false
             val matchesItem = itemFilter.equals("TODOS", ignoreCase = true) ||
                 entry.planItemKey.equals(itemFilter, ignoreCase = true) ||
                 entry.title.equals(itemFilter, ignoreCase = true)
@@ -125,6 +127,57 @@ class MaintenanceViewModel(
                 historyItemFilter = itemKey,
                 filteredHistory = filterHistory(current.historyEntries, current.historySearchQuery, itemKey)
             )
+        }
+    }
+
+    fun saveTireInspection(
+        positions: Set<TirePosition>,
+        pressurePsiInput: String,
+        treadDepthMmInput: String,
+        condition: TireCondition,
+        notes: String
+    ) {
+        if (positions.isEmpty()) {
+            _uiState.update { it.copy(errorMessage = "Selecione ao menos um pneu.") }
+            return
+        }
+        val pressure = MaintenanceDomainUtils.parseDecimalInput(pressurePsiInput)
+        val tread = MaintenanceDomainUtils.parseDecimalInput(treadDepthMmInput)
+        if (pressurePsiInput.isNotBlank() && (pressure == null || pressure <= 0.0)) {
+            _uiState.update { it.copy(errorMessage = "Informe uma pressão válida em PSI.") }
+            return
+        }
+        if (treadDepthMmInput.isNotBlank() && (tread == null || tread < 0.0)) {
+            _uiState.update { it.copy(errorMessage = "Informe uma profundidade válida em milímetros.") }
+            return
+        }
+        if (pressure == null && tread == null && notes.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "Informe a pressão, a profundidade dos sulcos ou uma observação.") }
+            return
+        }
+        viewModelScope.launch {
+            if (!writeMutex.tryLock()) return@launch
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null, userMessage = null) }
+            try {
+                val inputs = positions.map { position ->
+                    com.example.domain.model.TireInspectionInput(
+                        positionId = position.name,
+                        positionLabel = position.label,
+                        notesJson = TireInspectionCodec.encode(pressure, tread, condition, notes)
+                    )
+                }
+                val saved = maintenanceRepository.addTireInspectionEntries(
+                    entries = inputs,
+                    completedDate = System.currentTimeMillis(),
+                    completedKm = _uiState.value.vehicle?.currentOdometer ?: 0.0
+                )
+                _uiState.update { it.copy(isSubmitting = false, userMessage = "Inspeção registrada para $saved pneu(s).") }
+                onMaintenanceUpdated()
+            } catch (error: Exception) {
+                _uiState.update { it.copy(isSubmitting = false, errorMessage = error.message ?: "Não foi possível salvar a inspeção.") }
+            } finally {
+                writeMutex.unlock()
+            }
         }
     }
 

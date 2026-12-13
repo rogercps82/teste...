@@ -13,6 +13,7 @@ data class MaintenanceUiState(
     val planSnapshots: List<MaintenancePlanStatusSnapshot> = emptyList(),
     val summary: MaintenanceCockpitSummary = MaintenanceCockpitSummary(),
     val historyEntries: List<MaintenanceEntryEntity> = emptyList(),
+    val tireHistory: List<TireInspectionRecord> = emptyList(),
     val filteredHistory: List<MaintenanceEntryEntity> = emptyList(),
     val selectedTab: Int = 0, // 0 = Plano Preventivo, 1 = Histórico de Serviços
     val historySearchQuery: String = "",

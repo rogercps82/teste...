@@ -476,6 +476,74 @@ class MaintenanceRepositoryImpl(
         }
     }
 
+    override suspend fun addTireInspectionEntries(
+        entries: List<com.example.domain.model.TireInspectionInput>,
+        completedDate: Long,
+        completedKm: Double
+    ): Int = writeMutex.withLock {
+        require(entries.isNotEmpty()) { "Selecione ao menos um pneu." }
+        require(completedKm.isFinite() && completedKm >= 0.0) { "Quilometragem inválida." }
+        require(completedDate > 0L) { "Data da inspeção inválida." }
+        val allowedPositions = setOf("FRONT_LEFT", "FRONT_RIGHT", "REAR_LEFT", "REAR_RIGHT")
+        require(entries.all { it.positionId in allowedPositions }) { "Posição de pneu inválida." }
+        require(entries.map { it.positionId }.distinct().size == entries.size) {
+            "Há pneus repetidos na seleção."
+        }
+        require(entries.all { it.positionLabel.isNotBlank() && it.notesJson.length <= 4000 }) {
+            "Dados da inspeção inválidos."
+        }
+
+        database.withTransaction {
+            val now = System.currentTimeMillis()
+            val events = mutableListOf<AdxMutationEvent>()
+            entries.forEach { input ->
+                val title = "Inspeção do pneu ${input.positionLabel.trim()}"
+                val planKey = "AUTOVEX_TIRE_${input.positionId}"
+                val duplicate = maintenanceDao.findRecentDuplicate(
+                    title = title,
+                    odometer = completedKm,
+                    cost = 0.0,
+                    timestamp = completedDate
+                )
+                if (duplicate == null) {
+                    val entry = MaintenanceEntryEntity(
+                        vehicleId = AppConstants.SINGLE_VEHICLE_ID,
+                        timestamp = completedDate,
+                        odometer = completedKm,
+                        title = title,
+                        serviceType = "INSPECTION",
+                        workshop = "AUTOVEX",
+                        cost = 0.0,
+                        nextDueKm = null,
+                        nextDueDate = null,
+                        isCompleted = true,
+                        notes = input.notesJson,
+                        planId = null,
+                        planItemKey = planKey,
+                        isCorrective = false,
+                        updatedAt = now
+                    )
+                    maintenanceDao.insert(entry)
+                    events += AdxMutationEvent(
+                        entityType = AdxProtocol.ENTITY_MAINTENANCE_ENTRIES,
+                        entitySyncUuid = entry.syncUuid,
+                        operation = AdxProtocol.OP_CREATE,
+                        payloadJson = maintenancePayload(entry)
+                    )
+                }
+            }
+            if (events.isNotEmpty()) {
+                AdxOutboxRecorder.recordMutationsInCurrentTx(
+                    database = database,
+                    txOrigin = "REPOSITORY_TIRE_INSPECTION",
+                    events = events,
+                    timestampMillis = now
+                )
+            }
+            events.size
+        }
+    }
+
     override suspend fun updateMaintenanceEntry(entry: MaintenanceEntryEntity) {
         writeMutex.withLock {
             require(entry.title.trim().isNotEmpty()) { "Informe o nome do serviço." }

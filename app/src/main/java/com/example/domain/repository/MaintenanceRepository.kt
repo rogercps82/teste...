@@ -38,6 +38,11 @@ interface MaintenanceRepository {
         notes: String,
         isCorrective: Boolean = false
     ): Long
+    suspend fun addTireInspectionEntries(
+        entries: List<com.example.domain.model.TireInspectionInput>,
+        completedDate: Long,
+        completedKm: Double
+    ): Int
     suspend fun updateMaintenanceEntry(entry: MaintenanceEntryEntity)
     suspend fun deleteMaintenanceEntry(id: Long)
     suspend fun copyPlanConfiguration(
