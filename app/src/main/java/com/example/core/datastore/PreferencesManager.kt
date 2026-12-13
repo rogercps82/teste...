@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.time.LocalDate
 import kotlin.math.abs
 
 private val Context.dataStore by preferencesDataStore(name = AppConstants.DATASTORE_NAME)
@@ -129,6 +130,7 @@ open class PreferencesManager(private val context: Context) {
         val KEY_ACTIVE_TRIP_GPS_STATE_JSON = stringPreferencesKey("key_active_trip_gps_state_json")
         val KEY_OBD_LAST_DEVICE_NAME = stringPreferencesKey("key_obd_last_device_name")
         val KEY_OBD_LAST_DEVICE_ADDRESS = stringPreferencesKey("key_obd_last_device_address")
+        val KEY_PRETRIP_CHECKLIST_JSON = stringPreferencesKey("key_pretrip_checklist_json")
         private const val MAX_LOCAL_BACKUP_LOG_EVENTS = 100
     }
 
@@ -283,6 +285,41 @@ open class PreferencesManager(private val context: Context) {
             bars to fuel
         }
         .distinctUntilChanged()
+
+    /** Checklist persists across screen recreation, but its marks are scoped to the local calendar day. */
+    val preTripChecklist: Flow<Set<String>> = context.dataStore.data
+        .map { preferences ->
+            val raw = preferences[KEY_PRETRIP_CHECKLIST_JSON] ?: return@map emptySet()
+            runCatching {
+                val root = JSONObject(raw)
+                if (root.optString("date") != LocalDate.now().toString()) return@runCatching emptySet()
+                val items = root.optJSONArray("checked") ?: return@runCatching emptySet()
+                buildSet { for (index in 0 until items.length()) items.optString(index).takeIf { it.isNotBlank() }?.let(::add) }
+            }.getOrDefault(emptySet())
+        }
+        .distinctUntilChanged()
+
+    open suspend fun savePreTripChecklist(checkedIds: Set<String>, timestampMs: Long = System.currentTimeMillis()) {
+        val allowed = setOf("TIRES", "LIGHTS", "BRAKES", "FLUIDS", "WIPERS", "SAFETY", "BATTERY")
+        val safeIds = checkedIds.intersect(allowed)
+        context.dataStore.edit { preferences ->
+            val items = JSONArray().apply { safeIds.sorted().forEach(::put) }
+            preferences[KEY_PRETRIP_CHECKLIST_JSON] = JSONObject()
+                .put("schemaVersion", 1)
+                .put("date", LocalDate.now().toString())
+                .put("checked", items)
+                .toString()
+            preferences.appendLocalBackupChangeLocked(
+                source = "PRETRIP_CHECKLIST",
+                operation = BackupSourceCatalog.OP_UPDATE,
+                timestampMs = timestampMs
+            )
+        }
+    }
+
+    open suspend fun resetPreTripChecklist(timestampMs: Long = System.currentTimeMillis()) {
+        savePreTripChecklist(emptySet(), timestampMs)
+    }
 
     val tripFuelLevelReference: Flow<TripFuelLevelReference?> = context.dataStore.data
         .map { preferences ->
