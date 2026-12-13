@@ -219,14 +219,14 @@ class TripPerformanceTabTest {
         composeRule.onNodeWithTag("cluster_metric_tripmeter").assertTextContains("40,0 km")
         composeRule.onNodeWithTag("cluster_metric_consumption").assertTextContains("12,0")
         composeRule.onNodeWithTag("cluster_digital_speed_value").assertTextContains("--")
-        composeRule.onNodeWithTag("cluster_gear_value").assertTextContains("-")
+        composeRule.onNodeWithTag("cluster_gear_value").assertDoesNotExist()
         composeRule.onNodeWithTag("cluster_battery_voltage").assertTextContains("-- V")
 
         // Alterna para Modo Demonstração (base Sandero 1.0) para validar controles visuais do cluster
         composeRule.onNodeWithTag("chip_performance_demo_mode").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("cluster_digital_speed_value").assertTextContains("96")
-        composeRule.onNodeWithTag("cluster_gear_value").assertTextContains("5")
+        composeRule.onNodeWithTag("cluster_gear_value").assertDoesNotExist()
         composeRule.onNodeWithTag("cluster_coolant_temp_value").assertTextContains("86")
         composeRule.onNodeWithTag("cluster_instant_consumption_value").assertTextContains("16,9")
         composeRule.onNodeWithTag("cluster_fuel_liters_caption").assertTextContains("31,3 L", substring = true)
