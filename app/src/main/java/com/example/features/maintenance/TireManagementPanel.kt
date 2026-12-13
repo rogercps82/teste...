@@ -29,6 +29,7 @@ import com.example.core.util.Formatters
 fun TireManagementPanel(
     history: List<TireInspectionRecord>,
     serviceHistory: List<TireServiceRecord>,
+    batteryHistory: List<BatteryInspectionRecord>,
     currentOdometerKm: Double,
     isSaving: Boolean,
     onSave: (
@@ -39,6 +40,7 @@ fun TireManagementPanel(
         String
     ) -> Unit,
     onSaveService: (TireServiceType, String, String) -> Unit,
+    onSaveBattery: (String, BatteryCondition, String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedTires by remember { mutableStateOf(setOf(TirePosition.FRONT_LEFT)) }
@@ -243,5 +245,85 @@ fun TireManagementPanel(
                 }
             }
         }
+        var batteryVoltage by remember { mutableStateOf("") }
+        var batteryCondition by remember { mutableStateOf(BatteryCondition.ATTENTION) }
+        var batteryWorkshop by remember { mutableStateOf("") }
+        var batteryNotes by remember { mutableStateOf("") }
+        var preTripChecked by remember { mutableStateOf(emptySet<PreTripCheck>()) }
+
+        Column(
+            modifier = Modifier.fillMaxWidth().background(Color(0xFF171D22), RoundedCornerShape(14.dp))
+                .border(1.dp, Color(0xFF56616A), RoundedCornerShape(14.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Text("HISTÓRICO DA BATERIA", color = Color(0xFFFF781F), fontWeight = FontWeight.Bold)
+            Text("Registre a tensão medida, a condição observada e o local da verificação. O AUTOVEX não presume diagnóstico apenas pela tensão.", color = Color(0xFFB7C0C7), fontSize = 11.sp)
+            OutlinedTextField(
+                value = batteryVoltage,
+                onValueChange = { batteryVoltage = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } },
+                label = { Text("Tensão medida (V)") }, placeholder = { Text("Ex.: 12,6") },
+                singleLine = true, modifier = Modifier.fillMaxWidth()
+            )
+            BatteryCondition.entries.forEach { option ->
+                Button(
+                    onClick = { batteryCondition = option }, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (batteryCondition == option) Color(0xFF8B421C) else Color(0xFF303940),
+                        contentColor = Color.White
+                    )
+                ) { Text(option.label) }
+            }
+            OutlinedTextField(value = batteryWorkshop, onValueChange = { batteryWorkshop = it.take(120) },
+                label = { Text("Oficina / local (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = batteryNotes, onValueChange = { batteryNotes = it.take(1200) },
+                label = { Text("Observações") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+            Button(
+                onClick = { onSaveBattery(batteryVoltage, batteryCondition, batteryWorkshop, batteryNotes) },
+                enabled = !isSaving && batteryVoltage.isNotBlank(), modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF781F), contentColor = Color.Black)
+            ) { Text(if (isSaving) "SALVANDO..." else "REGISTRAR INSPEÇÃO DA BATERIA") }
+            if (batteryHistory.isEmpty()) {
+                Text("Nenhuma inspeção de bateria registrada.", color = Color(0xFFB7C0C7), fontSize = 11.sp)
+            } else {
+                batteryHistory.sortedByDescending { it.inspectedAt }.take(8).forEach { record ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("${Formatters.formatNumber(record.voltage, 2)} V • ${record.condition.label} • ${Formatters.formatNumber(record.odometerKm, 0)} km", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(listOf(record.workshop, record.notes).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "Sem observações" }, color = Color(0xFFB7C0C7), fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxWidth().background(Color(0xFF171D22), RoundedCornerShape(14.dp))
+                .border(1.dp, Color(0xFF56616A), RoundedCornerShape(14.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("CHECKLIST INTELIGENTE PRÉ-VIAGEM", color = Color(0xFFFF781F), fontWeight = FontWeight.Bold)
+            Text("${preTripChecked.size}/${PreTripCheck.entries.size} verificações concluídas", color = Color.White, fontWeight = FontWeight.Bold)
+            PreTripCheck.entries.forEach { check ->
+                val checked = check in preTripChecked
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .background(if (checked) Color(0xFF26352F) else Color(0xFF222A30), RoundedCornerShape(8.dp))
+                        .clickable { preTripChecked = if (checked) preTripChecked - check else preTripChecked + check }
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text("${if (checked) "✓" else "○"}  ${check.label}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(check.guidance, color = Color(0xFFB7C0C7), fontSize = 10.sp)
+                }
+            }
+            Text(
+                if (preTripChecked.size == PreTripCheck.entries.size) "Checklist concluído. Isso não substitui a inspeção física nem garante que o veículo esteja seguro."
+                else "Marque cada item somente depois de verificar fisicamente. Itens não verificados permanecem pendentes.",
+                color = Color(0xFFFFC08A), fontSize = 11.sp
+            )
+            Button(onClick = { preTripChecked = emptySet() }, enabled = preTripChecked.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF303940), contentColor = Color.White)
+            ) { Text("REINICIAR CHECKLIST") }
+        }
+
     }
 }
