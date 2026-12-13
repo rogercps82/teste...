@@ -46,6 +46,7 @@ import com.example.domain.repository.VehicleRepository
 import com.example.features.obd.ObdConnectionCoordinator
 import com.example.features.obd.ObdLiveSnapshot
 import com.example.features.trips.gps.TripGpsLiveSnapshot
+import com.example.features.trips.gps.TripGpsMetricsEngine
 import com.example.features.trips.gps.TripHistoryTelemetryCalculator
 import com.example.features.trips.gps.TripGpsTrackingCoordinator
 import kotlinx.coroutines.Dispatchers
@@ -685,6 +686,17 @@ class TripViewModel(
                 telemetry = gpsHistory
             )
             res.onSuccess {
+                val gpsRouteSnapshot = telemetryBeforeFinish.gpsSnapshot
+                if (gpsRouteSnapshot.tripId == tripId && gpsRouteSnapshot.routePoints.size >= 2) {
+                    val archived = preferencesManager.saveCompletedTripGpsRouteSnapshot(
+                        tripId = tripId,
+                        snapshotJson = TripGpsMetricsEngine.encodeSnapshotJson(gpsRouteSnapshot),
+                        completedAtMs = endTs
+                    )
+                    if (!archived) {
+                        _errorMessage.value = "Viagem finalizada, mas não foi possível arquivar a rota GPS."
+                    }
+                }
                 if (tripBeforeFinish != null) {
                     val savedTrip = tripRepository.getById(tripId) ?: tripBeforeFinish
                     val finishInputs = rawInputsWithBarCalibrationFlow.first()
