@@ -190,4 +190,28 @@ class RealVehicleCostEngineTest {
         assertEquals(1.10, report.periodCostPerKm!!, 0.001)
     }
 
+    @Test
+    fun evaluate_rejectsCostPerKmWhenOdometerRollsBackBetweenValidEndpoints() {
+        val now = 1_710_000_000_000L
+        val fuels = listOf(
+            FuelEntryEntity(id = 1L, timestamp = now - 30 * dayMs, odometer = 10000.0, liters = 20.0, pricePerLiter = 5.0, totalPrice = 100.0, fuelType = "Gasolina", isFullTank = true),
+            FuelEntryEntity(id = 2L, timestamp = now - 20 * dayMs, odometer = 11000.0, liters = 20.0, pricePerLiter = 5.0, totalPrice = 100.0, fuelType = "Gasolina", isFullTank = true),
+            FuelEntryEntity(id = 3L, timestamp = now - 10 * dayMs, odometer = 10500.0, liters = 20.0, pricePerLiter = 5.0, totalPrice = 100.0, fuelType = "Gasolina", isFullTank = true),
+            FuelEntryEntity(id = 4L, timestamp = now - 5 * dayMs, odometer = 12000.0, liters = 20.0, pricePerLiter = 5.0, totalPrice = 100.0, fuelType = "Gasolina", isFullTank = true)
+        )
+
+        val report = RealVehicleCostEngine.evaluate(
+            fuelEntries = fuels,
+            maintenanceEntries = emptyList(),
+            financialEntries = emptyList(),
+            periodFilter = RealCostPeriodFilter.ALL,
+            nowMs = now
+        )
+
+        assertFalse(report.periodHasSufficientData)
+        assertNull(report.periodCostPerKm)
+        assertNull(report.accumulatedCostPerKm)
+        assertTrue(report.monthlyEvolution.all { it.monthCostPerKm == null })
+    }
+
 }
