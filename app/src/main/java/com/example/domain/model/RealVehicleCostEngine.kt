@@ -182,12 +182,21 @@ object RealVehicleCostEngine {
         customEndMs: Long? = null,
         nowMs: Long = System.currentTimeMillis()
     ): RealCostAnalysisReport {
-        val validFuel = fuelEntries.filter { it.totalPrice.isFinite() && it.totalPrice >= 0.0 }
-        val completedMaint = maintenanceEntries.filter { it.isCompleted && it.cost.isFinite() && it.cost >= 0.0 }
-        val incompleteMaint = maintenanceEntries.filter { !it.isCompleted && it.cost.isFinite() && it.cost > 0.0 }
+        // Soft-deleted records remain in Room for synchronization/audit, but must never
+        // contribute to live consumption, cost totals, odometer anchors, or category shares.
+        val validFuel = fuelEntries.filter {
+            it.deletedAt == null && it.totalPrice.isFinite() && it.totalPrice >= 0.0
+        }
+        val completedMaint = maintenanceEntries.filter {
+            it.deletedAt == null && it.isCompleted && it.cost.isFinite() && it.cost >= 0.0
+        }
+        val incompleteMaint = maintenanceEntries.filter {
+            it.deletedAt == null && !it.isCompleted && it.cost.isFinite() && it.cost > 0.0
+        }
 
-        val linkedMirrorsCount = financialEntries.count { it.linkedMaintenanceId != null }
-        val pureManual = financialEntries.filter { entry ->
+        val activeFinancial = financialEntries.filter { it.deletedAt == null }
+        val linkedMirrorsCount = activeFinancial.count { it.linkedMaintenanceId != null }
+        val pureManual = activeFinancial.filter { entry ->
             entry.linkedMaintenanceId == null &&
                 !entry.category.equals("TOLL", ignoreCase = true) &&
                 !entry.category.equals("PEDAGIO", ignoreCase = true) &&
