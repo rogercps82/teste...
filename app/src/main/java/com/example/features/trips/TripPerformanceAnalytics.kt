@@ -836,16 +836,22 @@ object TripPerformanceAnalyticsEngine {
         tollEntries: List<TollEntryEntity> = emptyList(),
         historicalTrips: List<TripEntryEntity> = emptyList()
     ): CompletedTripPerformanceSummary {
-        val odoDistance = (endOdometer - trip.startOdometer).coerceAtLeast(0.0)
-        val totalDurationMs = max(0L, endTimestamp - trip.startTimestamp)
+        val odoDistance = if (
+            trip.startOdometer.isFinite() && trip.startOdometer >= 0.0 &&
+            endOdometer.isFinite() && endOdometer >= trip.startOdometer
+        ) {
+            (endOdometer - trip.startOdometer).takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+        } else 0.0
+        val totalDurationMs = try {
+            Math.subtractExact(endTimestamp, trip.startTimestamp).takeIf { it >= 0L } ?: 0L
+        } catch (_: ArithmeticException) {
+            0L
+        }
 
         val hasMatchingGps = telemetry.gpsSnapshot.tripId == trip.id &&
             telemetry.gpsSnapshot.lastFixTimestampMs != null
-        val gpsDistance = if (hasMatchingGps && telemetry.gpsSnapshot.distanceKm > 0.0) {
-            telemetry.gpsSnapshot.distanceKm
-        } else {
-            null
-        }
+        val gpsDistance = telemetry.gpsSnapshot.distanceKm
+            .takeIf { hasMatchingGps && it.isFinite() && it > 0.0 }
 
         val movingTimeMs = when {
             hasMatchingGps -> telemetry.gpsSnapshot.computeEffectiveMovingTimeMs(endTimestamp)
@@ -868,16 +874,22 @@ object TripPerformanceAnalyticsEngine {
         }
 
         val maxSpeedKmh = listOfNotNull(
-            session.maxSpeedKmh,
-            if (hasMatchingGps) telemetry.gpsSnapshot.maxSpeedKmh else null,
-            telemetry.obdSnapshot.takeIf { it.isConnected }?.vehicleSpeedKmh?.toDouble()
+            session.maxSpeedKmh?.takeIf { it.isFinite() && it in 0.0..TripGpsMetricsEngine.MAX_VALID_SPEED_KMH },
+            telemetry.gpsSnapshot.maxSpeedKmh.takeIf {
+                hasMatchingGps && it.isFinite() && it in 0.0..TripGpsMetricsEngine.MAX_VALID_SPEED_KMH
+            },
+            telemetry.obdSnapshot.vehicleSpeedKmh?.takeIf {
+                telemetry.obdSnapshot.isConnected &&
+                    telemetry.obdSnapshot.isPidFresh(Elm327ProtocolEngine.PID_VEHICLE_SPEED, endTimestamp) &&
+                    it in 0..TripGpsMetricsEngine.MAX_VALID_SPEED_KMH.toInt()
+            }?.toDouble()
         ).maxOrNull()
 
-        val estimatedReimbursement = if (trip.purpose.equals("TRABALHO", ignoreCase = true) && odoDistance > 0.0) {
-            odoDistance * trip.ratePerKm
-        } else {
-            null
-        }
+        val rawReimbursement = if (
+            trip.purpose.equals("TRABALHO", ignoreCase = true) && odoDistance > 0.0 &&
+            trip.ratePerKm.isFinite() && trip.ratePerKm >= 0.0
+        ) odoDistance * trip.ratePerKm else null
+        val estimatedReimbursement = rawReimbursement?.takeIf { it.isFinite() && it >= 0.0 }
 
         val finalScore = computePerformanceScore(
             movingTimeMs = movingTimeMs,
