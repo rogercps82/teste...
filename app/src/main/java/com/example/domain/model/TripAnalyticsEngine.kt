@@ -289,10 +289,13 @@ object TripAnalyticsEngine {
         tolls: List<TollEntryEntity>,
         revenues: List<RevenueEntryEntity>
     ): List<TripEnrichedItem> {
-        val tollsByTrip = tolls.filter { it.tripId != null }.groupBy { it.tripId!! }
-        val revenuesByTrip = revenues.filter { it.tripId != null }.groupBy { it.tripId!! }
+        val tollsByTrip = tolls.filter { it.deletedAt == null && it.tripId != null }.groupBy { it.tripId!! }
+        val revenuesByTrip = revenues.filter { it.deletedAt == null && it.tripId != null }.groupBy { it.tripId!! }
 
-        return trips.sortedByDescending { it.startTimestamp }.map { trip ->
+        return trips.asSequence()
+            .filter { it.deletedAt == null }
+            .sortedByDescending { it.startTimestamp }
+            .map { trip ->
             val isCompleted = trip.endTimestamp != null && trip.endOdometer != null
             val distance = if (isCompleted) {
                 max(0.0, (trip.endOdometer ?: trip.startOdometer) - trip.startOdometer)
@@ -361,7 +364,8 @@ object TripAnalyticsEngine {
                 financialStatus = status,
                 linkedRevenues = linkedRevs
             )
-        }
+            }
+            .toList()
     }
 
     fun findAmbiguousTolls(
@@ -369,9 +373,10 @@ object TripAnalyticsEngine {
         tolls: List<TollEntryEntity>
     ): List<AmbiguousTollAlert> {
         val workTrips = trips.filter {
-            it.purpose == "TRABALHO" && it.endTimestamp != null && it.endOdometer != null
+            it.deletedAt == null && it.purpose == "TRABALHO" &&
+                it.endTimestamp != null && it.endOdometer != null
         }
-        return tolls.filter { it.tripId == null }.mapNotNull { toll ->
+        return tolls.filter { it.deletedAt == null && it.tripId == null }.mapNotNull { toll ->
             val candidates = workTrips.filter { trip ->
                 val endTs = trip.endTimestamp ?: return@filter false
                 toll.passageTimestamp in trip.startTimestamp..endTs
