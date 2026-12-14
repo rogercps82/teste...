@@ -289,26 +289,42 @@ object TripAnalyticsEngine {
         tolls: List<TollEntryEntity>,
         revenues: List<RevenueEntryEntity>
     ): List<TripEnrichedItem> {
-        val tollsByTrip = tolls.filter { it.tripId != null }.groupBy { it.tripId!! }
-        val revenuesByTrip = revenues.filter { it.tripId != null }.groupBy { it.tripId!! }
+        val tollsByTrip = tolls.filter { it.deletedAt == null && it.tripId != null }.groupBy { it.tripId!! }
+        val revenuesByTrip = revenues.filter { it.deletedAt == null && it.tripId != null }.groupBy { it.tripId!! }
 
-        return trips.sortedByDescending { it.startTimestamp }.map { trip ->
-            val isCompleted = trip.endTimestamp != null && trip.endOdometer != null
-            val distance = if (isCompleted) {
-                max(0.0, (trip.endOdometer ?: trip.startOdometer) - trip.startOdometer)
-            } else {
-                0.0
+        return trips.asSequence()
+            .filter { it.deletedAt == null }
+            .sortedByDescending { it.startTimestamp }
+            .map { trip ->
+            val rawDurationMs = trip.endTimestamp?.let { end ->
+                try {
+                    Math.subtractExact(end, trip.startTimestamp).takeIf { it >= 0L }
+                } catch (_: ArithmeticException) {
+                    null
+                }
             }
-            val durationMin = if (trip.endTimestamp != null && trip.endTimestamp >= trip.startTimestamp) {
-                (trip.endTimestamp - trip.startTimestamp) / 60_000L
-            } else null
+            val endOdometer = trip.endOdometer
+            val isCompleted = rawDurationMs != null &&
+                trip.startOdometer.isFinite() && trip.startOdometer >= 0.0 &&
+                endOdometer != null && endOdometer.isFinite() && endOdometer >= trip.startOdometer
+            val distance = if (isCompleted) {
+                (endOdometer!! - trip.startOdometer).takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+            } else 0.0
+            val durationMin = rawDurationMs?.div(60_000L)?.takeIf { isCompleted }
 
             val (orgCity, orgKey) = extractCityDisplayAndKey(trip.origin)
             val (destCity, destKey) = extractCityDisplayAndKey(trip.destination)
 
             val linkedTolls = tollsByTrip[trip.id].orEmpty()
-            val reimbTollsTotal = linkedTolls.filter { it.isReimbursable }.sumOf { it.amount }
-            val allTollsTotal = linkedTolls.sumOf { it.amount }
+                .filter { it.amount.isFinite() && it.amount >= 0.0 }
+            val reimbTollsTotal = linkedTolls.filter { it.isReimbursable }.fold(0.0) { total, toll ->
+                val next = total + toll.amount
+                if (next.isFinite()) next else Double.MAX_VALUE
+            }
+            val allTollsTotal = linkedTolls.fold(0.0) { total, toll ->
+                val next = total + toll.amount
+                if (next.isFinite()) next else Double.MAX_VALUE
+            }
 
             val linkedRevs = revenuesByTrip[trip.id].orEmpty()
             val isWork = trip.purpose == "TRABALHO"
@@ -316,21 +332,28 @@ object TripAnalyticsEngine {
             val kmRev = linkedRevs.find { it.category == "KM_REIMBURSEMENT" }
             val tollRev = linkedRevs.find { it.category == "TOLL_REIMBURSEMENT" }
 
-            val kmExpected = if (isWork && isCompleted && kmRev?.status != "CANCELADA") {
-                distance * trip.ratePerKm
-            } else 0.0
+            val rawKmExpected = if (
+                isWork && isCompleted && kmRev?.status != "CANCELADA" &&
+                trip.ratePerKm.isFinite() && trip.ratePerKm >= 0.0
+            ) distance * trip.ratePerKm else 0.0
+            val kmExpected = rawKmExpected.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
 
             val tollExpected = if (isWork && isCompleted && tollRev?.status != "CANCELADA") {
-                // Usa receita de pedágio sincronizada se existir ou soma dos pedágios reembolsáveis vinculados
-                tollRev?.totalAmount ?: reimbTollsTotal
+                // Usa receita de pedágio sincronizada se existir ou soma dos pedágios reembolsáveis vinculados.
+                tollRev?.totalAmount?.takeIf { it.isFinite() && it >= 0.0 } ?: reimbTollsTotal
             } else 0.0
 
-            val totalExpected = kmExpected + tollExpected
+            val rawTotalExpected = kmExpected + tollExpected
+            val totalExpected = rawTotalExpected.takeIf { it.isFinite() && it >= 0.0 } ?: Double.MAX_VALUE
             val received = if (isWork) {
-                linkedRevs.sumOf { it.receivedAmount }.coerceAtLeast(0.0)
+                linkedRevs.fold(0.0) { total, revenue ->
+                    val amount = revenue.receivedAmount.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+                    val next = total + amount
+                    if (next.isFinite()) next else Double.MAX_VALUE
+                }
             } else 0.0
 
-            val pending = max(0.0, totalExpected - received)
+            val pending = (totalExpected - received).takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
             val hasRequested = linkedRevs.any { it.status == "SOLICITADO" }
             val status = when {
                 !isWork || !isCompleted -> "NAO_REEMBOLSAVEL"
@@ -361,7 +384,8 @@ object TripAnalyticsEngine {
                 financialStatus = status,
                 linkedRevenues = linkedRevs
             )
-        }
+            }
+            .toList()
     }
 
     fun findAmbiguousTolls(
@@ -369,9 +393,10 @@ object TripAnalyticsEngine {
         tolls: List<TollEntryEntity>
     ): List<AmbiguousTollAlert> {
         val workTrips = trips.filter {
-            it.purpose == "TRABALHO" && it.endTimestamp != null && it.endOdometer != null
+            it.deletedAt == null && it.purpose == "TRABALHO" &&
+                it.endTimestamp != null && it.endOdometer != null
         }
-        return tolls.filter { it.tripId == null }.mapNotNull { toll ->
+        return tolls.filter { it.deletedAt == null && it.tripId == null }.mapNotNull { toll ->
             val candidates = workTrips.filter { trip ->
                 val endTs = trip.endTimestamp ?: return@filter false
                 toll.passageTimestamp in trip.startTimestamp..endTs
@@ -639,15 +664,27 @@ object TripAnalyticsEngine {
      * nunca incluindo pedágios no custo por km.
      */
     fun estimateFuelCostPerKm(fuelEntries: List<FuelEntryEntity>): Double? {
-        if (fuelEntries.size < 2) return null
-        val sorted = fuelEntries.sortedBy { it.odometer }
+        val sorted = fuelEntries
+            .filter {
+                it.deletedAt == null && it.odometer.isFinite() && it.odometer >= 0.0 &&
+                    it.totalPrice.isFinite() && it.totalPrice >= 0.0
+            }
+            .sortedBy { it.odometer }
+        if (sorted.size < 2) return null
         val minKm = sorted.first().odometer
         val maxKm = sorted.last().odometer
         val deltaKm = maxKm - minKm
-        if (deltaKm <= 1.0) return null
-        // Soma abastecimentos posteriores ao marco inicial (ou total proporcional do intervalo)
-        val totalFuelCost = sorted.drop(1).sumOf { it.totalPrice }
-        return if (totalFuelCost > 0.0) totalFuelCost / deltaKm else null
+        if (!deltaKm.isFinite() || deltaKm <= 1.0) return null
+        // Soma abastecimentos posteriores ao marco inicial (ou total proporcional do intervalo).
+        var totalFuelCost = 0.0
+        for (entry in sorted.drop(1)) {
+            val next = totalFuelCost + entry.totalPrice
+            if (!next.isFinite()) return null
+            totalFuelCost = next
+        }
+        return if (totalFuelCost.isFinite() && totalFuelCost > 0.0) {
+            (totalFuelCost / deltaKm).takeIf { it.isFinite() && it > 0.0 }
+        } else null
     }
 
     fun buildChartsBundle(

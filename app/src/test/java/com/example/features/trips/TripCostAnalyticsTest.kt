@@ -160,4 +160,68 @@ class TripCostAnalyticsTest {
         amount = amount,
         tripId = tripId
     )
+    @Test
+    fun rejectsNonFiniteFuelAndIdleCostProductsInsteadOfPublishingInfinity() {
+        val result = TripCostAnalyticsEngine.calculate(
+            trip = trip(id = 9L, purpose = "PESSOAL", start = 250L, end = 300L),
+            distanceKm = 20.0,
+            fuelType = "GASOLINA",
+            estimatedFuelLiters = Double.MAX_VALUE,
+            idleFuelLiters = Double.MAX_VALUE,
+            idleTimeMs = Long.MAX_VALUE,
+            fuelEntries = listOf(fuel(price = 5.70, timestamp = 100L)),
+            tollEntries = emptyList(),
+            historicalTrips = emptyList()
+        )
+
+        assertNull(result.fuelCost)
+        assertNull(result.idleFuelCost)
+        assertNull(result.totalCost)
+        assertNull(result.costPerKm)
+        assertEquals(false, result.isFuelCostComplete)
+    }
+
+    @Test
+    fun tollCostSaturatesAtFiniteMaximumWhenAggregateWouldOverflow() {
+        val result = TripCostAnalyticsEngine.calculate(
+            trip = trip(id = 10L, purpose = "PESSOAL", start = 250L, end = 300L),
+            distanceKm = 20.0,
+            fuelType = "GASOLINA",
+            estimatedFuelLiters = Double.MAX_VALUE / 5.70,
+            idleFuelLiters = null,
+            idleTimeMs = null,
+            fuelEntries = listOf(fuel(price = 5.70, timestamp = 100L)),
+            tollEntries = listOf(
+                toll(tripId = 10L, amount = Double.MAX_VALUE),
+                toll(tripId = 10L, amount = Double.MAX_VALUE)
+            ),
+            historicalTrips = emptyList()
+        )
+
+        assertEquals(Double.MAX_VALUE, result.tollCost, 0.0)
+        assertNull(result.totalCost)
+        assertNull(result.costPerKm)
+    }
+
+    @Test
+    fun doesNotReportZeroFuelCostWhenTripFuelEstimateIsUnavailable() {
+        val result = TripCostAnalyticsEngine.calculate(
+            trip = trip(id = 11L, purpose = "PESSOAL", start = 250L, end = 300L),
+            distanceKm = 20.0,
+            fuelType = "GASOLINA",
+            estimatedFuelLiters = null,
+            idleFuelLiters = null,
+            idleTimeMs = null,
+            fuelEntries = listOf(fuel(price = 5.70, timestamp = 100L)),
+            tollEntries = emptyList(),
+            historicalTrips = emptyList()
+        )
+
+        assertEquals(0.0, result.fuelLiters, 0.001)
+        assertNull(result.fuelCost)
+        assertNull(result.totalCost)
+        assertNull(result.costPerKm)
+        assertEquals(false, result.isFuelCostComplete)
+    }
+
 }

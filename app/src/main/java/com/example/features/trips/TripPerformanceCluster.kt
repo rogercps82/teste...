@@ -334,7 +334,8 @@ fun TripPerformanceCluster(
                             Column(
                                 modifier = Modifier
                                     .weight(0.45f)
-                                    .padding(start = 8.dp),
+                                    .padding(start = 8.dp)
+                                    .testTag("cluster_right_telemetry"),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {

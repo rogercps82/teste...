@@ -122,7 +122,11 @@ data class ObdLiveSnapshot(
         maxAgeMs: Long = OBD_SENSOR_VALIDITY_TIMEOUT_MS
     ): Boolean {
         if (!isConnected || timestampMs == null) return false
-        val age = nowMs - timestampMs
+        val age = try {
+            Math.subtractExact(nowMs, timestampMs)
+        } catch (_: ArithmeticException) {
+            return false
+        }
         return age in 0L..maxAgeMs
     }
 

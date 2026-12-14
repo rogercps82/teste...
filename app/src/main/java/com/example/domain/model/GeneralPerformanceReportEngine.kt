@@ -243,24 +243,35 @@ object GeneralPerformanceReportEngine {
         customBEndMs: Long? = null,
         nowMs: Long = System.currentTimeMillis()
     ): GeneralPerformanceReport {
+        // Keep every report section aligned with the same active-record set.
+        // Soft-deleted entries remain stored for synchronization/audit but must not
+        // leak into charts, summaries, comparisons, or executive counts.
+        val activeFuelEntries = fuelEntries.filter { it.deletedAt == null }
+        val activeMaintenanceEntries = maintenanceEntries.filter { it.deletedAt == null }
+        val activeFinancialEntries = financialEntries.filter { it.deletedAt == null }
+        val activeTollEntries = tollEntries.filter { it.deletedAt == null }
+        val activeMaintenancePlans = maintenancePlans.filter { it.deletedAt == null }
+
         val rangeA = resolveRange(period, customAStartMs, customAEndMs, nowMs)
-        val periodALabel = buildPeriodLabel(period, rangeA, fuelEntries, maintenanceEntries, financialEntries, tollEntries)
+        val periodALabel = buildPeriodLabel(
+            period, rangeA, activeFuelEntries, activeMaintenanceEntries, activeFinancialEntries, activeTollEntries
+        )
 
         val realCostA = evaluateRealCostForRange(
-            fuelEntries = fuelEntries,
-            maintenanceEntries = maintenanceEntries,
-            financialEntries = financialEntries,
+            fuelEntries = activeFuelEntries,
+            maintenanceEntries = activeMaintenanceEntries,
+            financialEntries = activeFinancialEntries,
             period = period,
             range = rangeA,
             nowMs = nowMs
         )
 
-        val scopedFuel = fuelEntries.filter { rangeA == null || it.timestamp in rangeA.startMs..rangeA.endMs }
-        val scopedMaint = maintenanceEntries.filter { rangeA == null || it.timestamp in rangeA.startMs..rangeA.endMs }
-        val scopedTolls = tollEntries.filter { rangeA == null || it.passageTimestamp in rangeA.startMs..rangeA.endMs }
+        val scopedFuel = activeFuelEntries.filter { rangeA == null || it.timestamp in rangeA.startMs..rangeA.endMs }
+        val scopedMaint = activeMaintenanceEntries.filter { rangeA == null || it.timestamp in rangeA.startMs..rangeA.endMs }
+        val scopedTolls = activeTollEntries.filter { rangeA == null || it.passageTimestamp in rangeA.startMs..rangeA.endMs }
 
-        val fullCycleAnalysis = FuelCalculationUtils.analyzeConsumptionCycles(fuelEntries)
-        val availableFuels = ChartsAdvancedAnalytics.extractFilterOptions(fuelEntries).fuelsWithData
+        val fullCycleAnalysis = FuelCalculationUtils.analyzeConsumptionCycles(activeFuelEntries)
+        val availableFuels = ChartsAdvancedAnalytics.extractFilterOptions(activeFuelEntries).fuelsWithData
 
         val fuelSection = buildFuelSection(
             scopedFuel = scopedFuel,
@@ -299,14 +310,14 @@ object GeneralPerformanceReportEngine {
         val currentVehicleKm = vehicle?.currentOdometer ?: 0.0
         val maintenanceSection = buildMaintenanceSection(
             scopedMaint = scopedMaint,
-            plans = maintenancePlans,
+            plans = activeMaintenancePlans,
             currentVehicleKm = currentVehicleKm,
             nowMs = nowMs
         )
 
         val (diagFilter, usesGlobalNote) = mapDiagnosticPeriod(period)
         val efficiencyReport = VehicleEfficiencyIndexEngine.evaluate(
-            fuelEntries = fuelEntries,
+            fuelEntries = activeFuelEntries,
             fuelFilter = fuelFilter,
             periodFilter = diagFilter,
             nowMs = nowMs
@@ -348,10 +359,10 @@ object GeneralPerformanceReportEngine {
         )
 
         val comparison = buildPeriodComparison(
-            fuelEntries = fuelEntries,
-            maintenanceEntries = maintenanceEntries,
-            financialEntries = financialEntries,
-            tollEntries = tollEntries,
+            fuelEntries = activeFuelEntries,
+            maintenanceEntries = activeMaintenanceEntries,
+            financialEntries = activeFinancialEntries,
+            tollEntries = activeTollEntries,
             allCompletedCycles = fullCycleAnalysis.completedCycles,
             periodA = period,
             rangeA = rangeA,

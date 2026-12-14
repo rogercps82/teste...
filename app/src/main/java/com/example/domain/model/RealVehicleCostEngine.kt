@@ -384,8 +384,14 @@ object RealVehicleCostEngine {
         } else {
             0.0
         }
+        // Endpoint readings alone are insufficient: a rollback in the middle of the
+        // chronological series can make the apparent total distance misleading.
+        val odometerIsMonotonic = anchors.zipWithNext().all { (previous, next) ->
+            next.odometer >= previous.odometer
+        }
 
-        val hasReliableSpan = anchors.size >= 2 && rawSpan > 0.0
+        val hasReliableSpan = anchors.size >= 2 && rawSpan.isFinite() &&
+            rawSpan > 0.0 && odometerIsMonotonic
         val drivenKm = if (hasReliableSpan) rawSpan else 0.0
         val minTs = if (hasReliableSpan) minAnchor?.timestamp else null
         val maxTs = if (hasReliableSpan) maxAnchor?.timestamp else null
@@ -686,8 +692,12 @@ object RealVehicleCostEngine {
                 val total = b.fuel + b.preventive + b.corrective + b.otherServ + b.manual
                 cumulative += total
                 val sortedAnchors = b.anchors.sortedWith(compareBy<OdometerAnchor>({ it.timestamp }, { it.odometer }))
-                val span = if (sortedAnchors.size >= 2) {
-                    (sortedAnchors.last().odometer - sortedAnchors.first().odometer).takeIf { it > 0.0 }
+                val monotonic = sortedAnchors.zipWithNext().all { (previous, next) ->
+                    next.odometer >= previous.odometer
+                }
+                val span = if (sortedAnchors.size >= 2 && monotonic) {
+                    (sortedAnchors.last().odometer - sortedAnchors.first().odometer)
+                        .takeIf { it.isFinite() && it > 0.0 }
                 } else null
                 val monthCostKm = if (span != null && total > 0.0) total / span else null
 

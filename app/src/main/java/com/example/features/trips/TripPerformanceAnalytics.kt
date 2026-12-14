@@ -206,6 +206,18 @@ class TripPerformanceTelemetryRecorder(
         const val SIGNIFICANT_SAMPLE_INTERVAL_MS = 1_000L
         const val MOTION_ANALYTICS_PUBLISH_INTERVAL_MS = 1_000L
     }
+
+    private fun safeAgeMs(nowMs: Long, timestampMs: Long): Long? = try {
+        Math.subtractExact(nowMs, timestampMs)
+    } catch (_: ArithmeticException) {
+        null
+    }
+
+    private fun addPositiveDuration(current: Long, delta: Long): Long {
+        if (delta <= 0L) return current
+        return if (Long.MAX_VALUE - current < delta) Long.MAX_VALUE else current + delta
+    }
+
     private val _sessionAnalytics = MutableStateFlow(TripPerformanceSessionAnalytics())
     val sessionAnalytics: StateFlow<TripPerformanceSessionAnalytics> = _sessionAnalytics.asStateFlow()
 
@@ -257,7 +269,7 @@ class TripPerformanceTelemetryRecorder(
             obdSnapshot.vehicleSpeedKmh != null &&
             obdSnapshot.isPidFresh(Elm327ProtocolEngine.PID_VEHICLE_SPEED, nowMillis)
         val gpsFixFresh = hasMatchingGps && gpsSnapshot.lastFixTimestampMs?.let { ts ->
-            nowMillis - ts in 0L..TripGpsMetricsEngine.SIGNAL_LOSS_TIMEOUT_MS
+            safeAgeMs(nowMillis, ts)?.let { it in 0L..TripGpsMetricsEngine.SIGNAL_LOSS_TIMEOUT_MS } == true
         } == true
         val obdSpeedFreshForIdle = obdConnected &&
             obdSnapshot.vehicleSpeedKmh != null &&
@@ -267,7 +279,7 @@ class TripPerformanceTelemetryRecorder(
                 TripFuelEstimateEngine.OBD_IDLE_SENSOR_FRESHNESS_MS
             )
         val gpsFixFreshForIdle = hasMatchingGps && gpsSnapshot.lastFixTimestampMs?.let { ts ->
-            nowMillis - ts in 0L..TripFuelEstimateEngine.GPS_IDLE_SPEED_FRESHNESS_MS
+            safeAgeMs(nowMillis, ts)?.let { it in 0L..TripFuelEstimateEngine.GPS_IDLE_SPEED_FRESHNESS_MS } == true
         } == true
         val idleSpeedKmh = when {
             obdSpeedFreshForIdle -> obdSnapshot.vehicleSpeedKmh!!.toDouble()
@@ -347,13 +359,13 @@ class TripPerformanceTelemetryRecorder(
         var nextObdStopped = accumulatedObdStoppedTimeMs
         if (obdConnected && speedKmh != null) {
             val prevTick = lastMotionTickMs
-            if (prevTick != null && nowMillis > prevTick) {
-                val delta = (nowMillis - prevTick).coerceAtMost(15_000L)
-                if (speedKmh >= TripGpsMetricsEngine.MIN_MOVING_SPEED_KMH) {
-                    nextObdMoving += delta
+            if (prevTick != null) {
+                val delta = safeAgeMs(nowMillis, prevTick)?.takeIf { it > 0L }?.coerceAtMost(15_000L) ?: 0L
+                if (delta > 0L && speedKmh >= TripGpsMetricsEngine.MIN_MOVING_SPEED_KMH) {
+                    nextObdMoving = addPositiveDuration(nextObdMoving, delta)
                     accumulatedObdMovingTimeMs = nextObdMoving
-                } else {
-                    nextObdStopped += delta
+                } else if (delta > 0L) {
+                    nextObdStopped = addPositiveDuration(nextObdStopped, delta)
                     accumulatedObdStoppedTimeMs = nextObdStopped
                 }
             }
@@ -361,7 +373,7 @@ class TripPerformanceTelemetryRecorder(
         }
 
         val lastRecorded = prev.samples.lastOrNull()
-        val elapsedSinceLast = nowMillis - lastSampleTimestampMs
+        val elapsedSinceLast = safeAgeMs(nowMillis, lastSampleTimestampMs) ?: Long.MIN_VALUE
         val significantChange = lastRecorded == null ||
             (speedKmh != null && lastRecorded.speedKmh != null && abs(speedKmh - lastRecorded.speedKmh) >= 5.0) ||
             (engineLoad != null && lastRecorded.engineLoadPct != null && abs(engineLoad - lastRecorded.engineLoadPct) >= 10.0) ||
@@ -402,7 +414,8 @@ class TripPerformanceTelemetryRecorder(
         lastMotionAnalyticsPublishMs = nowMillis
         val newSample = TripTelemetrySample(
             timestampMs = nowMillis,
-            elapsedSec = ((nowMillis - startedAt) / 1000L).toInt().coerceAtLeast(0),
+            elapsedSec = ((safeAgeMs(nowMillis, startedAt) ?: 0L) / 1000L)
+                .coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
             speedKmh = speedKmh,
             rpm = rpm,
             engineLoadPct = engineLoad,
@@ -476,12 +489,16 @@ object TripPerformanceAnalyticsEngine {
         obdStoppedTimeMs: Long = 0L,
         baselineKmL: Double = Sandero10TelemetryPhysics.DEFAULT_BASELINE_KML
     ): TripPerformanceSessionAnalytics {
-        val speeds = samples.mapNotNull { it.speedKmh?.takeIf { s -> s.isFinite() && s >= 0.0 } }
+        val speeds = samples.mapNotNull {
+            it.speedKmh?.takeIf { speed -> speed.isFinite() && speed in 0.0..TripGpsMetricsEngine.MAX_VALID_SPEED_KMH }
+        }
         val movingSpeeds = speeds.filter { it >= TripGpsMetricsEngine.MIN_MOVING_SPEED_KMH }
-        val loads = samples.mapNotNull { it.engineLoadPct?.takeIf { l -> l.isFinite() && l in 0.0..100.0 } }
-        val rpms = samples.mapNotNull { it.rpm?.takeIf { r -> r.isFinite() && r >= 0f } }
-        val coolants = samples.mapNotNull { it.coolantTempC }
-        val consumptions = samples.mapNotNull { it.instantConsumptionKmL?.takeIf { c -> c.isFinite() && c > 0.0 } }
+        val loads = samples.mapNotNull { it.engineLoadPct?.takeIf { load -> load.isFinite() && load in 0.0..100.0 } }
+        val rpms = samples.mapNotNull { it.rpm?.takeIf { rpm -> rpm.isFinite() && rpm in 0f..20_000f } }
+        val coolants = samples.mapNotNull { it.coolantTempC?.takeIf { temp -> temp in -40..215 } }
+        val consumptions = samples.mapNotNull {
+            it.instantConsumptionKmL?.takeIf { consumption -> consumption.isFinite() && consumption in 1.0..25.0 }
+        }
 
         val sampleMaxSpeed = speeds.maxOrNull()
         val maxSpeed = listOfNotNull(sampleMaxSpeed, gpsMaxSpeedKmh?.takeIf { it.isFinite() && it >= 0.0 }).maxOrNull()
@@ -585,9 +602,12 @@ object TripPerformanceAnalyticsEngine {
         val dims = mutableListOf<PerformanceDimensionMetric>()
 
         // 1. Fluidez (Tempo em movimento vs tempo parado)
-        val totalTracked = (movingTimeMs ?: 0L) + (stoppedTimeMs ?: 0L)
-        if (totalTracked >= 5_000L && movingTimeMs != null) {
-            val movingRatio = (movingTimeMs.toDouble() / totalTracked.toDouble()).coerceIn(0.0, 1.0)
+        val safeMovingTime = (movingTimeMs ?: 0L).coerceAtLeast(0L)
+        val safeStoppedTime = (stoppedTimeMs ?: 0L).coerceAtLeast(0L)
+        // Convert before adding so Long overflow cannot suppress or corrupt the score.
+        val totalTracked = safeMovingTime.toDouble() + safeStoppedTime.toDouble()
+        if (totalTracked.isFinite() && totalTracked >= 5_000.0 && movingTimeMs != null) {
+            val movingRatio = (safeMovingTime.toDouble() / totalTracked).coerceIn(0.0, 1.0)
             val score = (movingRatio * 100.0).roundToInt().coerceIn(0, 100)
             dims += PerformanceDimensionMetric(
                 key = "fluidity",
@@ -730,19 +750,38 @@ object TripPerformanceAnalyticsEngine {
      * Calcula a visão geral de Trip Performance a partir das viagens concluídas salvas no AUTOVEX.
      */
     fun buildGeneralOverview(trips: List<TripEntryEntity>): GeneralTripPerformanceOverview {
-        val completed = trips
-            .filter { it.endTimestamp != null && it.endOdometer != null }
-            .sortedBy { it.startTimestamp }
+        data class ValidTrip(
+            val entity: TripEntryEntity,
+            val distanceKm: Double,
+            val durationMs: Long
+        )
 
-        if (completed.isEmpty()) {
-            return GeneralTripPerformanceOverview()
-        }
-
-        val points = completed.mapNotNull { trip ->
+        // Exclude incomplete, reversed, non-finite, or arithmetically invalid records
+        // instead of allowing one malformed historical trip to poison every aggregate.
+        val completed = trips.mapNotNull { trip ->
+            if (trip.deletedAt != null) return@mapNotNull null
             val endTs = trip.endTimestamp ?: return@mapNotNull null
             val endOdo = trip.endOdometer ?: return@mapNotNull null
-            val dist = (endOdo - trip.startOdometer).coerceAtLeast(0.0)
-            val durMs = (endTs - trip.startTimestamp).coerceAtLeast(0L)
+            if (!trip.startOdometer.isFinite() || trip.startOdometer < 0.0 ||
+                !endOdo.isFinite() || endOdo < trip.startOdometer
+            ) return@mapNotNull null
+            val duration = try {
+                Math.subtractExact(endTs, trip.startTimestamp)
+            } catch (_: ArithmeticException) {
+                return@mapNotNull null
+            }
+            if (duration < 0L) return@mapNotNull null
+            val distance = (endOdo - trip.startOdometer)
+            if (!distance.isFinite() || distance < 0.0) return@mapNotNull null
+            ValidTrip(trip, distance, duration)
+        }.sortedBy { it.entity.startTimestamp }
+
+        if (completed.isEmpty()) return GeneralTripPerformanceOverview()
+
+        val points = completed.mapNotNull { item ->
+            val trip = item.entity
+            val dist = item.distanceKm
+            val durMs = item.durationMs
             if (dist <= 0.0 || durMs < 60_000L) return@mapNotNull null
             val hours = durMs / 3_600_000.0
             val avgSpd = (dist / hours).coerceIn(0.0, TripGpsMetricsEngine.MAX_VALID_SPEED_KMH)
@@ -759,8 +798,14 @@ object TripPerformanceAnalyticsEngine {
             )
         }
 
-        val totalDist = completed.sumOf { ((it.endOdometer ?: it.startOdometer) - it.startOdometer).coerceAtLeast(0.0) }
-        val totalDurMs = completed.sumOf { ((it.endTimestamp ?: it.startTimestamp) - it.startTimestamp).coerceAtLeast(0L) }
+        val totalDist = completed.fold(0.0) { total, item ->
+            val next = total + item.distanceKm
+            if (next.isFinite()) next else Double.MAX_VALUE
+        }
+        val totalDurMs = completed.fold(0L) { total, item ->
+            if (Long.MAX_VALUE - total < item.durationMs) Long.MAX_VALUE
+            else total + item.durationMs
+        }
         val overallAvgSpeed = if (totalDurMs >= 60_000L && totalDist > 0.0) {
             (totalDist / (totalDurMs / 3_600_000.0)).coerceIn(0.0, TripGpsMetricsEngine.MAX_VALID_SPEED_KMH)
         } else {
@@ -791,16 +836,22 @@ object TripPerformanceAnalyticsEngine {
         tollEntries: List<TollEntryEntity> = emptyList(),
         historicalTrips: List<TripEntryEntity> = emptyList()
     ): CompletedTripPerformanceSummary {
-        val odoDistance = (endOdometer - trip.startOdometer).coerceAtLeast(0.0)
-        val totalDurationMs = max(0L, endTimestamp - trip.startTimestamp)
+        val odoDistance = if (
+            trip.startOdometer.isFinite() && trip.startOdometer >= 0.0 &&
+            endOdometer.isFinite() && endOdometer >= trip.startOdometer
+        ) {
+            (endOdometer - trip.startOdometer).takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+        } else 0.0
+        val totalDurationMs = try {
+            Math.subtractExact(endTimestamp, trip.startTimestamp).takeIf { it >= 0L } ?: 0L
+        } catch (_: ArithmeticException) {
+            0L
+        }
 
         val hasMatchingGps = telemetry.gpsSnapshot.tripId == trip.id &&
             telemetry.gpsSnapshot.lastFixTimestampMs != null
-        val gpsDistance = if (hasMatchingGps && telemetry.gpsSnapshot.distanceKm > 0.0) {
-            telemetry.gpsSnapshot.distanceKm
-        } else {
-            null
-        }
+        val gpsDistance = telemetry.gpsSnapshot.distanceKm
+            .takeIf { hasMatchingGps && it.isFinite() && it > 0.0 }
 
         val movingTimeMs = when {
             hasMatchingGps -> telemetry.gpsSnapshot.computeEffectiveMovingTimeMs(endTimestamp)
@@ -823,16 +874,22 @@ object TripPerformanceAnalyticsEngine {
         }
 
         val maxSpeedKmh = listOfNotNull(
-            session.maxSpeedKmh,
-            if (hasMatchingGps) telemetry.gpsSnapshot.maxSpeedKmh else null,
-            telemetry.obdSnapshot.takeIf { it.isConnected }?.vehicleSpeedKmh?.toDouble()
+            session.maxSpeedKmh?.takeIf { it.isFinite() && it in 0.0..TripGpsMetricsEngine.MAX_VALID_SPEED_KMH },
+            telemetry.gpsSnapshot.maxSpeedKmh?.takeIf {
+                hasMatchingGps && it.isFinite() && it in 0.0..TripGpsMetricsEngine.MAX_VALID_SPEED_KMH
+            },
+            telemetry.obdSnapshot.vehicleSpeedKmh?.takeIf {
+                telemetry.obdSnapshot.isConnected &&
+                    telemetry.obdSnapshot.isPidFresh(Elm327ProtocolEngine.PID_VEHICLE_SPEED, endTimestamp) &&
+                    it in 0..TripGpsMetricsEngine.MAX_VALID_SPEED_KMH.toInt()
+            }?.toDouble()
         ).maxOrNull()
 
-        val estimatedReimbursement = if (trip.purpose.equals("TRABALHO", ignoreCase = true) && odoDistance > 0.0) {
-            odoDistance * trip.ratePerKm
-        } else {
-            null
-        }
+        val rawReimbursement = if (
+            trip.purpose.equals("TRABALHO", ignoreCase = true) && odoDistance > 0.0 &&
+            trip.ratePerKm.isFinite() && trip.ratePerKm >= 0.0
+        ) odoDistance * trip.ratePerKm else null
+        val estimatedReimbursement = rawReimbursement?.takeIf { it.isFinite() && it >= 0.0 }
 
         val finalScore = computePerformanceScore(
             movingTimeMs = movingTimeMs,
