@@ -6,12 +6,12 @@ object AppConstants {
     const val DATASTORE_NAME = "autovex_preferences"
 
     // Default Vehicle Setup
-    const val DEFAULT_VEHICLE_MODEL = "Sandero"
+    const val DEFAULT_VEHICLE_MODEL = "Sandero 1.0"
     const val DEFAULT_VEHICLE_BRAND = "Renault"
-    const val DEFAULT_VEHICLE_YEAR = 2026
+    const val DEFAULT_VEHICLE_YEAR = 2011
     const val DEFAULT_VEHICLE_PLATE = "AVX-2026"
     const val DEFAULT_VEHICLE_FUEL_TYPE = "Flex"
-    const val DEFAULT_VEHICLE_TANK_CAPACITY = 50.0
+    const val DEFAULT_VEHICLE_TANK_CAPACITY = 45.0
     const val DEFAULT_VEHICLE_INITIAL_KM = 231142.0
 
     // WorkManager & Notifications
