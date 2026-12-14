@@ -147,8 +147,11 @@ object AutonomySimulationEngine {
         val tankCap = vehicle?.tankCapacityLiters ?: 0.0
         val isTankValid = tankCap.isFinite() && tankCap > 0.0
 
-        val options = ChartsAdvancedAnalytics.extractFilterOptions(fuelEntries)
-        val fullAnalysis = FuelCalculationUtils.analyzeConsumptionCycles(fuelEntries)
+        // Soft-deleted records remain available for sync/audit, but never influence
+        // fuel choices, consumption cycles, or the real reference price.
+        val activeFuelEntries = fuelEntries.filter { it.deletedAt == null }
+        val options = ChartsAdvancedAnalytics.extractFilterOptions(activeFuelEntries)
+        val fullAnalysis = FuelCalculationUtils.analyzeConsumptionCycles(activeFuelEntries)
         val openPartialCount = fullAnalysis.activeCycle?.partialEntries?.size ?: 0
         val dateRange = resolvePeriodRange(periodFilter, nowMs)
 
@@ -194,7 +197,7 @@ object AutonomySimulationEngine {
                 ChartsAdvancedAnalytics.fuelKey(it) == fKey
             } ?: fuelDisplayByKey[fKey] ?: ChartsAdvancedAnalytics.normalizeFuelName(fuelFilter)
 
-            val scopedFuelEntries = fuelEntries.filter { entry ->
+            val scopedFuelEntries = activeFuelEntries.filter { entry ->
                 ChartsAdvancedAnalytics.fuelKey(entry.fuelType) == fKey &&
                     (dateRange == null || entry.timestamp in dateRange.startMs..dateRange.endMs)
             }
