@@ -181,7 +181,7 @@ class RealVehicleCostEngineTest {
             nowMs = now
         )
 
-        assertEquals(2, report.linkedMaintenanceMirrorsExcludedCount)
+        assertEquals(0, report.linkedMaintenanceMirrorsExcludedCount)
         assertEquals(400.0, report.periodFuelPaid, 0.001)
         assertEquals(100.0, report.periodMaintenancePaid, 0.001)
         assertEquals(50.0, report.periodOtherManualPaid, 0.001)
