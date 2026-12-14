@@ -489,12 +489,16 @@ object TripPerformanceAnalyticsEngine {
         obdStoppedTimeMs: Long = 0L,
         baselineKmL: Double = Sandero10TelemetryPhysics.DEFAULT_BASELINE_KML
     ): TripPerformanceSessionAnalytics {
-        val speeds = samples.mapNotNull { it.speedKmh?.takeIf { s -> s.isFinite() && s >= 0.0 } }
+        val speeds = samples.mapNotNull {
+            it.speedKmh?.takeIf { speed -> speed.isFinite() && speed in 0.0..TripGpsMetricsEngine.MAX_VALID_SPEED_KMH }
+        }
         val movingSpeeds = speeds.filter { it >= TripGpsMetricsEngine.MIN_MOVING_SPEED_KMH }
-        val loads = samples.mapNotNull { it.engineLoadPct?.takeIf { l -> l.isFinite() && l in 0.0..100.0 } }
-        val rpms = samples.mapNotNull { it.rpm?.takeIf { r -> r.isFinite() && r >= 0f } }
-        val coolants = samples.mapNotNull { it.coolantTempC }
-        val consumptions = samples.mapNotNull { it.instantConsumptionKmL?.takeIf { c -> c.isFinite() && c > 0.0 } }
+        val loads = samples.mapNotNull { it.engineLoadPct?.takeIf { load -> load.isFinite() && load in 0.0..100.0 } }
+        val rpms = samples.mapNotNull { it.rpm?.takeIf { rpm -> rpm.isFinite() && rpm in 0f..20_000f } }
+        val coolants = samples.mapNotNull { it.coolantTempC?.takeIf { temp -> temp in -40..215 } }
+        val consumptions = samples.mapNotNull {
+            it.instantConsumptionKmL?.takeIf { consumption -> consumption.isFinite() && consumption in 1.0..25.0 }
+        }
 
         val sampleMaxSpeed = speeds.maxOrNull()
         val maxSpeed = listOfNotNull(sampleMaxSpeed, gpsMaxSpeedKmh?.takeIf { it.isFinite() && it >= 0.0 }).maxOrNull()
@@ -755,6 +759,7 @@ object TripPerformanceAnalyticsEngine {
         // Exclude incomplete, reversed, non-finite, or arithmetically invalid records
         // instead of allowing one malformed historical trip to poison every aggregate.
         val completed = trips.mapNotNull { trip ->
+            if (trip.deletedAt != null) return@mapNotNull null
             val endTs = trip.endTimestamp ?: return@mapNotNull null
             val endOdo = trip.endOdometer ?: return@mapNotNull null
             if (!trip.startOdometer.isFinite() || trip.startOdometer < 0.0 ||
