@@ -181,4 +181,39 @@ class FuelCalculationUtilsTest {
         assertEquals(1, activeStatus.partialFillsCount)
         assertEquals(10.0, activeStatus.accumulatedPartialLiters, 0.001)
     }
+
+    @Test
+    fun analyzeConsumptionCycles_ignoresSoftDeletedRefuelsAndDeletedOdometerCannotInflateActiveDistance() {
+        val deletedHighOdometer = FuelEntryEntity(
+            id = 1L, timestamp = 500L, odometer = 50000.0, liters = 45.0,
+            pricePerLiter = 5.0, totalPrice = 225.0, fuelType = "Gasolina Comum",
+            isFullTank = true, deletedAt = 600L
+        )
+        val firstActiveFull = FuelEntryEntity(
+            id = 2L, timestamp = 1000L, odometer = 10000.0, liters = 40.0,
+            pricePerLiter = 5.0, totalPrice = 200.0, fuelType = "Gasolina Comum",
+            isFullTank = true
+        )
+        val secondActiveFull = FuelEntryEntity(
+            id = 3L, timestamp = 2000L, odometer = 10500.0, liters = 40.0,
+            pricePerLiter = 5.0, totalPrice = 200.0, fuelType = "Gasolina Comum",
+            isFullTank = true
+        )
+
+        val analysis = FuelCalculationUtils.analyzeConsumptionCycles(
+            listOf(deletedHighOdometer, firstActiveFull, secondActiveFull)
+        )
+
+        assertEquals(1, analysis.completedCycles.size)
+        assertEquals(2L, analysis.completedCycles.single().startEntry.id)
+        assertEquals(3L, analysis.completedCycles.single().endEntry.id)
+        assertFalse(analysis.cycleKmLByEntryId.containsKey(1L))
+
+        val activeStatus = FuelCalculationUtils.buildAutomaticMeasurementStatus(
+            entries = listOf(firstActiveFull, deletedHighOdometer),
+            currentVehicleOdometer = 10200.0
+        )
+        assertEquals(200.0, activeStatus.currentCalculableDistanceKm, 0.001)
+    }
+
 }
