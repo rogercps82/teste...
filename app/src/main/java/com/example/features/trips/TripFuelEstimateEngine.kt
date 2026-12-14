@@ -73,16 +73,14 @@ object TripFuelEstimateEngine {
         val validDistance = distanceKm?.takeIf { it.isFinite() && it >= 0.0 }
         val validAverage = historicalKmL?.takeIf { it.isFinite() && it > 0.0 }
         val validIdle = estimatedIdleFuelLiters?.takeIf { it.isFinite() && it >= 0.0 }
-        val rpmTotal = (rpmEcoTimeMs.coerceAtLeast(0L) +
-            rpmCruiseTimeMs.coerceAtLeast(0L) +
-            rpmHighTimeMs.coerceAtLeast(0L)).toDouble()
+        // Convert before summing: adding Long durations first can overflow on long sessions.
+        val ecoMs = rpmEcoTimeMs.coerceAtLeast(0L).toDouble()
+        val cruiseMs = rpmCruiseTimeMs.coerceAtLeast(0L).toDouble()
+        val highMs = rpmHighTimeMs.coerceAtLeast(0L).toDouble()
+        val rpmTotal = ecoMs + cruiseMs + highMs
 
         val movingAdjustment = if (rpmTotal > 0.0) {
-            val weighted = (
-                rpmEcoTimeMs.coerceAtLeast(0L) * 0.97 +
-                    rpmCruiseTimeMs.coerceAtLeast(0L) * 1.00 +
-                    rpmHighTimeMs.coerceAtLeast(0L) * 1.10
-                ) / rpmTotal
+            val weighted = (ecoMs * 0.97 + cruiseMs * 1.00 + highMs * 1.10) / rpmTotal
             weighted.coerceIn(0.95, 1.12)
         } else {
             1.0
