@@ -418,6 +418,8 @@ fun TripPerformanceSection(
                 nowMillis = nowMillis
             )
         }
+
+        CompletedTripRouteHistory(routes = uiState.completedTripGpsRoutes)
     }
 }
 
