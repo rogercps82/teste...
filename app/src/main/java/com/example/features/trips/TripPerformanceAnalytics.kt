@@ -206,6 +206,18 @@ class TripPerformanceTelemetryRecorder(
         const val SIGNIFICANT_SAMPLE_INTERVAL_MS = 1_000L
         const val MOTION_ANALYTICS_PUBLISH_INTERVAL_MS = 1_000L
     }
+
+    private fun safeAgeMs(nowMs: Long, timestampMs: Long): Long? = try {
+        Math.subtractExact(nowMs, timestampMs)
+    } catch (_: ArithmeticException) {
+        null
+    }
+
+    private fun addPositiveDuration(current: Long, delta: Long): Long {
+        if (delta <= 0L) return current
+        return if (Long.MAX_VALUE - current < delta) Long.MAX_VALUE else current + delta
+    }
+
     private val _sessionAnalytics = MutableStateFlow(TripPerformanceSessionAnalytics())
     val sessionAnalytics: StateFlow<TripPerformanceSessionAnalytics> = _sessionAnalytics.asStateFlow()
 
@@ -257,7 +269,7 @@ class TripPerformanceTelemetryRecorder(
             obdSnapshot.vehicleSpeedKmh != null &&
             obdSnapshot.isPidFresh(Elm327ProtocolEngine.PID_VEHICLE_SPEED, nowMillis)
         val gpsFixFresh = hasMatchingGps && gpsSnapshot.lastFixTimestampMs?.let { ts ->
-            nowMillis - ts in 0L..TripGpsMetricsEngine.SIGNAL_LOSS_TIMEOUT_MS
+            safeAgeMs(nowMillis, ts)?.let { it in 0L..TripGpsMetricsEngine.SIGNAL_LOSS_TIMEOUT_MS } == true
         } == true
         val obdSpeedFreshForIdle = obdConnected &&
             obdSnapshot.vehicleSpeedKmh != null &&
@@ -267,7 +279,7 @@ class TripPerformanceTelemetryRecorder(
                 TripFuelEstimateEngine.OBD_IDLE_SENSOR_FRESHNESS_MS
             )
         val gpsFixFreshForIdle = hasMatchingGps && gpsSnapshot.lastFixTimestampMs?.let { ts ->
-            nowMillis - ts in 0L..TripFuelEstimateEngine.GPS_IDLE_SPEED_FRESHNESS_MS
+            safeAgeMs(nowMillis, ts)?.let { it in 0L..TripFuelEstimateEngine.GPS_IDLE_SPEED_FRESHNESS_MS } == true
         } == true
         val idleSpeedKmh = when {
             obdSpeedFreshForIdle -> obdSnapshot.vehicleSpeedKmh!!.toDouble()
@@ -347,13 +359,13 @@ class TripPerformanceTelemetryRecorder(
         var nextObdStopped = accumulatedObdStoppedTimeMs
         if (obdConnected && speedKmh != null) {
             val prevTick = lastMotionTickMs
-            if (prevTick != null && nowMillis > prevTick) {
-                val delta = (nowMillis - prevTick).coerceAtMost(15_000L)
-                if (speedKmh >= TripGpsMetricsEngine.MIN_MOVING_SPEED_KMH) {
-                    nextObdMoving += delta
+            if (prevTick != null) {
+                val delta = safeAgeMs(nowMillis, prevTick)?.takeIf { it > 0L }?.coerceAtMost(15_000L) ?: 0L
+                if (delta > 0L && speedKmh >= TripGpsMetricsEngine.MIN_MOVING_SPEED_KMH) {
+                    nextObdMoving = addPositiveDuration(nextObdMoving, delta)
                     accumulatedObdMovingTimeMs = nextObdMoving
-                } else {
-                    nextObdStopped += delta
+                } else if (delta > 0L) {
+                    nextObdStopped = addPositiveDuration(nextObdStopped, delta)
                     accumulatedObdStoppedTimeMs = nextObdStopped
                 }
             }
@@ -361,7 +373,7 @@ class TripPerformanceTelemetryRecorder(
         }
 
         val lastRecorded = prev.samples.lastOrNull()
-        val elapsedSinceLast = nowMillis - lastSampleTimestampMs
+        val elapsedSinceLast = safeAgeMs(nowMillis, lastSampleTimestampMs) ?: Long.MIN_VALUE
         val significantChange = lastRecorded == null ||
             (speedKmh != null && lastRecorded.speedKmh != null && abs(speedKmh - lastRecorded.speedKmh) >= 5.0) ||
             (engineLoad != null && lastRecorded.engineLoadPct != null && abs(engineLoad - lastRecorded.engineLoadPct) >= 10.0) ||
@@ -402,7 +414,8 @@ class TripPerformanceTelemetryRecorder(
         lastMotionAnalyticsPublishMs = nowMillis
         val newSample = TripTelemetrySample(
             timestampMs = nowMillis,
-            elapsedSec = ((nowMillis - startedAt) / 1000L).toInt().coerceAtLeast(0),
+            elapsedSec = ((safeAgeMs(nowMillis, startedAt) ?: 0L) / 1000L)
+                .coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
             speedKmh = speedKmh,
             rpm = rpm,
             engineLoadPct = engineLoad,
