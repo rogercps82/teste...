@@ -323,6 +323,54 @@ class TripAnalyticsAndPdfTest {
         assertEquals(33.80, tollRev!!.totalAmount, 0.001)
     }
 
+    @Test
+    fun tripAnalytics_excludesSoftDeletedTripsAndLinkedTolls() {
+        val activeTrip = TripEntryEntity(
+            id = 501L,
+            startTimestamp = 1_000L,
+            endTimestamp = 3_601_000L,
+            origin = "Campinas",
+            destination = "Jundiaí",
+            startOdometer = 10_000.0,
+            endOdometer = 10_050.0,
+            purpose = "TRABALHO",
+            ratePerKm = 0.99
+        )
+        val deletedTrip = activeTrip.copy(
+            id = 502L,
+            startOdometer = 20_000.0,
+            endOdometer = 20_100.0,
+            deletedAt = 4_000L
+        )
+        val activeToll = TollEntryEntity(
+            passageTimestamp = 2_000L,
+            dateText = "01/01/2026",
+            timeText = "10:00",
+            concessionaire = "Ativa",
+            highway = "SP-330",
+            municipality = "Campinas",
+            amount = 5.0,
+            tripId = activeTrip.id
+        )
+        val deletedToll = activeToll.copy(
+            amount = 90.0,
+            concessionaire = "Removida",
+            tripId = activeTrip.id,
+            deletedAt = 4_000L
+        )
+
+        val enriched = TripAnalyticsEngine.enrichTrips(
+            trips = listOf(activeTrip, deletedTrip),
+            tolls = listOf(activeToll, deletedToll),
+            revenues = emptyList()
+        )
+
+        assertEquals(1, enriched.size)
+        assertEquals(activeTrip.id, enriched.single().trip.id)
+        assertEquals(1, enriched.single().associatedTolls.size)
+        assertEquals(5.0, enriched.single().allTollsTotal, 0.001)
+    }
+
     private fun sameDayMillis(hour: Int, minute: Int): Long {
         return Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, hour)
