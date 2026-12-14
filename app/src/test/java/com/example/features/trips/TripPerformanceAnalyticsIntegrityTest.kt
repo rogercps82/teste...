@@ -1,0 +1,99 @@
+package com.example.features.trips
+
+import com.example.database.entity.TripEntryEntity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class TripPerformanceAnalyticsIntegrityTest {
+
+    @Test
+    fun performanceScore_handlesLongDurationAdditionWithoutOverflow() {
+        val result = TripPerformanceAnalyticsEngine.computePerformanceScore(
+            movingTimeMs = Long.MAX_VALUE,
+            stoppedTimeMs = Long.MAX_VALUE,
+            avgEngineLoadPct = null,
+            engineLoadDistribution = EngineLoadDistribution(),
+            rpmDistribution = RpmBandDistribution(),
+            avgInstantKmL = null,
+            maxCoolantTempC = null,
+            avgSpeedKmh = null,
+            maxSpeedKmh = null
+        )
+
+        val fluidity = result.dimensions.singleOrNull { it.key == "fluidity" }
+        assertNotNull(fluidity)
+        assertEquals(50, fluidity!!.score)
+    }
+
+    @Test
+    fun generalOverview_ignoresTripsWithInvalidOdometerOrReversedTime() {
+        val valid = TripEntryEntity(
+            id = 1L,
+            startTimestamp = 1_000L,
+            endTimestamp = 3_601_000L,
+            origin = "A",
+            destination = "B",
+            startOdometer = 10_000.0,
+            endOdometer = 10_100.0
+        )
+        val invalidOdometer = TripEntryEntity(
+            id = 2L,
+            startTimestamp = 1_000L,
+            endTimestamp = 3_601_000L,
+            origin = "B",
+            destination = "C",
+            startOdometer = Double.NaN,
+            endOdometer = 11_000.0
+        )
+        val reversedTime = TripEntryEntity(
+            id = 3L,
+            startTimestamp = 5_000L,
+            endTimestamp = 4_000L,
+            origin = "C",
+            destination = "D",
+            startOdometer = 11_000.0,
+            endOdometer = 11_100.0
+        )
+
+        val result = TripPerformanceAnalyticsEngine.buildGeneralOverview(
+            listOf(valid, invalidOdometer, reversedTime)
+        )
+
+        assertEquals(1, result.completedTripsCount)
+        assertEquals(100.0, result.totalDistanceKm, 0.001)
+        assertEquals(3_600_000L, result.totalDurationMs)
+        assertEquals(1, result.recentPoints.size)
+        assertEquals(100.0, result.overallAvgSpeedKmh!!, 0.001)
+    }
+
+    @Test
+    fun generalOverview_saturatesAggregateDurationInsteadOfWrappingNegative() {
+        val veryLong = TripEntryEntity(
+            id = 1L,
+            startTimestamp = 0L,
+            endTimestamp = Long.MAX_VALUE,
+            origin = "A",
+            destination = "B",
+            startOdometer = 0.0,
+            endOdometer = 100.0
+        )
+        val second = TripEntryEntity(
+            id = 2L,
+            startTimestamp = 0L,
+            endTimestamp = 100L,
+            origin = "B",
+            destination = "C",
+            startOdometer = 100.0,
+            endOdometer = 200.0
+        )
+
+        val result = TripPerformanceAnalyticsEngine.buildGeneralOverview(listOf(veryLong, second))
+
+        assertEquals(2, result.completedTripsCount)
+        assertEquals(200.0, result.totalDistanceKm, 0.001)
+        assertEquals(Long.MAX_VALUE, result.totalDurationMs)
+        assertNull(result.bestAvgSpeedKmh?.takeIf { !it.isFinite() })
+    }
+}
