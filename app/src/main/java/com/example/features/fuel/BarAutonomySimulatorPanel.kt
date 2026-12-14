@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.core.constants.AppConstants
 import com.example.core.util.Formatters
 import com.example.domain.model.BarAutonomyCalibrationEngine
 import com.example.domain.model.ChartsAdvancedAnalytics
@@ -236,20 +237,34 @@ fun BarAutonomySimulatorPanel(
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                             .testTag("badge_tank_capacity")
                     ) {
-                        Text(
-                            text = if (calc.isTankCapacityValid) {
-                                "TANQUE ${formatCleanLiters(calc.tankCapacityLiters)} L"
-                            } else {
-                                "TANQUE N/D"
-                            },
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = RajdhaniFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.5.sp,
-                                letterSpacing = 0.4.sp,
-                                color = if (calc.isTankCapacityValid) fuelSpec.glow else StatusAmber
+                        Column {
+                            Text(
+                                text = if (calc.isTankCapacityValid) {
+                                    "TANQUE ${formatCleanLiters(calc.tankCapacityLiters)} L TOTAL"
+                                } else {
+                                    "TANQUE N/D"
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.5.sp,
+                                    letterSpacing = 0.4.sp,
+                                    color = if (calc.isTankCapacityValid) fuelSpec.glow else StatusAmber
+                                )
                             )
-                        )
+                            if (calc.isTankCapacityValid &&
+                                calc.tankCapacityLiters == AppConstants.DEFAULT_VEHICLE_TANK_CAPACITY
+                            ) {
+                                Text(
+                                    text = "45 L + 5 L RESERVA",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = InterFontFamily,
+                                        fontSize = 8.5.sp,
+                                        color = TextSecondary
+                                    )
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -328,7 +343,13 @@ fun BarAutonomySimulatorPanel(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "NÍVEL BAIXO ESTIMADO (${calc.selectedBars}/9): destaque vermelho indica alerta visual aproximado de reserva, não leitura física da boia ou luz real do painel.",
+                                text = if (calc.selectedBars == 1 &&
+                                    calc.tankCapacityLiters == AppConstants.DEFAULT_VEHICLE_TANK_CAPACITY
+                                ) {
+                                    "RESERVA ESTIMADA: cerca de 5 L. A indicação é calculada pelas barras e não substitui a boia ou a luz física do painel."
+                                } else {
+                                    "NÍVEL BAIXO ESTIMADO (${calc.selectedBars}/9): atenção ao abastecimento; a reserva nominal do Sandero é de 5 L."
+                                },
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = InterFontFamily,
                                     fontSize = 10.sp,
@@ -417,7 +438,11 @@ fun BarAutonomySimulatorPanel(
                     BarMetricTile(
                         label = "NÍVEL",
                         value = "${calc.selectedBars}/${calc.totalBars}",
-                        subValue = if (calc.isReserveAlert) "Reserva est." else "Barras",
+                        subValue = when {
+                            calc.selectedBars == 1 && calc.tankCapacityLiters == AppConstants.DEFAULT_VEHICLE_TANK_CAPACITY -> "Reserva ~5 L"
+                            calc.isReserveAlert -> "Nível baixo"
+                            else -> "Barras"
+                        },
                         valueColor = if (calc.isReserveAlert) SanderoGaugeColors.ReserveRedHighlight else TextPrimary,
                         accentColor = effectiveAccent,
                         valueTestTag = "txt_bar_selected_level",
