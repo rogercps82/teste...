@@ -28,6 +28,9 @@ interface VehicleDao {
     @Query("UPDATE vehicles SET currentOdometer = :newOdometer, updatedAt = :updatedAt WHERE id = 1")
     suspend fun updateOdometer(newOdometer: Double, updatedAt: Long = System.currentTimeMillis())
 
+    @Query("UPDATE vehicles SET tankCapacityLiters = :capacityLiters, updatedAt = :updatedAt WHERE id = 1")
+    suspend fun updateTankCapacity(capacityLiters: Double, updatedAt: Long = System.currentTimeMillis())
+
     @Query("DELETE FROM vehicles WHERE id = 1")
     suspend fun deleteVehicle()
 }
