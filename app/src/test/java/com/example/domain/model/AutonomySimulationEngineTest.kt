@@ -273,4 +273,25 @@ class AutonomySimulationEngineTest {
         assertEquals(100.0, gas.estimatedCostForDistance!!, 0.01)
     }
 
+    @Test
+    fun autonomyReferencePrice_ignoresOverflowedPriceSamples() {
+        val now = 1_750_000_000_000L
+        val validStart = entry(1, 20, 10000.0, 40.0, 6.0, "Gasolina Comum", true, now)
+        val validEnd = entry(2, 10, 10480.0, 40.0, 6.0, "Gasolina Comum", true, now)
+        val overflowedPrice = entry(
+            3, 1, 10960.0, 2.0, Double.MAX_VALUE, "Gasolina Comum", true, now
+        )
+        val report = AutonomySimulationEngine.evaluate(
+            vehicle = sampleVehicle,
+            fuelEntries = listOf(validStart, validEnd, overflowedPrice),
+            litersRaw = "10",
+            distanceRaw = "100",
+            nowMs = now
+        )
+        val simulation = report.fuelSimulations.single()
+        assertEquals(6.0, simulation.referencePricePerLiter!!, 0.001)
+        assertEquals(2, simulation.priceSampleCount)
+        assertTrue(simulation.estimatedCostForDistance!!.isFinite())
+    }
+
 }

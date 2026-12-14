@@ -254,4 +254,50 @@ class FuelCalculationUtilsTest {
         assertNull(FuelCalculationUtils.calculateCostPerKm(100.0, Double.POSITIVE_INFINITY))
     }
 
+    @Test
+    fun buildAutomaticMeasurementStatus_ignoresNonFiniteCurrentVehicleOdometer() {
+        val full = FuelEntryEntity(
+            id = 1L, timestamp = 1000L, odometer = 10000.0, liters = 40.0,
+            pricePerLiter = 5.0, totalPrice = 200.0, fuelType = "Gasolina Comum",
+            isFullTank = true
+        )
+        val status = FuelCalculationUtils.buildAutomaticMeasurementStatus(
+            entries = listOf(full),
+            currentVehicleOdometer = Double.NaN
+        )
+        assertEquals(0.0, status.currentCalculableDistanceKm, 0.001)
+    }
+
+    @Test
+    fun calculateAveragePricePerLiter_usesValidUnitPriceWhenStoredTotalIsZero() {
+        val inconsistent = FuelEntryEntity(
+            id = 1L, timestamp = 1000L, odometer = 10000.0, liters = 20.0,
+            pricePerLiter = 6.0, totalPrice = 0.0, fuelType = "Gasolina Comum",
+            isFullTank = true
+        )
+        assertEquals(6.0, FuelCalculationUtils.calculateAveragePricePerLiter(listOf(inconsistent))!!, 0.001)
+    }
+
+    @Test
+    fun analyzeConsumptionCycles_rejectsOverflowedLitersAggregate() {
+        val firstFull = FuelEntryEntity(
+            id = 1L, timestamp = 1000L, odometer = 10000.0, liters = 1.0,
+            pricePerLiter = 5.0, totalPrice = 5.0, fuelType = "Gasolina Comum",
+            isFullTank = true
+        )
+        val partial = FuelEntryEntity(
+            id = 2L, timestamp = 2000L, odometer = 10100.0, liters = Double.MAX_VALUE,
+            pricePerLiter = 1.0, totalPrice = 1.0, fuelType = "Gasolina Comum",
+            isFullTank = false
+        )
+        val closingFull = FuelEntryEntity(
+            id = 3L, timestamp = 3000L, odometer = 10200.0, liters = Double.MAX_VALUE,
+            pricePerLiter = 1.0, totalPrice = 1.0, fuelType = "Gasolina Comum",
+            isFullTank = true
+        )
+        val analysis = FuelCalculationUtils.analyzeConsumptionCycles(listOf(firstFull, partial, closingFull))
+        assertTrue(analysis.completedCycles.isEmpty())
+        assertNull(analysis.cycleKmLByEntryId[3L])
+    }
+
 }

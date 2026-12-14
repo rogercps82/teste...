@@ -145,6 +145,7 @@ object FuelCalculationUtils {
         var totalDistanceSum = 0.0
         var totalLitersSum = 0.0
         var totalCycleCostSum = 0.0
+        var aggregateTotalsFinite = true
         var preReferenceCount = 0
 
         for (entry in sortedEntries) {
@@ -164,26 +165,41 @@ object FuelCalculationUtils {
                     val totalLiters = entry.liters + partialLiters
                     val totalCost = entry.totalPrice + partialCost
 
-                    if (distance > 0.0 && totalLiters > 0.0) {
+                    val validCycleInputs = distance.isFinite() && distance > 0.0 &&
+                        partialLiters.isFinite() && partialCost.isFinite() &&
+                        totalLiters.isFinite() && totalLiters > 0.0 &&
+                        totalCost.isFinite() && totalCost >= 0.0
+                    if (validCycleInputs) {
                         val kmL = distance / totalLiters
                         val costKm = totalCost / distance
-                        cycleKmLMap[entry.id] = kmL
-                        completedCycles.add(
-                            FuelConsumptionCycle(
-                                cycleNumber = completedCycles.size + 1,
-                                startEntry = prevRef,
-                                endEntry = entry,
-                                partialEntries = accumulatedPartials.toList(),
-                                distanceKm = distance,
-                                totalLiters = totalLiters,
-                                kmPerLiter = kmL,
-                                totalCost = totalCost,
-                                costPerKm = costKm
+                        if (kmL.isFinite() && kmL > 0.0 && costKm.isFinite()) {
+                            cycleKmLMap[entry.id] = kmL
+                            completedCycles.add(
+                                FuelConsumptionCycle(
+                                    cycleNumber = completedCycles.size + 1,
+                                    startEntry = prevRef,
+                                    endEntry = entry,
+                                    partialEntries = accumulatedPartials.toList(),
+                                    distanceKm = distance,
+                                    totalLiters = totalLiters,
+                                    kmPerLiter = kmL,
+                                    totalCost = totalCost,
+                                    costPerKm = costKm
+                                )
                             )
-                        )
-                        totalDistanceSum += distance
-                        totalLitersSum += totalLiters
-                        totalCycleCostSum += totalCost
+                            val nextDistance = totalDistanceSum + distance
+                            val nextLiters = totalLitersSum + totalLiters
+                            val nextCost = totalCycleCostSum + totalCost
+                            if (nextDistance.isFinite() && nextLiters.isFinite() && nextCost.isFinite()) {
+                                totalDistanceSum = nextDistance
+                                totalLitersSum = nextLiters
+                                totalCycleCostSum = nextCost
+                            } else {
+                                aggregateTotalsFinite = false
+                            }
+                        } else {
+                            cycleKmLMap[entry.id] = null
+                        }
                     } else {
                         cycleKmLMap[entry.id] = null
                     }
@@ -206,13 +222,13 @@ object FuelCalculationUtils {
             )
         }
 
-        val overallRealKmL = if (completedCycles.isNotEmpty() && totalLitersSum > 0.0) {
+        val overallRealKmL = if (aggregateTotalsFinite && completedCycles.isNotEmpty() && totalLitersSum > 0.0) {
             totalDistanceSum / totalLitersSum
         } else {
             null
         }
 
-        val overallCycleCostPerKm = if (completedCycles.isNotEmpty() && totalDistanceSum > 0.0 && totalCycleCostSum > 0.0) {
+        val overallCycleCostPerKm = if (aggregateTotalsFinite && completedCycles.isNotEmpty() && totalDistanceSum > 0.0 && totalCycleCostSum > 0.0) {
             totalCycleCostSum / totalDistanceSum
         } else {
             null
@@ -239,7 +255,8 @@ object FuelCalculationUtils {
             val maxEntryOdometer = activeEntries
                 .mapNotNull { it.odometer.takeIf { value -> value.isFinite() && value >= 0.0 } }
                 .maxOrNull() ?: 0.0
-            val latestKnownOdometer = maxOf(currentVehicleOdometer, maxEntryOdometer)
+            val safeCurrentOdometer = currentVehicleOdometer.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+            val latestKnownOdometer = maxOf(safeCurrentOdometer, maxEntryOdometer)
             val calculableDistance = (latestKnownOdometer - active.referenceFullTank.odometer).coerceAtLeast(0.0)
 
             val allActiveFuels = (listOf(active.referenceFullTank.fuelType) + active.partialEntries.map { it.fuelType })
@@ -300,14 +317,22 @@ object FuelCalculationUtils {
     }
 
     fun calculateAveragePricePerLiter(entries: List<FuelEntryEntity>): Double? {
-        val activeEntries = entries.filter {
-            it.deletedAt == null &&
-                it.totalPrice.isFinite() && it.totalPrice >= 0.0 &&
-                it.liters.isFinite() && it.liters > 0.0
+        val activeEntries = entries.mapNotNull { entry ->
+            if (entry.deletedAt != null || !entry.liters.isFinite() || entry.liters <= 0.0) {
+                return@mapNotNull null
+            }
+            val unitPrice = entry.pricePerLiter.takeIf { it.isFinite() && it > 0.0 }
+                ?: entry.totalPrice.takeIf { it.isFinite() && it > 0.0 }
+                    ?.div(entry.liters)
+                ?: return@mapNotNull null
+            val effectiveTotal = entry.totalPrice.takeIf { it.isFinite() && it > 0.0 }
+                ?: (entry.liters * unitPrice)
+            if (!effectiveTotal.isFinite() || effectiveTotal <= 0.0) null
+            else entry.liters to effectiveTotal
         }
         if (activeEntries.isEmpty()) return null
-        val totalSpent = activeEntries.sumOf { it.totalPrice }
-        val totalLiters = activeEntries.sumOf { it.liters }
+        val totalSpent = activeEntries.sumOf { it.second }
+        val totalLiters = activeEntries.sumOf { it.first }
         return if (totalSpent.isFinite() && totalLiters.isFinite() && totalLiters > 0.0) {
             (totalSpent / totalLiters).takeIf { it.isFinite() }
         } else null
