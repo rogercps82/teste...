@@ -932,10 +932,23 @@ open class PreferencesManager(private val context: Context) {
                 }
             }
             require(safePoints.length() >= 2)
+            // Bound the archive at write time as well as restore time. Evenly sample
+            // oversized input so both the beginning and end of the route are retained.
+            val boundedPoints = if (safePoints.length() <= 500) {
+                safePoints
+            } else {
+                JSONArray().apply {
+                    val lastIndex = safePoints.length() - 1
+                    for (sampleIndex in 0 until 500) {
+                        val sourceIndex = (sampleIndex.toDouble() * lastIndex / 499.0).toInt()
+                        put(safePoints.getJSONObject(sourceIndex))
+                    }
+                }
+            }
             JSONObject()
                 .put("tripId", tripId)
                 .put("completedAtMs", completedAtMs)
-                .put("routePoints", safePoints)
+                .put("routePoints", boundedPoints)
         }.getOrNull() ?: return false
 
         return runCatching {

@@ -709,6 +709,40 @@ class BackupCoverageAndUpgradeComplianceTest {
         assertTrue(restored.contains("\"routePoints\""))
     }
 
+    @Test
+    fun completedGpsRouteArchive_boundsOversizedSnapshotsTo500AndKeepsRouteEnd() = runBlocking {
+        val completedAt = System.currentTimeMillis()
+        val points = org.json.JSONArray()
+        repeat(520) { index ->
+            points.put(
+                JSONObject()
+                    .put("lat", -23.0 - (index / 100_000.0))
+                    .put("lon", -46.0 - (index / 100_000.0))
+                    .put("ts", completedAt - (520L - index) * 1_000L)
+            )
+        }
+        val snapshot = JSONObject()
+            .put("tripId", 405L)
+            .put("routePoints", points)
+            .toString()
+
+        assertTrue(
+            preferencesManager.saveCompletedTripGpsRouteSnapshot(
+                tripId = 405L,
+                snapshotJson = snapshot,
+                completedAtMs = completedAt
+            )
+        )
+
+        val archived = JSONObject(preferencesManager.exportCompletedTripGpsRoutesJson()!!)
+            .getJSONArray("routes")
+            .getJSONObject(0)
+            .getJSONArray("routePoints")
+        assertEquals(500, archived.length())
+        assertEquals(-23.0, archived.getJSONObject(0).getDouble("lat"), 0.000001)
+        assertEquals(-23.00519, archived.getJSONObject(499).getDouble("lat"), 0.000001)
+    }
+
     // ============================================================================================
     // TESTE E — Isolamento total do ADX 1.0 e coerência do catálogo único
     // ============================================================================================
