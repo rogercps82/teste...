@@ -267,6 +267,34 @@ class VehicleRepositoryImpl(
 
     override suspend fun ensureDefaultVehicleCreated() {
         database.seedInitialData()
+        // Migração pontual e não destrutiva do Sandero: o cadastro antigo usava 45 L
+        // como capacidade total. O modelo operacional confirmado é 45 L antes da
+        // reserva + 5 L de reserva. Atualiza somente esse campo e preserva os históricos.
+        database.withTransaction {
+            val existing = vehicleDao.getVehicle() ?: return@withTransaction
+            val isSandero = existing.brand.equals("Renault", ignoreCase = true) &&
+                existing.model.contains("Sandero", ignoreCase = true)
+            if (isSandero && existing.tankCapacityLiters == AppConstants.SANDERO_USABLE_CAPACITY_BEFORE_RESERVE_LITERS) {
+                val now = System.currentTimeMillis()
+                vehicleDao.updateTankCapacity(AppConstants.DEFAULT_VEHICLE_TANK_CAPACITY, now)
+                val updated = vehicleDao.getVehicle() ?: return@withTransaction
+                if (updated.syncUuid.isNotBlank()) {
+                    AdxOutboxRecorder.recordSingleMutationInCurrentTx(
+                        database = database,
+                        txOrigin = "REPOSITORY_SANDERO_RESERVE_CAPACITY_CORRECTION",
+                        entityType = AdxProtocol.ENTITY_VEHICLES,
+                        entitySyncUuid = updated.syncUuid,
+                        operation = AdxProtocol.OP_UPDATE,
+                        payloadJson = AdxCanonicalJson.obj {
+                            put("syncUuid", updated.syncUuid)
+                            putDecimal("tankCapacityLiters", updated.tankCapacityLiters)
+                            put("updatedAt", updated.updatedAt)
+                        },
+                        timestampMillis = now
+                    )
+                }
+            }
+        }
     }
 }
 

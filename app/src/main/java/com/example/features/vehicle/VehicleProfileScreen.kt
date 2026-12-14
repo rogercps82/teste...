@@ -283,8 +283,8 @@ fun VehicleProfileScreen(
                                 AutovexInsetFormTextField(
                                     value = tankCapacityText,
                                     onValueChange = { tankCapacityText = it },
-                                    label = "Capacidade Tanque (L)",
-                                    placeholder = "55.0",
+                                    label = "Capacidade Total do Tanque (L)",
+                                    placeholder = "50.0",
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     testTag = "input_vehicle_tank",
                                     accentColor = fuelTheme.primary,
@@ -294,7 +294,7 @@ fun VehicleProfileScreen(
 
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "A capacidade do tanque é usada para validar o limite máximo de litros por abastecimento.",
+                                text = "Sandero: 50 L no total — 45 L antes da reserva + 5 L na reserva. Esse total valida o limite por abastecimento e alimenta as estimativas de autonomia.",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 10.5.sp,
                                     color = TextMuted
