@@ -125,9 +125,10 @@ object FuelCalculationUtils {
     }
 
     fun analyzeConsumptionCycles(entries: List<FuelEntryEntity>): FuelCyclesAnalysis {
-        if (entries.isEmpty()) return FuelCyclesAnalysis()
+        val activeEntries = entries.filter { it.deletedAt == null }
+        if (activeEntries.isEmpty()) return FuelCyclesAnalysis()
 
-        val sortedEntries = entries.sortedWith(
+        val sortedEntries = activeEntries.sortedWith(
             compareBy<FuelEntryEntity>({ it.odometer }, { it.timestamp }, { it.id })
         )
 
@@ -226,10 +227,13 @@ object FuelCalculationUtils {
         entries: List<FuelEntryEntity>,
         currentVehicleOdometer: Double = 0.0
     ): AutomaticMeasurementStatus {
-        val analysis = analyzeConsumptionCycles(entries)
+        val activeEntries = entries.filter { it.deletedAt == null }
+        val analysis = analyzeConsumptionCycles(activeEntries)
         val active = analysis.activeCycle
         return if (active != null) {
-            val maxEntryOdometer = entries.maxOfOrNull { it.odometer } ?: 0.0
+            val maxEntryOdometer = activeEntries
+                .mapNotNull { it.odometer.takeIf { value -> value.isFinite() && value >= 0.0 } }
+                .maxOrNull() ?: 0.0
             val latestKnownOdometer = maxOf(currentVehicleOdometer, maxEntryOdometer)
             val calculableDistance = (latestKnownOdometer - active.referenceFullTank.odometer).coerceAtLeast(0.0)
 
