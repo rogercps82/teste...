@@ -1,7 +1,6 @@
 package com.example.features.trips
 
 import androidx.compose.ui.graphics.Color
-import com.example.core.constants.AppConstants
 import com.example.core.util.Formatters
 import com.example.core.datastore.TripFuelLevelReference
 import com.example.database.entity.FuelEntryEntity
@@ -61,8 +60,8 @@ data class ClusterDynamicGradientSpec(
  * utilizadas no Digital Cluster do AUTOVEX.
  */
 object Sandero10TelemetryPhysics {
-    const val TANK_CAPACITY_LITERS: Double = AppConstants.DEFAULT_VEHICLE_TANK_CAPACITY // fallback legado quando o cadastro não informa a capacidade
     const val SANDERO_10_REFERENCE_TANK_LITERS: Double = 45.0
+    const val TANK_CAPACITY_LITERS: Double = SANDERO_10_REFERENCE_TANK_LITERS
     const val SANDERO_10_FALLBACK_LITERS_PER_BAR: Double = 5.0
     const val DEFAULT_BASELINE_KML: Double = 13.2
     const val MAX_INSTANT_KML: Double = 25.0
@@ -92,7 +91,7 @@ object Sandero10TelemetryPhysics {
     }
 
     /**
-     * Calcula o volume aproximado em litros no tanque de 50 L do Sandero a partir dos 8 blocos do cluster.
+     * Calcula o volume aproximado em litros no tanque de referência de 45 L do Sandero a partir dos 8 blocos do cluster.
      */
     fun calculateFuelLitersFrom8Blocks(
         blocks: Int,
