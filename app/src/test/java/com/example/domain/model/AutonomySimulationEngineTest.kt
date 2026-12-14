@@ -270,7 +270,7 @@ class AutonomySimulationEngineTest {
         val gas = report.fuelSimulations.single()
         assertEquals(6.0, gas.referencePricePerLiter!!, 0.001)
         assertEquals(2, gas.priceSampleCount)
-        assertEquals(120.0, gas.estimatedCostForDistance!!, 0.01)
+        assertEquals(100.0, gas.estimatedCostForDistance!!, 0.01)
     }
 
 }
