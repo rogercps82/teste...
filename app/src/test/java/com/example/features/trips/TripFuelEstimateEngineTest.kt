@@ -208,4 +208,23 @@ class TripIdleTelemetryTrackerTest {
         )
     }
 
+    @Test
+    fun calculate_rejectsInfiniteCombinedObdAndHistoricalDrivingFuel() {
+        val estimate = TripFuelEstimateEngine.calculate(
+            distanceKm = Double.MAX_VALUE,
+            historicalKmL = 1.0,
+            idleTimeMs = 0L,
+            estimatedIdleFuelLiters = 0.0,
+            rpmEcoTimeMs = 0L,
+            rpmCruiseTimeMs = 0L,
+            rpmHighTimeMs = 0L,
+            fuelType = "Gasolina",
+            obdMovingFuelLiters = Double.MAX_VALUE,
+            obdMovingDistanceKm = 1.0
+        )
+
+        assertNull(estimate.drivingLiters)
+        assertNull(estimate.totalLiters)
+    }
+
 }
