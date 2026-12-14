@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.core.datastore.CompletedTripGpsRoute
 import com.example.core.datastore.PreferencesManager
 import com.example.core.datastore.TripFuelLevelReference
 import com.example.core.pdf.GeneratedTripPdf
@@ -130,7 +131,8 @@ data class TripUiState(
     val generalPerformanceOverview: GeneralTripPerformanceOverview = GeneralTripPerformanceOverview(),
     val completedTripSummary: CompletedTripPerformanceSummary? = null,
     val pendingOpenTripSummary: Boolean = false,
-    val fuelLevelReference: TripFuelLevelReference? = null
+    val fuelLevelReference: TripFuelLevelReference? = null,
+    val completedTripGpsRoutes: List<CompletedTripGpsRoute> = emptyList()
 )
 
 private data class TripRawInputs(
@@ -148,7 +150,8 @@ private data class TripRawInputs(
     val barAutonomySimulations: List<BarAutonomySimulationRecord> = emptyList(),
     val gpsSnapshot: TripGpsLiveSnapshot = TripGpsLiveSnapshot(),
     val obdSnapshot: ObdLiveSnapshot = ObdLiveSnapshot(),
-    val fuelLevelReference: TripFuelLevelReference? = null
+    val fuelLevelReference: TripFuelLevelReference? = null,
+    val completedTripGpsRoutes: List<CompletedTripGpsRoute> = emptyList()
 )
 
 private data class TripUiControls(
@@ -293,9 +296,15 @@ class TripViewModel(
         combine(rawInputsFlow, preferencesManager.barAutonomySimulations) { raw, calibrationRecords ->
             raw.copy(barAutonomySimulations = calibrationRecords)
         },
-        preferencesManager.tripFuelLevelReference
-    ) { raw, reference ->
-        raw.copy(fuelLevelReference = reference)
+        combine(
+            preferencesManager.tripFuelLevelReference,
+            preferencesManager.completedTripGpsRoutes
+        ) { reference, routes -> reference to routes }
+    ) { raw, references ->
+        raw.copy(
+            fuelLevelReference = references.first,
+            completedTripGpsRoutes = references.second
+        )
     }
 
     private val controlsFlow: Flow<TripUiControls> = combine(
@@ -491,7 +500,8 @@ class TripViewModel(
             generalPerformanceOverview = generalPerformanceOverview,
             completedTripSummary = ctrl.completedTripSummary,
             pendingOpenTripSummary = ctrl.pendingOpenTripSummary,
-            fuelLevelReference = raw.fuelLevelReference
+            fuelLevelReference = raw.fuelLevelReference,
+            completedTripGpsRoutes = raw.completedTripGpsRoutes
         )
     }
         .flowOn(Dispatchers.Default)
