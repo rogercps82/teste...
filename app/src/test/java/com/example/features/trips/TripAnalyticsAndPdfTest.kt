@@ -130,7 +130,8 @@ class TripAnalyticsAndPdfTest {
         )
         val fuels = listOf(
             FuelEntryEntity(id = 1L, odometer = 1000.0, liters = 40.0, pricePerLiter = 5.0, totalPrice = 200.0, fuelType = "Gasolina", isFullTank = true),
-            FuelEntryEntity(id = 2L, odometer = 1500.0, liters = 50.0, pricePerLiter = 6.0, totalPrice = 300.0, fuelType = "Gasolina", isFullTank = true)
+            FuelEntryEntity(id = 2L, odometer = 1500.0, liters = 50.0, pricePerLiter = 6.0, totalPrice = 300.0, fuelType = "Gasolina", isFullTank = true),
+            FuelEntryEntity(id = 3L, odometer = 3000.0, liters = 100.0, pricePerLiter = 10.0, totalPrice = 1000.0, fuelType = "Gasolina", isFullTank = true, deletedAt = now)
         )
 
         val estFuelCostPerKm = TripAnalyticsEngine.estimateFuelCostPerKm(fuels)
