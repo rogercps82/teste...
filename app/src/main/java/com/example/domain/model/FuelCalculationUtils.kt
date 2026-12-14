@@ -125,7 +125,12 @@ object FuelCalculationUtils {
     }
 
     fun analyzeConsumptionCycles(entries: List<FuelEntryEntity>): FuelCyclesAnalysis {
-        val activeEntries = entries.filter { it.deletedAt == null }
+        val activeEntries = entries.filter { entry ->
+            entry.deletedAt == null &&
+                entry.odometer.isFinite() && entry.odometer >= 0.0 &&
+                entry.liters.isFinite() && entry.liters > 0.0 &&
+                entry.totalPrice.isFinite() && entry.totalPrice >= 0.0
+        }
         if (activeEntries.isEmpty()) return FuelCyclesAnalysis()
 
         val sortedEntries = activeEntries.sortedWith(
@@ -286,7 +291,8 @@ object FuelCalculationUtils {
     }
 
     fun calculateCostPerKm(totalSpent: Double, totalDistanceKm: Double): Double? {
-        return if (totalSpent > 0 && totalDistanceKm > 0) {
+        return if (totalSpent.isFinite() && totalDistanceKm.isFinite() &&
+            totalSpent > 0.0 && totalDistanceKm > 0.0) {
             totalSpent / totalDistanceKm
         } else {
             null
@@ -294,17 +300,24 @@ object FuelCalculationUtils {
     }
 
     fun calculateAveragePricePerLiter(entries: List<FuelEntryEntity>): Double? {
-        if (entries.isEmpty()) return null
-        val totalSpent = entries.sumOf { it.totalPrice }
-        val totalLiters = entries.sumOf { it.liters }
-        return if (totalLiters > 0) totalSpent / totalLiters else null
+        val activeEntries = entries.filter {
+            it.deletedAt == null &&
+                it.totalPrice.isFinite() && it.totalPrice >= 0.0 &&
+                it.liters.isFinite() && it.liters > 0.0
+        }
+        if (activeEntries.isEmpty()) return null
+        val totalSpent = activeEntries.sumOf { it.totalPrice }
+        val totalLiters = activeEntries.sumOf { it.liters }
+        return if (totalSpent.isFinite() && totalLiters.isFinite() && totalLiters > 0.0) {
+            (totalSpent / totalLiters).takeIf { it.isFinite() }
+        } else null
     }
 
     fun filterByPeriod(
         entries: List<FuelEntryEntity>,
         period: FuelPeriodFilter
     ): List<FuelEntryEntity> {
-        if (period == FuelPeriodFilter.ALL) return entries
+        if (period == FuelPeriodFilter.ALL) return entries.filter { it.deletedAt == null }
 
         val now = Calendar.getInstance()
         val currentYear = now.get(Calendar.YEAR)
@@ -328,20 +341,21 @@ object FuelCalculationUtils {
             FuelPeriodFilter.ALL -> 0L
         }
 
-        return entries.filter { it.timestamp >= thresholdTimeMs }
+        return entries.filter { it.deletedAt == null && it.timestamp >= thresholdTimeMs }
     }
 
     fun filterByFuelType(
         entries: List<FuelEntryEntity>,
         fuelType: String
     ): List<FuelEntryEntity> {
+        val activeEntries = entries.filter { it.deletedAt == null }
         if (fuelType.equals("TODOS", ignoreCase = true) || fuelType.isBlank()) {
-            return entries
+            return activeEntries
         }
         if (fuelType.equals(FuelTypeCatalog.OUTROS, ignoreCase = true)) {
-            return entries.filter { !FuelTypeCatalog.isStandardPreset(it.fuelType) }
+            return activeEntries.filter { !FuelTypeCatalog.isStandardPreset(it.fuelType) }
         }
-        return entries.filter { it.fuelType.equals(fuelType, ignoreCase = true) }
+        return activeEntries.filter { it.fuelType.equals(fuelType, ignoreCase = true) }
     }
 
     fun validateTankCapacityForSingleFill(
