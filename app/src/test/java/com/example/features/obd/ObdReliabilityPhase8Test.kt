@@ -442,4 +442,15 @@ class ObdReliabilityPhase8Test {
             .assertTextContains("AO VIVO", substring = true)
     }
 
+    @Test
+    fun obdTimestampFreshness_rejectsSubtractionOverflow() {
+        val snapshot = ObdLiveSnapshot(
+            connectionState = ObdConnectionState.CONNECTED,
+            rpm = 2_000f,
+            pidLastUpdatedMs = mapOf(Elm327ProtocolEngine.PID_ENGINE_RPM to Long.MAX_VALUE)
+        )
+
+        assertFalse(snapshot.isPidFresh(Elm327ProtocolEngine.PID_ENGINE_RPM, Long.MIN_VALUE))
+    }
+
 }
