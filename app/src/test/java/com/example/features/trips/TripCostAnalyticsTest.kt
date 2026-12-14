@@ -203,4 +203,25 @@ class TripCostAnalyticsTest {
         assertNull(result.costPerKm)
     }
 
+    @Test
+    fun doesNotReportZeroFuelCostWhenTripFuelEstimateIsUnavailable() {
+        val result = TripCostAnalyticsEngine.calculate(
+            trip = trip(id = 11L, purpose = "PESSOAL", start = 250L, end = 300L),
+            distanceKm = 20.0,
+            fuelType = "GASOLINA",
+            estimatedFuelLiters = null,
+            idleFuelLiters = null,
+            idleTimeMs = null,
+            fuelEntries = listOf(fuel(price = 5.70, timestamp = 100L)),
+            tollEntries = emptyList(),
+            historicalTrips = emptyList()
+        )
+
+        assertEquals(0.0, result.fuelLiters, 0.001)
+        assertNull(result.fuelCost)
+        assertNull(result.totalCost)
+        assertNull(result.costPerKm)
+        assertEquals(false, result.isFuelCostComplete)
+    }
+
 }
