@@ -68,6 +68,14 @@ data class ManualOdometerChangeRecord(
     val source: String
 )
 
+data class CompletedTripGpsRoutePoint(val latitude: Double, val longitude: Double, val timestampMs: Long)
+
+data class CompletedTripGpsRoute(
+    val tripId: Long,
+    val completedAtMs: Long,
+    val routePoints: List<CompletedTripGpsRoutePoint>
+)
+
 data class TripFuelLevelReference(
     val bars: Int,
     val fuelName: String?,
@@ -349,6 +357,41 @@ open class PreferencesManager(private val context: Context) {
             else preferences[KEY_PRETRIP_CHECKLIST_JSON] = validated
         }
     }
+
+    /** Read-only, validated archive exposed to the trip UI; storage and PORTABLE_SAF format stay unchanged. */
+    val completedTripGpsRoutes: Flow<List<CompletedTripGpsRoute>> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) emit(emptyPreferences()) else throw exception
+        }
+        .map { preferences ->
+            runCatching {
+                val root = JSONObject(preferences[KEY_COMPLETED_TRIP_GPS_ROUTES_JSON] ?: return@runCatching emptyList())
+                if (root.optInt("schemaVersion", 0) != 1) return@runCatching emptyList()
+                val source = root.optJSONArray("routes") ?: return@runCatching emptyList()
+                buildList {
+                    for (index in 0 until source.length()) {
+                        val item = source.optJSONObject(index) ?: continue
+                        val tripId = item.optLong("tripId", -1L)
+                        val completedAt = item.optLong("completedAtMs", -1L)
+                        if (tripId <= 0L || completedAt <= 0L) continue
+                        val rawPoints = item.optJSONArray("routePoints") ?: continue
+                        val points = buildList {
+                            for (pointIndex in 0 until rawPoints.length()) {
+                                val point = rawPoints.optJSONObject(pointIndex) ?: continue
+                                val lat = point.optDouble("lat", Double.NaN)
+                                val lon = point.optDouble("lon", Double.NaN)
+                                val ts = point.optLong("ts", -1L)
+                                if (lat.isFinite() && lat in -90.0..90.0 && lon.isFinite() && lon in -180.0..180.0 && ts > 0L && size < 500) {
+                                    add(CompletedTripGpsRoutePoint(lat, lon, ts))
+                                }
+                            }
+                        }
+                        if (points.size >= 2) add(CompletedTripGpsRoute(tripId, completedAt, points))
+                    }
+                }.sortedByDescending { it.completedAtMs }.take(40)
+            }.getOrDefault(emptyList())
+        }
+        .distinctUntilChanged()
 
     val tripFuelLevelReference: Flow<TripFuelLevelReference?> = context.dataStore.data
         .map { preferences ->
