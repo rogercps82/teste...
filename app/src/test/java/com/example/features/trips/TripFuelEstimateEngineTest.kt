@@ -53,6 +53,22 @@ class TripFuelEstimateEngineTest {
     }
 
     @Test
+    fun calculate_rpmDurationAggregationDoesNotOverflowLongBeforeWeighting() {
+        val estimate = TripFuelEstimateEngine.calculate(
+            distanceKm = 100.0,
+            historicalKmL = 12.0,
+            idleTimeMs = 0L,
+            estimatedIdleFuelLiters = 0.0,
+            rpmEcoTimeMs = Long.MAX_VALUE,
+            rpmCruiseTimeMs = Long.MAX_VALUE,
+            rpmHighTimeMs = 0L,
+            fuelType = "Gasolina"
+        )
+
+        assertEquals(0.985, estimate.movingRpmAdjustment, 0.000001)
+    }
+
+    @Test
     fun idleRate_increasesSublinearlyWithRpmAndAccountsForEthanol() {
         val baseline = TripFuelEstimateEngine.estimateIdleRateLitersPerHour(850f, "Gasolina")!!
         val highRpm = TripFuelEstimateEngine.estimateIdleRateLitersPerHour(1_700f, "Gasolina")!!
