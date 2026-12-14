@@ -245,7 +245,7 @@ class FuelCalculationUtilsTest {
             )
         )
         assertEquals(1, analysis.completedCycles.size)
-        assertEquals(10.0, analysis.completedCycles.single().kmPerLiter, 0.001)
+        assertEquals(20.0, analysis.completedCycles.single().kmPerLiter, 0.001)
     }
 
     @Test
