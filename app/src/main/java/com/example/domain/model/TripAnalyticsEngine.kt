@@ -656,9 +656,11 @@ object TripAnalyticsEngine {
         val deltaKm = maxKm - minKm
         if (!deltaKm.isFinite() || deltaKm <= 1.0) return null
         // Soma abastecimentos posteriores ao marco inicial (ou total proporcional do intervalo).
-        val totalFuelCost = sorted.drop(1).fold(0.0) { total, entry ->
-            val next = total + entry.totalPrice
-            if (next.isFinite()) next else return null
+        var totalFuelCost = 0.0
+        for (entry in sorted.drop(1)) {
+            val next = totalFuelCost + entry.totalPrice
+            if (!next.isFinite()) return null
+            totalFuelCost = next
         }
         return if (totalFuelCost.isFinite() && totalFuelCost > 0.0) {
             (totalFuelCost / deltaKm).takeIf { it.isFinite() && it > 0.0 }
