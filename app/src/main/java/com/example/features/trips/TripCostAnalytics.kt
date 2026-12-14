@@ -42,15 +42,21 @@ object TripCostAnalyticsEngine {
         val liters = estimatedFuelLiters?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
         val idleLiters = idleFuelLiters?.takeIf { it.isFinite() && it >= 0.0 }
         val price = resolveFuelPrice(fuelEntries, fuelType, trip.endTimestamp ?: trip.startTimestamp)
-        val fuelCost = price?.let { liters * it }
-        val idleCost = if (price != null && idleLiters != null) idleLiters * price else null
+        val fuelCost = price?.let { liters * it }?.takeIf { it.isFinite() && it >= 0.0 }
+        val idleCost = if (price != null && idleLiters != null) {
+            (idleLiters * price).takeIf { it.isFinite() && it >= 0.0 }
+        } else null
         val tollCost = tollEntries.asSequence()
             .filter { it.deletedAt == null && it.tripId == trip.id && it.amount.isFinite() && it.amount >= 0.0 }
-            .sumOf { it.amount }
+            .fold(0.0) { total, toll ->
+                val next = total + toll.amount
+                if (next.isFinite()) next else Double.MAX_VALUE
+            }
         val hasEstimate = estimatedFuelLiters?.let { it.isFinite() && it >= 0.0 } == true
-        val complete = hasEstimate && price != null
-        val total = if (complete) (fuelCost ?: 0.0) + tollCost else null
-        val perKm = total?.takeIf { distance > 0.0 }?.div(distance)
+        val complete = hasEstimate && price != null && fuelCost != null
+        val rawTotal = if (complete) fuelCost + tollCost else null
+        val total = rawTotal?.takeIf { it.isFinite() && it >= 0.0 }
+        val perKm = total?.takeIf { distance > 0.0 }?.div(distance)?.takeIf { it.isFinite() && it >= 0.0 }
 
         val comparable = historicalTrips.asSequence()
             .filter { it.id != trip.id && it.deletedAt == null && it.endTimestamp != null && it.endOdometer != null }
@@ -77,7 +83,7 @@ object TripCostAnalyticsEngine {
             .toList()
         val similarAverage = comparable.takeIf { it.isNotEmpty() }?.average()
         val savings = if (perKm != null && similarAverage != null) {
-            (similarAverage - perKm) * distance
+            ((similarAverage - perKm) * distance).takeIf { it.isFinite() }
         } else null
         val oppositePurposeCosts = historicalTrips.asSequence()
             .filter { it.id != trip.id && it.deletedAt == null && it.endTimestamp != null && it.endOdometer != null }
