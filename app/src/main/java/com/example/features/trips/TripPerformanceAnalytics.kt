@@ -585,9 +585,12 @@ object TripPerformanceAnalyticsEngine {
         val dims = mutableListOf<PerformanceDimensionMetric>()
 
         // 1. Fluidez (Tempo em movimento vs tempo parado)
-        val totalTracked = (movingTimeMs ?: 0L) + (stoppedTimeMs ?: 0L)
-        if (totalTracked >= 5_000L && movingTimeMs != null) {
-            val movingRatio = (movingTimeMs.toDouble() / totalTracked.toDouble()).coerceIn(0.0, 1.0)
+        val safeMovingTime = (movingTimeMs ?: 0L).coerceAtLeast(0L)
+        val safeStoppedTime = (stoppedTimeMs ?: 0L).coerceAtLeast(0L)
+        // Convert before adding so Long overflow cannot suppress or corrupt the score.
+        val totalTracked = safeMovingTime.toDouble() + safeStoppedTime.toDouble()
+        if (totalTracked.isFinite() && totalTracked >= 5_000.0 && movingTimeMs != null) {
+            val movingRatio = (safeMovingTime.toDouble() / totalTracked).coerceIn(0.0, 1.0)
             val score = (movingRatio * 100.0).roundToInt().coerceIn(0, 100)
             dims += PerformanceDimensionMetric(
                 key = "fluidity",
@@ -730,19 +733,37 @@ object TripPerformanceAnalyticsEngine {
      * Calcula a visão geral de Trip Performance a partir das viagens concluídas salvas no AUTOVEX.
      */
     fun buildGeneralOverview(trips: List<TripEntryEntity>): GeneralTripPerformanceOverview {
-        val completed = trips
-            .filter { it.endTimestamp != null && it.endOdometer != null }
-            .sortedBy { it.startTimestamp }
+        data class ValidTrip(
+            val entity: TripEntryEntity,
+            val distanceKm: Double,
+            val durationMs: Long
+        )
 
-        if (completed.isEmpty()) {
-            return GeneralTripPerformanceOverview()
-        }
-
-        val points = completed.mapNotNull { trip ->
+        // Exclude incomplete, reversed, non-finite, or arithmetically invalid records
+        // instead of allowing one malformed historical trip to poison every aggregate.
+        val completed = trips.mapNotNull { trip ->
             val endTs = trip.endTimestamp ?: return@mapNotNull null
             val endOdo = trip.endOdometer ?: return@mapNotNull null
-            val dist = (endOdo - trip.startOdometer).coerceAtLeast(0.0)
-            val durMs = (endTs - trip.startTimestamp).coerceAtLeast(0L)
+            if (!trip.startOdometer.isFinite() || trip.startOdometer < 0.0 ||
+                !endOdo.isFinite() || endOdo < trip.startOdometer
+            ) return@mapNotNull null
+            val duration = try {
+                Math.subtractExact(endTs, trip.startTimestamp)
+            } catch (_: ArithmeticException) {
+                return@mapNotNull null
+            }
+            if (duration < 0L) return@mapNotNull null
+            val distance = (endOdo - trip.startOdometer)
+            if (!distance.isFinite() || distance < 0.0) return@mapNotNull null
+            ValidTrip(trip, distance, duration)
+        }.sortedBy { it.entity.startTimestamp }
+
+        if (completed.isEmpty()) return GeneralTripPerformanceOverview()
+
+        val points = completed.mapNotNull { item ->
+            val trip = item.entity
+            val dist = item.distanceKm
+            val durMs = item.durationMs
             if (dist <= 0.0 || durMs < 60_000L) return@mapNotNull null
             val hours = durMs / 3_600_000.0
             val avgSpd = (dist / hours).coerceIn(0.0, TripGpsMetricsEngine.MAX_VALID_SPEED_KMH)
@@ -759,8 +780,14 @@ object TripPerformanceAnalyticsEngine {
             )
         }
 
-        val totalDist = completed.sumOf { ((it.endOdometer ?: it.startOdometer) - it.startOdometer).coerceAtLeast(0.0) }
-        val totalDurMs = completed.sumOf { ((it.endTimestamp ?: it.startTimestamp) - it.startTimestamp).coerceAtLeast(0L) }
+        val totalDist = completed.fold(0.0) { total, item ->
+            val next = total + item.distanceKm
+            if (next.isFinite()) next else Double.MAX_VALUE
+        }
+        val totalDurMs = completed.fold(0L) { total, item ->
+            if (Long.MAX_VALUE - total < item.durationMs) Long.MAX_VALUE
+            else total + item.durationMs
+        }
         val overallAvgSpeed = if (totalDurMs >= 60_000L && totalDist > 0.0) {
             (totalDist / (totalDurMs / 3_600_000.0)).coerceIn(0.0, TripGpsMetricsEngine.MAX_VALID_SPEED_KMH)
         } else {
