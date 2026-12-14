@@ -266,7 +266,18 @@ object AutonomySimulationEngine {
 
         // Preço de referência real: prefere os últimos lançamentos válidos do próprio combustível no período
         val validPriceEntries = scopedFuelEntries
-            .filter { it.pricePerLiter.isFinite() && it.pricePerLiter > 0.0 && it.liters.isFinite() && it.liters > 0.0 }
+            .filter { entry ->
+                if (!entry.pricePerLiter.isFinite() || entry.pricePerLiter <= 0.0 ||
+                    !entry.liters.isFinite() || entry.liters <= 0.0
+                ) {
+                    false
+                } else {
+                    val effectiveTotal = entry.totalPrice.takeIf { it.isFinite() && it > 0.0 }
+                        ?: (entry.liters * entry.pricePerLiter)
+                    effectiveTotal.isFinite() && effectiveTotal > 0.0 &&
+                        (effectiveTotal / entry.liters).isFinite()
+                }
+            }
             .sortedWith(
                 compareByDescending<FuelEntryEntity> { it.timestamp }
                     .thenByDescending { it.odometer }
@@ -274,10 +285,19 @@ object AutonomySimulationEngine {
             )
             .take(RECENT_PRICE_SAMPLE_LIMIT)
 
-        val refPrice = if (validPriceEntries.isNotEmpty()) {
-            val totalCost = validPriceEntries.sumOf { it.totalPrice.takeIf { p -> p.isFinite() && p > 0.0 } ?: (it.liters * it.pricePerLiter) }
-            val totalLiters = validPriceEntries.sumOf { it.liters }
-            if (totalLiters > 0.0) totalCost / totalLiters else validPriceEntries.map { it.pricePerLiter }.average()
+        // Normalize volume weights before summing: a malformed/extreme history must
+        // not overflow the weighted average or leak Infinity into autonomy estimates.
+        val maxSampleLiters = validPriceEntries.maxOfOrNull { it.liters } ?: 0.0
+        val normalizedWeightTotal = if (maxSampleLiters > 0.0) {
+            validPriceEntries.sumOf { it.liters / maxSampleLiters }
+        } else 0.0
+        val refPrice = if (normalizedWeightTotal.isFinite() && normalizedWeightTotal > 0.0) {
+            validPriceEntries.sumOf { entry ->
+                val effectiveTotal = entry.totalPrice.takeIf { it.isFinite() && it > 0.0 }
+                    ?: (entry.liters * entry.pricePerLiter)
+                val unitPrice = effectiveTotal / entry.liters
+                unitPrice * ((entry.liters / maxSampleLiters) / normalizedWeightTotal)
+            }.takeIf { it.isFinite() && it > 0.0 }
         } else null
 
         val pricePeriodLabel = if (validPriceEntries.isNotEmpty()) {
