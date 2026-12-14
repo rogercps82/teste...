@@ -56,9 +56,19 @@ class TripPerformanceAnalyticsIntegrityTest {
             startOdometer = 11_000.0,
             endOdometer = 11_100.0
         )
+        val softDeleted = TripEntryEntity(
+            id = 4L,
+            startTimestamp = 1_000L,
+            endTimestamp = 3_601_000L,
+            origin = "D",
+            destination = "E",
+            startOdometer = 12_000.0,
+            endOdometer = 12_500.0,
+            deletedAt = 4_000L
+        )
 
         val result = TripPerformanceAnalyticsEngine.buildGeneralOverview(
-            listOf(valid, invalidOdometer, reversedTime)
+            listOf(valid, invalidOdometer, reversedTime, softDeleted)
         )
 
         assertEquals(1, result.completedTripsCount)
@@ -96,4 +106,28 @@ class TripPerformanceAnalyticsIntegrityTest {
         assertEquals(Long.MAX_VALUE, result.totalDurationMs)
         assertNull(result.bestAvgSpeedKmh?.takeIf { !it.isFinite() })
     }
+    @Test
+    fun aggregateSession_ignoresOutOfRangeTelemetryValues() {
+        val result = TripPerformanceAnalyticsEngine.aggregateSession(
+            tripId = null,
+            sessionStartedAtMs = 1_000L,
+            samples = listOf(
+                TripTelemetrySample(
+                    timestampMs = 2_000L,
+                    elapsedSec = 1,
+                    speedKmh = 500.0,
+                    rpm = 30_000f,
+                    coolantTempC = 999,
+                    instantConsumptionKmL = 1_000.0
+                )
+            )
+        )
+
+        assertNull(result.maxSpeedKmh)
+        assertNull(result.avgSpeedKmh)
+        assertNull(result.maxRpm)
+        assertNull(result.maxCoolantTempC)
+        assertNull(result.avgInstantConsumptionKmL)
+    }
+
 }
