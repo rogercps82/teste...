@@ -39,10 +39,13 @@ object TripCostAnalyticsEngine {
         historicalTrips: List<TripEntryEntity>
     ): TripCostBreakdown {
         val distance = distanceKm.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
-        val liters = estimatedFuelLiters?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+        val validEstimatedLiters = estimatedFuelLiters?.takeIf { it.isFinite() && it >= 0.0 }
+        val liters = validEstimatedLiters ?: 0.0
         val idleLiters = idleFuelLiters?.takeIf { it.isFinite() && it >= 0.0 }
         val price = resolveFuelPrice(fuelEntries, fuelType, trip.endTimestamp ?: trip.startTimestamp)
-        val fuelCost = price?.let { liters * it }?.takeIf { it.isFinite() && it >= 0.0 }
+        val fuelCost = if (validEstimatedLiters != null) {
+            price?.let { liters * it }?.takeIf { it.isFinite() && it >= 0.0 }
+        } else null
         val idleCost = if (price != null && idleLiters != null) {
             (idleLiters * price).takeIf { it.isFinite() && it >= 0.0 }
         } else null
@@ -52,7 +55,7 @@ object TripCostAnalyticsEngine {
                 val next = total + toll.amount
                 if (next.isFinite()) next else Double.MAX_VALUE
             }
-        val hasEstimate = estimatedFuelLiters?.let { it.isFinite() && it >= 0.0 } == true
+        val hasEstimate = validEstimatedLiters != null
         val complete = hasEstimate && price != null && fuelCost != null
         val rawTotal = if (complete) fuelCost + tollCost else null
         val total = rawTotal?.takeIf { it.isFinite() && it >= 0.0 }
