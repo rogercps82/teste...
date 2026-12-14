@@ -644,15 +644,25 @@ object TripAnalyticsEngine {
      * nunca incluindo pedágios no custo por km.
      */
     fun estimateFuelCostPerKm(fuelEntries: List<FuelEntryEntity>): Double? {
-        if (fuelEntries.size < 2) return null
-        val sorted = fuelEntries.sortedBy { it.odometer }
+        val sorted = fuelEntries
+            .filter {
+                it.deletedAt == null && it.odometer.isFinite() && it.odometer >= 0.0 &&
+                    it.totalPrice.isFinite() && it.totalPrice >= 0.0
+            }
+            .sortedBy { it.odometer }
+        if (sorted.size < 2) return null
         val minKm = sorted.first().odometer
         val maxKm = sorted.last().odometer
         val deltaKm = maxKm - minKm
-        if (deltaKm <= 1.0) return null
-        // Soma abastecimentos posteriores ao marco inicial (ou total proporcional do intervalo)
-        val totalFuelCost = sorted.drop(1).sumOf { it.totalPrice }
-        return if (totalFuelCost > 0.0) totalFuelCost / deltaKm else null
+        if (!deltaKm.isFinite() || deltaKm <= 1.0) return null
+        // Soma abastecimentos posteriores ao marco inicial (ou total proporcional do intervalo).
+        val totalFuelCost = sorted.drop(1).fold(0.0) { total, entry ->
+            val next = total + entry.totalPrice
+            if (next.isFinite()) next else return null
+        }
+        return if (totalFuelCost.isFinite() && totalFuelCost > 0.0) {
+            (totalFuelCost / deltaKm).takeIf { it.isFinite() && it > 0.0 }
+        } else null
     }
 
     fun buildChartsBundle(
