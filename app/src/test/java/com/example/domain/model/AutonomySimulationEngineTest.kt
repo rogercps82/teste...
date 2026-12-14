@@ -242,4 +242,35 @@ class AutonomySimulationEngineTest {
         assertNull(emptyRes.distanceValue)
         assertNull(emptyRes.distanceError)
     }
+
+    @Test
+    fun autonomyReferencePriceAndFuelOptions_ignoreSoftDeletedRefuels() {
+        val now = 1_750_000_000_000L
+        val activeEntries = listOf(
+            entry(1, 20, 10000.0, 40.0, 6.0, "Gasolina Comum", true, now),
+            entry(2, 10, 10480.0, 40.0, 6.0, "Gasolina Comum", true, now)
+        )
+        val deletedExpensiveGas = entry(
+            3, 1, 10960.0, 40.0, 99.0, "Gasolina Comum", true, now
+        ).copy(deletedAt = now - 1L)
+        val deletedDiesel = entry(
+            4, 1, 10960.0, 40.0, 20.0, "Diesel S10", true, now
+        ).copy(deletedAt = now - 1L)
+
+        val report = AutonomySimulationEngine.evaluate(
+            vehicle = sampleVehicle,
+            fuelEntries = activeEntries + deletedExpensiveGas + deletedDiesel,
+            litersRaw = "20",
+            distanceRaw = "200",
+            nowMs = now
+        )
+
+        assertEquals(listOf("Gasolina Comum"), report.availableFuels)
+        assertEquals(1, report.fuelSimulations.size)
+        val gas = report.fuelSimulations.single()
+        assertEquals(6.0, gas.referencePricePerLiter!!, 0.001)
+        assertEquals(2, gas.priceSampleCount)
+        assertEquals(100.0, gas.estimatedCostForDistance!!, 0.01)
+    }
+
 }

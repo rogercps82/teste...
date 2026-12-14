@@ -181,4 +181,77 @@ class FuelCalculationUtilsTest {
         assertEquals(1, activeStatus.partialFillsCount)
         assertEquals(10.0, activeStatus.accumulatedPartialLiters, 0.001)
     }
+
+    @Test
+    fun analyzeConsumptionCycles_ignoresSoftDeletedRefuelsAndDeletedOdometerCannotInflateActiveDistance() {
+        val deletedHighOdometer = FuelEntryEntity(
+            id = 1L, timestamp = 500L, odometer = 50000.0, liters = 45.0,
+            pricePerLiter = 5.0, totalPrice = 225.0, fuelType = "Gasolina Comum",
+            isFullTank = true, deletedAt = 600L
+        )
+        val firstActiveFull = FuelEntryEntity(
+            id = 2L, timestamp = 1000L, odometer = 10000.0, liters = 40.0,
+            pricePerLiter = 5.0, totalPrice = 200.0, fuelType = "Gasolina Comum",
+            isFullTank = true
+        )
+        val secondActiveFull = FuelEntryEntity(
+            id = 3L, timestamp = 2000L, odometer = 10500.0, liters = 40.0,
+            pricePerLiter = 5.0, totalPrice = 200.0, fuelType = "Gasolina Comum",
+            isFullTank = true
+        )
+
+        val analysis = FuelCalculationUtils.analyzeConsumptionCycles(
+            listOf(deletedHighOdometer, firstActiveFull, secondActiveFull)
+        )
+
+        assertEquals(1, analysis.completedCycles.size)
+        assertEquals(2L, analysis.completedCycles.single().startEntry.id)
+        assertEquals(3L, analysis.completedCycles.single().endEntry.id)
+        assertFalse(analysis.cycleKmLByEntryId.containsKey(1L))
+
+        val activeStatus = FuelCalculationUtils.buildAutomaticMeasurementStatus(
+            entries = listOf(firstActiveFull, deletedHighOdometer),
+            currentVehicleOdometer = 10200.0
+        )
+        assertEquals(200.0, activeStatus.currentCalculableDistanceKm, 0.001)
+    }
+
+
+    @Test
+    fun publicFuelHelpers_excludeSoftDeletedAndNonFiniteRecords() {
+        val active = FuelEntryEntity(
+            id = 1L, timestamp = 1000L, odometer = 10000.0, liters = 20.0,
+            pricePerLiter = 5.0, totalPrice = 100.0, fuelType = "Gasolina Comum",
+            isFullTank = true
+        )
+        val deleted = active.copy(
+            id = 2L, timestamp = 2000L, odometer = 11000.0, totalPrice = 900.0,
+            pricePerLiter = 45.0, deletedAt = 3000L
+        )
+        val invalid = active.copy(
+            id = 3L, timestamp = 2500L, odometer = Double.NaN, liters = Double.POSITIVE_INFINITY
+        )
+
+        assertEquals(5.0, FuelCalculationUtils.calculateAveragePricePerLiter(listOf(active, deleted, invalid))!!, 0.001)
+        assertEquals(listOf(1L), FuelCalculationUtils.filterByPeriod(listOf(active, deleted), FuelPeriodFilter.ALL).map { it.id })
+        assertEquals(listOf(1L), FuelCalculationUtils.filterByFuelType(listOf(active, deleted), "TODOS").map { it.id })
+        assertEquals(listOf(1L), FuelCalculationUtils.filterByFuelType(listOf(active, deleted), "Gasolina Comum").map { it.id })
+
+        val analysis = FuelCalculationUtils.analyzeConsumptionCycles(
+            listOf(
+                active,
+                active.copy(id = 4L, odometer = 10400.0, liters = 20.0, totalPrice = 100.0),
+                invalid.copy(id = 5L, isFullTank = true)
+            )
+        )
+        assertEquals(1, analysis.completedCycles.size)
+        assertEquals(20.0, analysis.completedCycles.single().kmPerLiter, 0.001)
+    }
+
+    @Test
+    fun calculateCostPerKm_rejectsNonFiniteInputs() {
+        assertNull(FuelCalculationUtils.calculateCostPerKm(Double.NaN, 100.0))
+        assertNull(FuelCalculationUtils.calculateCostPerKm(100.0, Double.POSITIVE_INFINITY))
+    }
+
 }

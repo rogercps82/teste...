@@ -154,4 +154,40 @@ class RealVehicleCostEngineTest {
         assertTrue(report30.monthlyEvolution.isNotEmpty())
         assertEquals(1500.0, report30.monthlyEvolution.last().cumulativePaid, 0.001)
     }
+
+    @Test
+    fun evaluate_excludesSoftDeletedFuelMaintenanceAndFinancialRecordsFromEveryTotal() {
+        val now = 1_710_000_000_000L
+        val fuels = listOf(
+            FuelEntryEntity(id = 1L, timestamp = now - 20 * dayMs, odometer = 10000.0, liters = 40.0, pricePerLiter = 5.0, totalPrice = 200.0, fuelType = "Gasolina Comum", isFullTank = true),
+            FuelEntryEntity(id = 2L, timestamp = now - 10 * dayMs, odometer = 10500.0, liters = 40.0, pricePerLiter = 5.0, totalPrice = 200.0, fuelType = "Gasolina Comum", isFullTank = true),
+            FuelEntryEntity(id = 3L, timestamp = now - 5 * dayMs, odometer = 50000.0, liters = 50.0, pricePerLiter = 5.0, totalPrice = 250.0, fuelType = "Gasolina Comum", isFullTank = true, deletedAt = now - 4 * dayMs)
+        )
+        val maints = listOf(
+            MaintenanceEntryEntity(id = 10L, timestamp = now - 15 * dayMs, odometer = 10200.0, title = "Revisão", serviceType = "PREVENTIVE", cost = 100.0, isCompleted = true),
+            MaintenanceEntryEntity(id = 11L, timestamp = now - 8 * dayMs, odometer = 10400.0, title = "Registro removido", serviceType = "CORRECTIVE", cost = 900.0, isCompleted = true, deletedAt = now - 7 * dayMs)
+        )
+        val financials = listOf(
+            FinancialEntryEntity(id = 20L, timestamp = now - 12 * dayMs, category = "IPVA", description = "IPVA", amount = 50.0, isPaid = true),
+            FinancialEntryEntity(id = 21L, timestamp = now - 6 * dayMs, category = "MULTA", description = "Registro removido", amount = 700.0, isPaid = true, deletedAt = now - 5 * dayMs),
+            FinancialEntryEntity(id = 22L, timestamp = now - 6 * dayMs, category = "MAINTENANCE", description = "Espelho removido", amount = 900.0, isPaid = true, linkedMaintenanceId = 11L, deletedAt = now - 5 * dayMs)
+        )
+
+        val report = RealVehicleCostEngine.evaluate(
+            fuelEntries = fuels,
+            maintenanceEntries = maints,
+            financialEntries = financials,
+            periodFilter = RealCostPeriodFilter.ALL,
+            nowMs = now
+        )
+
+        assertEquals(0, report.linkedMaintenanceMirrorsExcludedCount)
+        assertEquals(400.0, report.periodFuelPaid, 0.001)
+        assertEquals(100.0, report.periodMaintenancePaid, 0.001)
+        assertEquals(50.0, report.periodOtherManualPaid, 0.001)
+        assertEquals(550.0, report.periodTotalPaid, 0.001)
+        assertEquals(500.0, report.periodDrivenKm, 0.001)
+        assertEquals(1.10, report.periodCostPerKm!!, 0.001)
+    }
+
 }
