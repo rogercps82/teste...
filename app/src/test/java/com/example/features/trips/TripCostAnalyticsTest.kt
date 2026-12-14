@@ -187,7 +187,7 @@ class TripCostAnalyticsTest {
             trip = trip(id = 10L, purpose = "PESSOAL", start = 250L, end = 300L),
             distanceKm = 20.0,
             fuelType = "GASOLINA",
-            estimatedFuelLiters = 1.0,
+            estimatedFuelLiters = Double.MAX_VALUE / 5.70,
             idleFuelLiters = null,
             idleTimeMs = null,
             fuelEntries = listOf(fuel(price = 5.70, timestamp = 100L)),
