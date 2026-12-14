@@ -687,15 +687,13 @@ class TripViewModel(
             )
             res.onSuccess {
                 val gpsRouteSnapshot = telemetryBeforeFinish.gpsSnapshot
+                var routeArchiveFailed = false
                 if (gpsRouteSnapshot.tripId == tripId && gpsRouteSnapshot.routePoints.size >= 2) {
-                    val archived = preferencesManager.saveCompletedTripGpsRouteSnapshot(
+                    routeArchiveFailed = !preferencesManager.saveCompletedTripGpsRouteSnapshot(
                         tripId = tripId,
                         snapshotJson = TripGpsMetricsEngine.encodeSnapshotJson(gpsRouteSnapshot),
                         completedAtMs = endTs
                     )
-                    if (!archived) {
-                        _errorMessage.value = "Viagem finalizada, mas não foi possível arquivar a rota GPS."
-                    }
                 }
                 if (tripBeforeFinish != null) {
                     val savedTrip = tripRepository.getById(tripId) ?: tripBeforeFinish
@@ -720,7 +718,12 @@ class TripViewModel(
                     markTodayClosed()
                 }
                 operationalCoordinator.setPendingFinalizationTrip(null)
-                _successMessage.value = "Deslocamento finalizado com sucesso."
+                _errorMessage.value = null
+                _successMessage.value = if (routeArchiveFailed) {
+                    "Deslocamento finalizado. Não foi possível arquivar a rota GPS."
+                } else {
+                    "Deslocamento finalizado com sucesso."
+                }
             }.onFailure { err ->
                 _errorMessage.value = err.message ?: "Não foi possível finalizar o deslocamento."
             }
