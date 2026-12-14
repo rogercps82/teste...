@@ -109,11 +109,12 @@ object TripFuelEstimateEngine {
         val fallbackDriving = if (fallbackDistance != null && validAverage != null) {
             max(0.0, fallbackDistance / validAverage - fallbackIdleFuel) * movingAdjustment
         } else null
-        val driving = when {
+        val rawDriving = when {
             fallbackDriving != null -> obdFuelUsed + fallbackDriving
             validDistance != null && validObdDistance > 0.0 -> obdFuelUsed
             else -> null
         }
+        val driving = rawDriving?.takeIf { it.isFinite() && it >= 0.0 }
         val idle = validIdle
         val rawTotal = driving?.plus(idle ?: fallbackIdleFuel)
         val total = rawTotal?.takeIf { it.isFinite() && it >= 0.0 }
