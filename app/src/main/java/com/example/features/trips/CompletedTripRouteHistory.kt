@@ -61,9 +61,11 @@ internal fun CompletedTripRouteHistory(
 
     LaunchedEffect(selectedTripId, isPlaying, motionEnabled) {
         if (!isPlaying || !motionEnabled) return@LaunchedEffect
-        while (replayProgress < 1f) {
+        var currentProgress = replayProgress
+        while (currentProgress < 1f) {
             delay(70L)
-            replayProgress = (replayProgress + 0.0125f).coerceAtMost(1f)
+            currentProgress = (currentProgress + 0.0125f).coerceAtMost(1f)
+            replayProgress = currentProgress
         }
         isPlaying = false
     }
