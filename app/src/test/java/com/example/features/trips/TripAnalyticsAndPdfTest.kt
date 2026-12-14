@@ -372,6 +372,44 @@ class TripAnalyticsAndPdfTest {
         assertEquals(5.0, enriched.single().allTollsTotal, 0.001)
     }
 
+    @Test
+    fun tripAnalytics_doesNotTreatInvalidOdometerOrOverflowedReimbursementAsValid() {
+        val invalidOdometer = TripEntryEntity(
+            id = 601L,
+            startTimestamp = 1_000L,
+            endTimestamp = 3_601_000L,
+            origin = "A",
+            destination = "B",
+            startOdometer = Double.NaN,
+            endOdometer = 10_100.0,
+            purpose = "TRABALHO",
+            ratePerKm = 0.99
+        )
+        val overflowedRate = TripEntryEntity(
+            id = 602L,
+            startTimestamp = 1_000L,
+            endTimestamp = 3_601_000L,
+            origin = "A",
+            destination = "B",
+            startOdometer = 10_000.0,
+            endOdometer = 10_100.0,
+            purpose = "TRABALHO",
+            ratePerKm = Double.MAX_VALUE
+        )
+
+        val enriched = TripAnalyticsEngine.enrichTrips(
+            trips = listOf(invalidOdometer, overflowedRate),
+            tolls = emptyList(),
+            revenues = emptyList()
+        ).associateBy { it.trip.id }
+
+        assertEquals(false, enriched.getValue(601L).isCompleted)
+        assertEquals(0.0, enriched.getValue(601L).distanceKm, 0.001)
+        assertEquals(0.0, enriched.getValue(601L).kmExpectedReimbursement, 0.001)
+        assertEquals(true, enriched.getValue(602L).isCompleted)
+        assertEquals(0.0, enriched.getValue(602L).kmExpectedReimbursement, 0.001)
+    }
+
     private fun sameDayMillis(hour: Int, minute: Int): Long {
         return Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, hour)
