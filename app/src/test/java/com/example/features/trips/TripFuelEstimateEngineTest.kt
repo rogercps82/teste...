@@ -180,4 +180,32 @@ class TripIdleTelemetryTrackerTest {
         assertEquals(1_000L, result.rpmHighTimeMs)
         assertEquals(0L, result.idleTimeMs)
     }
+    @Test
+    fun calculate_doesNotExposeInfiniteTotalWhenDrivingAndIdleEstimatesOverflowTogether() {
+        val estimate = TripFuelEstimateEngine.calculate(
+            distanceKm = Double.MAX_VALUE,
+            historicalKmL = 1.0,
+            idleTimeMs = 0L,
+            estimatedIdleFuelLiters = Double.MAX_VALUE,
+            rpmEcoTimeMs = 0L,
+            rpmCruiseTimeMs = 0L,
+            rpmHighTimeMs = 0L,
+            fuelType = "Gasolina"
+        )
+
+        assertEquals(Double.MAX_VALUE, estimate.drivingLiters!!, 0.0)
+        assertNull(estimate.totalLiters)
+    }
+
+    @Test
+    fun estimateIdleLiters_rejectsNonFiniteRpmConvertedFromDouble() {
+        assertNull(
+            TripFuelEstimateEngine.estimateIdleLiters(
+                idleTimeMs = 60_000L,
+                averageRpm = Double.MAX_VALUE,
+                fuelType = "Gasolina"
+            )
+        )
+    }
+
 }
