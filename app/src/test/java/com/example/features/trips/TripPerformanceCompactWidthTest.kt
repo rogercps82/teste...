@@ -20,6 +20,8 @@ class TripPerformanceCompactWidthTest {
 
     @Test
     fun clusterKeepsBothTelemetryColumnsAndCoreMetricsAtMotoE20Width() {
+        // Keep animations paused so this layout regression stays deterministic on CI.
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             AutovexTheme(motionEnabledOverride = false) {
                 TripPerformanceCluster(
