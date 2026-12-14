@@ -429,4 +429,10 @@ class TripPerformanceTabTest {
         assertTrue(summary.scoreBreakdown.overallScore != null)
         assertTrue(runBlocking { tripRepository.getActiveTripSync() == null })
     }
+    @Test
+    fun calculateFuelLitersFrom8Blocks_defaultsToSandero45LiterTank() {
+        assertEquals(22.5, Sandero10TelemetryPhysics.calculateFuelLitersFrom8Blocks(4), 0.001)
+        assertEquals(45.0, Sandero10TelemetryPhysics.calculateFuelLitersFrom8Blocks(8), 0.001)
+    }
+
 }
