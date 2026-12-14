@@ -875,7 +875,7 @@ object TripPerformanceAnalyticsEngine {
 
         val maxSpeedKmh = listOfNotNull(
             session.maxSpeedKmh?.takeIf { it.isFinite() && it in 0.0..TripGpsMetricsEngine.MAX_VALID_SPEED_KMH },
-            telemetry.gpsSnapshot.maxSpeedKmh.takeIf {
+            telemetry.gpsSnapshot.maxSpeedKmh?.takeIf {
                 hasMatchingGps && it.isFinite() && it in 0.0..TripGpsMetricsEngine.MAX_VALID_SPEED_KMH
             },
             telemetry.obdSnapshot.vehicleSpeedKmh?.takeIf {
