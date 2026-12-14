@@ -55,7 +55,7 @@ object TripFuelEstimateEngine {
         if (idleTimeMs < 0L || averageRpm == null || !averageRpm.isFinite()) return null
         if (idleTimeMs == 0L) return 0.0
         val rate = estimateIdleRateLitersPerHour(averageRpm.toFloat(), fuelType) ?: return null
-        return rate * (idleTimeMs / 3_600_000.0)
+        return (rate * (idleTimeMs / 3_600_000.0)).takeIf { it.isFinite() && it >= 0.0 }
     }
 
     fun calculate(
@@ -109,13 +109,15 @@ object TripFuelEstimateEngine {
         val fallbackDriving = if (fallbackDistance != null && validAverage != null) {
             max(0.0, fallbackDistance / validAverage - fallbackIdleFuel) * movingAdjustment
         } else null
-        val driving = when {
+        val rawDriving = when {
             fallbackDriving != null -> obdFuelUsed + fallbackDriving
             validDistance != null && validObdDistance > 0.0 -> obdFuelUsed
             else -> null
         }
+        val driving = rawDriving?.takeIf { it.isFinite() && it >= 0.0 }
         val idle = validIdle
-        val total = driving?.plus(idle ?: fallbackIdleFuel)
+        val rawTotal = driving?.plus(idle ?: fallbackIdleFuel)
+        val total = rawTotal?.takeIf { it.isFinite() && it >= 0.0 }
 
         val source = when {
             validObdDistance > 0.0 && fallbackDriving != null -> "OBD_INSTANT_PLUS_HISTORICAL_FALLBACK"
@@ -188,11 +190,19 @@ class TripMovingFuelTelemetryTracker {
             val deltaMs = nowMs - previousTick
             if (deltaMs in 250L..5_000L) {
                 val distance = ((previousSpeed + speed) / 2.0) * (deltaMs / 3_600_000.0)
-                if (distance > 0.0 && distance <= 0.35) {
+                if (distance.isFinite() && distance > 0.0 && distance <= 0.35) {
                     val litersPerKm = ((1.0 / previousKmL) + (1.0 / filteredKmL)) / 2.0
-                    accumulatedDistanceKm += distance
-                    accumulatedFuelLiters += distance * litersPerKm
-                    sampleCount++
+                    val fuelDelta = distance * litersPerKm
+                    val nextDistance = accumulatedDistanceKm + distance
+                    val nextFuel = accumulatedFuelLiters + fuelDelta
+                    if (litersPerKm.isFinite() && fuelDelta.isFinite() && fuelDelta >= 0.0 &&
+                        nextDistance.isFinite() && nextFuel.isFinite() &&
+                        sampleCount < Int.MAX_VALUE
+                    ) {
+                        accumulatedDistanceKm = nextDistance
+                        accumulatedFuelLiters = nextFuel
+                        sampleCount++
+                    }
                 }
             }
         }
@@ -278,11 +288,8 @@ class TripIdleTelemetryTracker {
         hasValidTelemetry = true
 
         val previousTick = lastValidTickMs
-        val deltaMs = if (previousTick != null && nowMs > previousTick) {
-            (nowMs - previousTick).coerceAtMost(5_000L)
-        } else {
-            0L
-        }
+        val rawDeltaMs = if (previousTick != null && nowMs > previousTick) nowMs - previousTick else 0L
+        val deltaMs = rawDeltaMs.takeIf { it > 0L }?.coerceAtMost(5_000L) ?: 0L
         val stationaryWithEngineOn = safeSpeed <= TripFuelEstimateEngine.STATIONARY_SPEED_MAX_KMH &&
             safeRpm >= TripFuelEstimateEngine.IDLE_RPM_MIN
 
@@ -301,10 +308,20 @@ class TripIdleTelemetryTracker {
                 if (countedMs > 0L) {
                     val rate = TripFuelEstimateEngine.estimateIdleRateLitersPerHour(safeRpm, fuelType)
                     if (rate != null) {
-                        idleTimeMs += countedMs
-                        idleFuelLiters += rate * (countedMs / 3_600_000.0)
-                        idleRpmWeightedSum += safeRpm.toDouble() * countedMs
-                        idleRpmWeightMs += countedMs
+                        val fuelDelta = rate * (countedMs / 3_600_000.0)
+                        val rpmWeightedDelta = safeRpm.toDouble() * countedMs
+                        val nextIdleTime = if (Long.MAX_VALUE - idleTimeMs < countedMs) Long.MAX_VALUE else idleTimeMs + countedMs
+                        val nextIdleFuel = idleFuelLiters + fuelDelta
+                        val nextRpmWeighted = idleRpmWeightedSum + rpmWeightedDelta
+                        val nextRpmWeight = if (Long.MAX_VALUE - idleRpmWeightMs < countedMs) Long.MAX_VALUE else idleRpmWeightMs + countedMs
+                        if (fuelDelta.isFinite() && nextIdleFuel.isFinite() &&
+                            rpmWeightedDelta.isFinite() && nextRpmWeighted.isFinite()
+                        ) {
+                            idleTimeMs = nextIdleTime
+                            idleFuelLiters = nextIdleFuel
+                            idleRpmWeightedSum = nextRpmWeighted
+                            idleRpmWeightMs = nextRpmWeight
+                        }
                     }
                 }
                 idleQualifiedThroughMs = nowMs
