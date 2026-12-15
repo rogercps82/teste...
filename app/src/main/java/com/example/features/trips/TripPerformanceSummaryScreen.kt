@@ -686,7 +686,7 @@ fun TripPerformanceSummaryScreen(
 private fun TripFuelEfficiencyHistoryCard(summary: CompletedTripPerformanceSummary) {
     val allHistory = summary.fuelEfficiencyHistory
     val periodState = remember { mutableStateOf("10") }
-    val fuelFilterState = remember { mutableStateOf(summary.fuelTypeAtStart ?: "TODOS") }
+    val fuelFilterState = remember { mutableStateOf(summary.fuelTypeAtStart ?: allHistory.firstOrNull()?.fuelType.orEmpty()) }
     val purposeFilterState = remember { mutableStateOf(summary.purpose) }
     val selectedIdsState = remember { mutableStateOf(emptySet<Long>()) }
     val periodHistory = when (periodState.value) {
@@ -695,10 +695,10 @@ private fun TripFuelEfficiencyHistoryCard(summary: CompletedTripPerformanceSumma
         else -> allHistory
     }
     val history = periodHistory.filter { point ->
-        (fuelFilterState.value == "TODOS" || point.fuelType.equals(fuelFilterState.value, ignoreCase = true)) &&
+        point.fuelType.equals(fuelFilterState.value, ignoreCase = true) &&
             point.purpose.equals(purposeFilterState.value, ignoreCase = true)
     }
-    val fuelOptions = listOf("TODOS") + allHistory.map { it.fuelType }.distinct()
+    val fuelOptions = allHistory.map { it.fuelType }.distinct()
     val purposeOptions = listOf("PESSOAL", "TRABALHO")
     val selected = history.filter { it.tripId in selectedIdsState.value }
     val previousAverage = history.filterNot { it.isCurrentTrip }
