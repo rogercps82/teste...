@@ -258,8 +258,10 @@ fun AutovexNavHost(
         ) {
             composable(AutovexDestination.Dashboard.route) {
                 val uiState by dashboardViewModel.uiState.collectAsStateWithLifecycle()
+                val obdUiState = obdConnectViewModel?.uiState?.collectAsStateWithLifecycle()?.value
                 DashboardScreen(
                     uiState = uiState,
+                    obdState = obdUiState,
                     onUpdateOdometer = { newKm -> dashboardViewModel.updateOdometer(newKm) },
                     onQuickFuel = { odometer, liters, price, type, isFullTank ->
                         dashboardViewModel.quickFuel(odometer, liters, price, type, isFullTank)
