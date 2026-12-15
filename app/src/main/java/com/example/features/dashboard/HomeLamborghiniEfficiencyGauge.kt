@@ -3,6 +3,8 @@ package com.example.features.dashboard
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,30 +18,32 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.util.Formatters
-import com.example.ui.components.AutovexInsetField
-import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.theme.InterFontFamily
-import com.example.ui.theme.TextMuted
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.OxaniumFontFamily
 
+private val ClusterText = Color(0xFFE9EEF4)
+private val ClusterMuted = Color(0xFF9AA8B7)
+private val ClusterOrange = Color(0xFFFF781F)
+private val ClusterDivider = Color(0xFF394653)
+
 /**
- * Cockpit semicircular consumption cluster.
- * All displayed measurements come from the latest valid completed fuel cycle
- * or the persisted vehicle telemetry; missing measurements remain unavailable.
+ * Wide, integrated AUTOVEX instrument cluster.
+ * Every displayed measurement is sourced from persisted vehicle/fuel data.
  */
 @Composable
 fun HomeLamborghiniEfficiencyGauge(
@@ -56,7 +60,7 @@ fun HomeLamborghiniEfficiencyGauge(
     val target = cycle?.kmPerLiter?.coerceIn(0.0, 35.0)?.toFloat() ?: 0f
     val animatedValue by animateFloatAsState(
         targetValue = target,
-        animationSpec = tween(durationMillis = 1150, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
         label = "cockpit_semicircle_consumption_needle"
     )
     val display = cycle?.let { Formatters.formatNumber(it.kmPerLiter, 1) } ?: "--"
@@ -65,200 +69,202 @@ fun HomeLamborghiniEfficiencyGauge(
     val overallAverage = uiState.telemetry.realKmL
         ?.takeIf { it.isFinite() && it > 0.0 }
 
-    AutovexMetallicPanel(
-        modifier = modifier.fillMaxWidth(),
-        hasOrangeBottomGlow = false,
-        hasRivets = false,
-        cutCornerSize = 10.dp,
-        testTag = "home_lamborghini_efficiency_gauge"
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = 17.dp, topEnd = 17.dp, bottomStart = 11.dp, bottomEnd = 11.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF18222D), Color(0xFF070B11), Color(0xFF101923))
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(listOf(Color(0xFFB8C5D1), Color(0xFF465564), Color(0xFF7D8B98))),
+                shape = RoundedCornerShape(topStart = 17.dp, topEnd = 17.dp, bottomStart = 11.dp, bottomEnd = 11.dp)
+            )
+            .testTag("home_lamborghini_efficiency_gauge")
+            .padding(horizontal = 11.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Column(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "AUTOVEX • CONSUMO REAL",
+                text = "AUTOVEX",
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
-                    letterSpacing = 1.15.sp,
-                    color = TextPrimary
+                    fontFamily = OxaniumFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 15.sp,
+                    letterSpacing = 1.8.sp,
+                    color = ClusterText
                 )
             )
             Text(
-                text = if (cycle != null) {
-                    "CICLO REAL #${cycle.cycleNumber} • ${cycle.endEntry.fuelType.uppercase()}"
-                } else {
-                    "AGUARDANDO CICLO COMPLETO VÁLIDO"
-                },
+                text = "CONSUMO REAL",
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     fontSize = 9.sp,
-                    letterSpacing = 0.65.sp,
-                    color = if (cycle != null) Color(0xFFFF781F) else TextMuted
+                    letterSpacing = 1.25.sp,
+                    color = ClusterOrange
                 )
             )
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF8293A3), Color.Transparent)))
+        )
+        Text(
+            text = if (cycle != null) {
+                "CICLO #${cycle.cycleNumber}  •  ${cycle.endEntry.fuelType.uppercase()}"
+            } else {
+                "SEM CICLO COMPLETO VÁLIDO"
+            },
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 9.sp,
+                letterSpacing = 0.85.sp,
+                color = if (cycle != null) ClusterMuted else Color(0xFFFF765E)
+            )
+        )
 
-            Box(
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 470.dp)
+                .aspectRatio(1.48f)
+                .testTag("home_lamborghini_efficiency_dial"),
+            contentAlignment = Alignment.Center
+        ) {
+            LamborghiniCockpitEfficiencyDial(
+                value = if (cycle != null) animatedValue else null,
+                modifier = Modifier.fillMaxSize()
+            )
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 430.dp)
-                    .aspectRatio(1.52f)
-                    .testTag("home_lamborghini_efficiency_dial"),
-                contentAlignment = Alignment.Center
+                    .align(Alignment.Center)
+                    .offset(y = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
-                LamborghiniCockpitEfficiencyDial(
-                    value = if (cycle != null) animatedValue else null,
-                    modifier = Modifier.fillMaxSize()
+                Text(
+                    text = display,
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontFamily = OxaniumFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 39.sp,
+                        letterSpacing = 0.2.sp,
+                        color = ClusterText
+                    )
                 )
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .offset(y = 17.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
-                ) {
-                    Text(
-                        text = display,
-                        style = MaterialTheme.typography.displaySmall.copy(
-                            fontFamily = OxaniumFontFamily,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 35.sp,
-                            letterSpacing = 0.5.sp,
-                            color = TextPrimary
-                        )
+                Text(
+                    text = "km/L",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = OxaniumFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        letterSpacing = 2.2.sp,
+                        color = ClusterMuted
                     )
-                    Text(
-                        text = "km/L",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = OxaniumFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
-                            letterSpacing = 1.8.sp,
-                            color = TextSecondary
-                        )
-                    )
-                }
+                )
             }
+        }
 
-            // Real cycle telemetry: no placeholder or sample values.
-            AutovexInsetField(
-                modifier = Modifier.fillMaxWidth(),
-                cutCornerSize = 5.dp,
-                hasAccentSeam = cycle != null,
-                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 8.dp)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        TelemetryValue(
-                            label = "DISTÂNCIA DO CICLO",
-                            value = cycle?.let { "${Formatters.formatNumber(it.distanceKm, 1)} km" } ?: "--",
-                            modifier = Modifier.weight(1f)
-                        )
-                        TelemetryValue(
-                            label = "LITROS DO CICLO",
-                            value = cycle?.let { "${Formatters.formatNumber(it.totalLiters, 2)} L" } ?: "--",
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        TelemetryValue(
-                            label = "CUSTO DO CICLO",
-                            value = cycle?.let { Formatters.formatCurrency(it.totalCost) } ?: "--",
-                            modifier = Modifier.weight(1f)
-                        )
-                        TelemetryValue(
-                            label = "CUSTO POR KM",
-                            value = cycle?.let { Formatters.formatCurrency(it.costPerKm) + "/km" } ?: "--",
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Spacer(Modifier.height(1.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "ODÔMETRO ATUAL",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextMuted
-                                )
-                            )
-                            Text(
-                                text = currentOdometer?.let { "${Formatters.formatNumber(it, 0)} km" } ?: "--",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontFamily = OxaniumFontFamily,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
-                                )
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = "MÉDIA GERAL REAL",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = InterFontFamily,
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextMuted
-                                )
-                            )
-                            Text(
-                                text = overallAverage?.let { "${Formatters.formatNumber(it, 1)} km/L" } ?: "--",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontFamily = OxaniumFontFamily,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
-                                )
-                            )
-                        }
-                    }
-                }
-            }
+        // Integrated lower telemetry strip: actual cycle values only.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Brush.horizontalGradient(listOf(Color.Transparent, ClusterDivider, Color.Transparent)))
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 7.dp, bottom = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ClusterMetric(
+                label = "DISTÂNCIA",
+                value = cycle?.let { "${Formatters.formatNumber(it.distanceKm, 1)} km" } ?: "--",
+                modifier = Modifier.weight(1f)
+            )
+            ClusterMetric(
+                label = "VOLUME",
+                value = cycle?.let { "${Formatters.formatNumber(it.totalLiters, 2)} L" } ?: "--",
+                modifier = Modifier.weight(1f)
+            )
+            ClusterMetric(
+                label = "CUSTO",
+                value = cycle?.let { Formatters.formatCurrency(it.totalCost) } ?: "--",
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(ClusterDivider.copy(alpha = 0.65f))
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ClusterMetric(
+                label = "CUSTO POR KM",
+                value = cycle?.let { Formatters.formatCurrency(it.costPerKm) + "/km" } ?: "--",
+                modifier = Modifier.weight(1f)
+            )
+            ClusterMetric(
+                label = "ODÔMETRO",
+                value = currentOdometer?.let { "${Formatters.formatNumber(it, 0)} km" } ?: "--",
+                modifier = Modifier.weight(1f)
+            )
+            ClusterMetric(
+                label = "MÉDIA GERAL",
+                value = overallAverage?.let { "${Formatters.formatNumber(it, 1)} km/L" } ?: "--",
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
 
 @Composable
-private fun TelemetryValue(
+private fun ClusterMetric(
     label: String,
     value: String,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = InterFontFamily,
-                fontSize = 8.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.25.sp,
-                color = TextMuted
+                fontSize = 7.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.45.sp,
+                color = ClusterMuted
             )
         )
         Text(
             text = value,
             style = MaterialTheme.typography.titleSmall.copy(
                 fontFamily = OxaniumFontFamily,
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = ClusterText
             )
         )
     }
