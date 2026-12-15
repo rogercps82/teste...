@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
 import com.example.R
-import com.example.ui.theme.OrbitronFontFamily
+import com.example.ui.theme.OxaniumFontFamily
 import com.example.ui.theme.RajdhaniFontFamily
 import java.util.Locale
 import kotlin.math.PI
@@ -242,8 +242,8 @@ internal fun PrimaryRpmSpeedClusterDial(
     displayWakeProgress: Float = 1f
 ) {
     val context = LocalContext.current
-    val orbitronTypeface = remember(context) {
-        runCatching { ResourcesCompat.getFont(context, R.font.orbitron_bold) }.getOrNull()
+    val oxaniumTypeface = remember(context) {
+        runCatching { ResourcesCompat.getFont(context, R.font.oxanium_extrabold) }.getOrNull()
     }
     val numeralPaint = remember(orbitronTypeface) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -839,7 +839,7 @@ internal fun PrimaryRpmSpeedClusterDial(
             Text(
                 text = speedDisplay,
                 style = MaterialTheme.typography.displaySmall.copy(
-                    fontFamily = OrbitronFontFamily,
+                    fontFamily = OxaniumFontFamily,
                     fontWeight = FontWeight.Black,
                     fontSize = speedFontSp,
                     lineHeight = speedFontSp * 1.02f,
@@ -906,7 +906,7 @@ internal fun PrimaryRpmSpeedClusterDial(
             Text(
                 text = gearDisplay,
                 style = MaterialTheme.typography.headlineMedium.copy(
-                    fontFamily = OrbitronFontFamily,
+                    fontFamily = OxaniumFontFamily,
                     fontWeight = FontWeight.Black,
                     fontSize = gearFontSp,
                     lineHeight = gearFontSp * 1.0f,
@@ -1216,7 +1216,7 @@ internal fun SecondaryDualArcTelemetryDial(
                 Text(
                     text = consumptionValueStr,
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = OrbitronFontFamily,
+                        fontFamily = OxaniumFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = (10.5f * scale).sp,
                         lineHeight = (11.5f * scale).sp,
@@ -1259,7 +1259,7 @@ internal fun SecondaryDualArcTelemetryDial(
                 Text(
                     text = tempValueStr,
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = OrbitronFontFamily,
+                        fontFamily = OxaniumFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = (10.5f * scale).sp,
                         lineHeight = (11.5f * scale).sp,
@@ -1384,7 +1384,7 @@ internal fun SegmentedFuelBar(
             Text(
                 text = autonomyText,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = OrbitronFontFamily,
+                    fontFamily = OxaniumFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.sp,
                     lineHeight = 12.sp,
