@@ -79,6 +79,18 @@ data class HistoricalTripPerformancePoint(
     val purpose: String
 )
 
+data class HistoricalTripFuelEfficiencyPoint(
+    val tripId: Long,
+    val label: String,
+    val routeSubtitle: String,
+    val distanceKm: Double,
+    val fuelLiters: Double,
+    val averageKmL: Double,
+    val fuelType: String,
+    val estimateMethod: String,
+    val isCurrentTrip: Boolean = false
+)
+
 data class GeneralTripPerformanceOverview(
     val completedTripsCount: Int = 0,
     val overallAvgSpeedKmh: Double? = null,
@@ -191,7 +203,9 @@ data class CompletedTripPerformanceSummary(
     val estimatedTotalFuelLiters: Double? = null,
     val fuelTypeAtStart: String? = null,
     val fuelEstimateMethod: String? = null,
-    val tripCost: TripCostBreakdown? = null
+    val tripCost: TripCostBreakdown? = null,
+    val tripAverageConsumptionKmL: Double? = null,
+    val fuelEfficiencyHistory: List<HistoricalTripFuelEfficiencyPoint> = emptyList()
 )
 
 /**
@@ -824,6 +838,77 @@ object TripPerformanceAnalyticsEngine {
     }
 
     /**
+     * Histórico comparável de eficiência: somente viagens concluídas com distância e
+     * combustível congelado válidos, do mesmo combustível e modalidade. Não usa a
+     * média histórica de referência como se fosse o consumo real da viagem.
+     */
+    fun buildFuelEfficiencyHistory(
+        currentTrip: TripEntryEntity,
+        currentDistanceKm: Double,
+        currentFuelLiters: Double?,
+        currentEstimateMethod: String,
+        historicalTrips: List<TripEntryEntity>
+    ): List<HistoricalTripFuelEfficiencyPoint> {
+        fun normalizedFuel(value: String?): String? = value
+            ?.trim()
+            ?.lowercase(java.util.Locale.ROOT)
+            ?.takeIf { it.isNotBlank() }
+
+        val fuelType = normalizedFuel(currentTrip.fuelTypeAtStart) ?: return emptyList()
+        val purpose = currentTrip.purpose.trim().lowercase(java.util.Locale.ROOT)
+        val historical = historicalTrips.asSequence()
+            .filter { it.id != currentTrip.id && it.deletedAt == null }
+            .filter { it.purpose.trim().lowercase(java.util.Locale.ROOT) == purpose }
+            .filter { normalizedFuel(it.fuelTypeAtStart) == fuelType }
+            .mapNotNull { trip ->
+                val endOdometer = trip.endOdometer ?: return@mapNotNull null
+                val distance = endOdometer - trip.startOdometer
+                val liters = trip.estimatedTotalFuelLiters
+                if (!distance.isFinite() || distance <= 0.0 ||
+                    liters == null || !liters.isFinite() || liters <= 0.0
+                ) return@mapNotNull null
+                val kmL = distance / liters
+                if (!kmL.isFinite() || kmL <= 0.0) return@mapNotNull null
+                HistoricalTripFuelEfficiencyPoint(
+                    tripId = trip.id,
+                    label = java.text.SimpleDateFormat("dd/MM", java.util.Locale("pt", "BR"))
+                        .format(java.util.Date(trip.startTimestamp)),
+                    routeSubtitle = "${trip.origin} ➔ ${trip.destination}",
+                    distanceKm = distance,
+                    fuelLiters = liters,
+                    averageKmL = kmL,
+                    fuelType = trip.fuelTypeAtStart.orEmpty(),
+                    estimateMethod = trip.fuelEstimateMethod ?: "HISTORICAL_ESTIMATE"
+                )
+            }
+            .sortedBy { point ->
+                historicalTrips.firstOrNull { it.id == point.tripId }?.startTimestamp ?: 0L
+            }
+            .takeLast(7)
+            .toList()
+
+        val currentLiters = currentFuelLiters?.takeIf { it.isFinite() && it > 0.0 }
+        val currentKmL = if (currentDistanceKm.isFinite() && currentDistanceKm > 0.0 && currentLiters != null) {
+            (currentDistanceKm / currentLiters).takeIf { it.isFinite() && it > 0.0 }
+        } else null
+        val currentPoint = currentKmL?.let { kmL ->
+            HistoricalTripFuelEfficiencyPoint(
+                tripId = currentTrip.id,
+                label = java.text.SimpleDateFormat("dd/MM", java.util.Locale("pt", "BR"))
+                    .format(java.util.Date(currentTrip.startTimestamp)),
+                routeSubtitle = "${currentTrip.origin} ➔ ${currentTrip.destination}",
+                distanceKm = currentDistanceKm,
+                fuelLiters = currentLiters,
+                averageKmL = kmL,
+                fuelType = currentTrip.fuelTypeAtStart.orEmpty(),
+                estimateMethod = currentEstimateMethod,
+                isCurrentTrip = true
+            )
+        }
+        return (historical + listOfNotNull(currentPoint)).takeLast(8)
+    }
+
+    /**
      * Monta o resumo completo de uma viagem recém-finalizada para a tela de Resumo.
      */
     fun buildCompletedSummary(
@@ -924,6 +1009,17 @@ object TripPerformanceAnalyticsEngine {
             obdMovingDistanceKm = session.obdMovingDistanceKm
         )
 
+        val tripAverageConsumptionKmL = if (odoDistance > 0.0) {
+            fuelEstimate.totalLiters?.takeIf { it.isFinite() && it > 0.0 }?.let { (odoDistance / it).takeIf { value -> value.isFinite() } }
+        } else null
+        val fuelEfficiencyHistory = buildFuelEfficiencyHistory(
+            currentTrip = trip,
+            currentDistanceKm = odoDistance,
+            currentFuelLiters = fuelEstimate.totalLiters,
+            currentEstimateMethod = fuelEstimate.source,
+            historicalTrips = historicalTrips
+        )
+
         val tripCost = TripCostAnalyticsEngine.calculate(
             trip = trip,
             distanceKm = odoDistance,
@@ -980,7 +1076,9 @@ object TripPerformanceAnalyticsEngine {
             estimatedTotalFuelLiters = fuelEstimate.totalLiters,
             fuelTypeAtStart = fuelTypeAtStart,
             fuelEstimateMethod = fuelEstimate.source,
-            tripCost = tripCost
+            tripCost = tripCost,
+            tripAverageConsumptionKmL = tripAverageConsumptionKmL,
+            fuelEfficiencyHistory = fuelEfficiencyHistory
         )
     }
 
