@@ -108,7 +108,6 @@ object TripGpsMetricsEngine {
     const val MAX_ROUTE_POINTS = 500
     const val MIN_ROUTE_POINT_DISTANCE_METERS = 4.0
     const val MIN_ROUTE_POINT_INTERVAL_MS = 5_000L
-    const val MAX_ROUTE_SEGMENT_GAP_MS = SIGNAL_LOSS_TIMEOUT_MS
     private const val EARTH_RADIUS_METERS = 6_371_000.0
 
     fun processFix(

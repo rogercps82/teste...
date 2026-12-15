@@ -45,7 +45,6 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
-import com.example.features.trips.gps.TripGpsMetricsEngine
 
 @Composable
 internal fun CompletedTripRouteHistory(
