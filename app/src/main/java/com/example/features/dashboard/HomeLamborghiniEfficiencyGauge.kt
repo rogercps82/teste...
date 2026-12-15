@@ -72,7 +72,7 @@ fun HomeLamborghiniEfficiencyGauge(
             it.totalCost.isFinite() && it.totalCost >= 0.0 &&
             it.costPerKm.isFinite() && it.costPerKm >= 0.0
     }
-    val target = cycle?.kmPerLiter?.coerceIn(0.0, 35.0)?.toFloat() ?: 0f
+    val target = cycle?.kmPerLiter?.coerceIn(0.0, 18.0)?.toFloat() ?: 0f
     val animatedValue by animateFloatAsState(
         targetValue = target,
         animationSpec = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
