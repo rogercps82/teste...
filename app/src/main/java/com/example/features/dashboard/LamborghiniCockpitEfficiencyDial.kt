@@ -208,10 +208,6 @@ internal fun LamborghiniCockpitEfficiencyDial(
             val needleAngle = Math.toRadians((180f + fraction * 180f).toDouble())
             val nx = cos(needleAngle).toFloat()
             val ny = sin(needleAngle).toFloat()
-            val pivot = Offset(cx, cy)
-            val tip = Offset(cx + nx * radius * 0.57f, cy + ny * radius * 0.57f)
-            val base = Offset(cx - nx * radius * 0.075f, cy - ny * radius * 0.075f)
-
             val perpendicular = Offset(-ny, nx)
             val needleBase = Offset(cx - nx * radius * 0.035f, cy - ny * radius * 0.035f)
             val needleTip = Offset(cx + nx * radius * 0.57f, cy + ny * radius * 0.57f)
@@ -244,13 +240,6 @@ internal fun LamborghiniCockpitEfficiencyDial(
                 strokeWidth = w * 0.0018f,
                 cap = StrokeCap.Round
             )
-            val needleTail = Path().apply {
-                moveTo(cx - nx * radius * 0.10f, cy - ny * radius * 0.10f)
-                lineTo(cx - nx * radius * 0.065f - ny * radius * 0.014f, cy - ny * radius * 0.065f + nx * radius * 0.014f)
-                lineTo(cx - nx * radius * 0.065f + ny * radius * 0.014f, cy - ny * radius * 0.065f - nx * radius * 0.014f)
-                close()
-            }
-            drawPath(needleTail, Color(0xFFBFC9D4))
         }
 
         // Metallic center pivot.
