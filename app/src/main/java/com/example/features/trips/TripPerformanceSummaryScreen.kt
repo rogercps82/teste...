@@ -2,6 +2,10 @@ package com.example.features.trips
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -543,7 +547,12 @@ fun TripPerformanceSummaryScreen(
                 TripCostSummaryCard(cost = summary.tripCost)
             }
 
-            // 3. Índice de Trip Performance da Viagem
+            // 3. Consumo médio efetivo calculado e comparado com viagens equivalentes.
+            item {
+                TripFuelEfficiencyHistoryCard(summary = summary)
+            }
+
+            // 4. Índice de Trip Performance da Viagem
             item {
                 TripPerformanceScoreCard(
                     scoreBreakdown = summary.scoreBreakdown,
@@ -668,6 +677,185 @@ fun TripPerformanceSummaryScreen(
         }
     }
 }
+
+
+@Composable
+private fun TripFuelEfficiencyHistoryCard(summary: CompletedTripPerformanceSummary) {
+    val history = summary.fuelEfficiencyHistory
+    AutovexMetallicPanel(
+        hasOrangeBottomGlow = true,
+        cutCornerSize = 10.dp,
+        testTag = "card_trip_fuel_efficiency_history"
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(
+                text = "CONSUMO MÉDIO POR DESLOCAMENTO",
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = TextPrimary
+                )
+            )
+            Text(
+                text = "COMPARAÇÃO • MESMO COMBUSTÍVEL E MODALIDADE",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextSecondary
+                )
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "MÉDIA DESTA VIAGEM",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = TextSecondary
+                        )
+                    )
+                    Text(
+                        text = summary.tripAverageConsumptionKmL?.let {
+                            "${Formatters.formatNumber(it, 2)} km/L"
+                        } ?: "SEM DADOS",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = OrbitronFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = summary.tripAverageConsumptionKmL?.let { ClusterNeonOrange } ?: TextMuted
+                        ),
+                        maxLines = 1
+                    )
+                }
+                SourceBadgeChip(
+                    icon = Icons.Filled.DirectionsCar,
+                    label = if (summary.fuelEstimateMethod.orEmpty().contains("OBD", ignoreCase = true)) {
+                        "OBD + ESTIMATIVA"
+                    } else {
+                        "ESTIMADO"
+                    },
+                    tint = if (summary.fuelEstimateMethod.orEmpty().contains("OBD", ignoreCase = true)) {
+                        LiquidCyan
+                    } else {
+                        StatusAmber
+                    }
+                )
+            }
+
+            if (history.isEmpty()) {
+                Text(
+                    text = "Ainda não há dados válidos para comparar. O gráfico será preenchido quando houver viagens concluídas com distância e combustível registrados.",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = InterFontFamily,
+                        color = TextSecondary
+                    )
+                )
+            } else {
+                val maxKmL = history.maxOf { it.averageKmL }.coerceAtLeast(0.1)
+                history.forEachIndexed { index, point ->
+                    val targetFraction = (point.averageKmL / maxKmL).toFloat().coerceIn(0f, 1f)
+                    val animatedFraction by animateFloatAsState(
+                        targetValue = targetFraction,
+                        animationSpec = tween(
+                            durationMillis = 720,
+                            delayMillis = index * 55,
+                            easing = FastOutSlowInEasing
+                        ),
+                        label = "fuel_efficiency_bar_${point.tripId}"
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = (if (point.isCurrentTrip) "ATUAL • " else "") + point.label +
+                                    "  |  " + point.routeSubtitle,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = if (point.isCurrentTrip) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (point.isCurrentTrip) TextPrimary else TextSecondary
+                                ),
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = Formatters.formatNumber(point.averageKmL, 2) + " km/L",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = OrbitronFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (point.isCurrentTrip) ClusterNeonOrange else LiquidCyan
+                                ),
+                                maxLines = 1
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(14.dp)
+                                .background(
+                                    brush = Brush.verticalGradient(
+                                        listOf(Color(0xFF05080D), Color(0xFF18212C), Color(0xFF080C12))
+                                    ),
+                                    shape = RoundedCornerShape(4.dp)
+                                )
+                                .padding(1.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(animatedFraction)
+                                    .height(12.dp)
+                                    .background(
+                                        brush = Brush.horizontalGradient(
+                                            listOf(
+                                                Color(0xFF71300F),
+                                                if (point.isCurrentTrip) ClusterNeonOrange else Color(0xFF168DAA),
+                                                if (point.isCurrentTrip) Color(0xFFFFC078) else Color(0xFF8AE8F4)
+                                            )
+                                        ),
+                                        shape = RoundedCornerShape(3.dp)
+                                    )
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(animatedFraction)
+                                    .height(2.dp)
+                                    .background(
+                                        Color.White.copy(alpha = if (point.isCurrentTrip) 0.82f else 0.58f),
+                                        shape = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)
+                                    )
+                            )
+                        }
+                        Text(
+                            text = "${Formatters.formatNumber(point.distanceKm, 1)} km • ${Formatters.formatNumber(point.fuelLiters, 2)} L • " +
+                                if (point.estimateMethod.contains("OBD", ignoreCase = true)) "OBD + complemento estimado" else "estimativa por histórico",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                color = TextMuted
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Text(
+                    text = "Barras metálicas animadas • quanto maior o km/L, melhor a eficiência. Viagens sem dados válidos não entram no comparativo.",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = InterFontFamily,
+                        color = TextSecondary
+                    )
+                )
+            }
+        }
+    }
+}
+
 
 @Composable
 private fun TripCostSummaryCard(cost: TripCostBreakdown?) {
