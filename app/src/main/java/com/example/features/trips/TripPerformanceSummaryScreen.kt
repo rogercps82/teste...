@@ -953,8 +953,8 @@ private fun TripFuelEfficiencyHistoryCard(summary: CompletedTripPerformanceSumma
                         val analysisText = when {
                             currentAverage == null -> "Esta viagem não possui litros válidos para calcular o consumo."
                             previousAverage == null -> "Ainda não há viagens anteriores comparáveis para formar uma referência."
-                            delta!! >= 5.0 -> "Eficiência " + Formatters.formatNumber(delta, 1) + "% melhor que a média das viagens anteriores."
-                            delta <= -5.0 -> "Eficiência " + Formatters.formatNumber(kotlin.math.abs(delta), 1) + "% abaixo da média anterior. Vale acompanhar as próximas viagens."
+                            delta != null && delta >= 5.0 -> "Eficiência " + Formatters.formatNumber(delta, 1) + "% melhor que a média das viagens anteriores."
+                            delta != null && delta <= -5.0 -> "Eficiência " + Formatters.formatNumber(kotlin.math.abs(delta), 1) + "% abaixo da média anterior. Vale acompanhar as próximas viagens."
                             else -> "Consumo próximo da média histórica, com variação inferior a 5%."
                         }
                         Text(text = analysisText, style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily, color = TextPrimary))
