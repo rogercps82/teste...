@@ -91,6 +91,53 @@ class TripHistoryTelemetryCalculatorTest {
         assertTrue(restored?.hasUnmeasuredGpsGap == true)
     }
 
+
+    @Test
+    fun gpsRouteSampling_keepsMoreActualFixesThanDistanceAnchorAndPreservesTripStartAndEnd() {
+        val startTime = 1_780_000_000_000L
+        var snapshot = TripGpsLiveSnapshot(tripId = 31L, trackingStartedAtMs = startTime)
+        val startLatitude = -23.55
+        val longitude = -46.63
+
+        // 600 localizações reais simuladas, espaçadas em aproximadamente 5,5 m.
+        repeat(600) { index ->
+            snapshot = TripGpsMetricsEngine.processFix(
+                current = snapshot,
+                latitude = startLatitude + index * 0.00005,
+                longitude = longitude,
+                accuracyMeters = 5f,
+                reportedSpeedMps = 8f,
+                timestampMs = startTime + index * 2_000L
+            )
+        }
+
+        assertEquals(TripGpsMetricsEngine.MAX_ROUTE_POINTS, snapshot.routePoints.size)
+        assertEquals(startLatitude, snapshot.routePoints.first().latitude, 0.000001)
+        assertEquals(startLatitude + 599 * 0.00005, snapshot.routePoints.last().latitude, 0.000001)
+
+        val restored = TripGpsMetricsEngine.decodeSnapshotJson(
+            TripGpsMetricsEngine.encodeSnapshotJson(snapshot)
+        )
+        assertEquals(snapshot.routePoints.size, restored?.routePoints?.size)
+        assertEquals(snapshot.routePoints.first(), restored?.routePoints?.first())
+        assertEquals(snapshot.routePoints.last(), restored?.routePoints?.last())
+    }
+
+    @Test
+    fun gpsRouteSampling_recordsSlowCurvesWithoutChangingDistanceAnchorThreshold() {
+        val startTime = 1_780_000_000_000L
+        var snapshot = TripGpsLiveSnapshot(tripId = 32L)
+        snapshot = TripGpsMetricsEngine.processFix(
+            snapshot, -23.55, -46.63, 5f, 2f, startTime
+        )
+        snapshot = TripGpsMetricsEngine.processFix(
+            snapshot, -23.550035, -46.63, 5f, 2f, startTime + 5_500L
+        )
+
+        assertEquals(0.0, snapshot.distanceKm, 0.0001)
+        assertEquals(2, snapshot.routePoints.size)
+    }
+
     @Test
     fun usesFullOdometerDistanceWhenGpsDidNotMeasureAnySegments() {
         val result = TripHistoryTelemetryCalculator.capture(

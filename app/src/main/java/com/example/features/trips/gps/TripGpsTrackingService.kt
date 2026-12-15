@@ -183,7 +183,7 @@ class TripGpsTrackingService : Service(), LocationListener {
     companion object {
         private const val CHANNEL_ID = "autovex_trip_gps_channel"
         private const val NOTIFICATION_ID = 2042
-        private const val MIN_UPDATE_INTERVAL_MS = 1_500L
+        private const val MIN_UPDATE_INTERVAL_MS = 1_000L
         private const val MIN_UPDATE_DISTANCE_M = 0f
         const val ACTION_START = "com.example.features.trips.gps.START"
         const val ACTION_STOP = "com.example.features.trips.gps.STOP"
