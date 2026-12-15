@@ -68,7 +68,12 @@ data class ManualOdometerChangeRecord(
     val source: String
 )
 
-data class CompletedTripGpsRoutePoint(val latitude: Double, val longitude: Double, val timestampMs: Long)
+data class CompletedTripGpsRoutePoint(
+    val latitude: Double,
+    val longitude: Double,
+    val timestampMs: Long,
+    val hasGapBefore: Boolean = false
+)
 
 data class CompletedTripGpsRoute(
     val tripId: Long,
@@ -382,7 +387,7 @@ open class PreferencesManager(private val context: Context) {
                                 val lon = point.optDouble("lon", Double.NaN)
                                 val ts = point.optLong("ts", -1L)
                                 if (lat.isFinite() && lat in -90.0..90.0 && lon.isFinite() && lon in -180.0..180.0 && ts > 0L && size < 500) {
-                                    add(CompletedTripGpsRoutePoint(lat, lon, ts))
+                                    add(CompletedTripGpsRoutePoint(lat, lon, ts, point.optBoolean("gapBefore", false)))
                                 }
                             }
                         }
@@ -971,7 +976,13 @@ open class PreferencesManager(private val context: Context) {
                 if (lat.isFinite() && lat in -90.0..90.0 &&
                     lon.isFinite() && lon in -180.0..180.0 && ts > 0L
                 ) {
-                    safePoints.put(JSONObject().put("lat", lat).put("lon", lon).put("ts", ts))
+                    safePoints.put(
+                        JSONObject()
+                            .put("lat", lat)
+                            .put("lon", lon)
+                            .put("ts", ts)
+                            .put("gapBefore", point.optBoolean("gapBefore", false))
+                    )
                 }
             }
             require(safePoints.length() >= 2)
@@ -1050,7 +1061,13 @@ open class PreferencesManager(private val context: Context) {
                             lon.isFinite() && lon in -180.0..180.0 && ts > 0L &&
                             points.length() < 500
                         ) {
-                            points.put(JSONObject().put("lat", lat).put("lon", lon).put("ts", ts))
+                            points.put(
+                                JSONObject()
+                                    .put("lat", lat)
+                                    .put("lon", lon)
+                                    .put("ts", ts)
+                                    .put("gapBefore", point.optBoolean("gapBefore", false))
+                            )
                         }
                     }
                     if (points.length() >= 2) {

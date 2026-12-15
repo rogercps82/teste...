@@ -60,7 +60,7 @@ internal fun CompletedTripRouteHistory(
     var isPlaying by remember(selectedTripId) { mutableStateOf(false) }
     val motionEnabled = LocalMotionEnabled.current
     val gpsGapCount = selectedRoute.routePoints.zipWithNext().count { (a, b) ->
-        b.timestampMs - a.timestampMs > TripGpsMetricsEngine.MAX_ROUTE_SEGMENT_GAP_MS
+        b.hasGapBefore
     }
 
     LaunchedEffect(selectedTripId, isPlaying, motionEnabled) {
@@ -215,7 +215,7 @@ internal fun CompletedTripRouteHistory(
                 text = if (selectedRoute.routePoints.size < 10) {
                     "Esta viagem possui poucos pontos GPS gravados. Curvas e ruas não registradas não podem ser reconstruídas retroativamente."
                 } else {
-                    "Traçado detalhado com posições GPS realmente gravadas. Lacunas superiores a 15 s são separadas para não desenhar atalhos falsos. Mapa técnico offline, sem navegação por ruas."
+                    "Traçado detalhado com posições GPS realmente gravadas. Lacunas reais de sinal são separadas para não desenhar atalhos falsos. Mapa técnico offline, sem navegação por ruas."
                 },
                 color = TextSecondary,
                 fontFamily = InterFontFamily,
@@ -269,8 +269,7 @@ private fun RouteReplayCanvas(
         }
 
         val gapBreaks = points.indices.drop(1).filter { index ->
-            points[index].timestampMs - points[index - 1].timestampMs >
-                TripGpsMetricsEngine.MAX_ROUTE_SEGMENT_GAP_MS
+            points[index].hasGapBefore
         }.toSet()
         val segmentStarts = listOf(0) + gapBreaks.map { it }
         val segmentEnds = gapBreaks.map { it - 1 } + points.lastIndex
