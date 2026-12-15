@@ -115,6 +115,7 @@ import com.example.domain.model.FuelTypeCatalog
 import com.example.domain.model.IntelligenceFuelScope
 import com.example.domain.model.MaintenanceDueStatus
 import com.example.features.fuel.FuelViewModel
+import com.example.features.obd.ObdLiveSnapshot
 import com.example.ui.animations.autovexPressScale
 import com.example.ui.animations.rememberAnimatedCounterText
 import com.example.ui.components.AutovexDialog
@@ -152,6 +153,7 @@ import java.util.Locale
 @Composable
 fun DashboardScreen(
     uiState: DashboardUiState,
+    obdState: ObdLiveSnapshot? = null,
     onUpdateOdometer: (Double) -> Unit,
     onQuickFuel: (odometer: Double, liters: Double, price: Double, type: String, isFullTank: Boolean) -> Unit,
     onConfirmMaintenance: (planId: Long, completedKm: Double, paidValue: Double?, workshop: String, notes: String) -> Unit,
@@ -228,6 +230,7 @@ fun DashboardScreen(
                 item {
                     HomeLamborghiniEfficiencyGauge(
                         uiState = uiState,
+                        obdState = obdState,
                         modifier = Modifier.padding(horizontal = 14.dp)
                     )
                 }
