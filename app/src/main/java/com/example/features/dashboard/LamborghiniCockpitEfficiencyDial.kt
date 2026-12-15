@@ -166,14 +166,14 @@ internal fun LamborghiniCockpitEfficiencyDial(
         native.drawText("km/L", cx - radius * 0.86f, cy - radius * 0.035f, numeralPaint)
         native.drawText("km/L", cx + radius * 0.86f, cy - radius * 0.035f, numeralPaint)
 
-        // Traditional long metallic needle, anchored exactly at the semicircle center.
+        // Short metallic pointer, as specified for the Huracán-inspired reference cluster.
         if (current != null) {
             val needleAngle = Math.toRadians((180f + fraction * 180f).toDouble())
             val nx = cos(needleAngle).toFloat()
             val ny = sin(needleAngle).toFloat()
             val pivot = Offset(cx, cy)
-            val tip = Offset(cx + nx * radius * 0.865f, cy + ny * radius * 0.865f)
-            val base = Offset(cx - nx * radius * 0.12f, cy - ny * radius * 0.12f)
+            val tip = Offset(cx + nx * radius * 0.57f, cy + ny * radius * 0.57f)
+            val base = Offset(cx - nx * radius * 0.075f, cy - ny * radius * 0.075f)
 
             drawLine(
                 color = Color(0x99000000),
@@ -191,15 +191,15 @@ internal fun LamborghiniCockpitEfficiencyDial(
             )
             drawLine(
                 color = Color(0xFFFF781F),
-                start = Offset(cx + nx * radius * 0.09f, cy + ny * radius * 0.09f),
+                start = Offset(cx + nx * radius * 0.045f, cy + ny * radius * 0.045f),
                 end = tip,
                 strokeWidth = w * 0.0028f,
                 cap = StrokeCap.Round
             )
             val needleTail = Path().apply {
-                moveTo(cx - nx * radius * 0.17f, cy - ny * radius * 0.17f)
-                lineTo(cx - nx * radius * 0.11f - ny * radius * 0.018f, cy - ny * radius * 0.11f + nx * radius * 0.018f)
-                lineTo(cx - nx * radius * 0.11f + ny * radius * 0.018f, cy - ny * radius * 0.11f - nx * radius * 0.018f)
+                moveTo(cx - nx * radius * 0.10f, cy - ny * radius * 0.10f)
+                lineTo(cx - nx * radius * 0.065f - ny * radius * 0.014f, cy - ny * radius * 0.065f + nx * radius * 0.014f)
+                lineTo(cx - nx * radius * 0.065f + ny * radius * 0.014f, cy - ny * radius * 0.065f - nx * radius * 0.014f)
                 close()
             }
             drawPath(needleTail, Color(0xFFBFC9D4))
