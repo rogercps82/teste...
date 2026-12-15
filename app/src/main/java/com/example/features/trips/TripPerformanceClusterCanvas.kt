@@ -245,17 +245,17 @@ internal fun PrimaryRpmSpeedClusterDial(
     val oxaniumTypeface = remember(context) {
         runCatching { ResourcesCompat.getFont(context, R.font.oxanium_extrabold) }.getOrNull()
     }
-    val numeralPaint = remember(orbitronTypeface) {
+    val numeralPaint = remember(oxaniumTypeface) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
-            typeface = orbitronTypeface ?: Typeface.DEFAULT_BOLD
+            typeface = oxaniumTypeface ?: Typeface.DEFAULT_BOLD
             isSubpixelText = true
         }
     }
-    val numeralShadowPaint = remember(orbitronTypeface) {
+    val numeralShadowPaint = remember(oxaniumTypeface) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
-            typeface = orbitronTypeface ?: Typeface.DEFAULT_BOLD
+            typeface = oxaniumTypeface ?: Typeface.DEFAULT_BOLD
             style = Paint.Style.STROKE
             strokeJoin = Paint.Join.ROUND
             isSubpixelText = true
