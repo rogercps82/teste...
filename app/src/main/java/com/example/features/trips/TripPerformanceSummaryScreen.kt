@@ -686,12 +686,20 @@ fun TripPerformanceSummaryScreen(
 private fun TripFuelEfficiencyHistoryCard(summary: CompletedTripPerformanceSummary) {
     val allHistory = summary.fuelEfficiencyHistory
     val periodState = remember { mutableStateOf("10") }
+    val fuelFilterState = remember { mutableStateOf(summary.fuelTypeAtStart ?: "TODOS") }
+    val purposeFilterState = remember { mutableStateOf(summary.purpose) }
     val selectedIdsState = remember { mutableStateOf(emptySet<Long>()) }
-    val history = when (periodState.value) {
+    val periodHistory = when (periodState.value) {
         "5" -> allHistory.takeLast(5)
         "10" -> allHistory.takeLast(10)
         else -> allHistory
     }
+    val history = periodHistory.filter { point ->
+        (fuelFilterState.value == "TODOS" || point.fuelType.equals(fuelFilterState.value, ignoreCase = true)) &&
+            point.purpose.equals(purposeFilterState.value, ignoreCase = true)
+    }
+    val fuelOptions = listOf("TODOS") + allHistory.map { it.fuelType }.distinct()
+    val purposeOptions = listOf("PESSOAL", "TRABALHO")
     val selected = history.filter { it.tripId in selectedIdsState.value }
     val previousAverage = history.filterNot { it.isCurrentTrip }
         .map { it.averageKmL }.takeIf { it.isNotEmpty() }?.average()
@@ -781,6 +789,38 @@ private fun TripFuelEfficiencyHistoryCard(summary: CompletedTripPerformanceSumma
                             fontWeight = FontWeight.Bold,
                             color = if ((periodState.value == "all" && option == "TODAS") || periodState.value == option) Color(0xFFFFC078) else TextSecondary
                         )
+                    )
+                }
+            }
+            Text(
+                text = "COMBUSTÍVEL",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextSecondary)
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                fuelOptions.forEach { option ->
+                    Text(
+                        text = option.uppercase(Locale("pt", "BR")),
+                        modifier = Modifier
+                            .clickable { fuelFilterState.value = option }
+                            .background(if (fuelFilterState.value == option) Color(0xFF71300F) else Color(0xFF111923), RoundedCornerShape(5.dp))
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = if (fuelFilterState.value == option) Color(0xFFFFC078) else TextSecondary)
+                    )
+                }
+            }
+            Text(
+                text = "MODALIDADE",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextSecondary)
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                purposeOptions.forEach { option ->
+                    Text(
+                        text = option,
+                        modifier = Modifier
+                            .clickable { purposeFilterState.value = option }
+                            .background(if (purposeFilterState.value.equals(option, true)) Color(0xFF71300F) else Color(0xFF111923), RoundedCornerShape(5.dp))
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = if (purposeFilterState.value.equals(option, true)) Color(0xFFFFC078) else TextSecondary)
                     )
                 }
             }
