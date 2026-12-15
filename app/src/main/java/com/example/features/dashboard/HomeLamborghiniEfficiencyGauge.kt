@@ -32,6 +32,9 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -240,7 +243,19 @@ fun HomeLamborghiniEfficiencyGauge(
                 Column(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .offset(y = 18.dp),
+                        .offset(y = 18.dp)
+                        .clip(CutCornerShape(9.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF020305), Color(0xFF111820), Color(0xFF05070A))
+                            )
+                        )
+                        .border(
+                            1.dp,
+                            Brush.verticalGradient(listOf(Color(0xFF71808E), Color(0xFF202832), Color(0xFF9AA6B1))),
+                            CutCornerShape(9.dp)
+                        )
+                        .padding(horizontal = 13.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
@@ -402,16 +417,43 @@ private fun SensorWing(
         modifier = modifier
             .fillMaxHeight()
             .clip(CutCornerShape(topStart = 3.dp, topEnd = 10.dp, bottomStart = 3.dp, bottomEnd = 10.dp))
-            .background(
-                Brush.horizontalGradient(
-                    listOf(Color(0xFF18212A), Color(0xFF080C11), Color(0xFF111820))
-                )
-            )
-            .border(
-                width = 0.8.dp,
-                color = Color(0xFF71808E).copy(alpha = 0.72f),
-                shape = CutCornerShape(topStart = 3.dp, topEnd = 10.dp, bottomStart = 3.dp, bottomEnd = 10.dp)
-            )
+            .drawWithCache {
+                onDrawBehind {
+                    val bevel = 2.dp.toPx()
+                    drawRoundRect(
+                        color = Color(0xFF000000),
+                        topLeft = Offset(1.dp.toPx(), 2.dp.toPx()),
+                        size = Size(size.width - 1.dp.toPx(), size.height - 2.dp.toPx()),
+                        cornerRadius = CornerRadius(9.dp.toPx())
+                    )
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            listOf(Color(0xFF9AA6B1), Color(0xFF252E38), Color(0xFF05080C), Color(0xFF687582))
+                        ),
+                        cornerRadius = CornerRadius(9.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = Color(0xFF080C11),
+                        topLeft = Offset(bevel, bevel),
+                        size = Size(size.width - bevel * 2, size.height - bevel * 2),
+                        cornerRadius = CornerRadius(7.dp.toPx())
+                    )
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            listOf(Color(0xFF1D2731), Color(0xFF070A0E), Color(0xFF111820))
+                        ),
+                        topLeft = Offset(3.dp.toPx(), 3.dp.toPx()),
+                        size = Size(size.width - 6.dp.toPx(), size.height - 6.dp.toPx()),
+                        cornerRadius = CornerRadius(6.dp.toPx())
+                    )
+                    drawLine(
+                        Color(0xFFCFD7DE).copy(alpha = 0.68f),
+                        Offset(8.dp.toPx(), 3.dp.toPx()),
+                        Offset(size.width - 13.dp.toPx(), 3.dp.toPx()),
+                        strokeWidth = 0.8.dp.toPx()
+                    )
+                }
+            }
             .padding(horizontal = 3.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp)
