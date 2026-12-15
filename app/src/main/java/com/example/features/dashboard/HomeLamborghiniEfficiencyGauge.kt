@@ -28,8 +28,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -87,16 +90,75 @@ fun HomeLamborghiniEfficiencyGauge(
         modifier = modifier
             .fillMaxWidth()
             .clip(CutCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 12.dp, bottomEnd = 12.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF111820), Color(0xFF050608), Color(0xFF0B1016), Color(0xFF151C24))
-                )
-            )
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(listOf(Color(0xFFB9C4CE), Color(0xFF46515C), Color(0xFF8D9AA6))),
-                shape = CutCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 12.dp, bottomEnd = 12.dp)
-            )
+            .drawWithCache {
+                val cut = 20.dp.toPx()
+                fun chassisPath(inset: Float): Path = Path().apply {
+                    val left = inset
+                    val top = inset
+                    val right = size.width - inset
+                    val bottom = size.height - inset
+                    val c = (cut - inset * 0.45f).coerceAtLeast(5.dp.toPx())
+                    moveTo(left + c, top)
+                    lineTo(right - c, top)
+                    lineTo(right, top + c)
+                    lineTo(right, bottom - c)
+                    lineTo(right - c, bottom)
+                    lineTo(left + c, bottom)
+                    lineTo(left, bottom - c)
+                    lineTo(left, top + c)
+                    close()
+                }
+                val outerShadow = chassisPath(0f)
+                val outerMetal = chassisPath(1.5.dp.toPx())
+                val innerBevel = chassisPath(5.dp.toPx())
+                val recessedFace = chassisPath(10.dp.toPx())
+                val insetLip = chassisPath(12.dp.toPx())
+                onDrawBehind {
+                    // Physical chassis: dark cast shadow, thick machined alloy and recessed cavity.
+                    drawPath(outerShadow, Color(0xFF020305))
+                    drawPath(
+                        outerMetal,
+                        Brush.verticalGradient(
+                            listOf(Color(0xFFE0E5E9), Color(0xFF65717D), Color(0xFF252E38), Color(0xFF9AA6B1))
+                        )
+                    )
+                    drawPath(
+                        outerMetal,
+                        Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFF65717D), Color(0xFF303944))),
+                        style = Stroke(width = 1.4.dp.toPx())
+                    )
+                    drawPath(
+                        innerBevel,
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF080B0F), Color(0xFF687582), Color(0xFF151C24), Color(0xFF030507))
+                        )
+                    )
+                    drawPath(
+                        recessedFace,
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF020305), Color(0xFF0B1016), Color(0xFF05070A), Color(0xFF111820))
+                        )
+                    )
+                    drawPath(
+                        insetLip,
+                        Brush.verticalGradient(listOf(Color(0xFF596674), Color(0xFF151C24), Color(0xFF070A0E))),
+                        style = Stroke(width = 1.2.dp.toPx())
+                    )
+                    // Top and lower bevel catchlights make the metal read as a solid part.
+                    drawLine(
+                        Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFE8EDF2).copy(alpha = 0.85f), Color.Transparent)),
+                        Offset(26.dp.toPx(), 3.dp.toPx()),
+                        Offset(size.width - 26.dp.toPx(), 3.dp.toPx()),
+                        strokeWidth = 1.2.dp.toPx()
+                    )
+                    drawLine(
+                        Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFFF781F).copy(alpha = 0.6f), Color.Transparent)),
+                        Offset(32.dp.toPx(), size.height - 3.dp.toPx()),
+                        Offset(size.width - 32.dp.toPx(), size.height - 3.dp.toPx()),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
+            }
             .testTag("home_lamborghini_efficiency_gauge")
             .padding(horizontal = 12.dp, vertical = 11.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
