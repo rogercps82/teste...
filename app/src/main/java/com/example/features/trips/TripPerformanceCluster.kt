@@ -42,7 +42,7 @@ import com.example.core.util.Formatters
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.theme.InterFontFamily
-import com.example.ui.theme.OrbitronFontFamily
+import com.example.ui.theme.OxaniumFontFamily
 import com.example.ui.theme.RajdhaniFontFamily
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -147,7 +147,7 @@ fun TripPerformanceCluster(
         instantConsumptionValue = instantPair?.first
         coolantTempValue = telemetry.resolveCoolantTempC()
         fuelBlocksValue = telemetry.fuelBlocksLit
-        fuelProgressBarsValue = telemetry.fuelProgressBars
+        fuelProgressBarsValue = fuelBlocksValue?.toDouble()
         fuelLitersValue = telemetry.estimatedFuelLiters
         autonomyKmValue = telemetry.estimatedAutonomyKm
         outsideTempStr = "-- °C"
@@ -493,7 +493,7 @@ private fun LeftVehicleStatusColumn(
                     Text(
                         text = odometerDisplay,
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = OrbitronFontFamily,
+                            fontFamily = OxaniumFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
                             color = Color.White
@@ -520,7 +520,7 @@ private fun LeftVehicleStatusColumn(
                     Text(
                         text = tripmeterDisplay,
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = OrbitronFontFamily,
+                            fontFamily = OxaniumFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
                             color = ClusterNeonOrange
@@ -564,7 +564,7 @@ private fun ClusterStatCell(
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = OrbitronFontFamily,
+                    fontFamily = OxaniumFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.5.sp,
                     color = Color.White
@@ -651,7 +651,7 @@ private fun ClusterModelBadge(modifier: Modifier = Modifier) {
                 append("RD")
             }
         },
-        fontFamily = OrbitronFontFamily,
+        fontFamily = OxaniumFontFamily,
         fontSize = 14.sp,
         letterSpacing = 1.sp,
         modifier = modifier.testTag("cluster_model_badge")
@@ -691,7 +691,7 @@ private fun ClusterBottomFooterBar(
                 Text(
                     text = outsideTempStr,
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = OrbitronFontFamily,
+                        fontFamily = OxaniumFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp,
                         lineHeight = 12.sp,
@@ -734,7 +734,7 @@ private fun ClusterBottomFooterBar(
             Text(
                 text = clockStr,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = OrbitronFontFamily,
+                    fontFamily = OxaniumFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.5.sp,
                     lineHeight = 12.sp,

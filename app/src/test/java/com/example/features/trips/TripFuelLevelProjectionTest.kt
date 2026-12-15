@@ -6,6 +6,7 @@ import com.example.domain.model.FuelCalibrationSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.roundToInt
 
 class TripFuelLevelProjectionTest {
 
@@ -70,6 +71,26 @@ class TripFuelLevelProjectionTest {
             4.0,
             Sandero10TelemetryPhysics.progressiveBarLevel(12.0, 45.0, calibration),
             0.001
+        )
+    }
+
+    @Test
+    fun tripFuelLevelUsesDistanceAndHistoricalAverageWithoutAddingIdleEstimateAgain() {
+        assertEquals(
+            2.0,
+            Sandero10TelemetryPhysics.estimateFuelConsumedLiters(
+                distanceKm = 24.0,
+                historicalKmL = 12.0
+            )!!,
+            0.001
+        )
+        assertEquals(
+            3,
+            Sandero10TelemetryPhysics.progressiveBarLevel(
+                litersRemaining = 14.0,
+                tankCapacityLiters = 45.0,
+                calibration = calibrationWithOnlyFourthBarMeasured()
+            ).roundToInt()
         )
     }
 
