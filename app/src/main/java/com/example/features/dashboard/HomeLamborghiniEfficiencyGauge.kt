@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +42,7 @@ import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.OxaniumFontFamily
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
 private val ClusterText = Color(0xFFE9EEF4)
 private val ClusterMuted = Color(0xFF9AA8B7)
@@ -147,65 +149,65 @@ fun HomeLamborghiniEfficiencyGauge(
             )
         )
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 470.dp)
-                .aspectRatio(1.48f)
-                .testTag("home_lamborghini_efficiency_dial"),
-            contentAlignment = Alignment.Center
-        ) {
-            LamborghiniCockpitEfficiencyDial(
-                value = if (cycle != null) animatedValue else null,
-                modifier = Modifier.fillMaxSize()
-            )
-            Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = 18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(0.dp)
-            ) {
-                Text(
-                    text = display,
-                    style = MaterialTheme.typography.displaySmall.copy(
-                        fontFamily = OxaniumFontFamily,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 39.sp,
-                        letterSpacing = 0.2.sp,
-                        color = ClusterText
-                    )
-                )
-                Text(
-                    text = "km/L",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = OxaniumFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        letterSpacing = 2.2.sp,
-                        color = ClusterMuted
-                    )
-                )
-            }
-        }
-
-        // Auxiliary side telemetry mirrors the reference cluster wings.
-        // Only fresh ELM327 readings are shown; unavailable values stay blanked.
+        // The two live auxiliary readouts flank the semicircle as integrated side wings.
+        // They are deliberately narrow, with no separate card row below the dial.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 3.dp, bottom = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(top = 2.dp, bottom = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             SensorWing(
-                label = "TEMP. ÁGUA",
-                value = coolantTemp?.let { "$it °C" } ?: "--",
-                modifier = Modifier.weight(1f)
+                label = "TEMP.\nÁGUA",
+                value = coolantTemp?.let { "$it°" } ?: "--",
+                modifier = Modifier.weight(0.235f)
             )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .widthIn(max = 470.dp)
+                    .aspectRatio(1.43f)
+                    .testTag("home_lamborghini_efficiency_dial"),
+                contentAlignment = Alignment.Center
+            ) {
+                LamborghiniCockpitEfficiencyDial(
+                    value = if (cycle != null) animatedValue else null,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .offset(y = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
+                    Text(
+                        text = display,
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontFamily = OxaniumFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 39.sp,
+                            letterSpacing = 0.2.sp,
+                            color = ClusterText
+                        )
+                    )
+                    Text(
+                        text = "km/L",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = OxaniumFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            letterSpacing = 2.2.sp,
+                            color = ClusterMuted
+                        )
+                    )
+                }
+            }
             SensorWing(
-                label = "BATERIA",
-                value = batteryVoltage?.takeIf { it.isFinite() }?.let { Formatters.formatNumber(it, 1) + " V" } ?: "--",
-                modifier = Modifier.weight(1f)
+                label = "BATT.",
+                value = batteryVoltage?.takeIf { it.isFinite() }?.let { Formatters.formatNumber(it, 1) + "V" } ?: "--",
+                modifier = Modifier.weight(0.235f)
             )
         }
 
@@ -336,29 +338,43 @@ private fun SensorWing(
 ) {
     Column(
         modifier = modifier
-            .clip(CutCornerShape(5.dp))
+            .clip(CutCornerShape(topStart = 3.dp, topEnd = 10.dp, bottomStart = 3.dp, bottomEnd = 10.dp))
             .background(
-                Brush.horizontalGradient(listOf(Color(0xFF111820), Color(0xFF070A0E), Color(0xFF111820)))
+                Brush.horizontalGradient(
+                    listOf(Color(0xFF18212A), Color(0xFF080C11), Color(0xFF111820))
+                )
             )
-            .border(1.dp, Color(0xFF52606D), CutCornerShape(5.dp))
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+            .border(
+                width = 0.8.dp,
+                color = Color(0xFF71808E).copy(alpha = 0.72f),
+                shape = CutCornerShape(topStart = 3.dp, topEnd = 10.dp, bottomStart = 3.dp, bottomEnd = 10.dp)
+            )
+            .padding(horizontal = 3.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = InterFontFamily,
-                fontSize = 8.sp,
+                fontSize = 7.sp,
+                lineHeight = 8.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.6.sp,
+                letterSpacing = 0.35.sp,
                 color = ClusterMuted
             )
+        )
+        Box(
+            Modifier
+                .fillMaxWidth(0.72f)
+                .height(1.dp)
+                .background(Brush.horizontalGradient(listOf(Color.Transparent, ClusterOrange.copy(alpha = 0.9f), Color.Transparent)))
         )
         Text(
             text = value,
             style = MaterialTheme.typography.titleSmall.copy(
                 fontFamily = OxaniumFontFamily,
-                fontSize = 14.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (value == "--") ClusterMuted else ClusterText
             )
