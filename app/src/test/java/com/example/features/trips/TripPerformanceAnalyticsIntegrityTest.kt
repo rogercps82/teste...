@@ -108,7 +108,7 @@ class TripPerformanceAnalyticsIntegrityTest {
     }
 
     @Test
-    fun fuelEfficiencyHistory_usesOnlyValidComparableTripsAndAddsCurrentTrip() {
+    fun fuelEfficiencyHistory_keepsFuelAndPurposeDimensionsForInteractiveFiltering() {
         val current = TripEntryEntity(
             id = 30L,
             startTimestamp = 30_000L,
@@ -153,9 +153,11 @@ class TripPerformanceAnalyticsIntegrityTest {
             historicalTrips = listOf(comparable, differentFuel, differentPurpose, missingFuelData)
         )
 
-        assertEquals(2, result.size)
+        assertEquals(4, result.size)
         assertEquals(12.5, result.first().averageKmL, 0.001)
         assertEquals(10L, result.first().tripId)
+        assertEquals("ETANOL", result[1].fuelType)
+        assertEquals("TRABALHO", result[2].purpose)
         assertEquals(10.0, result.last().averageKmL, 0.001)
         assertEquals(30L, result.last().tripId)
         assertEquals(true, result.last().isCurrentTrip)
