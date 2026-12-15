@@ -4,6 +4,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,15 +21,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.util.Formatters
-import com.example.features.trips.ClusterRedline
-import com.example.features.trips.PrimaryRpmSpeedClusterDial
 import com.example.ui.components.AutovexInsetField
 import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.theme.InterFontFamily
-import com.example.ui.theme.OrbitronFontFamily
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.OxaniumFontFamily
 
 /**
  * Home efficiency instrument using the same machined supercar dial as Trip Performance.
@@ -84,24 +84,54 @@ fun HomeLamborghiniEfficiencyGauge(
                     color = TextSecondary
                 )
             )
-            PrimaryRpmSpeedClusterDial(
-                rpm = null,
-                speedDisplay = display,
-                gearDisplay = "",
-                isStartStopReady = false,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 270.dp)
+                    .aspectRatio(1f)
                     .testTag("home_lamborghini_efficiency_dial"),
-                speedUnitLabel = "KM/L",
-                isEfficiencyMode = true,
-                efficiencyValue = if (cycle != null) animatedValue else null,
-                efficiencyMaxValue = 7.5f,
-                efficiencyAccentColor = ClusterRedline,
-                efficiencyGlowColor = ClusterRedline,
-                showGearIndicator = false,
-                showStartStopBadge = false
-            )
+                contentAlignment = Alignment.Center
+            ) {
+                LamborghiniCockpitEfficiencyDial(
+                    value = if (cycle != null) animatedValue else null,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = display,
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontFamily = OxaniumFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 39.sp,
+                            letterSpacing = 1.sp,
+                            color = TextPrimary
+                        )
+                    )
+                    Text(
+                        text = "KM/L",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = OxaniumFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            letterSpacing = 2.sp,
+                            color = TextSecondary
+                        )
+                    )
+                    Text(
+                        text = "CONSUMO MÉDIO",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 9.sp,
+                            letterSpacing = 1.sp,
+                            color = TextMuted
+                        )
+                    )
+                }
+            }
             AutovexInsetField(
                 modifier = Modifier.fillMaxWidth(),
                 cutCornerSize = 5.dp,
