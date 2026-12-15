@@ -224,7 +224,15 @@ fun DashboardScreen(
                     )
                 }
 
-                // 2. PAINEL DE MEDIÇÃO AUTOMÁTICA DE CONSUMO (100% BASEADO NO ROOM)
+                // 2. MOSTRADOR DE CONSUMO REAL — identidade visual compartilhada com Trip Performance
+                item {
+                    HomeLamborghiniEfficiencyGauge(
+                        uiState = uiState,
+                        modifier = Modifier.padding(horizontal = 14.dp)
+                    )
+                }
+
+                // 3. PAINEL DE MEDIÇÃO AUTOMÁTICA DE CONSUMO (100% BASEADO NO ROOM)
                 item {
                     AutomaticMeasurementPanel(
                         uiState = uiState,
