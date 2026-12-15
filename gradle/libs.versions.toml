@@ -47,6 +47,7 @@ googleid = "1.1.1"
 workRuntime = "2.10.0"
 pdfboxAndroid = "2.0.27.0"
 mlkitTextRecognition = "16.0.1"
+mapLibre = "13.6.1"
 
 
 [libraries]
@@ -108,6 +109,7 @@ googleid = { group = "com.google.android.libraries.identity.googleid", name = "g
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workRuntime" }
 pdfbox-android = { group = "com.tom-roush", name = "pdfbox-android", version.ref = "pdfboxAndroid" }
 mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTextRecognition" }
+maplibre-android = { group = "org.maplibre.gl", name = "android-sdk-opengl", version.ref = "mapLibre" }
 
 
 [plugins]
