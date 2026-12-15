@@ -890,14 +890,14 @@ object TripPerformanceAnalyticsEngine {
             .sortedBy { point ->
                 historicalTrips.firstOrNull { it.id == point.tripId }?.startTimestamp ?: 0L
             }
-            .takeLast(19)
             .toList()
+            .takeLast(19)
 
         val currentLiters = currentFuelLiters?.takeIf { it.isFinite() && it > 0.0 }
         val currentKmL = if (currentDistanceKm.isFinite() && currentDistanceKm > 0.0 && currentLiters != null) {
             (currentDistanceKm / currentLiters).takeIf { it.isFinite() && it > 0.0 }
         } else null
-        val currentPoint = currentKmL?.let { kmL ->
+        val currentPoint = if (currentKmL != null && currentLiters != null) {
             HistoricalTripFuelEfficiencyPoint(
                 tripId = currentTrip.id,
                 label = java.text.SimpleDateFormat("dd/MM", java.util.Locale("pt", "BR"))
@@ -905,12 +905,12 @@ object TripPerformanceAnalyticsEngine {
                 routeSubtitle = "${currentTrip.origin} ➔ ${currentTrip.destination}",
                 distanceKm = currentDistanceKm,
                 fuelLiters = currentLiters,
-                averageKmL = kmL,
+                averageKmL = currentKmL,
                 fuelType = currentTrip.fuelTypeAtStart.orEmpty(),
                 estimateMethod = currentEstimateMethod,
                 isCurrentTrip = true
             )
-        }
+        } else null
         return (historical + listOfNotNull(currentPoint)).takeLast(20)
     }
 
