@@ -67,7 +67,7 @@ fun HomeLamborghiniEfficiencyGauge(
         animationSpec = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
         label = "cockpit_semicircle_consumption_needle"
     )
-    val display = cycle?.let { Formatters.formatNumber(it.kmPerLiter, 1) } ?: "--"
+    val display = if (cycle != null) Formatters.formatNumber(animatedValue.toDouble(), 1) else "--"
     val currentOdometer = uiState.vehicle?.currentOdometer
         ?.takeIf { it.isFinite() && it > 0.0 }
     val overallAverage = uiState.telemetry.realKmL
