@@ -75,35 +75,71 @@ internal fun LamborghiniCockpitEfficiencyDial(
         val fraction = current?.div(35f) ?: 0f
         val segments = 52
         val segmentLength = radius * 0.125f
-        val segmentWidth = (w * 0.0145f).coerceIn(4.dp.toPx(), 7.dp.toPx())
+        val segmentWidth = (w * 0.019f).coerceIn(5.5.dp.toPx(), 9.dp.toPx())
 
-        // Deep instrument face, double metallic bezel and recessed inner track.
+        // Dark instrument bowl with a visible machined-metal rim.
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFF1B242E), Color(0xFF080C11), Color(0xFF020305)),
+                center = Offset(cx, cy - radius * 0.28f),
+                radius = radius * 1.28f
+            ),
+            radius = radius * 1.04f,
+            center = Offset(cx, cy)
+        )
+        // Cast shadow under the bezel, then outer alloy, black separation groove and inner lip.
         drawArc(
-            color = Color(0xFF05080D),
+            color = Color(0xEE000000),
             startAngle = 180f,
             sweepAngle = 180f,
             useCenter = false,
-            topLeft = Offset(cx - radius * 1.045f, cy - radius * 1.045f),
-            size = Size(radius * 2.09f, radius * 2.09f),
-            style = Stroke(width = w * 0.018f)
+            topLeft = Offset(cx - radius * 1.055f, cy - radius * 1.055f + 2.dp.toPx()),
+            size = Size(radius * 2.11f, radius * 2.11f),
+            style = Stroke(width = (radius * 0.095f).coerceAtLeast(7.dp.toPx()))
         )
         drawArc(
-            color = Color(0xFF9EABB8),
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFFE6EBEF), Color(0xFF7C8995), Color(0xFF303A45), Color(0xFFBAC4CD)),
+                start = Offset(cx - radius, cy - radius),
+                end = Offset(cx + radius, cy + radius)
+            ),
             startAngle = 180f,
             sweepAngle = 180f,
             useCenter = false,
-            topLeft = Offset(cx - radius, cy - radius),
-            size = Size(radius * 2f, radius * 2f),
-            style = Stroke(width = w * 0.0045f)
+            topLeft = Offset(cx - radius * 1.025f, cy - radius * 1.025f),
+            size = Size(radius * 2.05f, radius * 2.05f),
+            style = Stroke(width = (radius * 0.075f).coerceAtLeast(6.dp.toPx()))
         )
         drawArc(
-            color = Color(0xFF35414E),
+            color = Color(0xFF080B0F),
+            startAngle = 180f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(cx - radius * 0.982f, cy - radius * 0.982f),
+            size = Size(radius * 1.964f, radius * 1.964f),
+            style = Stroke(width = (radius * 0.027f).coerceAtLeast(2.dp.toPx()))
+        )
+        drawArc(
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFF667482), Color(0xFF151C24), Color(0xFFB7C1CA)),
+                start = Offset(cx - radius, cy),
+                end = Offset(cx + radius, cy)
+            ),
+            startAngle = 180f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(cx - radius * 0.952f, cy - radius * 0.952f),
+            size = Size(radius * 1.904f, radius * 1.904f),
+            style = Stroke(width = (radius * 0.012f).coerceAtLeast(1.dp.toPx()))
+        )
+        drawArc(
+            color = Color(0xFF020407),
             startAngle = 180f,
             sweepAngle = 180f,
             useCenter = false,
             topLeft = Offset(cx - radius * 0.82f, cy - radius * 0.82f),
             size = Size(radius * 1.64f, radius * 1.64f),
-            style = Stroke(width = w * 0.0025f)
+            style = Stroke(width = (radius * 0.014f).coerceAtLeast(1.dp.toPx()))
         )
 
         // Broad, individually separated radial segments, like an OEM performance cluster.
@@ -137,32 +173,39 @@ internal fun LamborghiniCockpitEfficiencyDial(
             }
 
             rotate(degrees = angle + 90f, pivot = center) {
+                // Each bar is a raised metal insert: contact shadow, dark sidewall, face and catchlight.
                 drawRoundRect(
-                    color = Color(0xAA020408),
-                    topLeft = Offset(center.x - segmentWidth / 2f + 1.dp.toPx(), center.y - segmentLength / 2f + 1.dp.toPx()),
+                    color = Color(0xE8000000),
+                    topLeft = Offset(center.x - segmentWidth / 2f + 1.8.dp.toPx(), center.y - segmentLength / 2f + 2.dp.toPx()),
                     size = Size(segmentWidth, segmentLength),
-                    cornerRadius = CornerRadius(segmentWidth * 0.12f)
+                    cornerRadius = CornerRadius(segmentWidth * 0.16f)
+                )
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        listOf(Color(0xFF05070A), Color(0xFF66727E), Color(0xFF111820))
+                    ),
+                    topLeft = Offset(center.x - segmentWidth / 2f - 0.7.dp.toPx(), center.y - segmentLength / 2f - 0.7.dp.toPx()),
+                    size = Size(segmentWidth + 1.4.dp.toPx(), segmentLength + 1.4.dp.toPx()),
+                    cornerRadius = CornerRadius(segmentWidth * 0.18f)
                 )
                 drawRoundRect(
                     brush = if (reached && isWarning) {
-                        Brush.verticalGradient(listOf(Color(0xFFFFA18D), Color(0xFFE52E32), Color(0xFF711B27)))
+                        Brush.verticalGradient(listOf(Color(0xFFFFC0B3), Color(0xFFFF4938), Color(0xFF8C1723), Color(0xFF4B1018)))
                     } else if (reached) {
-                        Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFBFC9D3), Color(0xFF697887)))
+                        Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFD9E0E7), Color(0xFF8795A2), Color(0xFF46515D)))
                     } else {
-                        Brush.verticalGradient(listOf(Color(0xFF424C57), Color(0xFF252C34), Color(0xFF171D24)))
+                        Brush.verticalGradient(listOf(Color(0xFF697582), Color(0xFF39434E), Color(0xFF202832), Color(0xFF11171E)))
                     },
                     topLeft = Offset(center.x - segmentWidth / 2f, center.y - segmentLength / 2f),
                     size = Size(segmentWidth, segmentLength),
-                    cornerRadius = CornerRadius(segmentWidth * 0.12f)
+                    cornerRadius = CornerRadius(segmentWidth * 0.16f)
                 )
-                if (reached) {
-                    drawRoundRect(
-                        color = if (isWarning) Color(0x99FFD1C8) else Color(0x99FFFFFF),
-                        topLeft = Offset(center.x - segmentWidth * 0.12f, center.y - segmentLength * 0.42f),
-                        size = Size(segmentWidth * 0.24f, segmentLength * 0.84f),
-                        cornerRadius = CornerRadius(segmentWidth * 0.08f)
-                    )
-                }
+                drawRoundRect(
+                    color = if (reached) Color(0xAFFFFFFF) else Color(0x667D8995),
+                    topLeft = Offset(center.x - segmentWidth * 0.31f, center.y - segmentLength * 0.43f),
+                    size = Size(segmentWidth * 0.19f, segmentLength * 0.80f),
+                    cornerRadius = CornerRadius(segmentWidth * 0.08f)
+                )
             }
         }
 
