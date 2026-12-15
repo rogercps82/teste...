@@ -33,6 +33,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.util.Formatters
+import com.example.features.obd.Elm327ProtocolEngine
+import com.example.features.obd.ObdLiveSnapshot
+import com.example.features.obd.ObdSensorFreshnessState
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.OxaniumFontFamily
 
@@ -48,6 +51,7 @@ private val ClusterDivider = Color(0xFF394653)
 @Composable
 fun HomeLamborghiniEfficiencyGauge(
     uiState: DashboardUiState,
+    obdState: ObdLiveSnapshot? = null,
     modifier: Modifier = Modifier
 ) {
     val cycle = uiState.latestCompletedCycle?.takeIf {
@@ -68,6 +72,11 @@ fun HomeLamborghiniEfficiencyGauge(
         ?.takeIf { it.isFinite() && it > 0.0 }
     val overallAverage = uiState.telemetry.realKmL
         ?.takeIf { it.isFinite() && it > 0.0 }
+    val nowMs = System.currentTimeMillis()
+    val coolantTemp = obdState?.takeIf {
+        it.getPidFreshnessState(Elm327ProtocolEngine.PID_COOLANT_TEMP, nowMs) == ObdSensorFreshnessState.UPDATED
+    }?.coolantTempC
+    val batteryVoltage = obdState?.takeIf { it.isVoltageFresh(nowMs) }?.batteryVoltageV
 
     Column(
         modifier = modifier
@@ -177,6 +186,26 @@ fun HomeLamborghiniEfficiencyGauge(
             }
         }
 
+        // Auxiliary side telemetry mirrors the reference cluster wings.
+        // Only fresh ELM327 readings are shown; unavailable values stay blanked.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 3.dp, bottom = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SensorWing(
+                label = "TEMP. ÁGUA",
+                value = coolantTemp?.let { "$it °C" } ?: "--",
+                modifier = Modifier.weight(1f)
+            )
+            SensorWing(
+                label = "BATERIA",
+                value = batteryVoltage?.takeIf { it.isFinite() }?.let { Formatters.formatNumber(it, 1) + " V" } ?: "--",
+                modifier = Modifier.weight(1f)
+            )
+        }
+
         // Integrated lower telemetry strip: actual cycle values only.
         Box(
             Modifier
@@ -265,6 +294,43 @@ private fun ClusterMetric(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = ClusterText
+            )
+        )
+    }
+}
+
+
+@Composable
+private fun SensorWing(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(5.dp))
+            .background(Color(0xFF0A1119))
+            .border(1.dp, Color(0xFF455565), RoundedCornerShape(5.dp))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = InterFontFamily,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.6.sp,
+                color = ClusterMuted
+            )
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontFamily = OxaniumFontFamily,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (value == "--") ClusterMuted else ClusterText
             )
         )
     }
