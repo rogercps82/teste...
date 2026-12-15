@@ -69,13 +69,13 @@ fun TireManagementPanel(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
-                "CONTROLE INDIVIDUAL DOS PNEUS",
+                "MAPA HOLOGRÁFICO DE PNEUS — SANDERO",
                 color = Color(0xFFFF781F),
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp
             )
             Text(
-                "Toque no pneu no desenho para consultar ou registrar os dados daquela posição. Use a seleção coletiva para aplicar a mesma inspeção aos quatro pneus.",
+                "Diagrama holográfico técnico do Sandero. Selecione cada posição para consultar pressão, sulcos e condição; a seleção coletiva aplica a inspeção aos quatro pneus.",
                 color = Color(0xFFD0D6DA),
                 fontSize = 12.sp
             )

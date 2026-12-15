@@ -91,6 +91,85 @@ class TripHistoryTelemetryCalculatorTest {
         assertTrue(restored?.hasUnmeasuredGpsGap == true)
     }
 
+
+    @Test
+    fun gpsRouteSampling_keepsMoreActualFixesThanDistanceAnchorAndPreservesTripStartAndEnd() {
+        val startTime = 1_780_000_000_000L
+        var snapshot = TripGpsLiveSnapshot(tripId = 31L, trackingStartedAtMs = startTime)
+        val startLatitude = -23.55
+        val longitude = -46.63
+
+        // 600 localizações reais simuladas, espaçadas em aproximadamente 5,5 m.
+        repeat(600) { index ->
+            snapshot = TripGpsMetricsEngine.processFix(
+                current = snapshot,
+                latitude = startLatitude + index * 0.00005,
+                longitude = longitude,
+                accuracyMeters = 5f,
+                reportedSpeedMps = 8f,
+                timestampMs = startTime + index * 2_000L
+            )
+        }
+
+        assertEquals(TripGpsMetricsEngine.MAX_ROUTE_POINTS, snapshot.routePoints.size)
+        assertEquals(startLatitude, snapshot.routePoints.first().latitude, 0.000001)
+        assertEquals(startLatitude + 599 * 0.00005, snapshot.routePoints.last().latitude, 0.000001)
+
+        val restored = TripGpsMetricsEngine.decodeSnapshotJson(
+            TripGpsMetricsEngine.encodeSnapshotJson(snapshot)
+        )
+        assertEquals(snapshot.routePoints.size, restored?.routePoints?.size)
+        assertEquals(snapshot.routePoints.first(), restored?.routePoints?.first())
+        assertEquals(snapshot.routePoints.last(), restored?.routePoints?.last())
+    }
+
+    @Test
+    fun gpsRouteSampling_recordsSlowCurvesWithoutChangingDistanceAnchorThreshold() {
+        val startTime = 1_780_000_000_000L
+        var snapshot = TripGpsLiveSnapshot(tripId = 32L)
+        snapshot = TripGpsMetricsEngine.processFix(
+            snapshot, -23.55, -46.63, 5f, 2f, startTime
+        )
+        snapshot = TripGpsMetricsEngine.processFix(
+            snapshot, -23.550035, -46.63, 5f, 2f, startTime + 5_500L
+        )
+
+        assertEquals(0.0, snapshot.distanceKm, 0.0001)
+        assertEquals(2, snapshot.routePoints.size)
+    }
+
+
+    @Test
+    fun gpsRouteGapMarker_isOnlySetWhenActualGpsFixIntervalExceedsSignalLossTimeout() {
+        val startTime = 1_780_000_000_000L
+        var snapshot = TripGpsLiveSnapshot(tripId = 33L)
+        snapshot = TripGpsMetricsEngine.processFix(
+            snapshot, -23.55, -46.63, 5f, 0f, startTime
+        )
+        // GPS continua recebendo fix válido durante uma parada longa; a rota não deve
+        // interpretar o intervalo entre pontos amostrados como perda de sinal.
+        repeat(15) { index ->
+            snapshot = TripGpsMetricsEngine.processFix(
+                snapshot, -23.55, -46.63, 5f, 0f, startTime + (index + 1) * 2_000L
+            )
+        }
+        snapshot = TripGpsMetricsEngine.processFix(
+            snapshot, -23.5499, -46.63, 5f, 8f, startTime + 32_000L
+        )
+        assertEquals(false, snapshot.routePoints.last().hasGapBefore)
+
+        // Um intervalo sem nenhum fix válido acima do timeout deve marcar a quebra.
+        snapshot = TripGpsMetricsEngine.processFix(
+            snapshot, -23.5498, -46.63, 5f, 8f, startTime + 60_000L
+        )
+        assertEquals(true, snapshot.routePoints.last().hasGapBefore)
+
+        val restored = TripGpsMetricsEngine.decodeSnapshotJson(
+            TripGpsMetricsEngine.encodeSnapshotJson(snapshot)
+        )
+        assertEquals(true, restored?.routePoints?.last()?.hasGapBefore)
+    }
+
     @Test
     fun usesFullOdometerDistanceWhenGpsDidNotMeasureAnySegments() {
         val result = TripHistoryTelemetryCalculator.capture(

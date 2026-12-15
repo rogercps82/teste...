@@ -58,6 +58,9 @@ internal fun CompletedTripRouteHistory(
     var replayProgress by remember(selectedTripId) { mutableFloatStateOf(0f) }
     var isPlaying by remember(selectedTripId) { mutableStateOf(false) }
     val motionEnabled = LocalMotionEnabled.current
+    val gpsGapCount = selectedRoute.routePoints.zipWithNext().count { (a, b) ->
+        b.hasGapBefore
+    }
 
     LaunchedEffect(selectedTripId, isPlaying, motionEnabled) {
         if (!isPlaying || !motionEnabled) return@LaunchedEffect
@@ -145,7 +148,7 @@ internal fun CompletedTripRouteHistory(
                     fontSize = 10.sp
                 )
                 Text(
-                    text = "${selectedRoute.routePoints.size} pontos GPS",
+                    text = "${selectedRoute.routePoints.size} pontos GPS • $gpsGapCount lacuna(s)",
                     color = TextSecondary,
                     fontFamily = InterFontFamily,
                     fontSize = 10.sp
@@ -208,7 +211,11 @@ internal fun CompletedTripRouteHistory(
                 }
             }
             Text(
-                text = "Traçado reconstruído dos pontos GPS gravados. Trechos sem sinal não são inventados; esta visualização é offline e não representa ruas ou navegação.",
+                text = if (selectedRoute.routePoints.size < 10) {
+                    "Esta viagem possui poucos pontos GPS gravados. Curvas e ruas não registradas não podem ser reconstruídas retroativamente."
+                } else {
+                    "Traçado detalhado com posições GPS realmente gravadas. Lacunas reais de sinal são separadas para não desenhar atalhos falsos. Mapa técnico offline, sem navegação por ruas."
+                },
                 color = TextSecondary,
                 fontFamily = InterFontFamily,
                 fontSize = 10.sp
@@ -260,19 +267,42 @@ private fun RouteReplayCanvas(
             )
         }
 
-        val fullPath = Path().apply {
-            moveTo(projected.first().x, projected.first().y)
-            projected.drop(1).forEach { lineTo(it.x, it.y) }
+        val gapBreaks = points.indices.drop(1).filter { index ->
+            points[index].hasGapBefore
+        }.toSet()
+        val segmentStarts = listOf(0) + gapBreaks.map { it }
+        val segmentEnds = gapBreaks.map { it - 1 } + points.lastIndex
+        segmentStarts.zip(segmentEnds).forEach { (start, end) ->
+            if (end <= start) return@forEach
+            val segmentPath = Path().apply {
+                moveTo(projected[start].x, projected[start].y)
+                for (index in start + 1..end) lineTo(projected[index].x, projected[index].y)
+            }
+            drawPath(
+                segmentPath,
+                Color(0xFF40505C),
+                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+            )
         }
-        drawPath(fullPath, Color(0xFF40505C), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
         val visibleCount = (1 + (progress * (projected.size - 1)).toInt()).coerceIn(1, projected.size)
-        val replayPath = Path().apply {
-            moveTo(projected.first().x, projected.first().y)
-            projected.take(visibleCount).drop(1).forEach { lineTo(it.x, it.y) }
+        segmentStarts.zip(segmentEnds).forEach { (start, end) ->
+            val visibleEnd = min(end, visibleCount - 1)
+            if (visibleEnd <= start) return@forEach
+            val replayPath = Path().apply {
+                moveTo(projected[start].x, projected[start].y)
+                for (index in start + 1..visibleEnd) lineTo(projected[index].x, projected[index].y)
+            }
+            drawPath(
+                replayPath,
+                Color(0xFFFF781F),
+                style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
+            )
         }
-        drawPath(replayPath, Color(0xFFFF781F), style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round))
         drawCircle(Color(0xFF55D68B), radius = 5.dp.toPx(), center = projected.first())
         drawCircle(Color(0xFFFF781F), radius = 5.dp.toPx(), center = projected.last())
         drawCircle(Color.White, radius = 4.dp.toPx(), center = projected[visibleCount - 1])
+        gapBreaks.forEach { index ->
+            drawCircle(Color(0xFFFFC078), radius = 3.dp.toPx(), center = projected[index])
+        }
     }
 }

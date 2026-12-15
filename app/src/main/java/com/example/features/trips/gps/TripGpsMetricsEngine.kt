@@ -19,7 +19,8 @@ enum class TripGpsSignalStatus {
 data class TripGpsRoutePoint(
     val latitude: Double,
     val longitude: Double,
-    val timestampMs: Long
+    val timestampMs: Long,
+    val hasGapBefore: Boolean = false
 )
 
 data class TripGpsLiveSnapshot(
@@ -40,6 +41,7 @@ data class TripGpsLiveSnapshot(
     val trackingStartedAtMs: Long? = null,
     val distanceStartedAtMs: Long? = null,
     val hasUnmeasuredGpsGap: Boolean = false,
+    val hasPendingRouteGap: Boolean = false,
     val gpsLossDetectedAtMs: Long? = null,
     val routePoints: List<TripGpsRoutePoint> = emptyList()
 ) {
@@ -104,6 +106,8 @@ object TripGpsMetricsEngine {
     const val MAX_VALID_SPEED_KMH = 260.0
     const val SIGNAL_LOSS_TIMEOUT_MS = 15_000L
     const val MAX_ROUTE_POINTS = 500
+    const val MIN_ROUTE_POINT_DISTANCE_METERS = 4.0
+    const val MIN_ROUTE_POINT_INTERVAL_MS = 5_000L
     private const val EARTH_RADIUS_METERS = 6_371_000.0
 
     fun processFix(
@@ -147,7 +151,10 @@ object TripGpsMetricsEngine {
                 lastAnchorLatitude = latitude,
                 lastAnchorLongitude = longitude,
                 lastFixTimestampMs = timestampMs,
-                routePoints = (current.routePoints + TripGpsRoutePoint(latitude, longitude, timestampMs)).takeLast(MAX_ROUTE_POINTS),
+                routePoints = appendBoundedRoutePoint(
+                    current.routePoints,
+                    TripGpsRoutePoint(latitude, longitude, timestampMs)
+                ),
                 trackingStartedAtMs = current.trackingStartedAtMs ?: timestampMs,
                 distanceStartedAtMs = current.distanceStartedAtMs ?: timestampMs
             )
@@ -213,6 +220,33 @@ object TripGpsMetricsEngine {
             0.0
         }
         val nextMaxSpeed = maxOf(current.maxSpeedKmh ?: 0.0, resolvedSpeedKmh)
+        val lastRoutePoint = current.routePoints.lastOrNull()
+        val routePointDistanceMeters = lastRoutePoint?.let {
+            haversineMeters(it.latitude, it.longitude, latitude, longitude)
+        } ?: Double.POSITIVE_INFINITY
+        // A trilha é amostrada separadamente do cálculo de distância:
+        // registra curvas com mais detalhe sem alterar o filtro de odometria GPS.
+        val shouldAppendRoutePoint = lastRoutePoint == null ||
+            routePointDistanceMeters >= MIN_ROUTE_POINT_DISTANCE_METERS ||
+            (
+                timestampMs - lastRoutePoint.timestampMs >= MIN_ROUTE_POINT_INTERVAL_MS &&
+                    routePointDistanceMeters >= 2.0 &&
+                    isMoving
+            )
+        val pendingRouteGap = current.hasPendingRouteGap || deltaMs > SIGNAL_LOSS_TIMEOUT_MS
+        val nextRoutePoints = if (shouldAppendRoutePoint) {
+            appendBoundedRoutePoint(
+                current.routePoints,
+                TripGpsRoutePoint(
+                    latitude = latitude,
+                    longitude = longitude,
+                    timestampMs = timestampMs,
+                    hasGapBefore = pendingRouteGap
+                )
+            )
+        } else {
+            current.routePoints
+        }
 
         return current.copy(
             status = TripGpsSignalStatus.ACTIVE,
@@ -228,13 +262,37 @@ object TripGpsMetricsEngine {
             lastAnchorLatitude = nextAnchorLat,
             lastAnchorLongitude = nextAnchorLon,
             lastFixTimestampMs = timestampMs,
-            routePoints = if (anchorExceeded) {
-                (current.routePoints + TripGpsRoutePoint(latitude, longitude, timestampMs)).takeLast(MAX_ROUTE_POINTS)
-            } else current.routePoints,
+            routePoints = nextRoutePoints,
             hasUnmeasuredGpsGap = current.hasUnmeasuredGpsGap || deltaMs > SIGNAL_LOSS_TIMEOUT_MS,
+            hasPendingRouteGap = if (shouldAppendRoutePoint) false else pendingRouteGap,
             gpsLossDetectedAtMs = current.gpsLossDetectedAtMs
                 ?: lastFixTs.takeIf { deltaMs > SIGNAL_LOSS_TIMEOUT_MS }?.plus(SIGNAL_LOSS_TIMEOUT_MS)
         )
+    }
+
+    private fun appendBoundedRoutePoint(
+        existing: List<TripGpsRoutePoint>,
+        point: TripGpsRoutePoint
+    ): List<TripGpsRoutePoint> = sampleRoutePoints(existing + point, MAX_ROUTE_POINTS)
+
+    private fun sampleRoutePoints(
+        points: List<TripGpsRoutePoint>,
+        limit: Int
+    ): List<TripGpsRoutePoint> {
+        if (points.size <= limit) return points
+        if (limit < 2) return points.takeLast(limit)
+        val lastIndex = points.lastIndex
+        var previousSourceIndex = -1
+        return (0 until limit).map { sampleIndex ->
+            val sourceIndex = (sampleIndex.toDouble() * lastIndex / (limit - 1)).toInt()
+            val gapBefore = if (previousSourceIndex < 0) {
+                points[sourceIndex].hasGapBefore
+            } else {
+                (previousSourceIndex + 1..sourceIndex).any { points[it].hasGapBefore }
+            }
+            previousSourceIndex = sourceIndex
+            points[sourceIndex].copy(hasGapBefore = gapBefore)
+        }
     }
 
     fun haversineMeters(
@@ -268,12 +326,14 @@ object TripGpsMetricsEngine {
         snapshot.trackingStartedAtMs?.let { obj.put("trackingStartedAtMs", it) }
         snapshot.distanceStartedAtMs?.let { obj.put("distanceStartedAtMs", it) }
         obj.put("hasUnmeasuredGpsGap", snapshot.hasUnmeasuredGpsGap)
+        obj.put("hasPendingRouteGap", snapshot.hasPendingRouteGap)
         val routeArray = org.json.JSONArray()
-        snapshot.routePoints.takeLast(MAX_ROUTE_POINTS).forEach { point ->
+        sampleRoutePoints(snapshot.routePoints, MAX_ROUTE_POINTS).forEach { point ->
             routeArray.put(JSONObject().apply {
                 put("lat", point.latitude)
                 put("lon", point.longitude)
                 put("ts", point.timestampMs)
+                put("gapBefore", point.hasGapBefore)
             })
         }
         obj.put("routePoints", routeArray)
@@ -302,6 +362,7 @@ object TripGpsMetricsEngine {
                 trackingStartedAtMs = if (obj.has("trackingStartedAtMs")) obj.optLong("trackingStartedAtMs") else null,
                 distanceStartedAtMs = if (obj.has("distanceStartedAtMs")) obj.optLong("distanceStartedAtMs") else null,
                 hasUnmeasuredGpsGap = obj.optBoolean("hasUnmeasuredGpsGap", false),
+                hasPendingRouteGap = obj.optBoolean("hasPendingRouteGap", false),
                 gpsLossDetectedAtMs = if (obj.has("gpsLossDetectedAtMs")) obj.optLong("gpsLossDetectedAtMs") else null,
                 routePoints = obj.optJSONArray("routePoints")?.let { array ->
                     (0 until array.length()).mapNotNull { index ->
@@ -310,9 +371,9 @@ object TripGpsMetricsEngine {
                         val lon = point.optDouble("lon", Double.NaN)
                         val ts = point.optLong("ts", -1L)
                         if (lat.isFinite() && lat in -90.0..90.0 && lon.isFinite() && lon in -180.0..180.0 && ts > 0L) {
-                            TripGpsRoutePoint(lat, lon, ts)
+                            TripGpsRoutePoint(lat, lon, ts, point.optBoolean("gapBefore", false))
                         } else null
-                    }.takeLast(MAX_ROUTE_POINTS)
+                    }.let { sampleRoutePoints(it, MAX_ROUTE_POINTS) }
                 } ?: emptyList()
             )
         } catch (_: Exception) {
