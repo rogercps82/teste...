@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,9 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,14 +24,17 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
 
 enum class TirePosition(val label: String, val shortLabel: String) {
     FRONT_LEFT("Dianteiro esquerdo", "DE"),
@@ -42,7 +44,6 @@ enum class TirePosition(val label: String, val shortLabel: String) {
 
     companion object {
         val all: Set<TirePosition> = entries.toSet()
-
         fun fromNormalizedPoint(x: Float, y: Float): TirePosition? {
             val left = x < 0.5f
             val front = y < 0.5f
@@ -56,10 +57,7 @@ enum class TirePosition(val label: String, val shortLabel: String) {
     }
 }
 
-/**
- * Diagrama vetorial de aparência tridimensional. Os quatro pneus são alvos
- * independentes de toque; a seleção coletiva é explícita e acessível.
- */
+/** Vista superior técnica e holográfica, com quatro pneus individualmente selecionáveis. */
 @Composable
 fun TireVehicleDiagram(
     selectedTires: Set<TirePosition>,
@@ -67,236 +65,149 @@ fun TireVehicleDiagram(
     onSelectAll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val accent = Color(0xFFFF781F)
-    val selected = selectedTires
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    val cyan = Color(0xFF63D7E8)
+    val orange = Color(0xFFFF781F)
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFF20262C), Color(0xFF0B0E11), Color(0xFF171C21))
-                    )
-                )
-                .border(1.dp, Color(0xFF59636C), RoundedCornerShape(18.dp))
-                .padding(horizontal = 12.dp, vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF101B22), Color(0xFF05090D), Color(0xFF111920))))
+                .border(1.dp, Color(0xFF46616B), RoundedCornerShape(16.dp))
+                .padding(horizontal = 10.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center
         ) {
             Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1.05f)
-                    .semantics {
-                        contentDescription =
-                            "Vista superior tridimensional do veículo. Toque em um dos quatro pneus para selecioná-lo."
-                    }
+                modifier = Modifier.fillMaxWidth().aspectRatio(1.08f)
+                    .semantics { contentDescription = "Diagrama holográfico técnico do Sandero em vista superior. Toque em um dos quatro pneus para selecionar." }
                     .pointerInput(selectedTires) {
                         detectTapGestures { point ->
                             val nx = (point.x / size.width).coerceIn(0f, 1f)
                             val ny = (point.y / size.height).coerceIn(0f, 1f)
-                            val wheel = wheelAt(nx, ny)
-                            if (wheel != null) onTireClick(wheel)
+                            wheelAt(nx, ny)?.let(onTireClick)
                         }
                     }
             ) {
                 val w = size.width
                 val h = size.height
                 val cx = w * 0.5f
-                val bodyW = w * 0.39f
-                val bodyLeft = cx - bodyW / 2f
-                val bodyTop = h * 0.045f
-                val bodyHeight = h * 0.91f
+                val grid = Color(0xFF4B9EAD).copy(alpha = 0.13f)
+                for (i in 1..7) drawLine(grid, Offset(w * i / 8f, h * 0.035f), Offset(w * i / 8f, h * 0.965f), w * 0.0018f)
+                for (i in 1..8) drawLine(grid, Offset(w * 0.035f, h * i / 9f), Offset(w * 0.965f, h * i / 9f), w * 0.0018f)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFF2A8FA2).copy(alpha = 0.2f), Color.Transparent), Offset(cx, h * 0.5f), w * 0.48f), w * 0.48f, Offset(cx, h * 0.5f))
+                drawCircle(cyan.copy(alpha = 0.2f), w * 0.43f, Offset(cx, h * 0.5f), style = Stroke(w * 0.0018f))
 
-                // Sombra projetada e chassi em camadas para dar profundidade.
-                drawRoundRect(
-                    color = Color.Black.copy(alpha = 0.72f),
-                    topLeft = Offset(bodyLeft - w * 0.018f, bodyTop + h * 0.012f),
-                    size = Size(bodyW + w * 0.036f, bodyHeight),
-                    cornerRadius = CornerRadius(w * 0.12f)
-                )
-                drawRoundRect(
-                    brush = Brush.horizontalGradient(
-                        listOf(Color(0xFF303941), Color(0xFF9AA4AC), Color(0xFF3A444C))
-                    ),
-                    topLeft = Offset(bodyLeft, bodyTop),
-                    size = Size(bodyW, bodyHeight),
-                    cornerRadius = CornerRadius(w * 0.115f)
-                )
-                drawRoundRect(
-                    brush = Brush.horizontalGradient(
-                        listOf(Color(0xFF66727B), Color(0xFFE0E5E8), Color(0xFF69747D))
-                    ),
-                    topLeft = Offset(bodyLeft + w * 0.012f, bodyTop + h * 0.018f),
-                    size = Size(bodyW - w * 0.024f, bodyHeight - h * 0.036f),
-                    cornerRadius = CornerRadius(w * 0.105f)
-                )
-
-                // Capô dianteiro, teto e traseira com volumes destacados.
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        listOf(Color(0xFFE4E8EA), Color(0xFF7C8992), Color(0xFF4D5962))
-                    ),
-                    topLeft = Offset(bodyLeft + w * 0.035f, bodyTop + h * 0.025f),
-                    size = Size(bodyW - w * 0.07f, h * 0.19f),
-                    cornerRadius = CornerRadius(w * 0.065f)
-                )
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        listOf(Color(0xFF26323B), Color(0xFF101820), Color(0xFF35414A))
-                    ),
-                    topLeft = Offset(bodyLeft + w * 0.055f, bodyTop + h * 0.235f),
-                    size = Size(bodyW - w * 0.11f, h * 0.49f),
-                    cornerRadius = CornerRadius(w * 0.075f)
-                )
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        listOf(Color(0xFF7E8B94), Color(0xFF25313A), Color(0xFF87939B))
-                    ),
-                    topLeft = Offset(bodyLeft + w * 0.075f, bodyTop + h * 0.255f),
-                    size = Size(bodyW - w * 0.15f, h * 0.205f),
-                    cornerRadius = CornerRadius(w * 0.045f)
-                )
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        listOf(Color(0xFF87939B), Color(0xFF26323B), Color(0xFF6E7A83))
-                    ),
-                    topLeft = Offset(bodyLeft + w * 0.075f, bodyTop + h * 0.505f),
-                    size = Size(bodyW - w * 0.15f, h * 0.195f),
-                    cornerRadius = CornerRadius(w * 0.045f)
-                )
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        listOf(Color(0xFF46525B), Color(0xFFD0D6DA), Color(0xFF59656E))
-                    ),
-                    topLeft = Offset(bodyLeft + w * 0.04f, bodyTop + h * 0.755f),
-                    size = Size(bodyW - w * 0.08f, h * 0.16f),
-                    cornerRadius = CornerRadius(w * 0.055f)
-                )
-
-                // Vincos laterais, faróis e lanternas.
-                drawLine(Color.White.copy(alpha = 0.62f), Offset(bodyLeft + w * 0.025f, bodyTop + h * 0.20f), Offset(bodyLeft + w * 0.025f, bodyTop + h * 0.77f), strokeWidth = w * 0.006f)
-                drawLine(Color(0xFF27313A), Offset(bodyLeft + bodyW - w * 0.025f, bodyTop + h * 0.20f), Offset(bodyLeft + bodyW - w * 0.025f, bodyTop + h * 0.77f), strokeWidth = w * 0.006f)
-                drawRoundRect(Color(0xFFFFF0C8), Offset(bodyLeft + w * 0.045f, bodyTop + h * 0.015f), Size(w * 0.07f, h * 0.018f), CornerRadius(w * 0.012f))
-                drawRoundRect(Color(0xFFFFF0C8), Offset(bodyLeft + bodyW - w * 0.115f, bodyTop + h * 0.015f), Size(w * 0.07f, h * 0.018f), CornerRadius(w * 0.012f))
-                drawRoundRect(Color(0xFFB52D25), Offset(bodyLeft + w * 0.045f, bodyTop + h * 0.895f), Size(w * 0.07f, h * 0.018f), CornerRadius(w * 0.012f))
-                drawRoundRect(Color(0xFFB52D25), Offset(bodyLeft + bodyW - w * 0.115f, bodyTop + h * 0.895f), Size(w * 0.07f, h * 0.018f), CornerRadius(w * 0.012f))
-
-                // Quatro pneus com aro metálico; seleção acende o contorno laranja.
-                TirePosition.entries.forEach { tire ->
-                    val (x, y) = wheelCenter(tire)
-                    val wheelW = w * 0.145f
-                    val wheelH = h * 0.19f
-                    val left = x * w - wheelW / 2f
-                    val top = y * h - wheelH / 2f
-                    drawRoundRect(
-                        color = Color(0xFF050708),
-                        topLeft = Offset(left - w * 0.008f, top - h * 0.008f),
-                        size = Size(wheelW + w * 0.016f, wheelH + h * 0.016f),
-                        cornerRadius = CornerRadius(w * 0.045f)
-                    )
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            listOf(Color(0xFF343B40), Color(0xFF080A0C), Color(0xFF20272C))
-                        ),
-                        topLeft = Offset(left, top),
-                        size = Size(wheelW, wheelH),
-                        cornerRadius = CornerRadius(w * 0.04f)
-                    )
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            listOf(Color(0xFFB8C0C5), Color(0xFF4B555C), Color(0xFF161B1F))
-                        ),
-                        topLeft = Offset(left + wheelW * 0.22f, top + wheelH * 0.13f),
-                        size = Size(wheelW * 0.56f, wheelH * 0.74f),
-                        cornerRadius = CornerRadius(w * 0.035f)
-                    )
-                    if (tire in selected) {
-                        drawRoundRect(
-                            color = accent,
-                            topLeft = Offset(left - w * 0.015f, top - h * 0.015f),
-                            size = Size(wheelW + w * 0.03f, wheelH + h * 0.03f),
-                            cornerRadius = CornerRadius(w * 0.05f),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.012f)
-                        )
-                    }
+                val body = Path().apply {
+                    moveTo(cx, h * 0.055f)
+                    cubicTo(w * 0.405f, h * 0.055f, w * 0.335f, h * 0.085f, w * 0.312f, h * 0.185f)
+                    lineTo(w * 0.285f, h * 0.315f)
+                    lineTo(w * 0.285f, h * 0.735f)
+                    cubicTo(w * 0.285f, h * 0.855f, w * 0.355f, h * 0.925f, cx, h * 0.94f)
+                    cubicTo(w * 0.645f, h * 0.925f, w * 0.715f, h * 0.855f, w * 0.715f, h * 0.735f)
+                    lineTo(w * 0.715f, h * 0.315f)
+                    lineTo(w * 0.688f, h * 0.185f)
+                    cubicTo(w * 0.665f, h * 0.085f, w * 0.595f, h * 0.055f, cx, h * 0.055f)
+                    close()
                 }
+                drawPath(body, Brush.horizontalGradient(listOf(Color(0xFF263A43), Color(0xFF8DA8B0), Color(0xFF344B55))))
+                drawPath(body, cyan.copy(alpha = 0.82f), style = Stroke(w * 0.006f))
+                drawPath(body, Color.White.copy(alpha = 0.22f), style = Stroke(w * 0.0018f))
+
+                val hood = Path().apply {
+                    moveTo(w * 0.355f, h * 0.105f); quadraticTo(cx, h * 0.075f, w * 0.645f, h * 0.105f)
+                    lineTo(w * 0.625f, h * 0.245f); quadraticTo(cx, h * 0.275f, w * 0.375f, h * 0.245f); close()
+                }
+                drawPath(hood, Brush.verticalGradient(listOf(Color(0xFFB5CBD0), Color(0xFF536D76), Color(0xFF243A43))))
+                drawPath(hood, cyan.copy(alpha = 0.48f), style = Stroke(w * 0.0025f))
+                val glass = Path().apply {
+                    moveTo(w * 0.365f, h * 0.285f); quadraticTo(cx, h * 0.255f, w * 0.635f, h * 0.285f)
+                    lineTo(w * 0.615f, h * 0.435f); quadraticTo(cx, h * 0.455f, w * 0.385f, h * 0.435f); close()
+                }
+                drawPath(glass, Brush.verticalGradient(listOf(Color(0xFF8ABBC5), Color(0xFF18323D), Color(0xFF0B1820))))
+                drawPath(glass, cyan.copy(alpha = 0.68f), style = Stroke(w * 0.003f))
+                val roof = Path().apply {
+                    moveTo(w * 0.385f, h * 0.465f); quadraticTo(cx, h * 0.445f, w * 0.615f, h * 0.465f)
+                    lineTo(w * 0.615f, h * 0.655f); quadraticTo(cx, h * 0.675f, w * 0.385f, h * 0.655f); close()
+                }
+                drawPath(roof, Brush.horizontalGradient(listOf(Color(0xFF233C46), Color(0xFF78949D), Color(0xFF233C46))))
+                drawPath(roof, cyan.copy(alpha = 0.54f), style = Stroke(w * 0.0028f))
+                val rear = Path().apply {
+                    moveTo(w * 0.385f, h * 0.685f); quadraticTo(cx, h * 0.665f, w * 0.615f, h * 0.685f)
+                    lineTo(w * 0.635f, h * 0.805f); quadraticTo(cx, h * 0.835f, w * 0.365f, h * 0.805f); close()
+                }
+                drawPath(rear, Brush.verticalGradient(listOf(Color(0xFF203A45), Color(0xFF8EBBC3), Color(0xFF152A33))))
+                drawPath(rear, cyan.copy(alpha = 0.55f), style = Stroke(w * 0.0028f))
+                drawLine(cyan.copy(alpha = 0.54f), Offset(w * 0.305f, h * 0.3f), Offset(w * 0.305f, h * 0.72f), w * 0.0025f)
+                drawLine(cyan.copy(alpha = 0.54f), Offset(w * 0.695f, h * 0.3f), Offset(w * 0.695f, h * 0.72f), w * 0.0025f)
+                drawLine(Color(0xFFFFE3B8), Offset(w * 0.385f, h * 0.073f), Offset(w * 0.615f, h * 0.073f), w * 0.007f)
+                drawLine(Color(0xFFFF5D48), Offset(w * 0.385f, h * 0.925f), Offset(w * 0.615f, h * 0.925f), w * 0.007f)
+
+                TirePosition.entries.forEach { tire ->
+                    val (nx, ny) = wheelCenter(tire)
+                    val center = Offset(nx * w, ny * h)
+                    val ww = w * 0.142f
+                    val wh = h * 0.178f
+                    val left = center.x - ww / 2f
+                    val top = center.y - wh / 2f
+                    val active = tire in selectedTires
+                    if (active) drawRoundRect(
+                        Brush.radialGradient(listOf(orange.copy(alpha = 0.44f), orange.copy(alpha = 0.04f), Color.Transparent), center, ww * 1.35f),
+                        Offset(left - ww * 0.25f, top - wh * 0.18f), Size(ww * 1.5f, wh * 1.36f), CornerRadius(w * 0.045f)
+                    )
+                    drawRoundRect(Color(0xFF020507), Offset(left - w * 0.006f, top - h * 0.006f), Size(ww + w * 0.012f, wh + h * 0.012f), CornerRadius(w * 0.035f))
+                    drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF080C10), Color(0xFF343E44), Color(0xFF080C10))), Offset(left, top), Size(ww, wh), CornerRadius(w * 0.032f))
+                    for (groove in 1..7) {
+                        val gy = top + wh * groove / 8f
+                        drawLine(Color(0xFF8B969B).copy(alpha = 0.46f), Offset(left + ww * 0.12f, gy), Offset(left + ww * 0.88f, gy), w * 0.0022f)
+                    }
+                    val rr = min(ww, wh) * 0.31f
+                    drawCircle(Color(0xFF101B21), rr * 1.17f, center)
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFFD4E3E7), Color(0xFF71858D), Color(0xFF263840)), center, rr * 1.25f), rr, center)
+                    drawCircle(Color(0xFF18272E), rr * 0.72f, center)
+                    for (spoke in 0 until 8) {
+                        val angle = spoke * (Math.PI / 4.0)
+                        val dx = cos(angle).toFloat(); val dy = sin(angle).toFloat()
+                        drawLine(Color(0xFFD6E4E7).copy(alpha = 0.82f), Offset(center.x + dx * rr * 0.18f, center.y + dy * rr * 0.18f), Offset(center.x + dx * rr * 0.66f, center.y + dy * rr * 0.66f), w * 0.0032f)
+                    }
+                    drawCircle(Color(0xFFE0EAEC), rr * 0.17f, center)
+                    drawRoundRect(if (active) orange else cyan.copy(alpha = 0.62f), Offset(left - w * if (active) 0.014f else 0.004f, top - h * if (active) 0.014f else 0.004f), Size(ww + w * if (active) 0.028f else 0.008f, wh + h * if (active) 0.028f else 0.008f), CornerRadius(w * 0.04f), style = Stroke(w * if (active) 0.006f else 0.002f))
+                }
+                drawLine(cyan.copy(alpha = 0.55f), Offset(cx, h * 0.015f), Offset(cx, h * 0.045f), w * 0.002f)
+                drawLine(cyan.copy(alpha = 0.55f), Offset(cx, h * 0.955f), Offset(cx, h * 0.985f), w * 0.002f)
             }
         }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TirePosition.entries.forEach { tire ->
-                val isSelected = tire in selected
+                val active = tire in selectedTires
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(if (isSelected) Color(0xFF3A2418) else Color(0xFF20262C))
-                        .border(
-                            1.dp,
-                            if (isSelected) accent else Color(0xFF56616A),
-                            RoundedCornerShape(9.dp)
-                        )
-                        .clickable { onTireClick(tire) }
-                        .padding(vertical = 8.dp),
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                        .background(if (active) Color(0xFF382316) else Color(0xFF18232A))
+                        .border(1.dp, if (active) orange else Color(0xFF42606A), RoundedCornerShape(8.dp))
+                        .clickable { onTireClick(tire) }.padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(
-                        tire.shortLabel,
-                        color = if (isSelected) accent else Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    )
-                    Text(
-                        tire.label,
-                        color = Color(0xFFB6C0C7),
-                        fontSize = 9.sp
-                    )
+                    Text(tire.shortLabel, color = if (active) orange else cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(tire.label, color = Color(0xFFBAC8CD), fontSize = 9.sp)
                 }
             }
         }
-
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF343B42))
-                .border(1.dp, accent.copy(alpha = 0.8f), RoundedCornerShape(10.dp))
-                .clickable(onClick = onSelectAll)
-                .padding(vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                .background(Color(0xFF1B2A32)).border(1.dp, orange.copy(alpha = 0.8f), RoundedCornerShape(9.dp))
+                .clickable(onClick = onSelectAll).padding(vertical = 12.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                "SELECIONAR OS 4 PNEUS",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-            )
+            Text("SELECIONAR OS 4 PNEUS", color = Color(0xFFFFC08E), fontWeight = FontWeight.Bold, fontSize = 13.sp)
         }
     }
 }
 
 private fun wheelCenter(tire: TirePosition): Pair<Float, Float> = when (tire) {
-    TirePosition.FRONT_LEFT -> 0.285f to 0.265f
-    TirePosition.FRONT_RIGHT -> 0.715f to 0.265f
-    TirePosition.REAR_LEFT -> 0.285f to 0.735f
-    TirePosition.REAR_RIGHT -> 0.715f to 0.735f
+    TirePosition.FRONT_LEFT -> 0.245f to 0.265f
+    TirePosition.FRONT_RIGHT -> 0.755f to 0.265f
+    TirePosition.REAR_LEFT -> 0.245f to 0.735f
+    TirePosition.REAR_RIGHT -> 0.755f to 0.735f
 }
-
-private fun wheelAt(x: Float, y: Float): TirePosition? {
-    return TirePosition.entries.minByOrNull { tire ->
-        val (cx, cy) = wheelCenter(tire)
-        val dx = abs(x - cx) / 0.16f
-        val dy = abs(y - cy) / 0.22f
-        dx * dx + dy * dy
-    }?.takeIf { tire ->
-        val (cx, cy) = wheelCenter(tire)
-        abs(x - cx) <= 0.105f && abs(y - cy) <= 0.145f
-    }
+private fun wheelAt(x: Float, y: Float): TirePosition? = TirePosition.entries.firstOrNull { tire ->
+    val (cx, cy) = wheelCenter(tire)
+    abs(x - cx) <= 0.105f && abs(y - cy) <= 0.135f
 }

@@ -136,6 +136,15 @@ fun FinishTripDialog(
                 color = TextSecondary
             )
         )
+        Text(
+            text = "OBD é opcional. Se não conectou o ELM327, informe o odômetro final: a distância será calculada pela diferença entre os odômetros inicial e final.",
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontFamily = InterFontFamily,
+                color = TextSecondary,
+                fontSize = 11.sp
+            ),
+            modifier = Modifier.testTag("txt_trip_odometer_fallback_help")
+        )
 
         AutovexGlassTextField(
             value = endOdometerText,
@@ -502,11 +511,23 @@ fun EditTripDialog(
                 modifier = Modifier.testTag("chk_edit_trip_datetime")
             )
             Text(
-                text = "Editar data e horário do deslocamento",
+                text = "Editar data e horário (reavaliar pedágios Veloe)",
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontFamily = InterFontFamily,
                     color = TextPrimary
                 )
+            )
+        }
+
+        if (editDateTime && purpose == "TRABALHO") {
+            Text(
+                text = "Ao salvar, o AUTOVEX reavalia as passagens importadas do Veloe no novo intervalo de horário e atualiza as associações e reembolsos afetados.",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = InterFontFamily,
+                    color = TextSecondary,
+                    fontSize = 11.sp
+                ),
+                modifier = Modifier.testTag("txt_trip_datetime_veloe_reassociation_help")
             )
         }
 

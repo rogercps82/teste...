@@ -1171,6 +1171,18 @@ private fun TripItemCard(
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = OrbitronFontFamily, fontFeatureSettings = "tnum", color = TextPrimary, fontSize = 10.sp)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (trip.distanceSource == "ODOMETER_ONLY") {
+                            Text(
+                                text = "DISTÂNCIA PELO ODÔMETRO",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = RajdhaniFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF83C7D5),
+                                    fontSize = 9.sp
+                                ),
+                                modifier = Modifier.testTag("badge_trip_odometer_distance")
+                            )
+                        }
                         if (item.associatedTolls.isNotEmpty()) {
                             Text(
                                 text = "Pedágios: ${item.associatedTolls.size} (${Formatters.formatCurrency(item.allTollsTotal)})",

@@ -296,11 +296,11 @@ class TripRepositoryImpl(
                 sanitized
             }
 
-            val otherAffectedTripIds = associateTollsForTrip(sanitizedTrip)
+            // Alterar a data/hora pode mover uma passagem Veloe para outra viagem.
+            // Recalcula todas as associações, preservando vínculos manuais explícitos.
+            val reassociation = reassociateTollsRetroactively()
+            reassociation.getOrElse { error -> return Result.failure(error) }
             revenueRepository.syncTripReimbursements(sanitizedTrip.id)
-            otherAffectedTripIds.filter { it != sanitizedTrip.id }.forEach { otherId ->
-                revenueRepository.syncTripReimbursements(otherId)
-            }
 
             Result.success(Unit)
         } catch (e: Exception) {
