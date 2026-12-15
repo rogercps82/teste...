@@ -61,6 +61,7 @@ internal fun CompletedTripRouteHistory(
     val gpsGapCount = selectedRoute.routePoints.zipWithNext().count { (a, b) ->
         b.hasGapBefore
     }
+    var showTechnicalRouteMap by remember(selectedTripId) { mutableStateOf(false) }
 
     LaunchedEffect(selectedTripId, isPlaying, motionEnabled) {
         if (!isPlaying || !motionEnabled) return@LaunchedEffect
@@ -129,11 +130,34 @@ internal fun CompletedTripRouteHistory(
                 }
             }
 
-            RouteReplayCanvas(
-                route = selectedRoute,
-                progress = replayProgress,
-                modifier = Modifier.fillMaxWidth().height(190.dp)
-            )
+            AutovexInsetField(
+                modifier = Modifier.fillMaxWidth().clickable { showTechnicalRouteMap = !showTechnicalRouteMap },
+                cutCornerSize = 4.dp,
+                cornerRadius = 0.dp,
+                hasAccentSeam = !showTechnicalRouteMap
+            ) {
+                Text(
+                    text = if (showTechnicalRouteMap) "ABRIR MAPA DE RUAS" else "VER TRAÇADO TÉCNICO GPS",
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                    color = Color(0xFFFF781F),
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                )
+            }
+            if (showTechnicalRouteMap) {
+                RouteReplayCanvas(
+                    route = selectedRoute,
+                    progress = replayProgress,
+                    modifier = Modifier.fillMaxWidth().height(190.dp)
+                )
+            } else {
+                TripStreetRouteMap(
+                    route = selectedRoute,
+                    progress = replayProgress,
+                    modifier = Modifier.fillMaxWidth().height(190.dp)
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -214,7 +238,7 @@ internal fun CompletedTripRouteHistory(
                 text = if (selectedRoute.routePoints.size < 10) {
                     "Esta viagem possui poucos pontos GPS gravados. Curvas e ruas não registradas não podem ser reconstruídas retroativamente."
                 } else {
-                    "Traçado detalhado com posições GPS realmente gravadas. Lacunas reais de sinal são separadas para não desenhar atalhos falsos. Mapa técnico offline, sem navegação por ruas."
+                    if (showTechnicalRouteMap) "Traçado técnico offline com posições GPS realmente gravadas. Lacunas reais de sinal são separadas; nenhum ponto é inventado." else "Mapa geográfico com ruas e referências do OpenStreetMap. O trajeto sobreposto usa apenas os pontos GPS gravados; lacunas de sinal não são ligadas artificialmente."
                 },
                 color = TextSecondary,
                 fontFamily = InterFontFamily,
