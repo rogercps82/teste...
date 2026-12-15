@@ -265,6 +265,31 @@ fun HomeLamborghiniEfficiencyGauge(
                 modifier = Modifier.weight(1f)
             )
         }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("CHK", style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = OxaniumFontFamily, fontSize = 8.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = ClusterMuted
+            ))
+            Text(
+                SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = OxaniumFontFamily, fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold, color = ClusterText
+                )
+            )
+            Text("-- °C", style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = OxaniumFontFamily, fontSize = 9.sp,
+                fontWeight = FontWeight.Bold, color = ClusterMuted
+            ))
+            Text("0.0", style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = OxaniumFontFamily, fontSize = 8.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = ClusterMuted
+            ))
+        }
     }
 }
 
