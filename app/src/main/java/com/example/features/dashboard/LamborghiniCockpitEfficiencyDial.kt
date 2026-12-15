@@ -254,7 +254,13 @@ internal fun LamborghiniCockpitEfficiencyDial(
             val perpendicular = Offset(-ny, nx)
             val needleBase = Offset(cx - nx * radius * 0.035f, cy - ny * radius * 0.035f)
             val needleTip = Offset(cx + nx * radius * 0.57f, cy + ny * radius * 0.57f)
-            val halfWidth = radius * 0.012f
+            val halfWidth = radius * 0.019f
+            val needleEdge = Path().apply {
+                moveTo(needleBase.x + perpendicular.x * halfWidth * 1.65f, needleBase.y + perpendicular.y * halfWidth * 1.65f)
+                lineTo(needleTip.x, needleTip.y)
+                lineTo(needleBase.x - perpendicular.x * halfWidth * 1.65f, needleBase.y - perpendicular.y * halfWidth * 1.65f)
+                close()
+            }
             val needleShape = Path().apply {
                 moveTo(needleBase.x + perpendicular.x * halfWidth, needleBase.y + perpendicular.y * halfWidth)
                 lineTo(needleTip.x, needleTip.y)
@@ -262,16 +268,24 @@ internal fun LamborghiniCockpitEfficiencyDial(
                 close()
             }
             val needleShadow = Path().apply {
-                moveTo(needleBase.x + 1.dp.toPx(), needleBase.y + 1.dp.toPx())
-                lineTo(needleTip.x + 1.dp.toPx(), needleTip.y + 1.dp.toPx())
-                lineTo(needleBase.x - perpendicular.x * halfWidth + 1.dp.toPx(), needleBase.y - perpendicular.y * halfWidth + 1.dp.toPx())
+                moveTo(needleBase.x + 1.8.dp.toPx(), needleBase.y + 1.8.dp.toPx())
+                lineTo(needleTip.x + 1.8.dp.toPx(), needleTip.y + 1.8.dp.toPx())
+                lineTo(needleBase.x - perpendicular.x * halfWidth * 1.65f + 1.8.dp.toPx(), needleBase.y - perpendicular.y * halfWidth * 1.65f + 1.8.dp.toPx())
                 close()
             }
-            drawPath(needleShadow, Color(0xCC000000))
+            drawPath(needleShadow, Color(0xF5000000))
+            drawPath(
+                needleEdge,
+                Brush.linearGradient(
+                    listOf(Color(0xFF303A44), Color(0xFF070A0E), Color(0xFF8794A0)),
+                    start = needleBase,
+                    end = needleTip
+                )
+            )
             drawPath(
                 needleShape,
                 Brush.linearGradient(
-                    colors = listOf(Color(0xFFFFFFFF), Color(0xFF9EABB8), Color(0xFFEAF0F5)),
+                    colors = listOf(Color(0xFFFFFFFF), Color(0xFFD7DFE6), Color(0xFF778592), Color(0xFFEAF0F5)),
                     start = needleBase,
                     end = needleTip
                 )
@@ -280,15 +294,38 @@ internal fun LamborghiniCockpitEfficiencyDial(
                 color = Color(0xFFFF781F),
                 start = Offset(cx + nx * radius * 0.045f, cy + ny * radius * 0.045f),
                 end = needleTip,
-                strokeWidth = w * 0.0018f,
+                strokeWidth = w * 0.0025f,
                 cap = StrokeCap.Round
             )
         }
 
-        // Metallic center pivot.
-        drawCircle(Color(0xFF020408), radius * 0.067f, Offset(cx, cy))
-        drawCircle(Color(0xFF9CAAB8), radius * 0.048f, Offset(cx, cy))
-        drawCircle(Color(0xFFE3E9EF), radius * 0.029f, Offset(cx, cy))
+        // Recessed bearing seat and raised machined center cap.
+        drawCircle(Color(0xF5000000), radius * 0.082f, Offset(cx, cy + 1.dp.toPx()))
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFFEDF2F6), Color(0xFF7C8995), Color(0xFF171E26)),
+                center = Offset(cx - radius * 0.018f, cy - radius * 0.025f),
+                radius = radius * 0.09f
+            ),
+            radius = radius * 0.071f,
+            center = Offset(cx, cy)
+        )
+        drawCircle(Color(0xFF05080C), radius * 0.050f, Offset(cx, cy))
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFFBFC9D2), Color(0xFF586572), Color(0xFF111820)),
+                center = Offset(cx - radius * 0.012f, cy - radius * 0.015f),
+                radius = radius * 0.05f
+            ),
+            radius = radius * 0.044f,
+            center = Offset(cx, cy)
+        )
         drawCircle(Color(0xFFFF781F), radius * 0.012f, Offset(cx, cy))
+        drawCircle(
+            color = Color(0x99FFFFFF),
+            radius = radius * 0.063f,
+            center = Offset(cx - radius * 0.006f, cy - radius * 0.006f),
+            style = Stroke(width = 0.7.dp.toPx())
+        )
     }
 }
