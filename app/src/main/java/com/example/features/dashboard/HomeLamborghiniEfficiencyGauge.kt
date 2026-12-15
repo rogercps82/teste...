@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -81,19 +82,19 @@ fun HomeLamborghiniEfficiencyGauge(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = 17.dp, topEnd = 17.dp, bottomStart = 11.dp, bottomEnd = 11.dp))
+            .clip(CutCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 12.dp, bottomEnd = 12.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF18222D), Color(0xFF070B11), Color(0xFF101923))
+                    listOf(Color(0xFF111820), Color(0xFF050608), Color(0xFF0B1016), Color(0xFF151C24))
                 )
             )
             .border(
                 width = 1.dp,
-                brush = Brush.verticalGradient(listOf(Color(0xFFB8C5D1), Color(0xFF465564), Color(0xFF7D8B98))),
-                shape = RoundedCornerShape(topStart = 17.dp, topEnd = 17.dp, bottomStart = 11.dp, bottomEnd = 11.dp)
+                brush = Brush.verticalGradient(listOf(Color(0xFFB9C4CE), Color(0xFF46515C), Color(0xFF8D9AA6))),
+                shape = CutCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 12.dp, bottomEnd = 12.dp)
             )
             .testTag("home_lamborghini_efficiency_gauge")
-            .padding(horizontal = 11.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 11.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -308,9 +309,11 @@ private fun SensorWing(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(5.dp))
-            .background(Color(0xFF0A1119))
-            .border(1.dp, Color(0xFF455565), RoundedCornerShape(5.dp))
+            .clip(CutCornerShape(5.dp))
+            .background(
+                Brush.horizontalGradient(listOf(Color(0xFF111820), Color(0xFF070A0E), Color(0xFF111820)))
+            )
+            .border(1.dp, Color(0xFF52606D), CutCornerShape(5.dp))
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
