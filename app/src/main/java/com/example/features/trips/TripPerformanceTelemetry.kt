@@ -265,6 +265,16 @@ object Sandero10TelemetryPhysics {
     }
 
     /**
+     * Estima o combustível consumido usando apenas a distância medida e a média histórica
+     * validada. Evita somar novamente marcha lenta/ajustes OBD no indicador de nível do tanque.
+     */
+    fun estimateFuelConsumedLiters(distanceKm: Double?, historicalKmL: Double?): Double? {
+        val distance = distanceKm?.takeIf { it.isFinite() && it >= 0.0 } ?: return null
+        val kmPerLiter = historicalKmL?.takeIf { it.isFinite() && it > 0.0 } ?: return null
+        return (distance / kmPerLiter).takeIf { it.isFinite() && it >= 0.0 }
+    }
+
+    /**
      * Calcula a autonomia estimada (km) do Sandero 1.0 com base nos litros restantes e consumo médio.
      */
     fun calculateSanderoAutonomyKm(
@@ -684,21 +694,13 @@ object TripPerformanceTelemetryBuilder {
                 ?: smartOpeningLiters?.coerceIn(0.0, tankCapacity)
         }
 
-        val tripFuelEstimate = if (activeTrip != null) {
-            TripFuelEstimateEngine.calculate(
-                distanceKm = tripDistanceForFuel,
-                historicalKmL = referenceKmL,
-                idleTimeMs = sessionAnalytics.idleTimeMs,
-                estimatedIdleFuelLiters = sessionAnalytics.estimatedIdleFuelLiters.takeIf { sessionAnalytics.hasIdleTelemetry },
-                rpmEcoTimeMs = sessionAnalytics.rpmEcoTimeMs,
-                rpmCruiseTimeMs = sessionAnalytics.rpmCruiseTimeMs,
-                rpmHighTimeMs = sessionAnalytics.rpmHighTimeMs,
-                fuelType = activeTrip.fuelTypeAtStart ?: activeFuel,
-                obdMovingFuelLiters = sessionAnalytics.obdMovingFuelLiters,
-                obdMovingDistanceKm = sessionAnalytics.obdMovingDistanceKm
-            )
-        } else null
-        val consumedLiters = tripFuelEstimate?.totalLiters?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+        // O nível do tanque usa uma única regra previsível: litros de abertura menos
+        // distância/consumo histórico. A telemetria de marcha lenta e OBD continua disponível
+        // nos indicadores de desempenho, mas não é somada novamente ao nível do tanque.
+        val distanceConsumedLiters = Sandero10TelemetryPhysics.estimateFuelConsumedLiters(
+            distanceKm = tripDistanceForFuel,
+            historicalKmL = referenceKmL
+        )
         val odometerForFuel = currentOdo ?: activeTrip?.let { trip ->
             tripDistanceForFuel?.takeIf { it.isFinite() && it >= 0.0 }?.let { trip.startOdometer + it }
         }
@@ -715,7 +717,9 @@ object TripPerformanceTelemetryBuilder {
             )
         } else null
         val remainingLiters = remainingAfterTripRefuels
-            ?: openingLiters?.let { (it - consumedLiters).coerceIn(0.0, tankCapacity) }
+            ?: openingLiters?.let {
+                (it - (distanceConsumedLiters ?: 0.0)).coerceIn(0.0, tankCapacity)
+            }
         val progressBars = remainingLiters?.let { Sandero10TelemetryPhysics.progressiveBarLevel(it, tankCapacity, calibration) }
         val fuelBlocks9 = progressBars?.roundToInt()?.coerceIn(0, 9)
 
