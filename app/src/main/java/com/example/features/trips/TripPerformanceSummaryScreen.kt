@@ -36,6 +36,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -681,7 +683,21 @@ fun TripPerformanceSummaryScreen(
 
 @Composable
 private fun TripFuelEfficiencyHistoryCard(summary: CompletedTripPerformanceSummary) {
-    val history = summary.fuelEfficiencyHistory
+    val allHistory = summary.fuelEfficiencyHistory
+    val periodState = remember { mutableStateOf("10") }
+    val selectedIdsState = remember { mutableStateOf(emptySet<Long>()) }
+    val history = when (periodState.value) {
+        "5" -> allHistory.takeLast(5)
+        "10" -> allHistory.takeLast(10)
+        else -> allHistory
+    }
+    val selected = history.filter { it.tripId in selectedIdsState.value }
+    val previousAverage = history.filterNot { it.isCurrentTrip }
+        .map { it.averageKmL }.takeIf { it.isNotEmpty() }?.average()
+    val currentAverage = history.firstOrNull { it.isCurrentTrip }?.averageKmL
+    val delta = if (currentAverage != null && previousAverage != null && previousAverage > 0.0) {
+        (currentAverage / previousAverage - 1.0) * 100.0
+    } else null
     AutovexMetallicPanel(
         hasOrangeBottomGlow = true,
         cutCornerSize = 10.dp,
@@ -748,6 +764,29 @@ private fun TripFuelEfficiencyHistoryCard(summary: CompletedTripPerformanceSumma
                 )
             }
 
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("5", "10", "TODAS").forEach { option ->
+                    Text(
+                        text = option,
+                        modifier = Modifier
+                            .clickable { periodState.value = if (option == "TODAS") "all" else option }
+                            .background(
+                                if ((periodState.value == "all" && option == "TODAS") || periodState.value == option) Color(0xFF71300F) else Color(0xFF111923),
+                                RoundedCornerShape(5.dp)
+                            )
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = if ((periodState.value == "all" && option == "TODAS") || periodState.value == option) Color(0xFFFFC078) else TextSecondary
+                        )
+                    )
+                }
+            }
+            Text(
+                text = "TOQUE NAS BARRAS PARA SELECIONAR ATÉ DUAS VIAGENS",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextSecondary)
+            )
             if (history.isEmpty()) {
                 Text(
                     text = "Ainda não há dados válidos para comparar. O gráfico será preenchido quando houver viagens concluídas com distância e combustível registrados.",
@@ -769,7 +808,20 @@ private fun TripFuelEfficiencyHistoryCard(summary: CompletedTripPerformanceSumma
                         ),
                         label = "fuel_efficiency_bar_${point.tripId}"
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                selectedIdsState.value = when {
+                                    point.tripId in selectedIdsState.value -> selectedIdsState.value - point.tripId
+                                    selectedIdsState.value.size < 2 -> selectedIdsState.value + point.tripId
+                                    else -> setOf(selectedIdsState.value.last(), point.tripId)
+                                }
+                            }
+                            .background(if (point.tripId in selectedIdsState.value) Color(0x332A9DB5) else Color.Transparent, RoundedCornerShape(5.dp))
+                            .padding(if (point.tripId in selectedIdsState.value) 5.dp else 0.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -844,6 +896,72 @@ private fun TripFuelEfficiencyHistoryCard(summary: CompletedTripPerformanceSumma
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+                }
+                AutovexInsetField(
+                    cutCornerSize = 5.dp,
+                    cornerRadius = 0.dp,
+                    hasAccentSeam = true,
+                    contentPadding = PaddingValues(10.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            text = "ANÁLISE AUTOMÁTICA",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = ClusterNeonOrange)
+                        )
+                        val analysisText = when {
+                            currentAverage == null -> "Esta viagem não possui litros válidos para calcular o consumo."
+                            previousAverage == null -> "Ainda não há viagens anteriores comparáveis para formar uma referência."
+                            delta!! >= 5.0 -> "Eficiência " + Formatters.formatNumber(delta, 1) + "% melhor que a média das viagens anteriores."
+                            delta <= -5.0 -> "Eficiência " + Formatters.formatNumber(kotlin.math.abs(delta), 1) + "% abaixo da média anterior. Vale acompanhar as próximas viagens."
+                            else -> "Consumo próximo da média histórica, com variação inferior a 5%."
+                        }
+                        Text(text = analysisText, style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily, color = TextPrimary))
+                        if (previousAverage != null) {
+                            Text(
+                                text = "REFERÊNCIA: " + Formatters.formatNumber(previousAverage, 2) + " km/L",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = OrbitronFontFamily, color = LiquidCyan)
+                            )
+                        }
+                        val best = history.maxByOrNull { it.averageKmL }
+                        val worst = history.minByOrNull { it.averageKmL }
+                        if (best != null && worst != null) {
+                            Text(
+                                text = "MELHOR: " + best.label + " • " + Formatters.formatNumber(best.averageKmL, 2) +
+                                    " km/L   |   PIOR: " + worst.label + " • " + Formatters.formatNumber(worst.averageKmL, 2) + " km/L",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = InterFontFamily, color = TextSecondary)
+                            )
+                        }
+                    }
+                }
+                if (selected.isNotEmpty()) {
+                    AutovexInsetField(cutCornerSize = 5.dp, cornerRadius = 0.dp, hasAccentSeam = true, contentPadding = PaddingValues(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(
+                                text = if (selected.size == 2) "COMPARAÇÃO LADO A LADO" else "VIAGEM SELECIONADA",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = ClusterNeonOrange)
+                            )
+                            selected.forEach { point ->
+                                Text(text = point.label + " • " + point.routeSubtitle, style = MaterialTheme.typography.labelSmall.copy(fontFamily = InterFontFamily, color = TextSecondary))
+                                Text(
+                                    text = Formatters.formatNumber(point.averageKmL, 2) + " km/L • " +
+                                        Formatters.formatNumber(point.distanceKm, 1) + " km • " + Formatters.formatNumber(point.fuelLiters, 2) + " L",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = OrbitronFontFamily, color = TextPrimary)
+                                )
+                            }
+                            if (selected.size == 2) {
+                                val difference = selected[0].averageKmL - selected[1].averageKmL
+                                Text(
+                                    text = "DIFERENÇA: " + (if (difference >= 0) "+" else "") + Formatters.formatNumber(difference, 2) + " km/L",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = OrbitronFontFamily, fontWeight = FontWeight.Bold, color = if (difference >= 0) StatusGreen else StatusAmber)
+                                )
+                            }
+                            Text(
+                                text = "LIMPAR SELEÇÃO",
+                                modifier = Modifier.clickable { selectedIdsState.value = emptySet() }.padding(vertical = 4.dp),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = LiquidCyan)
+                            )
+                        }
                     }
                 }
                 Text(
