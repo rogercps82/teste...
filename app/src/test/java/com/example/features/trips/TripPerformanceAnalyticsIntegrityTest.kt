@@ -106,6 +106,84 @@ class TripPerformanceAnalyticsIntegrityTest {
         assertEquals(Long.MAX_VALUE, result.totalDurationMs)
         assertNull(result.bestAvgSpeedKmh?.takeIf { !it.isFinite() })
     }
+
+    @Test
+    fun fuelEfficiencyHistory_keepsFuelAndPurposeDimensionsForInteractiveFiltering() {
+        val current = TripEntryEntity(
+            id = 30L,
+            startTimestamp = 30_000L,
+            origin = "Centro",
+            destination = "Casa",
+            startOdometer = 20_000.0,
+            purpose = "PESSOAL",
+            fuelTypeAtStart = "GASOLINA"
+        )
+        val comparable = TripEntryEntity(
+            id = 10L,
+            startTimestamp = 10_000L,
+            endTimestamp = 20_000L,
+            origin = "Casa",
+            destination = "Centro",
+            startOdometer = 19_900.0,
+            endOdometer = 20_000.0,
+            purpose = "PESSOAL",
+            fuelTypeAtStart = "GASOLINA",
+            estimatedTotalFuelLiters = 8.0,
+            fuelEstimateMethod = "HISTORICAL_CYCLE"
+        )
+        val differentFuel = comparable.copy(
+            id = 11L,
+            fuelTypeAtStart = "ETANOL",
+            estimatedTotalFuelLiters = 10.0
+        )
+        val differentPurpose = comparable.copy(
+            id = 12L,
+            purpose = "TRABALHO"
+        )
+        val missingFuelData = comparable.copy(
+            id = 13L,
+            estimatedTotalFuelLiters = null
+        )
+
+        val result = TripPerformanceAnalyticsEngine.buildFuelEfficiencyHistory(
+            currentTrip = current,
+            currentDistanceKm = 60.0,
+            currentFuelLiters = 6.0,
+            currentEstimateMethod = "OBD_INSTANT_PLUS_HISTORICAL_FALLBACK",
+            historicalTrips = listOf(comparable, differentFuel, differentPurpose, missingFuelData)
+        )
+
+        assertEquals(4, result.size)
+        assertEquals(12.5, result.first().averageKmL, 0.001)
+        assertEquals(10L, result.first().tripId)
+        assertEquals("ETANOL", result[1].fuelType)
+        assertEquals("TRABALHO", result[2].purpose)
+        assertEquals(10.0, result.last().averageKmL, 0.001)
+        assertEquals(30L, result.last().tripId)
+        assertEquals(true, result.last().isCurrentTrip)
+    }
+
+    @Test
+    fun fuelEfficiencyHistory_doesNotInventConsumptionWithoutFuelLiters() {
+        val current = TripEntryEntity(
+            id = 31L,
+            origin = "A",
+            destination = "B",
+            startOdometer = 100.0,
+            fuelTypeAtStart = "ETANOL"
+        )
+
+        val result = TripPerformanceAnalyticsEngine.buildFuelEfficiencyHistory(
+            currentTrip = current,
+            currentDistanceKm = 50.0,
+            currentFuelLiters = null,
+            currentEstimateMethod = "UNAVAILABLE",
+            historicalTrips = emptyList()
+        )
+
+        assertEquals(0, result.size)
+    }
+
     @Test
     fun aggregateSession_ignoresOutOfRangeTelemetryValues() {
         val result = TripPerformanceAnalyticsEngine.aggregateSession(

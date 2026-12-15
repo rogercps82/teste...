@@ -2,6 +2,10 @@ package com.example.features.trips
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +36,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -543,7 +550,12 @@ fun TripPerformanceSummaryScreen(
                 TripCostSummaryCard(cost = summary.tripCost)
             }
 
-            // 3. Índice de Trip Performance da Viagem
+            // 3. Consumo médio efetivo calculado e comparado com viagens equivalentes.
+            item {
+                TripFuelEfficiencyHistoryCard(summary = summary)
+            }
+
+            // 4. Índice de Trip Performance da Viagem
             item {
                 TripPerformanceScoreCard(
                     scoreBreakdown = summary.scoreBreakdown,
@@ -668,6 +680,343 @@ fun TripPerformanceSummaryScreen(
         }
     }
 }
+
+
+@Composable
+private fun TripFuelEfficiencyHistoryCard(summary: CompletedTripPerformanceSummary) {
+    val allHistory = summary.fuelEfficiencyHistory
+    val periodState = remember { mutableStateOf("10") }
+    val fuelFilterState = remember { mutableStateOf(summary.fuelTypeAtStart ?: allHistory.firstOrNull()?.fuelType.orEmpty()) }
+    val purposeFilterState = remember { mutableStateOf(summary.purpose) }
+    val selectedIdsState = remember { mutableStateOf(emptySet<Long>()) }
+    val periodHistory = when (periodState.value) {
+        "5" -> allHistory.takeLast(5)
+        "10" -> allHistory.takeLast(10)
+        else -> allHistory
+    }
+    val history = periodHistory.filter { point ->
+        point.fuelType.equals(fuelFilterState.value, ignoreCase = true) &&
+            point.purpose.equals(purposeFilterState.value, ignoreCase = true)
+    }
+    val fuelOptions = allHistory.map { it.fuelType }.distinct()
+    val purposeOptions = listOf("PESSOAL", "TRABALHO")
+    val selected = history.filter { it.tripId in selectedIdsState.value }
+    val previousAverage = history.filterNot { it.isCurrentTrip }
+        .map { it.averageKmL }.takeIf { it.isNotEmpty() }?.average()
+    val currentAverage = history.firstOrNull { it.isCurrentTrip }?.averageKmL
+    val delta = if (currentAverage != null && previousAverage != null && previousAverage > 0.0) {
+        (currentAverage / previousAverage - 1.0) * 100.0
+    } else null
+    AutovexMetallicPanel(
+        hasOrangeBottomGlow = true,
+        cutCornerSize = 10.dp,
+        testTag = "card_trip_fuel_efficiency_history"
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(
+                text = "CONSUMO MÉDIO POR DESLOCAMENTO",
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = TextPrimary
+                )
+            )
+            Text(
+                text = "COMPARAÇÃO • " +
+                    (summary.fuelTypeAtStart?.uppercase(Locale("pt", "BR")) ?: "COMBUSTÍVEL") +
+                    " • " + if (summary.purpose.equals("TRABALHO", ignoreCase = true)) "WORK" else "PESSOAL",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextSecondary
+                )
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "MÉDIA DESTA VIAGEM",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = TextSecondary
+                        )
+                    )
+                    Text(
+                        text = summary.tripAverageConsumptionKmL?.let {
+                            "${Formatters.formatNumber(it, 2)} km/L"
+                        } ?: "SEM DADOS",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = OrbitronFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = summary.tripAverageConsumptionKmL?.let { ClusterNeonOrange } ?: TextMuted
+                        ),
+                        maxLines = 1
+                    )
+                }
+                SourceBadgeChip(
+                    icon = Icons.Filled.DirectionsCar,
+                    label = if (summary.fuelEstimateMethod.orEmpty().contains("OBD", ignoreCase = true)) {
+                        "OBD + ESTIMATIVA"
+                    } else {
+                        "ESTIMADO"
+                    },
+                    tint = if (summary.fuelEstimateMethod.orEmpty().contains("OBD", ignoreCase = true)) {
+                        LiquidCyan
+                    } else {
+                        StatusAmber
+                    }
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("5", "10", "TODAS").forEach { option ->
+                    Text(
+                        text = option,
+                        modifier = Modifier
+                            .clickable { periodState.value = if (option == "TODAS") "all" else option }
+                            .background(
+                                if ((periodState.value == "all" && option == "TODAS") || periodState.value == option) Color(0xFF71300F) else Color(0xFF111923),
+                                RoundedCornerShape(5.dp)
+                            )
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = RajdhaniFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = if ((periodState.value == "all" && option == "TODAS") || periodState.value == option) Color(0xFFFFC078) else TextSecondary
+                        )
+                    )
+                }
+            }
+            Text(
+                text = "COMBUSTÍVEL",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextSecondary)
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                fuelOptions.forEach { option ->
+                    Text(
+                        text = option.uppercase(Locale("pt", "BR")),
+                        modifier = Modifier
+                            .clickable { fuelFilterState.value = option }
+                            .background(if (fuelFilterState.value == option) Color(0xFF71300F) else Color(0xFF111923), RoundedCornerShape(5.dp))
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = if (fuelFilterState.value == option) Color(0xFFFFC078) else TextSecondary)
+                    )
+                }
+            }
+            Text(
+                text = "MODALIDADE",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextSecondary)
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                purposeOptions.forEach { option ->
+                    Text(
+                        text = option,
+                        modifier = Modifier
+                            .clickable { purposeFilterState.value = option }
+                            .background(if (purposeFilterState.value.equals(option, true)) Color(0xFF71300F) else Color(0xFF111923), RoundedCornerShape(5.dp))
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = if (purposeFilterState.value.equals(option, true)) Color(0xFFFFC078) else TextSecondary)
+                    )
+                }
+            }
+            Text(
+                text = "TOQUE NAS BARRAS PARA SELECIONAR ATÉ DUAS VIAGENS",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = TextSecondary)
+            )
+            if (history.isEmpty()) {
+                Text(
+                    text = "Ainda não há dados válidos para comparar. O gráfico será preenchido quando houver viagens concluídas com distância e combustível registrados.",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = InterFontFamily,
+                        color = TextSecondary
+                    )
+                )
+            } else {
+                val maxKmL = history.maxOf { it.averageKmL }.coerceAtLeast(0.1)
+                history.forEachIndexed { index, point ->
+                    val targetFraction = (point.averageKmL / maxKmL).toFloat().coerceIn(0f, 1f)
+                    val animatedFraction by animateFloatAsState(
+                        targetValue = targetFraction,
+                        animationSpec = tween(
+                            durationMillis = 720,
+                            delayMillis = index * 55,
+                            easing = FastOutSlowInEasing
+                        ),
+                        label = "fuel_efficiency_bar_${point.tripId}"
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                selectedIdsState.value = when {
+                                    point.tripId in selectedIdsState.value -> selectedIdsState.value - point.tripId
+                                    selectedIdsState.value.size < 2 -> selectedIdsState.value + point.tripId
+                                    else -> setOf(selectedIdsState.value.last(), point.tripId)
+                                }
+                            }
+                            .background(if (point.tripId in selectedIdsState.value) Color(0x332A9DB5) else Color.Transparent, RoundedCornerShape(5.dp))
+                            .padding(if (point.tripId in selectedIdsState.value) 5.dp else 0.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = (if (point.isCurrentTrip) "ATUAL • " else "") + point.label +
+                                    "  |  " + point.routeSubtitle,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = if (point.isCurrentTrip) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (point.isCurrentTrip) TextPrimary else TextSecondary
+                                ),
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = Formatters.formatNumber(point.averageKmL, 2) + " km/L",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = OrbitronFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (point.isCurrentTrip) ClusterNeonOrange else LiquidCyan
+                                ),
+                                maxLines = 1
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(14.dp)
+                                .background(
+                                    brush = Brush.verticalGradient(
+                                        listOf(Color(0xFF05080D), Color(0xFF18212C), Color(0xFF080C12))
+                                    ),
+                                    shape = RoundedCornerShape(4.dp)
+                                )
+                                .padding(1.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(animatedFraction)
+                                    .height(12.dp)
+                                    .background(
+                                        brush = Brush.horizontalGradient(
+                                            listOf(
+                                                Color(0xFF71300F),
+                                                if (point.isCurrentTrip) ClusterNeonOrange else Color(0xFF168DAA),
+                                                if (point.isCurrentTrip) Color(0xFFFFC078) else Color(0xFF8AE8F4)
+                                            )
+                                        ),
+                                        shape = RoundedCornerShape(3.dp)
+                                    )
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(animatedFraction)
+                                    .height(2.dp)
+                                    .background(
+                                        Color.White.copy(alpha = if (point.isCurrentTrip) 0.82f else 0.58f),
+                                        shape = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)
+                                    )
+                            )
+                        }
+                        Text(
+                            text = "${Formatters.formatNumber(point.distanceKm, 1)} km • ${Formatters.formatNumber(point.fuelLiters, 2)} L • " +
+                                if (point.estimateMethod.contains("OBD", ignoreCase = true)) "OBD + complemento estimado" else "estimativa por histórico",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = InterFontFamily,
+                                color = TextMuted
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                AutovexInsetField(
+                    cutCornerSize = 5.dp,
+                    cornerRadius = 0.dp,
+                    hasAccentSeam = true,
+                    contentPadding = PaddingValues(10.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            text = "ANÁLISE AUTOMÁTICA",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = ClusterNeonOrange)
+                        )
+                        val analysisText = when {
+                            currentAverage == null -> "Esta viagem não possui litros válidos para calcular o consumo."
+                            previousAverage == null -> "Ainda não há viagens anteriores comparáveis para formar uma referência."
+                            delta != null && delta >= 5.0 -> "Eficiência " + Formatters.formatNumber(delta, 1) + "% melhor que a média das viagens anteriores."
+                            delta != null && delta <= -5.0 -> "Eficiência " + Formatters.formatNumber(kotlin.math.abs(delta), 1) + "% abaixo da média anterior. Vale acompanhar as próximas viagens."
+                            else -> "Consumo próximo da média histórica, com variação inferior a 5%."
+                        }
+                        Text(text = analysisText, style = MaterialTheme.typography.bodySmall.copy(fontFamily = InterFontFamily, color = TextPrimary))
+                        if (previousAverage != null) {
+                            Text(
+                                text = "REFERÊNCIA: " + Formatters.formatNumber(previousAverage, 2) + " km/L",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = OrbitronFontFamily, color = LiquidCyan)
+                            )
+                        }
+                        val best = history.maxByOrNull { it.averageKmL }
+                        val worst = history.minByOrNull { it.averageKmL }
+                        if (best != null && worst != null) {
+                            Text(
+                                text = "MELHOR: " + best.label + " • " + Formatters.formatNumber(best.averageKmL, 2) +
+                                    " km/L   |   PIOR: " + worst.label + " • " + Formatters.formatNumber(worst.averageKmL, 2) + " km/L",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = InterFontFamily, color = TextSecondary)
+                            )
+                        }
+                    }
+                }
+                if (selected.isNotEmpty()) {
+                    AutovexInsetField(cutCornerSize = 5.dp, cornerRadius = 0.dp, hasAccentSeam = true, contentPadding = PaddingValues(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(
+                                text = if (selected.size == 2) "COMPARAÇÃO LADO A LADO" else "VIAGEM SELECIONADA",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = ClusterNeonOrange)
+                            )
+                            selected.forEach { point ->
+                                Text(text = point.label + " • " + point.routeSubtitle, style = MaterialTheme.typography.labelSmall.copy(fontFamily = InterFontFamily, color = TextSecondary))
+                                Text(
+                                    text = Formatters.formatNumber(point.averageKmL, 2) + " km/L • " +
+                                        Formatters.formatNumber(point.distanceKm, 1) + " km • " + Formatters.formatNumber(point.fuelLiters, 2) + " L",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = OrbitronFontFamily, color = TextPrimary)
+                                )
+                            }
+                            if (selected.size == 2) {
+                                val difference = selected[0].averageKmL - selected[1].averageKmL
+                                Text(
+                                    text = "DIFERENÇA: " + (if (difference >= 0) "+" else "") + Formatters.formatNumber(difference, 2) + " km/L",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = OrbitronFontFamily, fontWeight = FontWeight.Bold, color = if (difference >= 0) StatusGreen else StatusAmber)
+                                )
+                            }
+                            Text(
+                                text = "LIMPAR SELEÇÃO",
+                                modifier = Modifier.clickable { selectedIdsState.value = emptySet() }.padding(vertical = 4.dp),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = RajdhaniFontFamily, fontWeight = FontWeight.Bold, color = LiquidCyan)
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = "Barras metálicas animadas • quanto maior o km/L, melhor a eficiência. Viagens sem dados válidos não entram no comparativo.",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = InterFontFamily,
+                        color = TextSecondary
+                    )
+                )
+            }
+        }
+    }
+}
+
 
 @Composable
 private fun TripCostSummaryCard(cost: TripCostBreakdown?) {
