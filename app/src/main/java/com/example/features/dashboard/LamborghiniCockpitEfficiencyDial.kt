@@ -2,8 +2,12 @@ package com.example.features.dashboard
 
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -17,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.LocalMotionEnabled
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -30,6 +35,16 @@ internal fun LamborghiniCockpitEfficiencyDial(
     value: Float?,
     modifier: Modifier = Modifier
 ) {
+    val motionEnabled = LocalMotionEnabled.current
+    val targetValue = value?.takeIf { it.isFinite() }?.coerceIn(0f, 18f)
+    val animatedValue by animateFloatAsState(
+        targetValue = targetValue ?: 0f,
+        animationSpec = tween(
+            durationMillis = if (motionEnabled) 1150 else 0,
+            easing = FastOutSlowInEasing
+        ),
+        label = "cockpit_efficiency_pointer_and_segments"
+    )
     val numeralPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.rgb(238, 242, 247)
@@ -71,11 +86,13 @@ internal fun LamborghiniCockpitEfficiencyDial(
             rowIndex++
         }
 
-        val current = value?.takeIf { it.isFinite() }?.coerceIn(0f, 18f)
+        // A leitura animada é compartilhada pelo ponteiro e pelo preenchimento,
+        // evitando que a agulha e as colunas indiquem valores diferentes.
+        val current = targetValue?.let { animatedValue.coerceIn(0f, 18f) }
         val fraction = current?.div(18f) ?: 0f
-        val segments = 54
-        val segmentLength = radius * 0.125f
-        val segmentWidth = (w * 0.019f).coerceIn(5.5.dp.toPx(), 9.dp.toPx())
+        val segments = 36
+        val segmentLength = radius * 0.155f
+        val segmentWidth = (w * 0.029f).coerceIn(8.dp.toPx(), 11.5.dp.toPx())
 
         // Dark instrument bowl with a visible machined-metal rim.
         drawCircle(
@@ -153,71 +170,77 @@ internal fun LamborghiniCockpitEfficiencyDial(
                 cx + ux * radius * 0.91f,
                 cy + uy * radius * 0.91f
             )
-            val reached = current != null && segmentFraction <= fraction
+            val segmentProgress = if (current == null) 0f
+                else (fraction * segments - index.toFloat()).coerceIn(0f, 1f)
+            val reached = segmentProgress > 0.001f
             val isWarning = segmentFraction <= 7f / 18f
-            val baseColor = when {
-                reached && isWarning -> Color(0xFFFF4938)
-                reached -> Color(0xFFE8EDF3)
-                isWarning -> Color(0xFF4B2528)
-                else -> Color(0xFF28323D)
-            }
-
-            if (reached && isWarning) {
-                drawLine(
-                    color = Color(0x55FF392B),
-                    start = Offset(cx + ux * radius * 0.84f, cy + uy * radius * 0.84f),
-                    end = Offset(cx + ux * radius * 0.985f, cy + uy * radius * 0.985f),
-                    strokeWidth = segmentWidth * 2.2f,
-                    cap = StrokeCap.Round
+            val activeFace = if (isWarning) {
+                Brush.verticalGradient(
+                    listOf(Color(0xFFFFB9AD), Color(0xFFFF5145), Color(0xFFE52222), Color(0xFF700A0A))
+                )
+            } else {
+                Brush.verticalGradient(
+                    listOf(Color(0xFFFFFFFF), Color(0xFFE4EAF0), Color(0xFF9AA7B3), Color(0xFF53616E))
                 )
             }
 
             rotate(degrees = angle + 90f, pivot = center) {
-                // Each bar is a raised metal insert: contact shadow, dark sidewall, face and catchlight.
+                val left = center.x - segmentWidth / 2f
+                val top = center.y - segmentLength / 2f
+                val barSize = Size(segmentWidth, segmentLength)
+                val corner = CornerRadius((segmentWidth * 0.14f).coerceAtLeast(1.dp.toPx()))
+
+                // Cavidade profunda comum às barras. À direita do ponteiro permanece
+                // exclusivamente o contorno chanfrado, sem miolo ou preenchimento.
                 drawRoundRect(
-                    color = Color(0xE8000000),
-                    topLeft = Offset(center.x - segmentWidth / 2f + 1.8.dp.toPx(), center.y - segmentLength / 2f + 2.dp.toPx()),
-                    size = Size(segmentWidth, segmentLength),
-                    cornerRadius = CornerRadius(segmentWidth * 0.16f)
+                    color = Color(0xF5000000),
+                    topLeft = Offset(left + 1.dp.toPx(), top + 1.2.dp.toPx()),
+                    size = barSize,
+                    cornerRadius = corner
                 )
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        listOf(Color(0xFF05070A), Color(0xFF66727E), Color(0xFF111820))
+                        listOf(Color(0xFF05080C), Color(0xFF101923), Color(0xFF030507))
                     ),
-                    topLeft = Offset(center.x - segmentWidth / 2f - 0.7.dp.toPx(), center.y - segmentLength / 2f - 0.7.dp.toPx()),
-                    size = Size(segmentWidth + 1.4.dp.toPx(), segmentLength + 1.4.dp.toPx()),
-                    cornerRadius = CornerRadius(segmentWidth * 0.18f)
+                    topLeft = Offset(left, top),
+                    size = barSize,
+                    cornerRadius = corner
                 )
-                // Recessed empty slot on the right of the pointer; only reached segments receive a face.
                 if (reached) {
+                    // Preenchimento progressivo e sequencial acompanha a mesma fração do ponteiro.
+                    val faceHeight = (segmentLength * segmentProgress).coerceAtLeast(1.dp.toPx())
+                    val faceTop = top + segmentLength - faceHeight
                     drawRoundRect(
-                        brush = if (isWarning) {
-                            Brush.verticalGradient(
-                                listOf(Color(0xFFFFB9AD), Color(0xFFFF5145), Color(0xFFE52222), Color(0xFF700A0A))
-                            )
-                        } else {
-                            Brush.verticalGradient(
-                                listOf(Color(0xFFFFFFFF), Color(0xFFE4EAF0), Color(0xFF9AA7B3), Color(0xFF53616E))
-                            )
-                        },
-                        topLeft = Offset(center.x - segmentWidth / 2f, center.y - segmentLength / 2f),
-                        size = Size(segmentWidth, segmentLength),
-                        cornerRadius = CornerRadius(segmentWidth * 0.16f)
+                        brush = activeFace,
+                        topLeft = Offset(left, faceTop),
+                        size = Size(segmentWidth, faceHeight),
+                        cornerRadius = corner
                     )
-                    // Bevel highlight and lower contact shadow echo the simulator's machined bars.
+                    // Chanfro superior/esquerdo iluminado e parede inferior/direita escurecida,
+                    // reproduzindo o acabamento usinado das nove barras do simulador.
                     drawRoundRect(
-                        color = if (isWarning) Color(0xAAFFE2DC) else Color(0xCCFFFFFF),
-                        topLeft = Offset(center.x - segmentWidth * 0.30f, center.y - segmentLength * 0.43f),
-                        size = Size(segmentWidth * 0.18f, segmentLength * 0.78f),
+                        color = if (isWarning) Color(0xCCFFE2DC) else Color(0xDDFFFFFF),
+                        topLeft = Offset(left + segmentWidth * 0.13f, faceTop + 0.8.dp.toPx()),
+                        size = Size(segmentWidth * 0.17f, (faceHeight - 1.6.dp.toPx()).coerceAtLeast(1f)),
                         cornerRadius = CornerRadius(segmentWidth * 0.08f)
                     )
                     drawLine(
                         color = if (isWarning) Color(0xFF700A0A) else Color(0xFF52606D),
-                        start = Offset(center.x - segmentWidth * 0.34f, center.y + segmentLength * 0.43f),
-                        end = Offset(center.x + segmentWidth * 0.34f, center.y + segmentLength * 0.43f),
-                        strokeWidth = 0.8.dp.toPx()
+                        start = Offset(left + segmentWidth * 0.12f, top + segmentLength - 0.9.dp.toPx()),
+                        end = Offset(left + segmentWidth * 0.88f, top + segmentLength - 0.9.dp.toPx()),
+                        strokeWidth = 1.dp.toPx()
                     )
                 }
+                // Borda chanfrada contínua: visível tanto nas escalas vazias quanto preenchidas.
+                drawRoundRect(
+                    brush = Brush.linearGradient(
+                        listOf(Color(0xFF8D9BA8), Color(0xFF202A35), Color(0xFFB8C3CD))
+                    ),
+                    topLeft = Offset(left, top),
+                    size = barSize,
+                    cornerRadius = corner,
+                    style = Stroke(width = 1.05.dp.toPx())
+                )
             }
         }
 
@@ -258,19 +281,22 @@ internal fun LamborghiniCockpitEfficiencyDial(
         native.drawText("km/L", cx - radius * 0.86f, cy - radius * 0.035f, numeralPaint)
         native.drawText("km/L", cx + radius * 0.86f, cy - radius * 0.035f, numeralPaint)
 
-        // Short metallic pointer, as specified for the Huracán-inspired reference cluster.
+        // Ponteiro curto, acompanhando o dado real e contido na própria faixa de escalas.
+        // A ponta termina no centro radial das colunas; nunca ultrapassa o trilho.
         if (current != null) {
             val needleAngle = Math.toRadians((180f + fraction * 180f).toDouble())
             val nx = cos(needleAngle).toFloat()
             val ny = sin(needleAngle).toFloat()
+            val baseRadius = radius * 0.785f
+            val tipRadius = radius * 0.91f
             val perpendicular = Offset(-ny, nx)
-            val needleBase = Offset(cx - nx * radius * 0.035f, cy - ny * radius * 0.035f)
-            val needleTip = Offset(cx + nx * radius * 0.835f, cy + ny * radius * 0.57f)
-            val halfWidth = radius * 0.019f
-            val needleEdge = Path().apply {
-                moveTo(needleBase.x + perpendicular.x * halfWidth * 1.65f, needleBase.y + perpendicular.y * halfWidth * 1.65f)
-                lineTo(needleTip.x, needleTip.y)
-                lineTo(needleBase.x - perpendicular.x * halfWidth * 1.65f, needleBase.y - perpendicular.y * halfWidth * 1.65f)
+            val needleBase = Offset(cx + nx * baseRadius, cy + ny * baseRadius)
+            val needleTip = Offset(cx + nx * tipRadius, cy + ny * tipRadius)
+            val halfWidth = radius * 0.014f
+            val needleShadow = Path().apply {
+                moveTo(needleBase.x + perpendicular.x * halfWidth + 1.2.dp.toPx(), needleBase.y + perpendicular.y * halfWidth + 1.2.dp.toPx())
+                lineTo(needleTip.x + 1.2.dp.toPx(), needleTip.y + 1.2.dp.toPx())
+                lineTo(needleBase.x - perpendicular.x * halfWidth + 1.2.dp.toPx(), needleBase.y - perpendicular.y * halfWidth + 1.2.dp.toPx())
                 close()
             }
             val needleShape = Path().apply {
@@ -279,21 +305,7 @@ internal fun LamborghiniCockpitEfficiencyDial(
                 lineTo(needleBase.x - perpendicular.x * halfWidth, needleBase.y - perpendicular.y * halfWidth)
                 close()
             }
-            val needleShadow = Path().apply {
-                moveTo(needleBase.x + 1.8.dp.toPx(), needleBase.y + 1.8.dp.toPx())
-                lineTo(needleTip.x + 1.8.dp.toPx(), needleTip.y + 1.8.dp.toPx())
-                lineTo(needleBase.x - perpendicular.x * halfWidth * 1.65f + 1.8.dp.toPx(), needleBase.y - perpendicular.y * halfWidth * 1.65f + 1.8.dp.toPx())
-                close()
-            }
             drawPath(needleShadow, Color(0xF5000000))
-            drawPath(
-                needleEdge,
-                Brush.linearGradient(
-                    listOf(Color(0xFF303A44), Color(0xFF070A0E), Color(0xFF8794A0)),
-                    start = needleBase,
-                    end = needleTip
-                )
-            )
             drawPath(
                 needleShape,
                 Brush.linearGradient(
@@ -304,9 +316,9 @@ internal fun LamborghiniCockpitEfficiencyDial(
             )
             drawLine(
                 color = Color(0xFFFF781F),
-                start = Offset(cx + nx * radius * 0.045f, cy + ny * radius * 0.045f),
+                start = Offset(needleBase.x, needleBase.y),
                 end = needleTip,
-                strokeWidth = w * 0.0025f,
+                strokeWidth = 1.2.dp.toPx(),
                 cap = StrokeCap.Round
             )
         }
