@@ -698,7 +698,9 @@ private fun TripFuelEfficiencyHistoryCard(summary: CompletedTripPerformanceSumma
                 )
             )
             Text(
-                text = "COMPARAÇÃO • MESMO COMBUSTÍVEL E MODALIDADE",
+                text = "COMPARAÇÃO • " +
+                    (summary.fuelTypeAtStart?.uppercase(Locale("pt", "BR")) ?: "COMBUSTÍVEL") +
+                    " • " + if (summary.purpose.equals("TRABALHO", ignoreCase = true)) "WORK" else "PESSOAL",
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = InterFontFamily,
                     fontWeight = FontWeight.SemiBold,
