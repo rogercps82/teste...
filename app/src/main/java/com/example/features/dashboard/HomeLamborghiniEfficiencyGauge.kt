@@ -39,6 +39,8 @@ import com.example.features.obd.ObdLiveSnapshot
 import com.example.features.obd.ObdSensorFreshnessState
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.OxaniumFontFamily
+import java.text.SimpleDateFormat
+import java.util.Date
 
 private val ClusterText = Color(0xFFE9EEF4)
 private val ClusterMuted = Color(0xFF9AA8B7)
