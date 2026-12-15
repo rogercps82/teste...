@@ -87,6 +87,7 @@ data class HistoricalTripFuelEfficiencyPoint(
     val fuelLiters: Double,
     val averageKmL: Double,
     val fuelType: String,
+    val purpose: String,
     val estimateMethod: String,
     val isCurrentTrip: Boolean = false
 )
@@ -858,8 +859,6 @@ object TripPerformanceAnalyticsEngine {
         val purpose = currentTrip.purpose.trim().lowercase(java.util.Locale.ROOT)
         val historical = historicalTrips.asSequence()
             .filter { it.id != currentTrip.id && it.deletedAt == null }
-            .filter { it.purpose.trim().lowercase(java.util.Locale.ROOT) == purpose }
-            .filter { normalizedFuel(it.fuelTypeAtStart) == fuelType }
             .mapNotNull { trip ->
                 val endOdometer = trip.endOdometer ?: return@mapNotNull null
                 val endTimestamp = trip.endTimestamp ?: return@mapNotNull null
@@ -884,6 +883,7 @@ object TripPerformanceAnalyticsEngine {
                     fuelLiters = liters,
                     averageKmL = kmL,
                     fuelType = trip.fuelTypeAtStart.orEmpty(),
+                    purpose = trip.purpose,
                     estimateMethod = trip.fuelEstimateMethod ?: "HISTORICAL_ESTIMATE"
                 )
             }
@@ -907,6 +907,7 @@ object TripPerformanceAnalyticsEngine {
                 fuelLiters = currentLiters,
                 averageKmL = currentKmL,
                 fuelType = currentTrip.fuelTypeAtStart.orEmpty(),
+                purpose = currentTrip.purpose,
                 estimateMethod = currentEstimateMethod,
                 isCurrentTrip = true
             )
