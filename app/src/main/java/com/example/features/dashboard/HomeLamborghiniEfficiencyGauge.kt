@@ -161,7 +161,7 @@ fun HomeLamborghiniEfficiencyGauge(
                             modifier = Modifier.weight(1f)
                         )
                         TelemetryValue(
-                            label = "VOLUME ABASTECIDO",
+                            label = "LITROS DO CICLO",
                             value = cycle?.let { "${Formatters.formatNumber(it.totalLiters, 2)} L" } ?: "--",
                             modifier = Modifier.weight(1f)
                         )
