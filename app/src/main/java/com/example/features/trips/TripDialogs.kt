@@ -137,7 +137,7 @@ fun FinishTripDialog(
             )
         )
         Text(
-            text = "OBD é opcional. Se não conectou o ELM327, informe o odômetro final: a distância será calculada pela diferença entre os odômetros inicial e final.",
+            text = "OBD/ELM327 é opcional. O GPS mede o percurso; se não houver cobertura GPS suficiente, o AUTOVEX usa a diferença entre os odômetros inicial e final para calcular a distância, sem inventar pontos no mapa.",
             style = MaterialTheme.typography.bodySmall.copy(
                 fontFamily = InterFontFamily,
                 color = TextSecondary,
