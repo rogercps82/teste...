@@ -862,6 +862,12 @@ object TripPerformanceAnalyticsEngine {
             .filter { normalizedFuel(it.fuelTypeAtStart) == fuelType }
             .mapNotNull { trip ->
                 val endOdometer = trip.endOdometer ?: return@mapNotNull null
+                val endTimestamp = trip.endTimestamp ?: return@mapNotNull null
+                if (!trip.startOdometer.isFinite() || trip.startOdometer < 0.0 ||
+                    !endOdometer.isFinite() || endOdometer < trip.startOdometer ||
+                    endTimestamp < trip.startTimestamp ||
+                    trip.fuelEstimateMethod.equals("UNAVAILABLE", ignoreCase = true)
+                ) return@mapNotNull null
                 val distance = endOdometer - trip.startOdometer
                 val liters = trip.estimatedTotalFuelLiters
                 if (!distance.isFinite() || distance <= 0.0 ||
