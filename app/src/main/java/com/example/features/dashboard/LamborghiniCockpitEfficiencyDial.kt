@@ -71,9 +71,9 @@ internal fun LamborghiniCockpitEfficiencyDial(
             rowIndex++
         }
 
-        val current = value?.takeIf { it.isFinite() }?.coerceIn(0f, 35f)
-        val fraction = current?.div(35f) ?: 0f
-        val segments = 52
+        val current = value?.takeIf { it.isFinite() }?.coerceIn(0f, 18f)
+        val fraction = current?.div(18f) ?: 0f
+        val segments = 54
         val segmentLength = radius * 0.125f
         val segmentWidth = (w * 0.019f).coerceIn(5.5.dp.toPx(), 9.dp.toPx())
 
@@ -154,7 +154,7 @@ internal fun LamborghiniCockpitEfficiencyDial(
                 cy + uy * radius * 0.91f
             )
             val reached = current != null && segmentFraction <= fraction
-            val isWarning = segmentFraction <= 7f / 35f
+            val isWarning = segmentFraction <= 7f / 18f
             val baseColor = when {
                 reached && isWarning -> Color(0xFFFF4938)
                 reached -> Color(0xFFE8EDF3)
@@ -188,33 +188,45 @@ internal fun LamborghiniCockpitEfficiencyDial(
                     size = Size(segmentWidth + 1.4.dp.toPx(), segmentLength + 1.4.dp.toPx()),
                     cornerRadius = CornerRadius(segmentWidth * 0.18f)
                 )
-                drawRoundRect(
-                    brush = if (reached && isWarning) {
-                        Brush.verticalGradient(listOf(Color(0xFFFFC0B3), Color(0xFFFF4938), Color(0xFF8C1723), Color(0xFF4B1018)))
-                    } else if (reached) {
-                        Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFD9E0E7), Color(0xFF8795A2), Color(0xFF46515D)))
-                    } else {
-                        Brush.verticalGradient(listOf(Color(0xFF697582), Color(0xFF39434E), Color(0xFF202832), Color(0xFF11171E)))
-                    },
-                    topLeft = Offset(center.x - segmentWidth / 2f, center.y - segmentLength / 2f),
-                    size = Size(segmentWidth, segmentLength),
-                    cornerRadius = CornerRadius(segmentWidth * 0.16f)
-                )
-                drawRoundRect(
-                    color = if (reached) Color(0xAFFFFFFF) else Color(0x667D8995),
-                    topLeft = Offset(center.x - segmentWidth * 0.31f, center.y - segmentLength * 0.43f),
-                    size = Size(segmentWidth * 0.19f, segmentLength * 0.80f),
-                    cornerRadius = CornerRadius(segmentWidth * 0.08f)
-                )
+                // Recessed empty slot on the right of the pointer; only reached segments receive a face.
+                if (reached) {
+                    drawRoundRect(
+                        brush = if (isWarning) {
+                            Brush.verticalGradient(
+                                listOf(Color(0xFFFFB9AD), Color(0xFFFF5145), Color(0xFFE52222), Color(0xFF700A0A))
+                            )
+                        } else {
+                            Brush.verticalGradient(
+                                listOf(Color(0xFFFFFFFF), Color(0xFFE4EAF0), Color(0xFF9AA7B3), Color(0xFF53616E))
+                            )
+                        },
+                        topLeft = Offset(center.x - segmentWidth / 2f, center.y - segmentLength / 2f),
+                        size = Size(segmentWidth, segmentLength),
+                        cornerRadius = CornerRadius(segmentWidth * 0.16f)
+                    )
+                    // Bevel highlight and lower contact shadow echo the simulator's machined bars.
+                    drawRoundRect(
+                        color = if (isWarning) Color(0xAAFFE2DC) else Color(0xCCFFFFFF),
+                        topLeft = Offset(center.x - segmentWidth * 0.30f, center.y - segmentLength * 0.43f),
+                        size = Size(segmentWidth * 0.18f, segmentLength * 0.78f),
+                        cornerRadius = CornerRadius(segmentWidth * 0.08f)
+                    )
+                    drawLine(
+                        color = if (isWarning) Color(0xFF700A0A) else Color(0xFF52606D),
+                        start = Offset(center.x - segmentWidth * 0.34f, center.y + segmentLength * 0.43f),
+                        end = Offset(center.x + segmentWidth * 0.34f, center.y + segmentLength * 0.43f),
+                        strokeWidth = 0.8.dp.toPx()
+                    )
+                }
             }
         }
 
         // Fine white index marks between the main numbered graduations.
-        for (index in 0..35) {
-            val angle = Math.toRadians((180f + index / 35f * 180f).toDouble())
+        for (index in 0..36) {
+            val angle = Math.toRadians((180f + index / 36f * 180f).toDouble())
             val ux = cos(angle).toFloat()
             val uy = sin(angle).toFloat()
-            val major = index % 5 == 0
+            val major = index % 6 == 0
             val inner = radius * if (major) 0.755f else 0.785f
             val outer = radius * 0.81f
             drawLine(
@@ -229,12 +241,12 @@ internal fun LamborghiniCockpitEfficiencyDial(
         // Numeric graduations around the arc.
         val native = drawContext.canvas.nativeCanvas
         numeralPaint.textSize = (w * 0.043f).coerceIn(12.dp.toPx(), 19.dp.toPx())
-        for (number in 0..35 step 5) {
-            val angle = Math.toRadians((180f + number / 35f * 180f).toDouble())
+        for (number in 0..18 step 3) {
+            val angle = Math.toRadians((180f + number / 18f * 180f).toDouble())
             val labelRadius = radius * 0.685f
             val x = cx + cos(angle).toFloat() * labelRadius
             val y = cy + sin(angle).toFloat() * labelRadius + numeralPaint.textSize * 0.34f
-            numeralPaint.color = if (number == 0 || number == 5) {
+            numeralPaint.color = if (number <= 6) {
                 android.graphics.Color.rgb(255, 103, 82)
             } else {
                 android.graphics.Color.rgb(235, 240, 246)
