@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -45,6 +46,30 @@ internal fun LamborghiniCockpitEfficiencyDial(
         val cy = h * 0.925f
         val radius = min(w * 0.455f, h * 0.91f)
         if (radius < 24.dp.toPx()) return@Canvas
+
+        // Very subtle recessed honeycomb texture on the instrument face.
+        val hexRadius = (w * 0.012f).coerceAtLeast(2.dp.toPx())
+        val hexStepX = hexRadius * 2.8f
+        val hexStepY = hexRadius * 2.42f
+        var rowIndex = 0
+        var hexY = h * 0.12f
+        while (hexY < h * 0.82f) {
+            var hexX = if (rowIndex % 2 == 0) w * 0.035f else w * 0.035f + hexStepX / 2f
+            while (hexX < w * 0.965f) {
+                val hex = Path()
+                for (side in 0..5) {
+                    val a = Math.toRadians((60.0 * side) - 30.0)
+                    val px = hexX + cos(a).toFloat() * hexRadius
+                    val py = hexY + sin(a).toFloat() * hexRadius
+                    if (side == 0) hex.moveTo(px, py) else hex.lineTo(px, py)
+                }
+                hex.close()
+                drawPath(hex, Color(0x0C9AAAB9))
+                hexX += hexStepX
+            }
+            hexY += hexStepY
+            rowIndex++
+        }
 
         val current = value?.takeIf { it.isFinite() }?.coerceIn(0f, 35f)
         val fraction = current?.div(35f) ?: 0f
@@ -113,16 +138,28 @@ internal fun LamborghiniCockpitEfficiencyDial(
 
             rotate(degrees = angle + 90f, pivot = center) {
                 drawRoundRect(
-                    color = baseColor,
+                    color = Color(0xAA020408),
+                    topLeft = Offset(center.x - segmentWidth / 2f + 1.dp.toPx(), center.y - segmentLength / 2f + 1.dp.toPx()),
+                    size = Size(segmentWidth, segmentLength),
+                    cornerRadius = CornerRadius(segmentWidth * 0.12f)
+                )
+                drawRoundRect(
+                    brush = if (reached && isWarning) {
+                        Brush.verticalGradient(listOf(Color(0xFFFFA18D), Color(0xFFE52E32), Color(0xFF711B27)))
+                    } else if (reached) {
+                        Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFBFC9D3), Color(0xFF697887)))
+                    } else {
+                        Brush.verticalGradient(listOf(Color(0xFF424C57), Color(0xFF252C34), Color(0xFF171D24)))
+                    },
                     topLeft = Offset(center.x - segmentWidth / 2f, center.y - segmentLength / 2f),
                     size = Size(segmentWidth, segmentLength),
                     cornerRadius = CornerRadius(segmentWidth * 0.12f)
                 )
                 if (reached) {
                     drawRoundRect(
-                        color = if (isWarning) Color(0xFFFFA69A) else Color(0xBFFFFFFF),
-                        topLeft = Offset(center.x - segmentWidth * 0.13f, center.y - segmentLength * 0.43f),
-                        size = Size(segmentWidth * 0.26f, segmentLength * 0.86f),
+                        color = if (isWarning) Color(0x99FFD1C8) else Color(0x99FFFFFF),
+                        topLeft = Offset(center.x - segmentWidth * 0.12f, center.y - segmentLength * 0.42f),
+                        size = Size(segmentWidth * 0.24f, segmentLength * 0.84f),
                         cornerRadius = CornerRadius(segmentWidth * 0.08f)
                     )
                 }
@@ -175,25 +212,36 @@ internal fun LamborghiniCockpitEfficiencyDial(
             val tip = Offset(cx + nx * radius * 0.57f, cy + ny * radius * 0.57f)
             val base = Offset(cx - nx * radius * 0.075f, cy - ny * radius * 0.075f)
 
-            drawLine(
-                color = Color(0x99000000),
-                start = base,
-                end = tip,
-                strokeWidth = w * 0.016f,
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                color = Color(0xFFE8EDF3),
-                start = base,
-                end = tip,
-                strokeWidth = w * 0.010f,
-                cap = StrokeCap.Round
+            val perpendicular = Offset(-ny, nx)
+            val needleBase = Offset(cx - nx * radius * 0.035f, cy - ny * radius * 0.035f)
+            val needleTip = Offset(cx + nx * radius * 0.57f, cy + ny * radius * 0.57f)
+            val halfWidth = radius * 0.012f
+            val needleShape = Path().apply {
+                moveTo(needleBase.x + perpendicular.x * halfWidth, needleBase.y + perpendicular.y * halfWidth)
+                lineTo(needleTip.x, needleTip.y)
+                lineTo(needleBase.x - perpendicular.x * halfWidth, needleBase.y - perpendicular.y * halfWidth)
+                close()
+            }
+            val needleShadow = Path().apply {
+                moveTo(needleBase.x + 1.dp.toPx(), needleBase.y + 1.dp.toPx())
+                lineTo(needleTip.x + 1.dp.toPx(), needleTip.y + 1.dp.toPx())
+                lineTo(needleBase.x - perpendicular.x * halfWidth + 1.dp.toPx(), needleBase.y - perpendicular.y * halfWidth + 1.dp.toPx())
+                close()
+            }
+            drawPath(needleShadow, Color(0xCC000000))
+            drawPath(
+                needleShape,
+                Brush.linearGradient(
+                    colors = listOf(Color(0xFFFFFFFF), Color(0xFF9EABB8), Color(0xFFEAF0F5)),
+                    start = needleBase,
+                    end = needleTip
+                )
             )
             drawLine(
                 color = Color(0xFFFF781F),
                 start = Offset(cx + nx * radius * 0.045f, cy + ny * radius * 0.045f),
-                end = tip,
-                strokeWidth = w * 0.0028f,
+                end = needleTip,
+                strokeWidth = w * 0.0018f,
                 cap = StrokeCap.Round
             )
             val needleTail = Path().apply {
