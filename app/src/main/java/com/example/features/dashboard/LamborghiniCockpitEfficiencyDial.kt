@@ -265,7 +265,7 @@ internal fun LamborghiniCockpitEfficiencyDial(
             val ny = sin(needleAngle).toFloat()
             val perpendicular = Offset(-ny, nx)
             val needleBase = Offset(cx - nx * radius * 0.035f, cy - ny * radius * 0.035f)
-            val needleTip = Offset(cx + nx * radius * 0.57f, cy + ny * radius * 0.57f)
+            val needleTip = Offset(cx + nx * radius * 0.835f, cy + ny * radius * 0.57f)
             val halfWidth = radius * 0.019f
             val needleEdge = Path().apply {
                 moveTo(needleBase.x + perpendicular.x * halfWidth * 1.65f, needleBase.y + perpendicular.y * halfWidth * 1.65f)
