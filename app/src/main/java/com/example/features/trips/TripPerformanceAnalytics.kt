@@ -890,7 +890,7 @@ object TripPerformanceAnalyticsEngine {
             .sortedBy { point ->
                 historicalTrips.firstOrNull { it.id == point.tripId }?.startTimestamp ?: 0L
             }
-            .takeLast(7)
+            .takeLast(19)
             .toList()
 
         val currentLiters = currentFuelLiters?.takeIf { it.isFinite() && it > 0.0 }
@@ -911,7 +911,7 @@ object TripPerformanceAnalyticsEngine {
                 isCurrentTrip = true
             )
         }
-        return (historical + listOfNotNull(currentPoint)).takeLast(8)
+        return (historical + listOfNotNull(currentPoint)).takeLast(20)
     }
 
     /**
