@@ -1019,7 +1019,7 @@ object TripPerformanceAnalyticsEngine {
             fuelEstimate.totalLiters?.takeIf { it.isFinite() && it > 0.0 }?.let { (odoDistance / it).takeIf { value -> value.isFinite() } }
         } else null
         val fuelEfficiencyHistory = buildFuelEfficiencyHistory(
-            currentTrip = trip,
+            currentTrip = trip.copy(fuelTypeAtStart = fuelTypeAtStart),
             currentDistanceKm = odoDistance,
             currentFuelLiters = fuelEstimate.totalLiters,
             currentEstimateMethod = fuelEstimate.source,
