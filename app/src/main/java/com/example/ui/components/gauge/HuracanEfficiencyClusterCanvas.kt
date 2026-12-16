@@ -91,6 +91,8 @@ internal fun HuracanEfficiencyClusterCanvas(
     fuelFillFraction: Float? = null,
     cycleDistanceKm: Double? = null,
     cycleTotalLiters: Double? = null,
+    tankCapacityLiters: Double? = null,
+    efficiencyKmL: Double? = null,
     avgSpeedKmh: Double? = null,
     maxSpeedKmh: Double? = null,
     modifier: Modifier = Modifier
@@ -207,8 +209,11 @@ internal fun HuracanEfficiencyClusterCanvas(
     ) {
         val scale = (maxWidth.value / 356f).coerceIn(0.68f, 1.48f)
         val archCenterYRatio = 0.775f
-        val centerNumeralText = cycleNumber?.takeIf { it > 0 }?.toString()
-            ?: if (isActiveMeasurement) "1" else "0"
+        // Distância real do ciclo; o numeral não representa marcha.
+        val centerNumeralText = cycleDistanceKm
+            ?.takeIf { it.isFinite() && it > 0.0 }
+            ?.let { Formatters.formatNumber(it, 0) }
+            ?: "—"
 
         val leftSubTop = if (cycleDistanceKm != null && cycleTotalLiters != null) {
             "CICLO ${Formatters.formatNumber(cycleDistanceKm, 0)}km"
@@ -310,10 +315,13 @@ internal fun HuracanEfficiencyClusterCanvas(
                     archOuterR = archOuterR,
                     hudWake = hudWake,
                     scale = scale,
-                    hudPaint = hudMicroPaint
+                    hudPaint = hudMicroPaint,
+                    cycleDistanceKm = cycleDistanceKm,
+                    cycleTotalLiters = cycleTotalLiters,
+                    tankCapacityLiters = tankCapacityLiters
                 )
 
-                // Asa Direita (Benzina / Temp. Acqua)
+                // Asa Direita (Combustível estimado / eficiência real)
                 drawRightWingPanel(
                     wingPath = rightWingPath,
                     w = w,
@@ -322,6 +330,7 @@ internal fun HuracanEfficiencyClusterCanvas(
                     archOuterR = archOuterR,
                     fuelLabel = leftWingFuelTitle,
                     fuelFillFraction = fuelFillFraction,
+                    efficiencyKmL = efficiencyKmL,
                     hudWake = hudWake,
                     scale = scale,
                     hudPaint = hudMicroPaint
@@ -582,7 +591,14 @@ internal fun HuracanEfficiencyClusterCanvas(
 
                 // 4. NUMERAL CENTRAL VAZADO (estilo "1" Huracán) + PRN / 2 3 4 5 + ESC CORSA
                 val centerNumeralY = h * 0.575f
-                centerGearStrokePaint.textSize = (27f * scale).sp.toPx()
+                centerGearStrokePaint.textSize = (
+                    when (centerNumeralText.length) {
+                        1 -> 27f
+                        2 -> 22f
+                        3 -> 18f
+                        else -> 15f
+                    } * scale
+                ).sp.toPx()
                 centerGearStrokePaint.strokeWidth = (1.5f * scale).dp.toPx()
                 centerGearStrokePaint.color = android.graphics.Color.argb(
                     (230 * (0.45f + 0.55f * hudWake)).toInt().coerceIn(0, 255),
@@ -595,20 +611,15 @@ internal fun HuracanEfficiencyClusterCanvas(
                 drawContext.canvas.nativeCanvas.drawText(centerNumeralText, center.x, gBaseY, centerGearFillPaint)
                 drawContext.canvas.nativeCanvas.drawText(centerNumeralText, center.x, gBaseY, centerGearStrokePaint)
 
-                // ESC CORSA posicionado à direita do arco interno, acima de 2 3 4 5 (fiel à imagem)
-                hudMicroPaint.textSize = (5.6f * scale).sp.toPx()
-                hudMicroPaint.textAlign = Paint.Align.CENTER
-                hudMicroPaint.color = android.graphics.Color.rgb(255, 110, 36)
-                drawContext.canvas.nativeCanvas.drawText("ESC CORSA", center.x + w * 0.088f, h * 0.485f, hudMicroPaint)
-
-                // PRN e 2 3 4 5 esmaecidos nas laterais do numeral central
                 hudMicroPaint.textSize = (6.8f * scale).sp.toPx()
-                hudMicroPaint.textAlign = Paint.Align.RIGHT
-                hudMicroPaint.color = android.graphics.Color.argb(145, 180, 194, 212)
-                drawContext.canvas.nativeCanvas.drawText("P R N", center.x - (14f * scale).dp.toPx(), centerNumeralY + (3f * scale).dp.toPx(), hudMicroPaint)
-
-                hudMicroPaint.textAlign = Paint.Align.LEFT
-                drawContext.canvas.nativeCanvas.drawText("2 3 4 5", center.x + (14f * scale).dp.toPx(), centerNumeralY + (3f * scale).dp.toPx(), hudMicroPaint)
+                hudMicroPaint.textAlign = Paint.Align.CENTER
+                hudMicroPaint.color = android.graphics.Color.rgb(230, 238, 248)
+                drawContext.canvas.nativeCanvas.drawText(
+                    "KM DO CICLO",
+                    center.x,
+                    centerNumeralY + (18f * scale).dp.toPx(),
+                    hudMicroPaint
+                )
 
                 // 5. PLACAS BRANCAS INFERIORES (ESQUERDA: Odômetro/Autonomia/Relógio; DIREITA: Digital km/L)
                 buildBottomLeftPlatePath(leftPlatePath, w, h)
@@ -1063,7 +1074,10 @@ private fun DrawScope.drawLeftWingPanel(
     archOuterR: Float,
     hudWake: Float,
     scale: Float,
-    hudPaint: Paint
+    hudPaint: Paint,
+    cycleDistanceKm: Double?,
+    cycleTotalLiters: Double?,
+    tankCapacityLiters: Double?
 ) {
     val leftEdgeX = w * 0.048f
     val topY = h * 0.405f
@@ -1092,34 +1106,50 @@ private fun DrawScope.drawLeftWingPanel(
         style = Stroke(width = 0.9.dp.toPx())
     )
 
-    // Sub-mostrador 1: Temp. Olio (50..110..170)
+    // Distância real percorrida no ciclo de consumo.
+    val distanceFraction = cycleDistanceKm
+        ?.takeIf { it.isFinite() && it > 0.0 }
+        ?.div(1000.0)?.toFloat()?.coerceIn(0f, 1f)
+    val distanceTitle = cycleDistanceKm
+        ?.takeIf { it.isFinite() && it > 0.0 }
+        ?.let { "DIST. ${Formatters.formatNumber(it, 0)} km" }
+        ?: "DISTÂNCIA --"
     drawWingLinearBarGauge(
         startX = w * 0.064f,
         endX = innerTopX - (2f * scale).dp.toPx(),
         y = h * 0.515f,
-        needleFraction = 0.15f,
+        needleFraction = distanceFraction,
         redOnRight = true,
-        title = "Temp. Olio",
-        minLabel = "50",
-        midLabel = "110",
-        maxLabel = "170",
+        title = distanceTitle,
+        minLabel = "0",
+        midLabel = "500",
+        maxLabel = "1000",
         titleAbove = true,
         hudWake = hudWake,
         scale = scale,
         hudPaint = hudPaint
     )
 
-    // Sub-mostrador 2: Press. Olio (0..5..10)
+    // Litros reais registrados no ciclo, comparados à capacidade configurada.
+    val capacity = tankCapacityLiters?.takeIf { it.isFinite() && it > 0.0 }
+    val litersFraction = if (
+        cycleTotalLiters != null && cycleTotalLiters.isFinite() &&
+        capacity != null
+    ) (cycleTotalLiters / capacity).toFloat().coerceIn(0f, 1f) else null
+    val litersTitle = cycleTotalLiters
+        ?.takeIf { it.isFinite() && it >= 0.0 }
+        ?.let { "LITROS ${Formatters.formatNumber(it, 1)} L" }
+        ?: "LITROS --"
     drawWingLinearBarGauge(
         startX = w * 0.068f,
         endX = innerBotX + (2f * scale).dp.toPx(),
         y = h * 0.655f,
-        needleFraction = 0.10f,
+        needleFraction = litersFraction,
         redOnRight = true,
-        title = "Press. Olio",
+        title = litersTitle,
         minLabel = "0",
-        midLabel = "5",
-        maxLabel = "10",
+        midLabel = capacity?.let { Formatters.formatNumber(it / 2.0, 0) } ?: "--",
+        maxLabel = capacity?.let { Formatters.formatNumber(it, 0) } ?: "--",
         titleAbove = false,
         hudWake = hudWake,
         scale = scale,
@@ -1135,6 +1165,7 @@ private fun DrawScope.drawRightWingPanel(
     archOuterR: Float,
     fuelLabel: String,
     fuelFillFraction: Float?,
+    efficiencyKmL: Double?,
     hudWake: Float,
     scale: Float,
     hudPaint: Paint
@@ -1166,34 +1197,43 @@ private fun DrawScope.drawRightWingPanel(
         style = Stroke(width = 0.9.dp.toPx())
     )
 
-    // Sub-mostrador 1: Benzina / Combustível (0..50..100%)
+    // Nível estimado com base nos abastecimentos registrados (não é sensor de tanque).
+    val fuelPercent = fuelFillFraction
+        ?.takeIf { it.isFinite() }
+        ?.times(100f)?.toInt()
     drawWingLinearBarGauge(
         startX = innerTopX + (2f * scale).dp.toPx(),
         endX = w * 0.936f,
         y = h * 0.515f,
-        needleFraction = (fuelFillFraction ?: 0.08f).coerceIn(0f, 1f),
+        needleFraction = fuelFillFraction?.takeIf { it.isFinite() }?.coerceIn(0f, 1f),
         redOnRight = false,
-        title = fuelLabel,
+        title = fuelPercent?.let { "${fuelLabel.uppercase(Locale.getDefault())} $it%" } ?: "NÍVEL --",
         minLabel = "0",
-        midLabel = "1/2",
-        maxLabel = "1/1",
+        midLabel = "50",
+        maxLabel = "100",
         titleAbove = true,
         hudWake = hudWake,
         scale = scale,
         hudPaint = hudPaint
     )
 
-    // Sub-mostrador 2: Temp. Acqua (130..90..50)
+    // Eficiência média real do ciclo (km/L).
+    val efficiencyFraction = efficiencyKmL
+        ?.takeIf { it.isFinite() && it >= 0.0 }
+        ?.div(30.0)?.toFloat()?.coerceIn(0f, 1f)
     drawWingLinearBarGauge(
         startX = innerBotX - (2f * scale).dp.toPx(),
         endX = w * 0.932f,
         y = h * 0.655f,
-        needleFraction = 0.18f,
+        needleFraction = efficiencyFraction,
         redOnRight = false,
-        title = "Temp. Acqua",
-        minLabel = "130",
-        midLabel = "90",
-        maxLabel = "50",
+        title = efficiencyKmL
+            ?.takeIf { it.isFinite() && it >= 0.0 }
+            ?.let { "MÉDIA ${Formatters.formatNumber(it, 1)} km/L" }
+            ?: "MÉDIA --",
+        minLabel = "0",
+        midLabel = "15",
+        maxLabel = "30",
         titleAbove = false,
         hudWake = hudWake,
         scale = scale,
@@ -1205,7 +1245,7 @@ private fun DrawScope.drawWingLinearBarGauge(
     startX: Float,
     endX: Float,
     y: Float,
-    needleFraction: Float,
+    needleFraction: Float?,
     redOnRight: Boolean,
     title: String,
     minLabel: String,
@@ -1245,20 +1285,22 @@ private fun DrawScope.drawWingLinearBarGauge(
         )
     }
 
-    // Ponteiro laranja do sub-mostrador
-    val clampedF = needleFraction.coerceIn(0f, 1f)
-    val nx = startX + span * clampedF
-    val nLift = sin(clampedF * Math.PI).toFloat() * (2.5f * scale).dp.toPx()
-    drawLine(
-        color = HuracanCorsaOrange,
-        start = Offset(nx, y - nLift + lowerH + 1.dp.toPx()),
-        end = Offset(nx + (1.2f * scale).dp.toPx(), y - nLift - upperH - 1.5.dp.toPx()),
-        strokeWidth = (1.6f * scale).dp.toPx(),
-        cap = StrokeCap.Round
-    )
+    // Ponteiro somente quando existe dado real.
+    needleFraction?.takeIf { it.isFinite() }?.let { value ->
+        val clampedF = value.coerceIn(0f, 1f)
+        val nx = startX + span * clampedF
+        val nLift = sin(clampedF * Math.PI).toFloat() * (2.5f * scale).dp.toPx()
+        drawLine(
+            color = HuracanCorsaOrange,
+            start = Offset(nx, y - nLift + lowerH + 1.dp.toPx()),
+            end = Offset(nx + (1.2f * scale).dp.toPx(), y - nLift - upperH - 1.5.dp.toPx()),
+            strokeWidth = (1.6f * scale).dp.toPx(),
+            cap = StrokeCap.Round
+        )
+    }
 
-    // Escala numérica & título
-    hudPaint.textSize = (4.2f * scale).sp.toPx()
+    // Escala numérica ampliada para leitura em tela compacta.
+    hudPaint.textSize = (6.2f * scale).sp.toPx()
     hudPaint.color = android.graphics.Color.argb(220, 224, 232, 242)
     hudPaint.textAlign = Paint.Align.CENTER
     val numY = y - upperH - (3.5f * scale).dp.toPx()
@@ -1266,9 +1308,9 @@ private fun DrawScope.drawWingLinearBarGauge(
     drawContext.canvas.nativeCanvas.drawText(midLabel, startX + span * 0.5f, numY - (1.8f * scale).dp.toPx(), hudPaint)
     drawContext.canvas.nativeCanvas.drawText(maxLabel, endX - 2.dp.toPx(), numY, hudPaint)
 
-    hudPaint.textSize = (4.4f * scale).sp.toPx()
-    hudPaint.color = android.graphics.Color.argb(200, 195, 206, 222)
-    val titleY = if (titleAbove) numY - (5.5f * scale).dp.toPx() else y + lowerH + (6.8f * scale).dp.toPx()
+    hudPaint.textSize = (6.0f * scale).sp.toPx()
+    hudPaint.color = android.graphics.Color.argb(245, 225, 234, 246)
+    val titleY = if (titleAbove) numY - (6.5f * scale).dp.toPx() else y + lowerH + (7.5f * scale).dp.toPx()
     drawContext.canvas.nativeCanvas.drawText(title, startX + span * 0.5f, titleY, hudPaint)
 }
 
