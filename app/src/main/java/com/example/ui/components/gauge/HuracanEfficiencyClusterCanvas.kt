@@ -837,76 +837,69 @@ internal fun HuracanEfficiencyClusterCanvas(
             }
         }
 
-        // Placa Branca Inferior Esquerda (Odômetro, Autonomia, Relógio e Combustível)
+        // Placa branca inferior esquerda: odômetro e autonomia em linhas separadas
+        // para priorizar a leitura dos números no ecrã compacto.
         Column(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.End,
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = maxWidth * 0.175f, bottom = maxHeight * 0.065f)
-                .width(maxWidth * 0.245f)
+                .padding(start = maxWidth * 0.155f, bottom = maxHeight * 0.060f)
+                .width(maxWidth * 0.285f)
         ) {
+            Text(
+                text = odometerText,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontStyle = FontStyle.Italic,
+                    fontSize = (9.2f * scale).sp,
+                    lineHeight = (10.2f * scale).sp,
+                    fontFeatureSettings = "tnum",
+                    color = Color(0xFF080C12)
+                ),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
             Row(
                 horizontalArrangement = Arrangement.spacedBy((4f * scale).dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = odometerText,
+                    text = "AUT",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontStyle = FontStyle.Italic,
-                        fontSize = (6.8f * scale).sp,
-                        lineHeight = (7.5f * scale).sp,
-                        fontFeatureSettings = "tnum",
-                        color = HuracanLcdInk
+                        fontSize = (7.2f * scale).sp,
+                        lineHeight = (8.2f * scale).sp,
+                        color = Color(0xFF263342)
                     ),
                     maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
+                    softWrap = false
                 )
                 Text(
                     text = rangeText,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         fontStyle = FontStyle.Italic,
-                        fontSize = (6.8f * scale).sp,
-                        lineHeight = (7.5f * scale).sp,
+                        fontSize = (8.8f * scale).sp,
+                        lineHeight = (9.6f * scale).sp,
                         fontFeatureSettings = "tnum",
-                        color = HuracanLcdInkMuted
+                        color = Color(0xFF111923)
                     ),
                     maxLines = 1,
                     softWrap = false
                 )
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy((6f * scale).dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
                 Text(
                     text = clockText,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = OrbitronFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontStyle = FontStyle.Italic,
                         fontSize = (6.8f * scale).sp,
-                        lineHeight = (7.5f * scale).sp,
-                        fontFeatureSettings = "tnum",
-                        color = HuracanLcdInk
-                    ),
-                    maxLines = 1,
-                    softWrap = false
-                )
-                Text(
-                    text = fuelShortTag,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = RajdhaniFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontStyle = FontStyle.Italic,
-                        fontSize = (6.4f * scale).sp,
-                        lineHeight = (7.2f * scale).sp,
-                        color = HuracanLcdInkMuted
+                        lineHeight = (7.4f * scale).sp,
+                        color = Color(0xFF263342)
                     ),
                     maxLines = 1,
                     softWrap = false
