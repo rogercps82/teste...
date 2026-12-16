@@ -596,8 +596,19 @@ internal fun HuracanEfficiencyClusterCanvas(
                 centerGearFillPaint.color = android.graphics.Color.argb(38, 255, 64, 16)
                 val gFm = centerGearStrokePaint.fontMetrics
                 val gBaseY = centerNumeralY - (gFm.ascent + gFm.descent) / 2f
-                drawContext.canvas.nativeCanvas.drawText(centerNumeralText, center.x, gBaseY, centerGearFillPaint)
-                drawContext.canvas.nativeCanvas.drawText(centerNumeralText, center.x, gBaseY, centerGearStrokePaint)
+                // Espaçamento óptico entre os algarismos para evitar aparência comprimida.
+                val digitGap = (1.8f * scale).dp.toPx()
+                val digitWidths = centerNumeralText.map { centerGearStrokePaint.measureText(it.toString()) }
+                val totalDigitsWidth = digitWidths.sum() + digitGap * (digitWidths.size - 1).coerceAtLeast(0)
+                var digitX = center.x - totalDigitsWidth * 0.5f
+                centerNumeralText.forEachIndexed { index, digit ->
+                    val glyph = digit.toString()
+                    val glyphWidth = digitWidths[index]
+                    val glyphCenter = digitX + glyphWidth * 0.5f
+                    drawContext.canvas.nativeCanvas.drawText(glyph, glyphCenter, gBaseY, centerGearFillPaint)
+                    drawContext.canvas.nativeCanvas.drawText(glyph, glyphCenter, gBaseY, centerGearStrokePaint)
+                    digitX += glyphWidth + digitGap
+                }
 
                 hudMicroPaint.textSize = (6.8f * scale).sp.toPx()
                 hudMicroPaint.textAlign = Paint.Align.CENTER
@@ -828,12 +839,12 @@ internal fun HuracanEfficiencyClusterCanvas(
         // Placa branca inferior esquerda: odômetro e autonomia em linhas separadas
         // para priorizar a leitura dos números no ecrã compacto.
         Column(
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy((1.5f * scale).dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = maxWidth * 0.155f, bottom = maxHeight * 0.060f)
-                .width(maxWidth * 0.285f)
+                .padding(start = maxWidth * 0.145f, bottom = maxHeight * 0.052f)
+                .width(maxWidth * 0.300f)
         ) {
             Text(
                 text = odometerText,
@@ -841,8 +852,8 @@ internal fun HuracanEfficiencyClusterCanvas(
                     fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.ExtraBold,
                     fontStyle = FontStyle.Italic,
-                    fontSize = (9.2f * scale).sp,
-                    lineHeight = (10.2f * scale).sp,
+                    fontSize = (9.6f * scale).sp,
+                    lineHeight = (10.4f * scale).sp,
                     fontFeatureSettings = "tnum",
                     color = Color(0xFF080C12)
                 ),
@@ -851,7 +862,7 @@ internal fun HuracanEfficiencyClusterCanvas(
                 overflow = TextOverflow.Ellipsis
             )
             Row(
-                horizontalArrangement = Arrangement.spacedBy((4f * scale).dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -859,8 +870,8 @@ internal fun HuracanEfficiencyClusterCanvas(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = (7.2f * scale).sp,
-                        lineHeight = (8.2f * scale).sp,
+                        fontSize = (7.4f * scale).sp,
+                        lineHeight = (8.4f * scale).sp,
                         color = Color(0xFF263342)
                     ),
                     maxLines = 1,
@@ -872,8 +883,8 @@ internal fun HuracanEfficiencyClusterCanvas(
                         fontFamily = RajdhaniFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontStyle = FontStyle.Italic,
-                        fontSize = (8.8f * scale).sp,
-                        lineHeight = (9.6f * scale).sp,
+                        fontSize = (8.4f * scale).sp,
+                        lineHeight = (9.2f * scale).sp,
                         fontFeatureSettings = "tnum",
                         color = Color(0xFF111923)
                     ),
@@ -885,8 +896,8 @@ internal fun HuracanEfficiencyClusterCanvas(
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = OrbitronFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = (6.8f * scale).sp,
-                        lineHeight = (7.4f * scale).sp,
+                        fontSize = (7.0f * scale).sp,
+                        lineHeight = (7.6f * scale).sp,
                         color = Color(0xFF263342)
                     ),
                     maxLines = 1,
@@ -897,12 +908,12 @@ internal fun HuracanEfficiencyClusterCanvas(
 
         // Placa Branca Inferior Direita (Leitura Digital Principal do Velocímetro / Eficiência)
         Row(
-            verticalAlignment = Alignment.Bottom,
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = maxWidth * 0.175f, bottom = maxHeight * 0.068f)
-                .width(maxWidth * 0.245f)
+                .padding(end = maxWidth * 0.145f, bottom = maxHeight * 0.052f)
+                .width(maxWidth * 0.295f)
                 .graphicsLayer {
                     alpha = (0.35f + 0.65f * controller.displayWakeProgress).coerceIn(0f, 1f)
                 }
@@ -913,9 +924,9 @@ internal fun HuracanEfficiencyClusterCanvas(
                     fontFamily = OrbitronFontFamily,
                     fontWeight = FontWeight.Black,
                     fontStyle = FontStyle.Italic,
-                    fontSize = (15.5f * scale).sp,
-                    lineHeight = (16.5f * scale).sp,
-                    letterSpacing = 0.6.sp,
+                    fontSize = (18.0f * scale).sp,
+                    lineHeight = (19.0f * scale).sp,
+                    letterSpacing = 0.8.sp,
                     fontFeatureSettings = "tnum",
                     color = HuracanLcdInk
                 ),
@@ -930,14 +941,14 @@ internal fun HuracanEfficiencyClusterCanvas(
                     fontFamily = RajdhaniFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontStyle = FontStyle.Italic,
-                    fontSize = (7.4f * scale).sp,
-                    lineHeight = (8.0f * scale).sp,
+                    fontSize = (8.2f * scale).sp,
+                    lineHeight = (9.0f * scale).sp,
                     color = HuracanLcdInkMuted
                 ),
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier
-                    .padding(bottom = (2.0f * scale).dp)
+                    .padding(bottom = (0.5f * scale).dp)
                     .testTag("speedometer_efficiency_unit")
             )
         }
@@ -1283,13 +1294,17 @@ private fun DrawScope.drawWingLinearBarGauge(
     }
 
     // Escala numérica ampliada para leitura em tela compacta.
-    hudPaint.textSize = (6.2f * scale).sp.toPx()
+    hudPaint.textSize = (5.7f * scale).sp.toPx()
     hudPaint.color = android.graphics.Color.argb(220, 224, 232, 242)
-    hudPaint.textAlign = Paint.Align.CENTER
     val numY = y - upperH - (3.5f * scale).dp.toPx()
-    drawContext.canvas.nativeCanvas.drawText(minLabel, startX + 2.dp.toPx(), numY, hudPaint)
-    drawContext.canvas.nativeCanvas.drawText(midLabel, startX + span * 0.5f, numY - (1.8f * scale).dp.toPx(), hudPaint)
-    drawContext.canvas.nativeCanvas.drawText(maxLabel, endX - 2.dp.toPx(), numY, hudPaint)
+    val edgeInset = (5.5f * scale).dp.toPx()
+    hudPaint.textAlign = Paint.Align.LEFT
+    drawContext.canvas.nativeCanvas.drawText(minLabel, startX + edgeInset, numY, hudPaint)
+    hudPaint.textAlign = Paint.Align.CENTER
+    drawContext.canvas.nativeCanvas.drawText(midLabel, startX + span * 0.5f, numY - (1.2f * scale).dp.toPx(), hudPaint)
+    hudPaint.textAlign = Paint.Align.RIGHT
+    drawContext.canvas.nativeCanvas.drawText(maxLabel, endX - edgeInset, numY, hudPaint)
+    hudPaint.textAlign = Paint.Align.CENTER
 
     hudPaint.color = android.graphics.Color.argb(245, 225, 234, 246)
     val titleY = if (titleAbove) numY - (6.5f * scale).dp.toPx() else y + lowerH + (7.5f * scale).dp.toPx()
