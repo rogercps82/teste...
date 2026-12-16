@@ -1,0 +1,33 @@
+name: Temporary Studio ZIP extraction
+on:
+  push:
+    branches:
+      - resgate-studio-2026-12-16
+    paths:
+      - '.github/workflows/extract-studio-zip.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout temporary branch
+        uses: actions/checkout@v4
+        with:
+          ref: resgate-studio-2026-12-16
+      - name: Extract Studio archive
+        run: |
+          test -f autovex-2.0.zip
+          mkdir -p studio-source
+          unzip -q autovex-2.0.zip -d studio-source
+          echo "Extracted file count:"
+          find studio-source -type f | wc -l
+      - name: Upload extracted source
+        uses: actions/upload-artifact@v4
+        with:
+          name: autovex-studio-source-2026-12-16
+          path: studio-source/
+          if-no-files-found: error
+          retention-days: 2
