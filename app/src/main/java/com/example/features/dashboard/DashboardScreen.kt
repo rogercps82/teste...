@@ -114,6 +114,7 @@ import com.example.domain.model.FuelCalculationUtils
 import com.example.domain.model.FuelTypeCatalog
 import com.example.domain.model.IntelligenceFuelScope
 import com.example.domain.model.MaintenanceDueStatus
+import com.example.domain.model.OpeningEstimateState
 import com.example.features.fuel.FuelViewModel
 import com.example.ui.animations.autovexPressScale
 import com.example.ui.animations.rememberAnimatedCounterText
@@ -128,6 +129,7 @@ import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.AutovexRaisedButton
 import com.example.ui.components.AutovexTelemetryCard
 import com.example.ui.components.AutovexVehicleHero
+import com.example.ui.components.HuracanCockpitGaugeCard
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.TelemetryChartType
 import com.example.ui.components.autovexEdgeOpacityFeatherMask
@@ -237,6 +239,26 @@ fun DashboardScreen(
                                 ?: ""
                             showOdometerDialog = true
                         },
+                        modifier = Modifier.padding(horizontal = 14.dp)
+                    )
+                }
+
+                // 2B. CLUSTER DIGITAL HURACÁN — MESMO COMPONENTE DA TELA DE ABERTURA
+                item {
+                    val openingTelemetry = uiState.openingTelemetry
+                    val remainingKm = (openingTelemetry.estimateState as? OpeningEstimateState.Available)
+                        ?.estimatedRemainingDistanceKm
+                    HuracanCockpitGaugeCard(
+                        gaugeState = openingTelemetry.efficiencyGaugeState,
+                        fuelTheme = activeFuelTheme,
+                        isLoading = uiState.isLoading,
+                        odometerKm = uiState.vehicle?.currentOdometer,
+                        estimatedRemainingKm = remainingKm,
+                        activeFuelLabel = openingTelemetry.activeFuelType
+                            ?: uiState.automaticMeasurement.activeFuelType
+                            ?: uiState.lastFuelEntry?.fuelType,
+                        tankCapacityLiters = uiState.vehicle?.tankCapacityLiters,
+                        accumulatedLiters = openingTelemetry.accumulatedLiters,
                         modifier = Modifier.padding(horizontal = 14.dp)
                     )
                 }
