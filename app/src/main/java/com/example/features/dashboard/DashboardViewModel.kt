@@ -25,6 +25,8 @@ import com.example.domain.model.FuelConsumptionCycle
 import com.example.domain.model.IntelligenceFuelScope
 import com.example.domain.model.MaintenanceCockpitSummary
 import com.example.domain.model.MaintenanceDomainUtils
+import com.example.domain.model.SmartOpeningEstimator
+import com.example.domain.model.SmartOpeningTelemetry
 import com.example.domain.model.Vehicle
 import com.example.domain.model.VehicleTelemetry
 import com.example.domain.repository.FinancialRepository
@@ -50,6 +52,7 @@ data class DashboardUiState(
     val telemetry: VehicleTelemetry = VehicleTelemetry(),
     val lastFuelEntry: FuelEntryEntity? = null,
     val automaticMeasurement: AutomaticMeasurementStatus = AutomaticMeasurementStatus(),
+    val openingTelemetry: SmartOpeningTelemetry = SmartOpeningTelemetry(),
     val latestCompletedCycle: FuelConsumptionCycle? = null,
     val miniCharts: CockpitMiniChartsData = CockpitMiniChartsData(),
     val maintenanceSummary: MaintenanceCockpitSummary = MaintenanceCockpitSummary(),
@@ -148,6 +151,7 @@ class DashboardViewModel(
             entries = fuelEntries,
             currentVehicleOdometer = currentKm
         )
+        val openingTelemetry = SmartOpeningEstimator.evaluate(vehicle, fuelEntries)
         val miniCharts = ChartsDomainUtils.buildCockpitMiniCharts(
             fuelEntries = fuelEntries,
             maintenanceEntries = secondary.maintenanceHistory
@@ -189,6 +193,7 @@ class DashboardViewModel(
             telemetry = telemetry,
             lastFuelEntry = vehicleBundle.lastFuel,
             automaticMeasurement = automaticMeasurement,
+            openingTelemetry = openingTelemetry,
             latestCompletedCycle = cyclesAnalysis.completedCycles.lastOrNull(),
             miniCharts = miniCharts,
             maintenanceSummary = maintenanceSummary,
