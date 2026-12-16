@@ -1,0 +1,1347 @@
+package com.example.ui.components.gauge
+
+import android.graphics.Paint
+import android.graphics.Typeface
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.res.ResourcesCompat
+import com.example.R
+import com.example.core.util.Formatters
+import com.example.ui.theme.OrbitronFontFamily
+import com.example.ui.theme.OxaniumFontFamily
+import com.example.ui.theme.RajdhaniFontFamily
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+private val HuracanObsidianBg = Color(0xFF040609)
+private val HuracanWingTintBlue = Color(0xFF14253B)
+private val HuracanSilverBright = Color(0xFFE6ECF4)
+private val HuracanSilverMid = Color(0xFF8C97A6)
+private val HuracanSilverDark = Color(0xFF2B333E)
+private val HuracanCorsaRed = Color(0xFFFF3414)
+private val HuracanCorsaOrange = Color(0xFFFF6E24)
+private val HuracanLcdWhiteTop = Color(0xFFF3F6FA)
+private val HuracanLcdWhiteBottom = Color(0xFFC8D2DE)
+private val HuracanLcdInk = Color(0xFF141920)
+private val HuracanLcdInkMuted = Color(0xFF3E4956)
+
+/**
+ * Cluster digital horizontal fiel ao painel esportivo da imagem de referência (Huracán TFT Cockpit):
+ * - Moldura trapezoidalchanfrada em aço escovado prateado com botões físicos CHK e 0.0
+ * - Fundo preto profundo com malha hexagonal na cúpula superior
+ * - Sub-mostradores laterais em asa (Temp. Olio / Press. Olio à esquerda; Benzina / Temp. Acqua à direita)
+ * - Arco central segmentado de 0 a 30 km/L com blocos metálicos iluminados, zona vermelha Corsa e ponteiro laranja-vermelho
+ * - Indicador central vazado com seletor PRN / 2 3 4 5, badge ESC CORSA e classificação ativa
+ * - Placas brancas chanfradas inferiores: odômetro + autonomia + relógio à esquerda; leitura digital principal à direita
+ * - Gráfico central inferior de faixa em perspectiva com marcadores 0.0
+ */
+@Composable
+internal fun HuracanEfficiencyClusterCanvas(
+    controller: SportGaugeAnimationController,
+    isActiveMeasurement: Boolean,
+    cycleNumber: Int? = null,
+    odometerKm: Double? = null,
+    estimatedRemainingKm: Double? = null,
+    activeFuelLabel: String? = null,
+    fuelFillFraction: Float? = null,
+    cycleDistanceKm: Double? = null,
+    cycleTotalLiters: Double? = null,
+    avgSpeedKmh: Double? = null,
+    maxSpeedKmh: Double? = null,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val numeralTypeface = remember(context) {
+        try {
+            ResourcesCompat.getFont(context, R.font.oxanium_semibold)
+                ?: ResourcesCompat.getFont(context, R.font.orbitron_bold)
+                ?: Typeface.DEFAULT_BOLD
+        } catch (_: Exception) {
+            Typeface.DEFAULT_BOLD
+        }
+    }
+    val hudLabelTypeface = remember(context) {
+        try {
+            ResourcesCompat.getFont(context, R.font.rajdhani_bold) ?: Typeface.DEFAULT_BOLD
+        } catch (_: Exception) {
+            Typeface.DEFAULT_BOLD
+        }
+    }
+
+    val numeralPaint = remember(numeralTypeface) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(numeralTypeface, Typeface.BOLD_ITALIC)
+            isSubpixelText = true
+        }
+    }
+    val numeralShadowPaint = remember(numeralTypeface) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(numeralTypeface, Typeface.BOLD_ITALIC)
+            style = Paint.Style.STROKE
+            strokeJoin = Paint.Join.ROUND
+            isSubpixelText = true
+        }
+    }
+    val hudMicroPaint = remember(hudLabelTypeface) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(hudLabelTypeface, Typeface.BOLD_ITALIC)
+            isSubpixelText = true
+        }
+    }
+    val centerGearStrokePaint = remember(numeralTypeface) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(numeralTypeface, Typeface.BOLD_ITALIC)
+            style = Paint.Style.STROKE
+            strokeJoin = Paint.Join.ROUND
+            isSubpixelText = true
+        }
+    }
+    val centerGearFillPaint = remember(numeralTypeface) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(numeralTypeface, Typeface.BOLD_ITALIC)
+            style = Paint.Style.FILL
+            isSubpixelText = true
+        }
+    }
+
+    val outerPath = remember { Path() }
+    val innerPath = remember { Path() }
+    val leftWingPath = remember { Path() }
+    val rightWingPath = remember { Path() }
+    val leftPlatePath = remember { Path() }
+    val rightPlatePath = remember { Path() }
+    val segmentPath = remember { Path() }
+    val hexPath = remember { Path() }
+    val needlePath = remember { Path() }
+
+    val activeBand = controller.activeClassificationBandState.value
+    val clockText = remember(controller.formattedDigitalValueState.value) {
+        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+    }
+    val odometerText = remember(odometerKm) {
+        odometerKm?.takeIf { it.isFinite() && it >= 0.0 }?.let { km ->
+            val rounded = km.toLong().coerceAtLeast(0L)
+            String.format(Locale.US, "%06d km", rounded)
+        } ?: "------ km"
+    }
+    val rangeText = remember(estimatedRemainingKm) {
+        estimatedRemainingKm?.takeIf { it.isFinite() && it >= 0.0 }?.let { rem ->
+            "${Formatters.formatNumber(rem, 0)} km"
+        } ?: "--- km"
+    }
+    val fuelShortTag = remember(activeFuelLabel) {
+        when {
+            activeFuelLabel.isNullOrBlank() -> "STANDBY"
+            activeFuelLabel.contains("etanol", ignoreCase = true) -> "ETANOL"
+            activeFuelLabel.contains("gasolina", ignoreCase = true) -> "GASOLINA"
+            activeFuelLabel.contains("diesel", ignoreCase = true) -> "DIESEL"
+            activeFuelLabel.contains("gnv", ignoreCase = true) -> "GNV"
+            else -> activeFuelLabel.uppercase(Locale.getDefault()).take(9)
+        }
+    }
+    val leftWingFuelTitle = remember(activeFuelLabel) {
+        when {
+            activeFuelLabel.isNullOrBlank() -> "Benzina"
+            activeFuelLabel.contains("etanol", ignoreCase = true) -> "Etanol"
+            activeFuelLabel.contains("diesel", ignoreCase = true) -> "Diesel"
+            activeFuelLabel.contains("gnv", ignoreCase = true) -> "GNV"
+            else -> "Benzina"
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(2.14f)
+            .testTag("speedometer_dial_canvas")
+    ) {
+        val scale = (maxWidth.value / 356f).coerceIn(0.68f, 1.48f)
+        val archCenterYRatio = 0.775f
+        val centerNumeralText = cycleNumber?.takeIf { it > 0 }?.toString()
+            ?: if (isActiveMeasurement) "1" else "0"
+
+        val leftSubTop = if (cycleDistanceKm != null && cycleTotalLiters != null) {
+            "CICLO ${Formatters.formatNumber(cycleDistanceKm, 0)}km"
+        } else {
+            "CICLO --"
+        }
+        val leftSubBottom = if (cycleTotalLiters != null) {
+            "${Formatters.formatNumber(cycleTotalLiters, 1)} L"
+        } else {
+            "00.00.00"
+        }
+
+        val vMedDisplay = avgSpeedKmh?.takeIf { it.isFinite() && it >= 0.0 }?.let {
+            "${Formatters.formatNumber(it, 0)} km/h"
+        } ?: "-- km/h"
+        val vMaxDisplay = maxSpeedKmh?.takeIf { it.isFinite() && it >= 0.0 }?.let {
+            "${Formatters.formatNumber(it, 0)} km/h"
+        } ?: "-- km/h"
+
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            if (w <= 32f || h <= 24f) return@Canvas
+
+            val needleKmL = controller.needleKmL
+            val ledPower = controller.ledPower
+            val hudWake = controller.hudWakeProgress
+            val ignitionPulse = controller.ignitionPulseProgress
+            val scaleWake = controller.scaleWakeProgress
+            val displayWake = controller.displayWakeProgress
+            val fraction = SportGaugeMath.valueToFraction(needleKmL.toDouble())
+
+            val center = Offset(w * 0.50f, h * archCenterYRatio)
+            val archOuterR = minOf(w * 0.305f, h * 0.695f)
+            val archInnerR = archOuterR * 0.745f
+            val archMidR = (archOuterR + archInnerR) * 0.5f
+            val archBandW = archOuterR - archInnerR
+            val startAngleDeg = 182f
+            val totalSweepDeg = 176f
+
+            // 1. Forma trapezoidal externa do cockpit Huracán + aro em aço escovado
+            buildTrapezoidClusterPath(outerPath, w, h, inset = 0.006f)
+            buildTrapezoidClusterPath(innerPath, w, h, inset = 0.022f)
+
+            // Sombra externa sob o painel
+            drawPath(
+                path = outerPath,
+                color = Color(0xCC000000),
+                style = Stroke(width = 3.5.dp.toPx())
+            )
+
+            // Fundo metálico chanfrado da moldura
+            drawPath(
+                path = outerPath,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        HuracanSilverDark,
+                        HuracanSilverMid,
+                        HuracanSilverBright,
+                        HuracanSilverDark,
+                        HuracanSilverMid
+                    ),
+                    start = Offset(0f, 0f),
+                    end = Offset(w, h)
+                )
+            )
+
+            // Interior escuro + malha hexagonal na cúpula superior
+            clipPath(innerPath) {
+                drawRect(color = HuracanObsidianBg)
+
+                // Brilho azulado sutil nas asas externas
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0.00f to HuracanWingTintBlue.copy(alpha = 0.52f),
+                            0.18f to Color.Transparent,
+                            0.82f to Color.Transparent,
+                            1.00f to HuracanWingTintBlue.copy(alpha = 0.52f)
+                        )
+                    )
+                )
+
+                // Malha hexagonal na parte superior (cúpula acima do arco)
+                drawHexagonalCockpitMesh(
+                    path = hexPath,
+                    w = w,
+                    h = h,
+                    hexRadius = (8.5f * scale).dp.toPx(),
+                    alpha = 0.24f + 0.14f * hudWake
+                )
+
+                // Asa Esquerda (Temp. Olio / Press. Olio)
+                drawLeftWingPanel(
+                    wingPath = leftWingPath,
+                    w = w,
+                    h = h,
+                    center = center,
+                    archOuterR = archOuterR,
+                    hudWake = hudWake,
+                    scale = scale,
+                    hudPaint = hudMicroPaint
+                )
+
+                // Asa Direita (Benzina / Temp. Acqua)
+                drawRightWingPanel(
+                    wingPath = rightWingPath,
+                    w = w,
+                    h = h,
+                    center = center,
+                    archOuterR = archOuterR,
+                    fuelLabel = leftWingFuelTitle,
+                    fuelFillFraction = fuelFillFraction,
+                    hudWake = hudWake,
+                    scale = scale,
+                    hudPaint = hudMicroPaint
+                )
+
+                // Linhas estruturais diagonais sutis internas no painel
+                val horizonColor = Color.White.copy(alpha = 0.16f + 0.10f * hudWake)
+                drawLine(
+                    color = horizonColor,
+                    start = Offset(w * 0.205f, h * 0.58f),
+                    end = Offset(w * 0.39f, h * 0.58f),
+                    strokeWidth = 0.8.dp.toPx()
+                )
+                drawLine(
+                    color = horizonColor,
+                    start = Offset(w * 0.61f, h * 0.58f),
+                    end = Offset(w * 0.795f, h * 0.58f),
+                    strokeWidth = 0.8.dp.toPx()
+                )
+
+                // 2. ARCO PRINCIPAL SEGMENTADO (Huracán)
+                // Fundo rebaixado do arco
+                drawArc(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            (archInnerR / archOuterR) to Color(0xFF0A0D12),
+                            ((archInnerR + archBandW * 0.5f) / archOuterR) to Color(0xFF1A2029),
+                            1.0f to Color(0xFF28303D)
+                        ),
+                        center = center,
+                        radius = archOuterR
+                    ),
+                    startAngle = startAngleDeg,
+                    sweepAngle = totalSweepDeg,
+                    useCenter = false,
+                    topLeft = Offset(center.x - archMidR, center.y - archMidR),
+                    size = Size(archMidR * 2f, archMidR * 2f),
+                    style = Stroke(width = archBandW, cap = StrokeCap.Butt)
+                )
+
+                // 24 blocos trapezoidais curvos ao longo do arco
+                val totalBlocks = 24
+                val redStartBlock = 20 // últimos 4 blocos (25..30 km/L) em vermelho-laranja Corsa
+                val activeSweepFrac = fraction.coerceIn(0f, 1f)
+
+                for (i in 0 until totalBlocks) {
+                    val bStartFrac = i / totalBlocks.toFloat()
+                    val bEndFrac = (i + 1) / totalBlocks.toFloat()
+                    val gapDeg = 0.55f
+                    val bStartAngle = startAngleDeg + bStartFrac * totalSweepDeg + gapDeg * 0.5f
+                    val bSweepAngle = (bEndFrac - bStartFrac) * totalSweepDeg - gapDeg
+
+                    val isCorsaRedBlock = i >= redStartBlock
+                    val isLitByNeedle = activeSweepFrac > bStartFrac + 0.005f
+                    val blockWake = ((scaleWake * totalBlocks) - i).coerceIn(0f, 1f)
+
+                    buildAnnularSectorPath(
+                        path = segmentPath,
+                        center = center,
+                        innerR = archInnerR + 1.1.dp.toPx(),
+                        outerR = archOuterR - 1.5.dp.toPx(),
+                        startDeg = bStartAngle,
+                        sweepDeg = bSweepAngle
+                    )
+
+                    val blockBrush = when {
+                        isCorsaRedBlock -> {
+                            val intensity = (0.62f + 0.38f * maxOf(blockWake, if (isLitByNeedle) 1f else 0f)).coerceIn(0.45f, 1f)
+                            Brush.radialGradient(
+                                colorStops = arrayOf(
+                                    (archInnerR / archOuterR) to HuracanCorsaRed.copy(alpha = 0.55f * intensity),
+                                    ((archInnerR + archBandW * 0.55f) / archOuterR) to HuracanCorsaRed.copy(alpha = 0.88f * intensity),
+                                    1.0f to HuracanCorsaOrange.copy(alpha = 0.96f * intensity)
+                                ),
+                                center = center,
+                                radius = archOuterR
+                            )
+                        }
+                        isLitByNeedle -> {
+                            val whiteAlpha = (0.65f + 0.35f * ledPower).coerceIn(0.5f, 1f)
+                            Brush.radialGradient(
+                                colorStops = arrayOf(
+                                    (archInnerR / archOuterR) to Color(0xFF434C59).copy(alpha = 0.72f * whiteAlpha),
+                                    ((archInnerR + archBandW * 0.45f) / archOuterR) to Color(0xFFB4C0CE).copy(alpha = 0.86f * whiteAlpha),
+                                    1.0f to Color(0xFFF6FAFF).copy(alpha = 0.96f * whiteAlpha)
+                                ),
+                                center = center,
+                                radius = archOuterR
+                            )
+                        }
+                        else -> {
+                            val idleGlow = 0.16f * blockWake
+                            Brush.radialGradient(
+                                colorStops = arrayOf(
+                                    (archInnerR / archOuterR) to Color(0xFF10151C),
+                                    ((archInnerR + archBandW * 0.5f) / archOuterR) to Color(0xFF202733).copy(alpha = 0.85f + idleGlow),
+                                    1.0f to Color(0xFF394454).copy(alpha = 0.75f + idleGlow)
+                                ),
+                                center = center,
+                                radius = archOuterR
+                            )
+                        }
+                    }
+                    drawPath(path = segmentPath, brush = blockBrush)
+                }
+
+                // Aro cromado duplo ao redor do arco principal
+                drawArc(
+                    brush = Brush.linearGradient(
+                        colors = listOf(HuracanSilverMid, HuracanSilverBright, HuracanSilverMid),
+                        start = Offset(center.x - archOuterR, center.y - archOuterR),
+                        end = Offset(center.x + archOuterR, center.y)
+                    ),
+                    startAngle = startAngleDeg - 2f,
+                    sweepAngle = totalSweepDeg + 4f,
+                    useCenter = false,
+                    topLeft = Offset(center.x - archOuterR, center.y - archOuterR),
+                    size = Size(archOuterR * 2f, archOuterR * 2f),
+                    style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Butt)
+                )
+                drawArc(
+                    color = Color.White.copy(alpha = 0.40f + 0.20f * ignitionPulse),
+                    startAngle = startAngleDeg,
+                    sweepAngle = totalSweepDeg,
+                    useCenter = false,
+                    topLeft = Offset(center.x - archInnerR, center.y - archInnerR),
+                    size = Size(archInnerR * 2f, archInnerR * 2f),
+                    style = Stroke(width = 0.9.dp.toPx(), cap = StrokeCap.Butt)
+                )
+
+                // Pulso de partida eletrônica no arco interno
+                if (ignitionPulse > 0.01f) {
+                    drawArc(
+                        color = HuracanCorsaOrange.copy(alpha = 0.45f * ignitionPulse),
+                        startAngle = startAngleDeg,
+                        sweepAngle = totalSweepDeg,
+                        useCenter = false,
+                        topLeft = Offset(center.x - archInnerR, center.y - archInnerR),
+                        size = Size(archInnerR * 2f, archInnerR * 2f),
+                        style = Stroke(width = 2.6.dp.toPx())
+                    )
+                }
+
+                // Ticks de escala e numerais (0, 5, 10, 15, 20, 25, 30)
+                val totalSubTicks = 30
+                numeralPaint.textSize = (10.5f * scale).sp.toPx()
+                numeralShadowPaint.textSize = numeralPaint.textSize
+                numeralShadowPaint.strokeWidth = 2.0.dp.toPx()
+
+                for (t in 0..totalSubTicks) {
+                    val tFrac = t / totalSubTicks.toFloat()
+                    val deg = startAngleDeg + tFrac * totalSweepDeg
+                    val rad = Math.toRadians(deg.toDouble())
+                    val cosA = cos(rad).toFloat()
+                    val sinA = sin(rad).toFloat()
+                    val isMajor = t % 5 == 0
+                    val isRedTick = t >= 25
+                    val tickOut = archOuterR - 1.5.dp.toPx()
+                    val tickIn = if (isMajor) archOuterR - archBandW * 0.36f else archOuterR - archBandW * 0.19f
+
+                    drawLine(
+                        color = when {
+                            isRedTick -> HuracanCorsaOrange
+                            isMajor -> Color.White.copy(alpha = 0.95f)
+                            else -> Color.White.copy(alpha = 0.55f)
+                        },
+                        start = Offset(center.x + tickIn * cosA, center.y + tickIn * sinA),
+                        end = Offset(center.x + tickOut * cosA, center.y + tickOut * sinA),
+                        strokeWidth = if (isMajor) 1.5.dp.toPx() else 0.75.dp.toPx(),
+                        cap = StrokeCap.Butt
+                    )
+
+                    if (isMajor) {
+                        val labelR = archInnerR - (7.6f * scale).dp.toPx()
+                        val lx = center.x + labelR * cosA
+                        val ly = center.y + labelR * sinA
+                        val fm = numeralPaint.fontMetrics
+                        val baseY = ly - (fm.ascent + fm.descent) / 2f
+                        val labelStr = t.toString()
+
+                        numeralShadowPaint.color = android.graphics.Color.argb(215, 0, 0, 0)
+                        numeralPaint.color = if (isRedTick) {
+                            android.graphics.Color.rgb(255, 72, 32)
+                        } else {
+                            android.graphics.Color.rgb(244, 248, 255)
+                        }
+                        drawContext.canvas.nativeCanvas.drawText(labelStr, lx, baseY, numeralShadowPaint)
+                        drawContext.canvas.nativeCanvas.drawText(labelStr, lx, baseY, numeralPaint)
+                    }
+                }
+
+                // Micro-rótulo "km/L" na base esquerda do arco (posição do "Giri x 1000")
+                hudMicroPaint.textSize = (5.2f * scale).sp.toPx()
+                hudMicroPaint.color = android.graphics.Color.argb(210, 210, 222, 236)
+                hudMicroPaint.textAlign = Paint.Align.LEFT
+                drawContext.canvas.nativeCanvas.drawText(
+                    "km/L",
+                    center.x - archOuterR + 4.dp.toPx(),
+                    center.y - 2.dp.toPx(),
+                    hudMicroPaint
+                )
+
+                // Faixa vermelha "CORSA" na base direita do arco
+                val corsaBarW = archOuterR * 0.26f
+                val corsaBarH = (5.5f * scale).dp.toPx()
+                val corsaBarLeft = center.x + archInnerR - 2.dp.toPx()
+                val corsaBarTop = center.y - corsaBarH * 0.5f
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        listOf(HuracanCorsaRed.copy(alpha = 0.85f), HuracanCorsaOrange.copy(alpha = 0.25f))
+                    ),
+                    topLeft = Offset(corsaBarLeft, corsaBarTop),
+                    size = Size(corsaBarW, corsaBarH)
+                )
+                hudMicroPaint.textSize = (5.0f * scale).sp.toPx()
+                hudMicroPaint.color = android.graphics.Color.rgb(255, 226, 218)
+                hudMicroPaint.textAlign = Paint.Align.CENTER
+                drawContext.canvas.nativeCanvas.drawText(
+                    "CORSA",
+                    corsaBarLeft + corsaBarW * 0.45f,
+                    corsaBarTop + corsaBarH * 0.80f,
+                    hudMicroPaint
+                )
+
+                // 3. PONTEIRO LARANJA-VERMELHO LUMINOSO NO ARCO
+                val needleDeg = startAngleDeg + activeSweepFrac * totalSweepDeg
+                val nRad = Math.toRadians(needleDeg.toDouble())
+                val cosN = cos(nRad).toFloat()
+                val sinN = sin(nRad).toFloat()
+                val perpX = -sinN
+                val perpY = cosN
+                val nInR = archInnerR * 0.93f
+                val nOutR = archOuterR * 0.99f
+                val nHalfW = (1.6f * scale).dp.toPx()
+
+                // Halo do ponteiro
+                drawLine(
+                    color = HuracanCorsaRed.copy(alpha = 0.65f),
+                    start = Offset(center.x + nInR * cosN, center.y + nInR * sinN),
+                    end = Offset(center.x + nOutR * cosN, center.y + nOutR * sinN),
+                    strokeWidth = (4.8f * scale).dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                needlePath.reset()
+                needlePath.moveTo(center.x + nInR * cosN + perpX * nHalfW, center.y + nInR * sinN + perpY * nHalfW)
+                needlePath.lineTo(center.x + nOutR * cosN + perpX * (nHalfW * 0.4f), center.y + nOutR * sinN + perpY * (nHalfW * 0.4f))
+                needlePath.lineTo(center.x + nOutR * cosN - perpX * (nHalfW * 0.4f), center.y + nOutR * sinN - perpY * (nHalfW * 0.4f))
+                needlePath.lineTo(center.x + nInR * cosN - perpX * nHalfW, center.y + nInR * sinN - perpY * nHalfW)
+                needlePath.close()
+                drawPath(
+                    path = needlePath,
+                    brush = Brush.linearGradient(
+                        colors = listOf(HuracanCorsaRed, HuracanCorsaOrange, Color.White),
+                        start = Offset(center.x + nInR * cosN, center.y + nInR * sinN),
+                        end = Offset(center.x + nOutR * cosN, center.y + nOutR * sinN)
+                    )
+                )
+
+                // 4. NUMERAL CENTRAL VAZADO (estilo "1" Huracán) + PRN / 2 3 4 5 + ESC CORSA
+                val centerNumeralY = h * 0.575f
+                centerGearStrokePaint.textSize = (27f * scale).sp.toPx()
+                centerGearStrokePaint.strokeWidth = (1.5f * scale).dp.toPx()
+                centerGearStrokePaint.color = android.graphics.Color.argb(
+                    (230 * (0.45f + 0.55f * hudWake)).toInt().coerceIn(0, 255),
+                    255, 78, 24
+                )
+                centerGearFillPaint.textSize = centerGearStrokePaint.textSize
+                centerGearFillPaint.color = android.graphics.Color.argb(38, 255, 64, 16)
+                val gFm = centerGearStrokePaint.fontMetrics
+                val gBaseY = centerNumeralY - (gFm.ascent + gFm.descent) / 2f
+                drawContext.canvas.nativeCanvas.drawText(centerNumeralText, center.x, gBaseY, centerGearFillPaint)
+                drawContext.canvas.nativeCanvas.drawText(centerNumeralText, center.x, gBaseY, centerGearStrokePaint)
+
+                // ESC CORSA posicionado à direita do arco interno, acima de 2 3 4 5 (fiel à imagem)
+                hudMicroPaint.textSize = (5.6f * scale).sp.toPx()
+                hudMicroPaint.textAlign = Paint.Align.CENTER
+                hudMicroPaint.color = android.graphics.Color.rgb(255, 110, 36)
+                drawContext.canvas.nativeCanvas.drawText("ESC CORSA", center.x + w * 0.088f, h * 0.485f, hudMicroPaint)
+
+                // PRN e 2 3 4 5 esmaecidos nas laterais do numeral central
+                hudMicroPaint.textSize = (6.8f * scale).sp.toPx()
+                hudMicroPaint.textAlign = Paint.Align.RIGHT
+                hudMicroPaint.color = android.graphics.Color.argb(145, 180, 194, 212)
+                drawContext.canvas.nativeCanvas.drawText("P R N", center.x - (14f * scale).dp.toPx(), centerNumeralY + (3f * scale).dp.toPx(), hudMicroPaint)
+
+                hudMicroPaint.textAlign = Paint.Align.LEFT
+                drawContext.canvas.nativeCanvas.drawText("2 3 4 5", center.x + (14f * scale).dp.toPx(), centerNumeralY + (3f * scale).dp.toPx(), hudMicroPaint)
+
+                // 5. PLACAS BRANCAS INFERIORES (ESQUERDA: Odômetro/Autonomia/Relógio; DIREITA: Digital km/L)
+                buildBottomLeftPlatePath(leftPlatePath, w, h)
+                buildBottomRightPlatePath(rightPlatePath, w, h)
+
+                drawPath(
+                    path = leftPlatePath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(HuracanLcdWhiteTop, HuracanLcdWhiteBottom),
+                        startY = h * 0.77f,
+                        endY = h * 0.96f
+                    )
+                )
+                drawPath(
+                    path = leftPlatePath,
+                    color = Color.White.copy(alpha = 0.85f),
+                    style = Stroke(width = 1.0.dp.toPx())
+                )
+
+                drawPath(
+                    path = rightPlatePath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(HuracanLcdWhiteTop, HuracanLcdWhiteBottom),
+                        startY = h * 0.77f,
+                        endY = h * 0.96f
+                    )
+                )
+                drawPath(
+                    path = rightPlatePath,
+                    color = Color.White.copy(alpha = 0.85f),
+                    style = Stroke(width = 1.0.dp.toPx())
+                )
+
+                // 6. GRÁFICO CENTRAL INFERIOR DE PISTA / HORIZONTE EM PERSPECTIVA + "0.0"
+                drawHorizonPerspectiveGraphic(
+                    w = w,
+                    h = h,
+                    scale = scale,
+                    hudWake = hudWake,
+                    hudPaint = hudMicroPaint
+                )
+            }
+
+            // Contorno nítido metálico da moldura externa
+            drawPath(
+                path = innerPath,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        HuracanSilverBright.copy(alpha = 0.85f),
+                        HuracanSilverMid.copy(alpha = 0.55f),
+                        HuracanSilverBright.copy(alpha = 0.78f)
+                    ),
+                    start = Offset(0f, 0f),
+                    end = Offset(w, h)
+                ),
+                style = Stroke(width = 1.4.dp.toPx(), join = StrokeJoin.Round)
+            )
+            drawPath(
+                path = outerPath,
+                color = Color(0xFF14181F),
+                style = Stroke(width = 1.2.dp.toPx(), join = StrokeJoin.Round)
+            )
+
+            // Botões físicos inferiores da moldura: CHK e 0.0
+            drawBezelHardwareButton(
+                center = Offset(w * 0.145f, h * 0.935f),
+                btnWidth = (20f * scale).dp.toPx(),
+                btnHeight = (7.5f * scale).dp.toPx(),
+                tiltDeg = 16f,
+                label = "CHK",
+                hudPaint = hudMicroPaint,
+                scale = scale
+            )
+            drawBezelHardwareButton(
+                center = Offset(w * 0.855f, h * 0.935f),
+                btnWidth = (20f * scale).dp.toPx(),
+                btnHeight = (7.5f * scale).dp.toPx(),
+                tiltDeg = -16f,
+                label = "0.0",
+                hudPaint = hudMicroPaint,
+                scale = scale
+            )
+        }
+
+        // === OVERLAYS DE TEXTO COM SEMÂNTICA E TESTTAGS PARA LEITURA E TESTES ===
+
+        // Badge oficial de classificação posicionado na abertura superior central do arco (abaixo do 15, acima do numeral central)
+        if (activeBand != ConsumptionClassificationBand.NO_MEASUREMENT) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = maxHeight * 0.365f)
+                    .clip(CutCornerShape((3f * scale).dp))
+                    .background(activeBand.primaryColor.copy(alpha = 0.22f))
+                    .border(
+                        width = 0.8.dp,
+                        color = activeBand.glowColor.copy(alpha = 0.85f),
+                        shape = CutCornerShape((3f * scale).dp)
+                    )
+                    .padding(horizontal = (5f * scale).dp, vertical = (0.5f * scale).dp)
+            ) {
+                Text(
+                    text = activeBand.shortLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = OxaniumFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = (6.2f * scale).sp,
+                        lineHeight = (6.8f * scale).sp,
+                        letterSpacing = 0.4.sp,
+                        color = activeBand.glowColor
+                    ),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.testTag("speedometer_classification_badge")
+                )
+            }
+        }
+
+        // Sub-telemetria esquerda dentro do arco (estilo GIRO 2 / cronômetro)
+        Column(
+            horizontalAlignment = Alignment.Start,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = maxWidth * 0.285f, top = maxHeight * 0.655f)
+        ) {
+            Text(
+                text = leftSubTop,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontStyle = FontStyle.Italic,
+                    fontSize = (6.0f * scale).sp,
+                    lineHeight = (6.5f * scale).sp,
+                    color = Color(0xFFDDE6F0)
+                ),
+                maxLines = 1,
+                softWrap = false
+            )
+            Text(
+                text = leftSubBottom,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = OrbitronFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontStyle = FontStyle.Italic,
+                    fontSize = (5.4f * scale).sp,
+                    lineHeight = (6.0f * scale).sp,
+                    color = Color(0xFFA8B5C6)
+                ),
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+
+        // Sub-telemetria direita dentro do arco (V MED / V MAX)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy((5f * scale).dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(end = maxWidth * 0.285f, top = maxHeight * 0.655f)
+        ) {
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = vMedDisplay,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontStyle = FontStyle.Italic,
+                        fontSize = (6.2f * scale).sp,
+                        lineHeight = (6.8f * scale).sp,
+                        color = Color(0xFFE6EEF8)
+                    ),
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Text(
+                    text = "V MED",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = (5.0f * scale).sp,
+                        lineHeight = (5.5f * scale).sp,
+                        color = Color(0xFF98A6B8)
+                    ),
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = vMaxDisplay,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontStyle = FontStyle.Italic,
+                        fontSize = (6.2f * scale).sp,
+                        lineHeight = (6.8f * scale).sp,
+                        color = Color(0xFFE6EEF8)
+                    ),
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Text(
+                    text = "V MAX",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = (5.0f * scale).sp,
+                        lineHeight = (5.5f * scale).sp,
+                        color = Color(0xFF98A6B8)
+                    ),
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+
+        // Placa Branca Inferior Esquerda (Odômetro, Autonomia, Relógio e Combustível)
+        Column(
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.End,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = maxWidth * 0.175f, bottom = maxHeight * 0.065f)
+                .width(maxWidth * 0.245f)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy((4f * scale).dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = odometerText,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontStyle = FontStyle.Italic,
+                        fontSize = (6.8f * scale).sp,
+                        lineHeight = (7.5f * scale).sp,
+                        fontFeatureSettings = "tnum",
+                        color = HuracanLcdInk
+                    ),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = rangeText,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontStyle = FontStyle.Italic,
+                        fontSize = (6.8f * scale).sp,
+                        lineHeight = (7.5f * scale).sp,
+                        fontFeatureSettings = "tnum",
+                        color = HuracanLcdInkMuted
+                    ),
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy((6f * scale).dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = clockText,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = OrbitronFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontStyle = FontStyle.Italic,
+                        fontSize = (6.8f * scale).sp,
+                        lineHeight = (7.5f * scale).sp,
+                        fontFeatureSettings = "tnum",
+                        color = HuracanLcdInk
+                    ),
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Text(
+                    text = fuelShortTag,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = RajdhaniFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontStyle = FontStyle.Italic,
+                        fontSize = (6.4f * scale).sp,
+                        lineHeight = (7.2f * scale).sp,
+                        color = HuracanLcdInkMuted
+                    ),
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+
+        // Placa Branca Inferior Direita (Leitura Digital Principal do Velocímetro / Eficiência)
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = maxWidth * 0.175f, bottom = maxHeight * 0.068f)
+                .width(maxWidth * 0.245f)
+                .graphicsLayer {
+                    alpha = (0.35f + 0.65f * controller.displayWakeProgress).coerceIn(0f, 1f)
+                }
+        ) {
+            Text(
+                text = controller.formattedDigitalValueState.value,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = OrbitronFontFamily,
+                    fontWeight = FontWeight.Black,
+                    fontStyle = FontStyle.Italic,
+                    fontSize = (15.5f * scale).sp,
+                    lineHeight = (16.5f * scale).sp,
+                    letterSpacing = 0.6.sp,
+                    fontFeatureSettings = "tnum",
+                    color = HuracanLcdInk
+                ),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.testTag("speedometer_efficiency_value")
+            )
+            Spacer(modifier = Modifier.width((3f * scale).dp))
+            Text(
+                text = "km/L",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = RajdhaniFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontStyle = FontStyle.Italic,
+                    fontSize = (7.4f * scale).sp,
+                    lineHeight = (8.0f * scale).sp,
+                    color = HuracanLcdInkMuted
+                ),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .padding(bottom = (2.0f * scale).dp)
+                    .testTag("speedometer_efficiency_unit")
+            )
+        }
+    }
+}
+
+private fun buildTrapezoidClusterPath(
+    path: Path,
+    w: Float,
+    h: Float,
+    inset: Float
+) {
+    path.reset()
+    val ix = w * inset
+    val iy = h * (inset * 1.6f)
+    path.moveTo(w * 0.21f + ix, h * 0.03f + iy)
+    path.lineTo(w * 0.79f - ix, h * 0.03f + iy)
+    path.lineTo(w * 0.975f - ix, h * 0.39f)
+    path.lineTo(w * 0.955f - ix, h * 0.74f)
+    path.lineTo(w * 0.765f - ix, h * 0.965f - iy)
+    path.lineTo(w * 0.235f + ix, h * 0.965f - iy)
+    path.lineTo(w * 0.045f + ix, h * 0.74f)
+    path.lineTo(w * 0.025f + ix, h * 0.39f)
+    path.close()
+}
+
+private fun buildBottomLeftPlatePath(path: Path, w: Float, h: Float) {
+    path.reset()
+    path.moveTo(w * 0.140f, h * 0.778f)
+    path.lineTo(w * 0.365f, h * 0.778f)
+    path.lineTo(w * 0.435f, h * 0.950f)
+    path.lineTo(w * 0.240f, h * 0.950f)
+    path.lineTo(w * 0.140f, h * 0.815f)
+    path.close()
+}
+
+private fun buildBottomRightPlatePath(path: Path, w: Float, h: Float) {
+    path.reset()
+    path.moveTo(w * 0.635f, h * 0.778f)
+    path.lineTo(w * 0.860f, h * 0.778f)
+    path.lineTo(w * 0.860f, h * 0.815f)
+    path.lineTo(w * 0.760f, h * 0.950f)
+    path.lineTo(w * 0.565f, h * 0.950f)
+    path.close()
+}
+
+private fun buildAnnularSectorPath(
+    path: Path,
+    center: Offset,
+    innerR: Float,
+    outerR: Float,
+    startDeg: Float,
+    sweepDeg: Float
+) {
+    path.reset()
+    path.arcTo(
+        rect = Rect(center.x - outerR, center.y - outerR, center.x + outerR, center.y + outerR),
+        startAngleDegrees = startDeg,
+        sweepAngleDegrees = sweepDeg,
+        forceMoveTo = true
+    )
+    path.arcTo(
+        rect = Rect(center.x - innerR, center.y - innerR, center.x + innerR, center.y + innerR),
+        startAngleDegrees = startDeg + sweepDeg,
+        sweepAngleDegrees = -sweepDeg,
+        forceMoveTo = false
+    )
+    path.close()
+}
+
+private fun DrawScope.drawHexagonalCockpitMesh(
+    path: Path,
+    w: Float,
+    h: Float,
+    hexRadius: Float,
+    alpha: Float
+) {
+    val dx = hexRadius * 1.55f
+    val dy = hexRadius * sqrt(3f)
+    val cols = (w / dx).toInt() + 2
+    val rows = ((h * 0.48f) / dy).toInt() + 2
+
+    for (col in 0..cols) {
+        for (row in 0..rows) {
+            val cx = col * dx
+            val cy = row * dy + if (col % 2 == 1) dy * 0.5f else 0f
+            if (cy > h * 0.48f) continue
+            val vertFade = (1f - (cy / (h * 0.48f))).coerceIn(0f, 1f)
+            val edgeBoost = (kotlin.math.abs(cx - w * 0.5f) / (w * 0.45f)).coerceIn(0.30f, 1f)
+            val cellAlpha = alpha * vertFade * edgeBoost
+            if (cellAlpha < 0.03f) continue
+
+            path.reset()
+            for (v in 0 until 6) {
+                val a = Math.toRadians((60.0 * v))
+                val px = cx + hexRadius * 0.92f * cos(a).toFloat()
+                val py = cy + hexRadius * 0.92f * sin(a).toFloat()
+                if (v == 0) path.moveTo(px, py) else path.lineTo(px, py)
+            }
+            path.close()
+            drawPath(
+                path = path,
+                color = Color(0xFF475468).copy(alpha = cellAlpha),
+                style = Stroke(width = 0.85.dp.toPx())
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawLeftWingPanel(
+    wingPath: Path,
+    w: Float,
+    h: Float,
+    center: Offset,
+    archOuterR: Float,
+    hudWake: Float,
+    scale: Float,
+    hudPaint: Paint
+) {
+    val leftEdgeX = w * 0.048f
+    val topY = h * 0.405f
+    val botY = h * 0.745f
+    val innerTopX = center.x - archOuterR - (4f * scale).dp.toPx()
+    val innerBotX = w * 0.145f
+
+    wingPath.reset()
+    wingPath.moveTo(leftEdgeX, topY)
+    wingPath.lineTo(innerTopX, topY)
+    wingPath.lineTo(innerBotX, botY)
+    wingPath.lineTo(w * 0.058f, botY)
+    wingPath.close()
+
+    drawPath(
+        path = wingPath,
+        brush = Brush.horizontalGradient(
+            colors = listOf(Color(0x551C3658), Color(0x220A0E14)),
+            startX = leftEdgeX,
+            endX = innerTopX
+        )
+    )
+    drawPath(
+        path = wingPath,
+        color = HuracanSilverMid.copy(alpha = 0.45f),
+        style = Stroke(width = 0.9.dp.toPx())
+    )
+
+    // Sub-mostrador 1: Temp. Olio (50..110..170)
+    drawWingLinearBarGauge(
+        startX = w * 0.064f,
+        endX = innerTopX - (2f * scale).dp.toPx(),
+        y = h * 0.515f,
+        needleFraction = 0.15f,
+        redOnRight = true,
+        title = "Temp. Olio",
+        minLabel = "50",
+        midLabel = "110",
+        maxLabel = "170",
+        titleAbove = true,
+        hudWake = hudWake,
+        scale = scale,
+        hudPaint = hudPaint
+    )
+
+    // Sub-mostrador 2: Press. Olio (0..5..10)
+    drawWingLinearBarGauge(
+        startX = w * 0.068f,
+        endX = innerBotX + (2f * scale).dp.toPx(),
+        y = h * 0.655f,
+        needleFraction = 0.10f,
+        redOnRight = true,
+        title = "Press. Olio",
+        minLabel = "0",
+        midLabel = "5",
+        maxLabel = "10",
+        titleAbove = false,
+        hudWake = hudWake,
+        scale = scale,
+        hudPaint = hudPaint
+    )
+}
+
+private fun DrawScope.drawRightWingPanel(
+    wingPath: Path,
+    w: Float,
+    h: Float,
+    center: Offset,
+    archOuterR: Float,
+    fuelLabel: String,
+    fuelFillFraction: Float?,
+    hudWake: Float,
+    scale: Float,
+    hudPaint: Paint
+) {
+    val rightEdgeX = w * 0.952f
+    val topY = h * 0.405f
+    val botY = h * 0.745f
+    val innerTopX = center.x + archOuterR + (4f * scale).dp.toPx()
+    val innerBotX = w * 0.855f
+
+    wingPath.reset()
+    wingPath.moveTo(innerTopX, topY)
+    wingPath.lineTo(rightEdgeX, topY)
+    wingPath.lineTo(w * 0.942f, botY)
+    wingPath.lineTo(innerBotX, botY)
+    wingPath.close()
+
+    drawPath(
+        path = wingPath,
+        brush = Brush.horizontalGradient(
+            colors = listOf(Color(0x220A0E14), Color(0x551C3658)),
+            startX = innerTopX,
+            endX = rightEdgeX
+        )
+    )
+    drawPath(
+        path = wingPath,
+        color = HuracanSilverMid.copy(alpha = 0.45f),
+        style = Stroke(width = 0.9.dp.toPx())
+    )
+
+    // Sub-mostrador 1: Benzina / Combustível (0..50..100%)
+    drawWingLinearBarGauge(
+        startX = innerTopX + (2f * scale).dp.toPx(),
+        endX = w * 0.936f,
+        y = h * 0.515f,
+        needleFraction = (fuelFillFraction ?: 0.08f).coerceIn(0f, 1f),
+        redOnRight = false,
+        title = fuelLabel,
+        minLabel = "0",
+        midLabel = "1/2",
+        maxLabel = "1/1",
+        titleAbove = true,
+        hudWake = hudWake,
+        scale = scale,
+        hudPaint = hudPaint
+    )
+
+    // Sub-mostrador 2: Temp. Acqua (130..90..50)
+    drawWingLinearBarGauge(
+        startX = innerBotX - (2f * scale).dp.toPx(),
+        endX = w * 0.932f,
+        y = h * 0.655f,
+        needleFraction = 0.18f,
+        redOnRight = false,
+        title = "Temp. Acqua",
+        minLabel = "130",
+        midLabel = "90",
+        maxLabel = "50",
+        titleAbove = false,
+        hudWake = hudWake,
+        scale = scale,
+        hudPaint = hudPaint
+    )
+}
+
+private fun DrawScope.drawWingLinearBarGauge(
+    startX: Float,
+    endX: Float,
+    y: Float,
+    needleFraction: Float,
+    redOnRight: Boolean,
+    title: String,
+    minLabel: String,
+    midLabel: String,
+    maxLabel: String,
+    titleAbove: Boolean,
+    hudWake: Float,
+    scale: Float,
+    hudPaint: Paint
+) {
+    val span = (endX - startX).coerceAtLeast(16f)
+    val barCount = 12
+    val step = span / barCount
+    val upperH = (4.2f * scale).dp.toPx()
+    val lowerH = (3.4f * scale).dp.toPx()
+
+    // Faixa superior branca + faixa inferior vermelha-laranja segmentada (idêntica aos sub-mostradores do Huracán)
+    for (i in 0 until barCount) {
+        val bx = startX + i * step
+        val archLift = sin((i / (barCount - 1f)) * Math.PI).toFloat() * (2.5f * scale).dp.toPx()
+        val isHotZone = if (redOnRight) i >= barCount - 3 else i < 3
+        val barAlpha = 0.45f + 0.50f * hudWake
+
+        // Linha de ticks superior
+        drawLine(
+            color = if (isHotZone) HuracanCorsaOrange.copy(alpha = barAlpha) else Color.White.copy(alpha = 0.85f * barAlpha),
+            start = Offset(bx, y - archLift),
+            end = Offset(bx, y - archLift - upperH),
+            strokeWidth = (1.2f * scale).dp.toPx()
+        )
+        // Bloco inferior inclinado
+        drawLine(
+            color = HuracanCorsaRed.copy(alpha = if (isHotZone) 0.92f * barAlpha else 0.42f * barAlpha),
+            start = Offset(bx, y - archLift + 1.2.dp.toPx()),
+            end = Offset(bx, y - archLift + 1.2.dp.toPx() + lowerH),
+            strokeWidth = (1.3f * scale).dp.toPx()
+        )
+    }
+
+    // Ponteiro laranja do sub-mostrador
+    val clampedF = needleFraction.coerceIn(0f, 1f)
+    val nx = startX + span * clampedF
+    val nLift = sin(clampedF * Math.PI).toFloat() * (2.5f * scale).dp.toPx()
+    drawLine(
+        color = HuracanCorsaOrange,
+        start = Offset(nx, y - nLift + lowerH + 1.dp.toPx()),
+        end = Offset(nx + (1.2f * scale).dp.toPx(), y - nLift - upperH - 1.5.dp.toPx()),
+        strokeWidth = (1.6f * scale).dp.toPx(),
+        cap = StrokeCap.Round
+    )
+
+    // Escala numérica & título
+    hudPaint.textSize = (4.2f * scale).sp.toPx()
+    hudPaint.color = android.graphics.Color.argb(220, 224, 232, 242)
+    hudPaint.textAlign = Paint.Align.CENTER
+    val numY = y - upperH - (3.5f * scale).dp.toPx()
+    drawContext.canvas.nativeCanvas.drawText(minLabel, startX + 2.dp.toPx(), numY, hudPaint)
+    drawContext.canvas.nativeCanvas.drawText(midLabel, startX + span * 0.5f, numY - (1.8f * scale).dp.toPx(), hudPaint)
+    drawContext.canvas.nativeCanvas.drawText(maxLabel, endX - 2.dp.toPx(), numY, hudPaint)
+
+    hudPaint.textSize = (4.4f * scale).sp.toPx()
+    hudPaint.color = android.graphics.Color.argb(200, 195, 206, 222)
+    val titleY = if (titleAbove) numY - (5.5f * scale).dp.toPx() else y + lowerH + (6.8f * scale).dp.toPx()
+    drawContext.canvas.nativeCanvas.drawText(title, startX + span * 0.5f, titleY, hudPaint)
+}
+
+private fun DrawScope.drawHorizonPerspectiveGraphic(
+    w: Float,
+    h: Float,
+    scale: Float,
+    hudWake: Float,
+    hudPaint: Paint
+) {
+    val cx = w * 0.50f
+    val topY = h * 0.795f
+    val botY = h * 0.925f
+    val alpha = 0.72f + 0.25f * hudWake
+
+    // Trilhos diagonais convergentes (pista em perspectiva)
+    for (step in 0 until 5) {
+        val frac = step / 4f
+        val rowY = topY + (botY - topY) * frac
+        val halfSpan = (5f + frac * 11f) * scale.dp.toPx()
+        val barH = (1.3f + frac * 0.8f) * scale.dp.toPx()
+        drawLine(
+            color = Color.White.copy(alpha = alpha),
+            start = Offset(cx - halfSpan, rowY),
+            end = Offset(cx - halfSpan * 0.28f, rowY),
+            strokeWidth = barH
+        )
+        drawLine(
+            color = Color.White.copy(alpha = alpha),
+            start = Offset(cx + halfSpan * 0.28f, rowY),
+            end = Offset(cx + halfSpan, rowY),
+            strokeWidth = barH
+        )
+    }
+
+    // Quatro leituras "0.0" ao redor do gráfico central
+    hudPaint.textSize = (4.8f * scale).sp.toPx()
+    hudPaint.color = android.graphics.Color.argb(225, 232, 238, 246)
+    hudPaint.textAlign = Paint.Align.CENTER
+    drawContext.canvas.nativeCanvas.drawText("0.0", cx, topY - (3.5f * scale).dp.toPx(), hudPaint)
+    drawContext.canvas.nativeCanvas.drawText("0.0", cx, botY + (5.8f * scale).dp.toPx(), hudPaint)
+    drawContext.canvas.nativeCanvas.drawText("0.0", cx - (20f * scale).dp.toPx(), (topY + botY) * 0.5f, hudPaint)
+    drawContext.canvas.nativeCanvas.drawText("0.0", cx + (20f * scale).dp.toPx(), (topY + botY) * 0.5f, hudPaint)
+}
+
+private fun DrawScope.drawBezelHardwareButton(
+    center: Offset,
+    btnWidth: Float,
+    btnHeight: Float,
+    tiltDeg: Float,
+    label: String,
+    hudPaint: Paint,
+    scale: Float
+) {
+    val rad = Math.toRadians(tiltDeg.toDouble())
+    val cosT = cos(rad).toFloat()
+    val sinT = sin(rad).toFloat()
+    val hw = btnWidth * 0.5f
+    val hh = btnHeight * 0.5f
+
+    val path = Path().apply {
+        moveTo(center.x - hw * cosT + hh * sinT, center.y - hw * sinT - hh * cosT)
+        lineTo(center.x + hw * cosT + hh * sinT, center.y + hw * sinT - hh * cosT)
+        lineTo(center.x + hw * cosT - hh * sinT, center.y + hw * sinT + hh * cosT)
+        lineTo(center.x - hw * cosT - hh * sinT, center.y - hw * sinT + hh * cosT)
+        close()
+    }
+    drawPath(path = path, color = Color(0xFF1A2029))
+    drawPath(path = path, color = HuracanSilverMid.copy(alpha = 0.7f), style = Stroke(width = 0.9.dp.toPx()))
+
+    hudPaint.textSize = (4.5f * scale).sp.toPx()
+    hudPaint.color = android.graphics.Color.rgb(228, 234, 242)
+    hudPaint.textAlign = Paint.Align.CENTER
+    val fm = hudPaint.fontMetrics
+    drawContext.canvas.nativeCanvas.drawText(label, center.x, center.y - (fm.ascent + fm.descent) * 0.5f, hudPaint)
+}
