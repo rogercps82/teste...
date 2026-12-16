@@ -133,11 +133,6 @@ fun HuracanCockpitGaugeCard(
     val cardAccent = ClusterNeonOrange
     val activeBand = controller.activeClassificationBandState.value
     val settledAverage = realAverageKmL?.takeIf { it.isFinite() && it >= 0.0 }?.let { SportGaugeMath.roundToTenths(it) }
-    val resolvedCycleNumber = when (gaugeState) {
-        is OpeningEfficiencyGaugeState.ValidMeasurement -> gaugeState.cycleNumber
-        is OpeningEfficiencyGaugeState.OngoingMeasurement -> gaugeState.referenceCycleNumber
-        is OpeningEfficiencyGaugeState.InsufficientData -> null
-    }
     val resolvedCycleDistanceKm = when (gaugeState) {
         is OpeningEfficiencyGaugeState.ValidMeasurement -> gaugeState.distanceKm
         is OpeningEfficiencyGaugeState.OngoingMeasurement -> gaugeState.referenceDistanceKm
