@@ -83,8 +83,6 @@ private val HuracanLcdInkMuted = Color(0xFF3E4956)
 @Composable
 internal fun HuracanEfficiencyClusterCanvas(
     controller: SportGaugeAnimationController,
-    isActiveMeasurement: Boolean,
-    cycleNumber: Int? = null,
     odometerKm: Double? = null,
     estimatedRemainingKm: Double? = null,
     activeFuelLabel: String? = null,
@@ -180,16 +178,6 @@ internal fun HuracanEfficiencyClusterCanvas(
         estimatedRemainingKm?.takeIf { it.isFinite() && it >= 0.0 }?.let { rem ->
             "${Formatters.formatNumber(rem, 0)} km"
         } ?: "--- km"
-    }
-    val fuelShortTag = remember(activeFuelLabel) {
-        when {
-            activeFuelLabel.isNullOrBlank() -> "STANDBY"
-            activeFuelLabel.contains("etanol", ignoreCase = true) -> "ETANOL"
-            activeFuelLabel.contains("gasolina", ignoreCase = true) -> "GASOLINA"
-            activeFuelLabel.contains("diesel", ignoreCase = true) -> "DIESEL"
-            activeFuelLabel.contains("gnv", ignoreCase = true) -> "GNV"
-            else -> activeFuelLabel.uppercase(Locale.getDefault()).take(9)
-        }
     }
     val leftWingFuelTitle = remember(activeFuelLabel) {
         when {
@@ -1200,7 +1188,7 @@ private fun DrawScope.drawRightWingPanel(
         y = h * 0.515f,
         needleFraction = fuelFillFraction?.takeIf { it.isFinite() }?.coerceIn(0f, 1f),
         redOnRight = false,
-        title = fuelPercent?.let { "${fuelLabel.uppercase(Locale.getDefault())} $it%" } ?: "NÍVEL --",
+        title = fuelPercent?.let { "NÍVEL EST. $it%" } ?: "NÍVEL EST. --",
         minLabel = "0",
         midLabel = "50",
         maxLabel = "100",
