@@ -300,8 +300,6 @@ fun HuracanCockpitGaugeCard(
             // 2. Painel digital horizontal fiel ao cockpit Huracán da imagem de referência
             HuracanEfficiencyClusterCanvas(
                 controller = controller,
-                isActiveMeasurement = isActiveMeasurement,
-                cycleNumber = resolvedCycleNumber,
                 odometerKm = odometerKm,
                 estimatedRemainingKm = estimatedRemainingKm,
                 activeFuelLabel = resolvedFuelName,
