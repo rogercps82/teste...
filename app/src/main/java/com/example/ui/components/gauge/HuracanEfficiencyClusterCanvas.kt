@@ -1208,10 +1208,11 @@ private fun DrawScope.drawRightWingPanel(
         y = h * 0.655f,
         needleFraction = efficiencyFraction,
         redOnRight = false,
-        title = efficiencyKmL
+        title = "MÉDIA",
+        valueText = efficiencyKmL
             ?.takeIf { it.isFinite() && it >= 0.0 }
-            ?.let { "MÉDIA ${Formatters.formatNumber(it, 1)} km/L" }
-            ?: "MÉDIA --",
+            ?.let { "${Formatters.formatNumber(it, 1)} km/L" }
+            ?: "--",
         minLabel = "0",
         midLabel = "15",
         maxLabel = "30",
@@ -1235,7 +1236,8 @@ private fun DrawScope.drawWingLinearBarGauge(
     titleAbove: Boolean,
     hudWake: Float,
     scale: Float,
-    hudPaint: Paint
+    hudPaint: Paint,
+    valueText: String? = null
 ) {
     val span = (endX - startX).coerceAtLeast(16f)
     val barCount = 12
@@ -1289,10 +1291,16 @@ private fun DrawScope.drawWingLinearBarGauge(
     drawContext.canvas.nativeCanvas.drawText(midLabel, startX + span * 0.5f, numY - (1.8f * scale).dp.toPx(), hudPaint)
     drawContext.canvas.nativeCanvas.drawText(maxLabel, endX - 2.dp.toPx(), numY, hudPaint)
 
-    hudPaint.textSize = (6.0f * scale).sp.toPx()
     hudPaint.color = android.graphics.Color.argb(245, 225, 234, 246)
     val titleY = if (titleAbove) numY - (6.5f * scale).dp.toPx() else y + lowerH + (7.5f * scale).dp.toPx()
+    hudPaint.textSize = (if (valueText != null) 5.8f else 6.0f * scale).sp.toPx()
     drawContext.canvas.nativeCanvas.drawText(title, startX + span * 0.5f, titleY, hudPaint)
+    valueText?.let { value ->
+        hudPaint.textSize = (9.2f * scale).sp.toPx()
+        hudPaint.color = android.graphics.Color.WHITE
+        hudPaint.typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+        drawContext.canvas.nativeCanvas.drawText(value, startX + span * 0.5f, titleY + (10.5f * scale).dp.toPx(), hudPaint)
+    }
 }
 
 private fun DrawScope.drawHorizonPerspectiveGraphic(
