@@ -42,23 +42,42 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.util.Formatters
 import com.example.domain.model.OpeningEfficiencyGaugeState
+import com.example.domain.model.OpeningFuelVisualTheme
 import com.example.ui.components.gauge.ConsumptionClassificationBand
-import com.example.ui.components.gauge.HuracanEfficiencyClusterCanvas
 import com.example.ui.components.gauge.SportGaugeConstants
+import com.example.ui.components.gauge.SportGaugeLighting
 import com.example.ui.components.gauge.SportGaugeMath
 import com.example.features.trips.ClusterNeonOrange
+import com.example.features.trips.PrimaryRpmSpeedClusterDial
+import com.example.ui.components.gauge.TripStyleEfficiencyDialCanvas
+import com.example.ui.components.gauge.SportPremiumGaugeNeedleOverlayCanvas
 import com.example.ui.components.gauge.rememberSportGaugeAnimationController
 import com.example.ui.theme.AnimatedFuelVisualTheme
+import com.example.ui.theme.AutovexNumericTypography
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LocalFuelVisualTheme
 import com.example.ui.theme.LocalMotionEnabled
+import com.example.ui.theme.OxaniumFontFamily
 import com.example.ui.theme.RajdhaniFontFamily
+import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
 /**
- * Card principal do velocímetro/eficiência (0 a 30 km/L) com painel digital Huracán TFT Cockpit.
+ * Card principal Sport Hybrid Performance do velocímetro de média de consumo (0 a 30 km/L).
+ *
+ * Estrutura visual e comportamental:
+ * - Acabamento Sport Dark Brushed Steel + Fibra de Carbono 3D + Precision HUD.
+ * - Escala fixa obrigatória de 0 a 30 km/L com marcos principais (0, 5, 10, 15, 20, 25, 30)
+ *   e subdivisões uniformes de 1 km/L e 0,5 km/L em alto-relevo metálico 3D.
+ * - Ponteiro Sport Vermelho 3D com iluminação LED contínua da base à ponta e eixo metálico central.
+ * - Painel central limpo (sem moldura ou caixa) com leitura digital em Oxanium + unidade km/L abaixo
+ *   e 4 marcadores LED coloridos de classificação (Vermelho 0–5, Laranja >5–10, Verde >10–15, Azul >15–30 km/L).
+ * - Classificação em Oxanium centralizada em largura e altura na abertura inferior entre 0 e 30 km/L
+ *   (ocultada quando não há medição válida).
+ * - Controlador único coordenado por visibilidade no scroll ([isVisibleInViewport]) e ciclo de vida
+ *   (Electronic Startup ~2.200 ms + varredura 0->30->0 + subida 1:1 ao retornar do segundo plano).
  */
 @Composable
 fun FuelEfficiencySpeedometerCard(
@@ -67,13 +86,6 @@ fun FuelEfficiencySpeedometerCard(
     isLoading: Boolean = false,
     isVisibleInViewport: Boolean = true,
     onAnimationRunCountChanged: ((Int) -> Unit)? = null,
-    odometerKm: Double? = null,
-    estimatedRemainingKm: Double? = null,
-    activeFuelLabel: String? = null,
-    tankCapacityLiters: Double? = null,
-    accumulatedLiters: Double? = null,
-    avgSpeedKmh: Double? = null,
-    maxSpeedKmh: Double? = null,
     modifier: Modifier = Modifier
 ) {
     val realAverageKmL: Double? = when (gaugeState) {
@@ -131,38 +143,15 @@ fun FuelEfficiencySpeedometerCard(
 
     val isActiveMeasurement = gaugeState !is OpeningEfficiencyGaugeState.InsufficientData
     val cardAccent = ClusterNeonOrange
+    val isNeutralFuel = fuelTheme.source.themeKey == OpeningFuelVisualTheme.NEUTRAL &&
+        fuelTheme.source.canonicalName == "Combustível"
+    val fuelLighting = SportGaugeLighting.resolveFuelLighting(
+        primary = fuelTheme.primary,
+        highlight = fuelTheme.highlight,
+        isNeutralStandby = isNeutralFuel
+    )
     val activeBand = controller.activeClassificationBandState.value
     val settledAverage = realAverageKmL?.takeIf { it.isFinite() && it >= 0.0 }?.let { SportGaugeMath.roundToTenths(it) }
-    val resolvedCycleNumber = when (gaugeState) {
-        is OpeningEfficiencyGaugeState.ValidMeasurement -> gaugeState.cycleNumber
-        is OpeningEfficiencyGaugeState.OngoingMeasurement -> gaugeState.referenceCycleNumber
-        is OpeningEfficiencyGaugeState.InsufficientData -> null
-    }
-    val resolvedCycleDistanceKm = when (gaugeState) {
-        is OpeningEfficiencyGaugeState.ValidMeasurement -> gaugeState.distanceKm
-        is OpeningEfficiencyGaugeState.OngoingMeasurement -> gaugeState.referenceDistanceKm
-        is OpeningEfficiencyGaugeState.InsufficientData -> null
-    }
-    val resolvedCycleTotalLiters = when (gaugeState) {
-        is OpeningEfficiencyGaugeState.ValidMeasurement -> gaugeState.totalLiters
-        is OpeningEfficiencyGaugeState.OngoingMeasurement -> gaugeState.referenceTotalLiters
-        is OpeningEfficiencyGaugeState.InsufficientData -> null
-    }
-    val resolvedFuelName = activeFuelLabel ?: when (gaugeState) {
-        is OpeningEfficiencyGaugeState.ValidMeasurement -> gaugeState.fuelName
-        is OpeningEfficiencyGaugeState.OngoingMeasurement -> gaugeState.activeFuelName
-        is OpeningEfficiencyGaugeState.InsufficientData -> gaugeState.fuelName
-    }
-    val resolvedFuelFraction: Float? = if (
-        tankCapacityLiters != null && tankCapacityLiters > 0.0 &&
-        accumulatedLiters != null && accumulatedLiters >= 0.0
-    ) {
-        (1.0 - (accumulatedLiters / tankCapacityLiters)).toFloat().coerceIn(0.05f, 1f)
-    } else if (isActiveMeasurement) {
-        0.65f
-    } else {
-        null
-    }
 
     val accessibilityDescription = if (settledAverage != null) {
         "Eficiência atual: ${Formatters.formatNumber(settledAverage, 1)} quilômetros por litro. " +
@@ -181,11 +170,11 @@ fun FuelEfficiencySpeedometerCard(
         extrudeY = 7.dp,
         accentColor = cardAccent,
         hasWarmBottomGlow = true,
-        contentPadding = 12.dp
+        contentPadding = 16.dp
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 1. Cabeçalho industrial Sport Dark Brushed Steel + badge de status telemétrico
@@ -299,21 +288,33 @@ fun FuelEfficiencySpeedometerCard(
                 }
             }
 
-            // 2. Painel digital horizontal fiel ao cockpit Huracán da imagem de referência
-            HuracanEfficiencyClusterCanvas(
-                controller = controller,
-                isActiveMeasurement = isActiveMeasurement,
-                cycleNumber = resolvedCycleNumber,
-                odometerKm = odometerKm,
-                estimatedRemainingKm = estimatedRemainingKm,
-                activeFuelLabel = resolvedFuelName,
-                fuelFillFraction = resolvedFuelFraction,
-                cycleDistanceKm = resolvedCycleDistanceKm,
-                cycleTotalLiters = resolvedCycleTotalLiters,
-                avgSpeedKmh = avgSpeedKmh,
-                maxSpeedKmh = maxSpeedKmh,
-                modifier = Modifier.fillMaxWidth()
-            )
+            // 2. Mesmo mostrador físico da Trip Performance, mantendo a geometria original de 234 dp.
+            // Somente escala, leitura, iluminação e animação são adaptadas para eficiência em km/L.
+            Box(
+                modifier = Modifier.size(234.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                PrimaryRpmSpeedClusterDial(
+                    rpm = null,
+                    speedDisplay = controller.formattedDigitalValueState.value,
+                    gearDisplay = "",
+                    isStartStopReady = false,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("speedometer_dial_canvas"),
+                    speedUnitLabel = "km/L",
+                    isEfficiencyMode = true,
+                    efficiencyValue = controller.needleKmL,
+                    efficiencyMaxValue = 30f,
+                    efficiencyAccentColor = ClusterNeonOrange,
+                    efficiencyGlowColor = ClusterNeonOrange,
+                    showGearIndicator = false,
+                    showStartStopBadge = false,
+                    scaleWakeProgress = controller.scaleWakeProgress,
+                    ignitionPulseProgress = controller.ignitionPulseProgress,
+                    displayWakeProgress = controller.displayWakeProgress
+                )
+            }
 
             // 3. Faixa discreta de classificação dos 4 marcadores + origem real da apuração
             AutovexInsetField(
