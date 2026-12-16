@@ -158,8 +158,6 @@ fun HuracanCockpitGaugeCard(
         accumulatedLiters != null && accumulatedLiters >= 0.0
     ) {
         (1.0 - (accumulatedLiters / tankCapacityLiters)).toFloat().coerceIn(0.05f, 1f)
-    } else if (isActiveMeasurement) {
-        0.65f
     } else {
         null
     }
@@ -310,6 +308,8 @@ fun HuracanCockpitGaugeCard(
                 fuelFillFraction = resolvedFuelFraction,
                 cycleDistanceKm = resolvedCycleDistanceKm,
                 cycleTotalLiters = resolvedCycleTotalLiters,
+                tankCapacityLiters = tankCapacityLiters,
+                efficiencyKmL = realAverageKmL,
                 avgSpeedKmh = avgSpeedKmh,
                 maxSpeedKmh = maxSpeedKmh,
                 modifier = Modifier.fillMaxWidth()
