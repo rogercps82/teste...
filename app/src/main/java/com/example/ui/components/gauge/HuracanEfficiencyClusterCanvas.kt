@@ -1293,7 +1293,7 @@ private fun DrawScope.drawWingLinearBarGauge(
 
     hudPaint.color = android.graphics.Color.argb(245, 225, 234, 246)
     val titleY = if (titleAbove) numY - (6.5f * scale).dp.toPx() else y + lowerH + (7.5f * scale).dp.toPx()
-    hudPaint.textSize = (if (valueText != null) 5.8f else 6.0f * scale).sp.toPx()
+    hudPaint.textSize = ((if (valueText != null) 5.8f else 6.0f) * scale).sp.toPx()
     drawContext.canvas.nativeCanvas.drawText(title, startX + span * 0.5f, titleY, hudPaint)
     valueText?.let { value ->
         hudPaint.textSize = (9.2f * scale).sp.toPx()
