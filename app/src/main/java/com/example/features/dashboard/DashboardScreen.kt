@@ -129,7 +129,7 @@ import com.example.ui.components.AutovexMetallicPanel
 import com.example.ui.components.AutovexRaisedButton
 import com.example.ui.components.AutovexTelemetryCard
 import com.example.ui.components.AutovexVehicleHero
-import com.example.ui.components.FuelEfficiencySpeedometerCard
+import com.example.ui.components.HuracanCockpitGaugeCard
 import com.example.ui.components.IndustrialButtonType
 import com.example.ui.components.TelemetryChartType
 import com.example.ui.components.autovexEdgeOpacityFeatherMask
@@ -248,7 +248,7 @@ fun DashboardScreen(
                     val openingTelemetry = uiState.openingTelemetry
                     val remainingKm = (openingTelemetry.estimateState as? OpeningEstimateState.Available)
                         ?.estimatedRemainingDistanceKm
-                    FuelEfficiencySpeedometerCard(
+                    HuracanCockpitGaugeCard(
                         gaugeState = openingTelemetry.efficiencyGaugeState,
                         fuelTheme = activeFuelTheme,
                         isLoading = uiState.isLoading,
