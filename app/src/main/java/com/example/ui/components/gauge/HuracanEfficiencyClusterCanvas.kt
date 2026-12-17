@@ -478,22 +478,26 @@ internal fun HuracanEfficiencyClusterCanvas(
                     val isCorsaRed = t >= 25
                     val tickOut = archOuterR - 1.2.dp.toPx()
                     val tickIn = if (isMajor) {
-                        archMidR + archBandW * 0.27f
+                        // Traço principal começa acima do nicho, na coluna metálica.
+                        archInnerR + archBandW * 0.31f
                     } else {
                         archOuterR - archBandW * 0.19f
                     }
 
                     if (isMajor) {
                         // Recorte trapezoidal com chanfros escalonados; 25 e 30 recebem acabamento Corsa.
+                        // Nicho trapezoidal integrado logo abaixo da coluna:
+                        // a parte superior encosta na base do segmento e o numeral fica
+                        // alojado na cavidade inferior, como no painel de referência.
                         buildRadialScaleNichePath(
                             path = segmentPath,
                             center = center,
                             cosA = cosA,
                             sinA = sinA,
-                            innerRadius = archInnerR + archBandW * 0.13f,
-                            outerRadius = archOuterR - archBandW * 0.13f,
-                            innerHalfWidth = (5.4f * scale).dp.toPx(),
-                            outerHalfWidth = (7.1f * scale).dp.toPx()
+                            innerRadius = archInnerR - archBandW * 0.22f,
+                            outerRadius = archInnerR + archBandW * 0.24f,
+                            innerHalfWidth = (5.0f * scale).dp.toPx(),
+                            outerHalfWidth = (7.0f * scale).dp.toPx()
                         )
                         drawPath(
                             path = segmentPath,
@@ -533,7 +537,8 @@ internal fun HuracanEfficiencyClusterCanvas(
                             style = Stroke(width = 0.65.dp.toPx())
                         )
 
-                        val labelR = archMidR
+                        // Centro do numeral na metade inferior do nicho, abaixo da coluna.
+                        val labelR = archInnerR + archBandW * 0.015f
                         val lx = center.x + labelR * cosA
                         val ly = center.y + labelR * sinA
                         val fm = numeralPaint.fontMetrics
