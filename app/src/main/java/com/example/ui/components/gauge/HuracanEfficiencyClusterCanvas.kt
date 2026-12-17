@@ -851,6 +851,7 @@ internal fun HuracanEfficiencyClusterCanvas(
                     corsaBarLeft + corsaBarW * 0.54f,
                     corsaBarTop + corsaBarH * 0.78f,
                     hudMicroPaint
+                )
 
                 // 6. GRÁFICO CENTRAL INFERIOR DE PISTA / HORIZONTE EM PERSPECTIVA + "0.0"
                 drawHorizonPerspectiveGraphic(
