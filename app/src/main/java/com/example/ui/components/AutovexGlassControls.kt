@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,9 +46,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -302,6 +305,13 @@ fun AutovexGlassTextField(
     colors: TextFieldColors? = null
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    // Preserve selection/cursor locally while the ViewModel publishes the String value.
+    var fieldValue by remember { mutableStateOf(TextFieldValue(text = value, selection = TextRange(value.length))) }
+    LaunchedEffect(value) {
+        if (fieldValue.text != value) {
+            fieldValue = TextFieldValue(text = value, selection = TextRange(value.length))
+        }
+    }
     val resolvedAccent = if (isError) Color(0xFFFF5252) else accentColor
     val effectiveColors = colors ?: autovexGlassTextFieldColors(accentColor = resolvedAccent)
     val cutDp = cornerRadius.coerceIn(5.dp, 8.dp)
@@ -321,8 +331,11 @@ fun AutovexGlassTextField(
             )
         ) {
             OutlinedTextField(
-                value = value,
-                onValueChange = onValueChange,
+                value = fieldValue,
+                onValueChange = { updated ->
+                    fieldValue = updated
+                    onValueChange(updated.text)
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .onFocusChanged { isFocused = it.isFocused },
