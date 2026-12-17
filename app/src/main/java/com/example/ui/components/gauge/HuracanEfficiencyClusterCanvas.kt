@@ -243,10 +243,11 @@ internal fun HuracanEfficiencyClusterCanvas(
             val archInnerR = archOuterR * 0.742f
             val archMidR = (archOuterR + archInnerR) * 0.5f
             val archBandW = archOuterR - archInnerR
-            val archFrameStartDeg = 180f
-            val archFrameSweepDeg = 180f
+            // O aro externo acompanha a escala principal; não desce até a região das abas inferiores.
             val startAngleDeg = 194f
             val totalSweepDeg = 152f
+            val archFrameStartDeg = startAngleDeg
+            val archFrameSweepDeg = totalSweepDeg
 
             // 1. Forma trapezoidal externa do cockpit Huracán + aro em aço escovado
             buildTrapezoidClusterPath(outerPath, w, h, inset = 0.006f)
@@ -387,7 +388,7 @@ internal fun HuracanEfficiencyClusterCanvas(
 
                 // 24 blocos trapezoidais curvos ao longo do arco
                 val totalBlocks = 24
-                val redStartBlock = 18 // transição visual para a zona Corsa; numerais 25 e 30 em vermelho
+                val redStartBlock = 20 // 25 km/L: a zona Corsa começa exatamente na marca 25
                 val activeSweepFrac = fraction.coerceIn(0f, 1f)
 
                 for (i in 0 until totalBlocks) {
@@ -509,8 +510,11 @@ internal fun HuracanEfficiencyClusterCanvas(
                 // 2) Contorno contínuo poligonal da escala interna: trecho branco/prata (0..20) + trecho vermelho Corsa (25..30)
                 whiteContourPath.reset()
                 var currentDeg = 194.4f
-                whiteContourPath.moveTo(center.x - archOuterR + 1.dp.toPx(), center.y)
-                whiteContourPath.lineTo(center.x - archInnerR, center.y)
+                val whiteStartRad = Math.toRadians(currentDeg.toDouble())
+                whiteContourPath.moveTo(
+                    center.x + archInnerR * cos(whiteStartRad).toFloat(),
+                    center.y + archInnerR * sin(whiteStartRad).toFloat()
+                )
 
                 for (k in 0..4) { // 0, 5, 10, 15, 20
                     val mDeg = startAngleDeg + (k / majorStepCount.toFloat()) * totalSweepDeg
@@ -608,7 +612,7 @@ internal fun HuracanEfficiencyClusterCanvas(
                         forceMoveTo = false
                     )
                 }
-                redContourPath.lineTo(center.x + archOuterR - 1.dp.toPx(), center.y)
+                // Termina no próprio raio interno; não cria uma travessa horizontal sobre as abas.
                 drawPath(
                     path = redContourPath,
                     color = HuracanCorsaOrange.copy(alpha = 0.96f),
@@ -632,8 +636,17 @@ internal fun HuracanEfficiencyClusterCanvas(
 
                 for (t in 0..totalSubTicks) {
                     val tFrac = t / totalSubTicks.toFloat()
-                    val deg = startAngleDeg + tFrac * totalSweepDeg
-                    val rad = Math.toRadians(deg.toDouble())
+                    val scaleDeg = startAngleDeg + tFrac * totalSweepDeg
+                    val markDeg = if (isMajor) {
+                        val majorIndex = t / 4
+                        val majorDeg = startAngleDeg + (majorIndex / majorStepCount.toFloat()) * totalSweepDeg
+                        val baseStart = (majorDeg - pocketBaseHalfDeg).coerceAtLeast(194.4f)
+                        val topStart = (majorDeg - pocketTopHalfDeg).coerceAtLeast(195.2f)
+                        val topEnd = (majorDeg + pocketTopHalfDeg).coerceAtMost(344.8f)
+                        val baseEnd = (majorDeg + pocketBaseHalfDeg).coerceAtMost(345.6f)
+                        (baseStart + topStart + topEnd + baseEnd) * 0.25f
+                    } else scaleDeg
+                    val rad = Math.toRadians(markDeg.toDouble())
                     val cosA = cos(rad).toFloat()
                     val sinA = sin(rad).toFloat()
                     val isMajor = t % 4 == 0
@@ -671,7 +684,8 @@ internal fun HuracanEfficiencyClusterCanvas(
                         val labelR = (nicheInnerR + pocketOuterR) * 0.5f
                         val lx = center.x + labelR * cosA
                         val ly = center.y + labelR * sinA
-                        val drawX = lx - (numeralTextBounds.left + numeralTextBounds.right) * 0.5f
+                        // Paint.Align.CENTER já centraliza o glifo em lx: não subtrair os limites novamente.
+                        val drawX = lx
                         val drawY = ly - (numeralTextBounds.top + numeralTextBounds.bottom) * 0.5f
 
                         numeralShadowPaint.color = android.graphics.Color.argb(200, 0, 0, 0)
