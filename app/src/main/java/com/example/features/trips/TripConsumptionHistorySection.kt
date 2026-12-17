@@ -159,7 +159,7 @@ fun TripConsumptionHistorySection(
                             )
                         }
                         Text(
-                            if (row.averageKmL != null) "Estimativa de consumo • ${row.trip.fuelEstimateMethod ?: "método registrado"}"
+                            if (row.averageKmL != null) "Estimativa • ${formatFuelEstimateMethod(row.trip.fuelEstimateMethod)}"
                             else "Sem dados suficientes para calcular esta viagem. A referência histórica não é usada como média da viagem.",
                             color = Color(0xFF929DA8),
                             fontSize = 9.sp
@@ -169,6 +169,16 @@ fun TripConsumptionHistorySection(
             }
         }
     }
+}
+
+private fun formatFuelEstimateMethod(method: String?): String = when (method) {
+    "ECU_INSTANT_ESTIMATE_PLUS_HISTORICAL_FALLBACK", "OBD_INSTANT_PLUS_HISTORICAL_FALLBACK" -> "ECU (MAP/IAT/RPM) + histórico"
+    "ECU_INSTANT_ESTIMATE", "OBD_INSTANT" -> "ECU (MAP/IAT/RPM)"
+    "HISTORICAL_CYCLE_PLUS_RPM_IDLE_MODEL" -> "Histórico + marcha lenta estimada por RPM"
+    "HISTORICAL_CYCLE" -> "Histórico de consumo"
+    "RPM_IDLE_MODEL_ONLY" -> "Marcha lenta estimada por RPM"
+    "UNAVAILABLE", null, "" -> "Dados insuficientes"
+    else -> method
 }
 
 @Composable
