@@ -28,6 +28,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TextRange
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -142,6 +145,13 @@ fun AutovexInsetFormTextField(
     accentColor: Color = LocalFuelVisualTheme.current.primary
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    // Keep the IME selection/cursor stable when external state updates on each keystroke.
+    var fieldValue by remember { mutableStateOf(TextFieldValue(text = value, selection = TextRange(value.length))) }
+    LaunchedEffect(value) {
+        if (fieldValue.text != value) {
+            fieldValue = TextFieldValue(text = value, selection = TextRange(value.length))
+        }
+    }
     val focusRequester = remember { FocusRequester() }
     val tapInteraction = remember { MutableInteractionSource() }
     val motionEnabled = LocalMotionEnabled.current
@@ -192,8 +202,11 @@ fun AutovexInsetFormTextField(
             contentAlignment = Alignment.CenterStart
         ) {
             BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
+                value = fieldValue,
+                onValueChange = { updated ->
+                    fieldValue = updated
+                    onValueChange(updated.text)
+                },
                 singleLine = singleLine,
                 maxLines = maxLines,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
@@ -248,6 +261,12 @@ fun AutovexInsetSearchField(
     cornerRadius: Dp = 6.dp
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    var fieldValue by remember { mutableStateOf(TextFieldValue(text = value, selection = TextRange(value.length))) }
+    LaunchedEffect(value) {
+        if (fieldValue.text != value) {
+            fieldValue = TextFieldValue(text = value, selection = TextRange(value.length))
+        }
+    }
     val focusRequester = remember { FocusRequester() }
     val tapInteraction = remember { MutableInteractionSource() }
     val motionEnabled = LocalMotionEnabled.current
@@ -301,8 +320,11 @@ fun AutovexInsetSearchField(
                 contentAlignment = Alignment.CenterStart
             ) {
                 BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
+                    value = fieldValue,
+                    onValueChange = { updated ->
+                        fieldValue = updated
+                        onValueChange(updated.text)
+                    },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(
                         fontFamily = InterFontFamily,
@@ -348,7 +370,10 @@ fun AutovexInsetSearchField(
                     Modifier
                 }
                 IconButton(
-                    onClick = { onValueChange("") },
+                    onClick = {
+                        fieldValue = TextFieldValue("")
+                        onValueChange("")
+                    },
                     modifier = clearModifier
                 ) {
                     Icon(
