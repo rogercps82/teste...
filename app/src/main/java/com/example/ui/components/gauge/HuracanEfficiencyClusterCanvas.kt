@@ -245,8 +245,8 @@ internal fun HuracanEfficiencyClusterCanvas(
             val archBandW = archOuterR - archInnerR
             val archFrameStartDeg = 180f
             val archFrameSweepDeg = 180f
-            val startAngleDeg = 188f
-            val totalSweepDeg = 164f
+            val startAngleDeg = 194f
+            val totalSweepDeg = 152f
 
             // 1. Forma trapezoidal externa do cockpit Huracán + aro em aço escovado
             buildTrapezoidClusterPath(outerPath, w, h, inset = 0.006f)
@@ -474,10 +474,10 @@ internal fun HuracanEfficiencyClusterCanvas(
                 // 1) Recorta os nichos trapezoidais sobre a borda interna dos blocos para alojar cada número com fundo escuro
                 for (k in 0..majorStepCount) {
                     val mDeg = startAngleDeg + (k / majorStepCount.toFloat()) * totalSweepDeg
-                    val pBaseStart = (mDeg - pocketBaseHalfDeg).coerceAtLeast(180.4f)
-                    val pTopStart = (mDeg - pocketTopHalfDeg).coerceAtLeast(181.2f)
-                    val pTopEnd = (mDeg + pocketTopHalfDeg).coerceAtMost(358.8f)
-                    val pBaseEnd = (mDeg + pocketBaseHalfDeg).coerceAtMost(359.6f)
+                    val pBaseStart = (mDeg - pocketBaseHalfDeg).coerceAtLeast(194.4f)
+                    val pTopStart = (mDeg - pocketTopHalfDeg).coerceAtLeast(195.2f)
+                    val pTopEnd = (mDeg + pocketTopHalfDeg).coerceAtMost(344.8f)
+                    val pBaseEnd = (mDeg + pocketBaseHalfDeg).coerceAtMost(345.6f)
 
                     segmentPath.reset()
                     val rStartRad = Math.toRadians(pBaseStart.toDouble())
@@ -508,14 +508,14 @@ internal fun HuracanEfficiencyClusterCanvas(
 
                 // 2) Contorno contínuo poligonal da escala interna: trecho branco/prata (0..20) + trecho vermelho Corsa (25..30)
                 whiteContourPath.reset()
-                var currentDeg = 180.4f
+                var currentDeg = 194.4f
                 whiteContourPath.moveTo(center.x - archOuterR + 1.dp.toPx(), center.y)
                 whiteContourPath.lineTo(center.x - archInnerR, center.y)
 
                 for (k in 0..4) { // 0, 5, 10, 15, 20
                     val mDeg = startAngleDeg + (k / majorStepCount.toFloat()) * totalSweepDeg
-                    val pBaseStart = (mDeg - pocketBaseHalfDeg).coerceAtLeast(180.6f)
-                    val pTopStart = (mDeg - pocketTopHalfDeg).coerceAtLeast(181.4f)
+                    val pBaseStart = (mDeg - pocketBaseHalfDeg).coerceAtLeast(194.6f)
+                    val pTopStart = (mDeg - pocketTopHalfDeg).coerceAtLeast(195.4f)
                     val pTopEnd = mDeg + pocketTopHalfDeg
                     val pBaseEnd = mDeg + pocketBaseHalfDeg
 
@@ -571,8 +571,8 @@ internal fun HuracanEfficiencyClusterCanvas(
                     val mDeg = startAngleDeg + (k / majorStepCount.toFloat()) * totalSweepDeg
                     val pBaseStart = mDeg - pocketBaseHalfDeg
                     val pTopStart = mDeg - pocketTopHalfDeg
-                    val pTopEnd = (mDeg + pocketTopHalfDeg).coerceAtMost(358.6f)
-                    val pBaseEnd = (mDeg + pocketBaseHalfDeg).coerceAtMost(359.4f)
+                    val pTopEnd = (mDeg + pocketTopHalfDeg).coerceAtMost(344.6f)
+                    val pBaseEnd = (mDeg + pocketBaseHalfDeg).coerceAtMost(345.4f)
 
                     if (pBaseStart > redCurDeg) {
                         redContourPath.arcTo(
@@ -600,11 +600,11 @@ internal fun HuracanEfficiencyClusterCanvas(
                     )
                     redCurDeg = pBaseEnd
                 }
-                if (359.6f > redCurDeg) {
+                if (345.6f > redCurDeg) {
                     redContourPath.arcTo(
                         rect = Rect(center.x - archInnerR, center.y - archInnerR, center.x + archInnerR, center.y + archInnerR),
                         startAngleDegrees = redCurDeg,
-                        sweepAngleDegrees = 359.6f - redCurDeg,
+                        sweepAngleDegrees = 345.6f - redCurDeg,
                         forceMoveTo = false
                     )
                 }
@@ -666,14 +666,9 @@ internal fun HuracanEfficiencyClusterCanvas(
                     if (isMajor) {
                         val labelStr = ((t / 4) * 5).toString()
                         numeralPaint.getTextBounds(labelStr, 0, labelStr.length, numeralTextBounds)
-                        val halfW = numeralTextBounds.width() * 0.5f
-                        val halfH = numeralTextBounds.height() * 0.5f
-                        val halfRadialExtent =
-                            halfW * kotlin.math.abs(cosA) + halfH * kotlin.math.abs(sinA)
-                        val pocketMargin = (2.1f * scale).dp.toPx()
-                        val minLabelR = archInnerR - (2.4f * scale).dp.toPx()
-                        val labelR = (pocketOuterR - pocketMargin - halfRadialExtent)
-                            .coerceAtLeast(minLabelR)
+                        // Centro óptico comum: cada numeral fica no meio radial do seu nicho trapezoidal.
+                        val nicheInnerR = archInnerR - 1.5.dp.toPx()
+                        val labelR = (nicheInnerR + pocketOuterR) * 0.5f
                         val lx = center.x + labelR * cosA
                         val ly = center.y + labelR * sinA
                         val drawX = lx - (numeralTextBounds.left + numeralTextBounds.right) * 0.5f
@@ -1346,7 +1341,7 @@ private fun DrawScope.drawHexagonalCockpitMesh(
             path.close()
             drawPath(
                 path = path,
-                color = Color(0xFF475468).copy(alpha = cellAlpha),
+                color = Color(0xFF71839A).copy(alpha = (cellAlpha * 1.12f).coerceAtMost(0.78f)),
                 style = Stroke(width = 0.85.dp.toPx())
             )
         }
