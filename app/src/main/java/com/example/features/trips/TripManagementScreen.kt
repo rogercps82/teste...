@@ -383,13 +383,6 @@ fun TripManagementScreen(
 
                     TripModuleTab.DESLOCAMENTOS -> {
                         item {
-                            TripConsumptionHistorySection(
-                                trips = uiState.trips,
-                                modifier = Modifier.padding(horizontal = 14.dp)
-                            )
-                        }
-
-                        item {
                             TripCombinedFilterBar(
                                 filterState = uiState.filterState,
                                 showSearch = true,
@@ -1177,6 +1170,49 @@ private fun TripItemCard(
                         text = "$timeText • ${Formatters.formatNumber(item.distanceKm, 1)} km",
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = OrbitronFontFamily, fontFeatureSettings = "tnum", color = TextPrimary, fontSize = 10.sp)
                     )
+                    if (item.isCompleted) {
+                        val tripDistanceKm = trip.endOdometer?.let { end ->
+                            (end - trip.startOdometer).takeIf { it.isFinite() && it > 0.0 }
+                        } ?: listOfNotNull(
+                            trip.gpsDistanceKm?.takeIf { it.isFinite() && it > 0.0 },
+                            trip.odometerRecoveredDistanceKm?.takeIf { it.isFinite() && it > 0.0 }
+                        ).sum().takeIf { it > 0.0 }
+                        val tripFuelLiters = trip.estimatedTotalFuelLiters?.takeIf { it.isFinite() && it > 0.0 }
+                            ?: listOfNotNull(
+                                trip.estimatedDrivingFuelLiters?.takeIf { it.isFinite() && it > 0.0 },
+                                trip.estimatedIdleFuelLiters?.takeIf { it.isFinite() && it > 0.0 }
+                            ).takeIf { it.size == 2 }?.sum()?.takeIf { it > 0.0 }
+                        val tripAverageKmL = if (tripDistanceKm != null && tripFuelLiters != null) {
+                            (tripDistanceKm / tripFuelLiters).takeIf { it.isFinite() && it > 0.0 }
+                        } else null
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 3.dp, bottom = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = tripAverageKmL?.let { "CONSUMO MÉDIO: ${String.format(Locale("pt", "BR"), "%.2f", it)} km/L" }
+                                    ?: "CONSUMO MÉDIO: NÃO DISPONÍVEL",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = OrbitronFontFamily,
+                                    color = if (tripAverageKmL != null) fuelTheme.primary else TextSecondary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp
+                                )
+                            )
+                            Text(
+                                text = "ECU / HISTÓRICO: ${formatFuelEstimateMethod(trip.fuelEstimateMethod)}",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = TextSecondary,
+                                    fontSize = 9.sp
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (item.associatedTolls.isNotEmpty()) {
                             Text(
@@ -1219,6 +1255,16 @@ private fun TripItemCard(
             }
         }
     }
+}
+
+private fun formatFuelEstimateMethod(method: String?): String = when (method) {
+    "ECU_INSTANT_ESTIMATE_PLUS_HISTORICAL_FALLBACK", "OBD_INSTANT_PLUS_HISTORICAL_FALLBACK" -> "ECU + histórico"
+    "ECU_INSTANT_ESTIMATE", "OBD_INSTANT" -> "ECU"
+    "HISTORICAL_CYCLE_PLUS_RPM_IDLE_MODEL" -> "Histórico + marcha lenta"
+    "HISTORICAL_CYCLE" -> "Histórico"
+    "RPM_IDLE_MODEL_ONLY" -> "Marcha lenta por RPM"
+    "UNAVAILABLE", null, "" -> "Dados insuficientes"
+    else -> method
 }
 
 @Composable
