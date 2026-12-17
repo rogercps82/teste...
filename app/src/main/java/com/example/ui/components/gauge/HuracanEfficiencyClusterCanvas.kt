@@ -1053,8 +1053,9 @@ internal fun HuracanEfficiencyClusterCanvas(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = maxWidth * 0.145f, bottom = maxHeight * 0.052f)
-                .width(maxWidth * 0.300f)
+                // Centraliza os dados na área inferior efetiva da placa chanfrada.
+                .padding(start = maxWidth * 0.240f, bottom = maxHeight * 0.052f)
+                .width(maxWidth * 0.195f)
         ) {
             Text(
                 text = odometerText,
@@ -1122,8 +1123,9 @@ internal fun HuracanEfficiencyClusterCanvas(
             horizontalArrangement = Arrangement.Center,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = maxWidth * 0.145f, bottom = maxHeight * 0.052f)
-                .width(maxWidth * 0.295f)
+                // Alinha o valor digital ao centro geométrico da placa direita.
+                .padding(end = maxWidth * 0.240f, bottom = maxHeight * 0.052f)
+                .width(maxWidth * 0.195f)
                 .graphicsLayer {
                     alpha = (0.35f + 0.65f * controller.displayWakeProgress).coerceIn(0f, 1f)
                 }
