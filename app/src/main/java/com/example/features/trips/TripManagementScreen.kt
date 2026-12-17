@@ -383,6 +383,13 @@ fun TripManagementScreen(
 
                     TripModuleTab.DESLOCAMENTOS -> {
                         item {
+                            TripConsumptionHistorySection(
+                                trips = uiState.trips,
+                                modifier = Modifier.padding(horizontal = 14.dp)
+                            )
+                        }
+
+                        item {
                             TripCombinedFilterBar(
                                 filterState = uiState.filterState,
                                 showSearch = true,
