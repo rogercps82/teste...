@@ -1071,6 +1071,7 @@ private fun DrawScope.drawClusterScaleTab(
         strokeWidth = 0.55.dp.toPx()
     )
 
+    val previousTypeface = hudPaint.typeface
     hudPaint.textAlign = Paint.Align.CENTER
     hudPaint.textSize = (6.2f * scale).sp.toPx()
     hudPaint.typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC)
@@ -1086,6 +1087,7 @@ private fun DrawScope.drawClusterScaleTab(
         centerY - (fm.ascent + fm.descent) * 0.5f,
         hudPaint
     )
+    hudPaint.typeface = previousTypeface
 }
 
 private fun buildTrapezoidClusterPath(
