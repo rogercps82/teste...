@@ -637,6 +637,8 @@ internal fun HuracanEfficiencyClusterCanvas(
                 for (t in 0..totalSubTicks) {
                     val tFrac = t / totalSubTicks.toFloat()
                     val scaleDeg = startAngleDeg + tFrac * totalSweepDeg
+                    val isMajor = t % 4 == 0
+                    val isMid = !isMajor && t % 2 == 0
                     val markDeg = if (isMajor) {
                         val majorIndex = t / 4
                         val majorDeg = startAngleDeg + (majorIndex / majorStepCount.toFloat()) * totalSweepDeg
@@ -649,8 +651,6 @@ internal fun HuracanEfficiencyClusterCanvas(
                     val rad = Math.toRadians(markDeg.toDouble())
                     val cosA = cos(rad).toFloat()
                     val sinA = sin(rad).toFloat()
-                    val isMajor = t % 4 == 0
-                    val isMid = !isMajor && t % 2 == 0
                     val isRedTick = t >= redStartBlock
                     val tickIn = if (isMajor) pocketOuterR + 0.3.dp.toPx() else archInnerR + 0.3.dp.toPx()
                     val tickOut = when {
