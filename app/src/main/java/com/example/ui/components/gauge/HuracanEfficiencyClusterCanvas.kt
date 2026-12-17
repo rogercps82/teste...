@@ -162,6 +162,9 @@ internal fun HuracanEfficiencyClusterCanvas(
     val rightPlatePath = remember { Path() }
     val segmentPath = remember { Path() }
     val nicheInsetPath = remember { Path() }
+    val whiteContourPath = remember { Path() }
+    val redContourPath = remember { Path() }
+    val numeralTextBounds = remember { android.graphics.Rect() }
     val hexPath = remember { Path() }
     val needlePath = remember { Path() }
 
@@ -236,12 +239,14 @@ internal fun HuracanEfficiencyClusterCanvas(
             val fraction = SportGaugeMath.valueToFraction(needleKmL.toDouble())
 
             val center = Offset(w * 0.50f, h * archCenterYRatio)
-            val archOuterR = minOf(w * 0.305f, h * 0.695f)
-            val archInnerR = archOuterR * 0.745f
+            val archOuterR = minOf(w * 0.308f, h * 0.705f)
+            val archInnerR = archOuterR * 0.742f
             val archMidR = (archOuterR + archInnerR) * 0.5f
             val archBandW = archOuterR - archInnerR
-            val startAngleDeg = 182f
-            val totalSweepDeg = 176f
+            val archFrameStartDeg = 180f
+            val archFrameSweepDeg = 180f
+            val startAngleDeg = 188f
+            val totalSweepDeg = 164f
 
             // 1. Forma trapezoidal externa do cockpit Huracán + aro em aço escovado
             buildTrapezoidClusterPath(outerPath, w, h, inset = 0.006f)
@@ -272,30 +277,50 @@ internal fun HuracanEfficiencyClusterCanvas(
 
             // Interior escuro + malha hexagonal na cúpula superior
             clipPath(innerPath) {
+                // Fundo original do Studio: colmeia 3D, reflexos azul-gelo e estrutura cromada.
                 drawRect(color = HuracanObsidianBg)
+                drawRect(brush = Brush.horizontalGradient(colorStops = arrayOf(
+                    0.00f to HuracanWingTintBlue.copy(alpha = 0.65f),
+                    0.14f to HuracanWingTintBlue.copy(alpha = 0.42f),
+                    0.26f to Color.Transparent, 0.74f to Color.Transparent,
+                    0.86f to HuracanWingTintBlue.copy(alpha = 0.42f),
+                    1.00f to HuracanWingTintBlue.copy(alpha = 0.65f)
+                )))
+                drawCircle(brush = Brush.radialGradient(
+                    colors = listOf(Color(0x281D2B3D), Color(0x100E1520), Color.Transparent),
+                    center = Offset(center.x, h * 0.56f), radius = archInnerR * 0.95f
+                ), center = Offset(center.x, h * 0.56f), radius = archInnerR * 0.95f)
+                drawHexagonalCockpitMesh(path = hexPath, w = w, h = h,
+                    hexRadius = (8.8f * scale).dp.toPx(), alpha = 0.42f + 0.16f * hudWake)
+                val strutBrushLeft = Brush.linearGradient(
+                    colors = listOf(HuracanSilverBright.copy(alpha = 0.82f), HuracanSilverMid.copy(alpha = 0.25f)),
+                    start = Offset(w * 0.155f, h * 0.305f), end = Offset(center.x - archOuterR * 0.80f, h * 0.405f))
+                drawLine(brush = strutBrushLeft, start = Offset(w * 0.155f, h * 0.305f),
+                    end = Offset(center.x - archOuterR * 0.80f, h * 0.405f), strokeWidth = 1.4.dp.toPx())
+                val strutBrushRight = Brush.linearGradient(
+                    colors = listOf(HuracanSilverBright.copy(alpha = 0.82f), HuracanSilverMid.copy(alpha = 0.25f)),
+                    start = Offset(w * 0.845f, h * 0.305f), end = Offset(center.x + archOuterR * 0.80f, h * 0.405f))
+                drawLine(brush = strutBrushRight, start = Offset(w * 0.845f, h * 0.305f),
+                    end = Offset(center.x + archOuterR * 0.80f, h * 0.405f), strokeWidth = 1.4.dp.toPx())
+                val bandTop = h * 0.485f
+                val bandBottom = h * 0.605f
+                val bandLeft = center.x - archInnerR * 0.90f
+                val bandRight = center.x + archInnerR * 0.90f
+                drawRect(brush = Brush.horizontalGradient(colorStops = arrayOf(
+                    0.00f to Color(0x101C2634), 0.20f to Color(0x4C5E6E82),
+                    0.50f to Color(0x6478899E), 0.80f to Color(0x4C5E6E82),
+                    1.00f to Color(0x101C2634)
+                ), startX = bandLeft, endX = bandRight),
+                    topLeft = Offset(bandLeft, bandTop), size = Size(bandRight-bandLeft, bandBottom-bandTop))
+                val bandBorderColor = Color.White.copy(alpha = 0.24f + 0.12f * hudWake)
+                drawLine(color = bandBorderColor, start = Offset(bandLeft, bandTop), end = Offset(bandRight, bandTop), strokeWidth = 0.8.dp.toPx())
+                drawLine(color = bandBorderColor, start = Offset(bandLeft, bandBottom), end = Offset(bandRight, bandBottom), strokeWidth = 0.8.dp.toPx())
+                val wireAlpha = 0.18f + 0.10f * hudWake
+                drawLine(color = Color.White.copy(alpha = wireAlpha), start = Offset(center.x-archInnerR*0.62f, h*0.775f),
+                    end = Offset(center.x-archInnerR*0.26f, h*0.612f), strokeWidth = 0.75.dp.toPx())
+                drawLine(color = Color.White.copy(alpha = wireAlpha), start = Offset(center.x+archInnerR*0.62f, h*0.775f),
+                    end = Offset(center.x+archInnerR*0.26f, h*0.612f), strokeWidth = 0.75.dp.toPx())
 
-                // Brilho azulado sutil nas asas externas
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        colorStops = arrayOf(
-                            0.00f to HuracanWingTintBlue.copy(alpha = 0.52f),
-                            0.18f to Color.Transparent,
-                            0.82f to Color.Transparent,
-                            1.00f to HuracanWingTintBlue.copy(alpha = 0.52f)
-                        )
-                    )
-                )
-
-                // Malha hexagonal na parte superior (cúpula acima do arco)
-                drawHexagonalCockpitMesh(
-                    path = hexPath,
-                    w = w,
-                    h = h,
-                    hexRadius = (8.5f * scale).dp.toPx(),
-                    alpha = 0.24f + 0.14f * hudWake
-                )
-
-                // Asa Esquerda (Temp. Olio / Press. Olio)
                 drawLeftWingPanel(
                     wingPath = leftWingPath,
                     w = w,
@@ -362,7 +387,7 @@ internal fun HuracanEfficiencyClusterCanvas(
 
                 // 24 blocos trapezoidais curvos ao longo do arco
                 val totalBlocks = 24
-                val redStartBlock = 20 // últimos 4 blocos (25..30 km/L) em vermelho-laranja Corsa
+                val redStartBlock = 18 // transição visual para a zona Corsa; numerais 25 e 30 em vermelho
                 val activeSweepFrac = fraction.coerceIn(0f, 1f)
 
                 for (i in 0 until totalBlocks) {
@@ -426,48 +451,184 @@ internal fun HuracanEfficiencyClusterCanvas(
                     drawPath(path = segmentPath, brush = blockBrush)
                 }
 
-                // Aro cromado duplo ao redor do arco principal
+                // Aro cromado externo espelhado + recortes chanfrados e contorno escalonado envolvendo cada numeral (fiel à foto)
                 drawArc(
                     brush = Brush.linearGradient(
-                        colors = listOf(HuracanSilverMid, HuracanSilverBright, HuracanSilverMid),
+                        colors = listOf(HuracanSilverMid, HuracanSilverBright, Color.White, HuracanSilverBright, HuracanSilverMid),
                         start = Offset(center.x - archOuterR, center.y - archOuterR),
                         end = Offset(center.x + archOuterR, center.y)
                     ),
-                    startAngle = startAngleDeg - 2f,
-                    sweepAngle = totalSweepDeg + 4f,
+                    startAngle = archFrameStartDeg - 1f,
+                    sweepAngle = archFrameSweepDeg + 2f,
                     useCenter = false,
                     topLeft = Offset(center.x - archOuterR, center.y - archOuterR),
                     size = Size(archOuterR * 2f, archOuterR * 2f),
-                    style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Butt)
-                )
-                drawArc(
-                    color = Color.White.copy(alpha = 0.40f + 0.20f * ignitionPulse),
-                    startAngle = startAngleDeg,
-                    sweepAngle = totalSweepDeg,
-                    useCenter = false,
-                    topLeft = Offset(center.x - archInnerR, center.y - archInnerR),
-                    size = Size(archInnerR * 2f, archInnerR * 2f),
-                    style = Stroke(width = 0.9.dp.toPx(), cap = StrokeCap.Butt)
+                    style = Stroke(width = 1.9.dp.toPx(), cap = StrokeCap.Butt)
                 )
 
-                // Pulso de partida eletrônica no arco interno
+                val pocketOuterR = archInnerR + archBandW * 0.35f
+                val majorStepCount = 6 // 0, 5, 10, 15, 20, 25, 30
+                val pocketBaseHalfDeg = 7.4f
+                val pocketTopHalfDeg = 5.3f
+
+                // 1) Recorta os nichos trapezoidais sobre a borda interna dos blocos para alojar cada número com fundo escuro
+                for (k in 0..majorStepCount) {
+                    val mDeg = startAngleDeg + (k / majorStepCount.toFloat()) * totalSweepDeg
+                    val pBaseStart = (mDeg - pocketBaseHalfDeg).coerceAtLeast(180.4f)
+                    val pTopStart = (mDeg - pocketTopHalfDeg).coerceAtLeast(181.2f)
+                    val pTopEnd = (mDeg + pocketTopHalfDeg).coerceAtMost(358.8f)
+                    val pBaseEnd = (mDeg + pocketBaseHalfDeg).coerceAtMost(359.6f)
+
+                    segmentPath.reset()
+                    val rStartRad = Math.toRadians(pBaseStart.toDouble())
+                    val innerCutR = archInnerR - 1.5.dp.toPx()
+                    segmentPath.moveTo(
+                        center.x + innerCutR * cos(rStartRad).toFloat(),
+                        center.y + innerCutR * sin(rStartRad).toFloat()
+                    )
+                    val rTopStartRad = Math.toRadians(pTopStart.toDouble())
+                    segmentPath.lineTo(
+                        center.x + pocketOuterR * cos(rTopStartRad).toFloat(),
+                        center.y + pocketOuterR * sin(rTopStartRad).toFloat()
+                    )
+                    segmentPath.arcTo(
+                        rect = Rect(center.x - pocketOuterR, center.y - pocketOuterR, center.x + pocketOuterR, center.y + pocketOuterR),
+                        startAngleDegrees = pTopStart,
+                        sweepAngleDegrees = pTopEnd - pTopStart,
+                        forceMoveTo = false
+                    )
+                    val rEndRad = Math.toRadians(pBaseEnd.toDouble())
+                    segmentPath.lineTo(
+                        center.x + innerCutR * cos(rEndRad).toFloat(),
+                        center.y + innerCutR * sin(rEndRad).toFloat()
+                    )
+                    segmentPath.close()
+                    drawPath(path = segmentPath, color = HuracanObsidianBg)
+                }
+
+                // 2) Contorno contínuo poligonal da escala interna: trecho branco/prata (0..20) + trecho vermelho Corsa (25..30)
+                whiteContourPath.reset()
+                var currentDeg = 180.4f
+                whiteContourPath.moveTo(center.x - archOuterR + 1.dp.toPx(), center.y)
+                whiteContourPath.lineTo(center.x - archInnerR, center.y)
+
+                for (k in 0..4) { // 0, 5, 10, 15, 20
+                    val mDeg = startAngleDeg + (k / majorStepCount.toFloat()) * totalSweepDeg
+                    val pBaseStart = (mDeg - pocketBaseHalfDeg).coerceAtLeast(180.6f)
+                    val pTopStart = (mDeg - pocketTopHalfDeg).coerceAtLeast(181.4f)
+                    val pTopEnd = mDeg + pocketTopHalfDeg
+                    val pBaseEnd = mDeg + pocketBaseHalfDeg
+
+                    if (pBaseStart > currentDeg) {
+                        whiteContourPath.arcTo(
+                            rect = Rect(center.x - archInnerR, center.y - archInnerR, center.x + archInnerR, center.y + archInnerR),
+                            startAngleDegrees = currentDeg,
+                            sweepAngleDegrees = pBaseStart - currentDeg,
+                            forceMoveTo = false
+                        )
+                    }
+                    val tsRad = Math.toRadians(pTopStart.toDouble())
+                    whiteContourPath.lineTo(
+                        center.x + pocketOuterR * cos(tsRad).toFloat(),
+                        center.y + pocketOuterR * sin(tsRad).toFloat()
+                    )
+                    whiteContourPath.arcTo(
+                        rect = Rect(center.x - pocketOuterR, center.y - pocketOuterR, center.x + pocketOuterR, center.y + pocketOuterR),
+                        startAngleDegrees = pTopStart,
+                        sweepAngleDegrees = pTopEnd - pTopStart,
+                        forceMoveTo = false
+                    )
+                    val beRad = Math.toRadians(pBaseEnd.toDouble())
+                    whiteContourPath.lineTo(
+                        center.x + archInnerR * cos(beRad).toFloat(),
+                        center.y + archInnerR * sin(beRad).toFloat()
+                    )
+                    currentDeg = pBaseEnd
+                }
+                val redSplitDeg = startAngleDeg + (redStartBlock / totalBlocks.toFloat()) * totalSweepDeg
+                if (redSplitDeg > currentDeg) {
+                    whiteContourPath.arcTo(
+                        rect = Rect(center.x - archInnerR, center.y - archInnerR, center.x + archInnerR, center.y + archInnerR),
+                        startAngleDegrees = currentDeg,
+                        sweepAngleDegrees = redSplitDeg - currentDeg,
+                        forceMoveTo = false
+                    )
+                }
+                drawPath(
+                    path = whiteContourPath,
+                    color = Color.White.copy(alpha = 0.88f + 0.12f * ignitionPulse),
+                    style = Stroke(width = 1.25.dp.toPx(), join = StrokeJoin.Round)
+                )
+
+                redContourPath.reset()
+                var redCurDeg = redSplitDeg
+                val rsRad = Math.toRadians(redCurDeg.toDouble())
+                redContourPath.moveTo(
+                    center.x + archInnerR * cos(rsRad).toFloat(),
+                    center.y + archInnerR * sin(rsRad).toFloat()
+                )
+                for (k in 5..6) { // 25, 30
+                    val mDeg = startAngleDeg + (k / majorStepCount.toFloat()) * totalSweepDeg
+                    val pBaseStart = mDeg - pocketBaseHalfDeg
+                    val pTopStart = mDeg - pocketTopHalfDeg
+                    val pTopEnd = (mDeg + pocketTopHalfDeg).coerceAtMost(358.6f)
+                    val pBaseEnd = (mDeg + pocketBaseHalfDeg).coerceAtMost(359.4f)
+
+                    if (pBaseStart > redCurDeg) {
+                        redContourPath.arcTo(
+                            rect = Rect(center.x - archInnerR, center.y - archInnerR, center.x + archInnerR, center.y + archInnerR),
+                            startAngleDegrees = redCurDeg,
+                            sweepAngleDegrees = pBaseStart - redCurDeg,
+                            forceMoveTo = false
+                        )
+                    }
+                    val tsRad = Math.toRadians(pTopStart.toDouble())
+                    redContourPath.lineTo(
+                        center.x + pocketOuterR * cos(tsRad).toFloat(),
+                        center.y + pocketOuterR * sin(tsRad).toFloat()
+                    )
+                    redContourPath.arcTo(
+                        rect = Rect(center.x - pocketOuterR, center.y - pocketOuterR, center.x + pocketOuterR, center.y + pocketOuterR),
+                        startAngleDegrees = pTopStart,
+                        sweepAngleDegrees = pTopEnd - pTopStart,
+                        forceMoveTo = false
+                    )
+                    val beRad = Math.toRadians(pBaseEnd.toDouble())
+                    redContourPath.lineTo(
+                        center.x + archInnerR * cos(beRad).toFloat(),
+                        center.y + archInnerR * sin(beRad).toFloat()
+                    )
+                    redCurDeg = pBaseEnd
+                }
+                if (359.6f > redCurDeg) {
+                    redContourPath.arcTo(
+                        rect = Rect(center.x - archInnerR, center.y - archInnerR, center.x + archInnerR, center.y + archInnerR),
+                        startAngleDegrees = redCurDeg,
+                        sweepAngleDegrees = 359.6f - redCurDeg,
+                        forceMoveTo = false
+                    )
+                }
+                redContourPath.lineTo(center.x + archOuterR - 1.dp.toPx(), center.y)
+                drawPath(
+                    path = redContourPath,
+                    color = HuracanCorsaOrange.copy(alpha = 0.96f),
+                    style = Stroke(width = 1.35.dp.toPx(), join = StrokeJoin.Round)
+                )
+
+                // Pulso de partida eletrônica no contorno interno
                 if (ignitionPulse > 0.01f) {
-                    drawArc(
-                        color = HuracanCorsaOrange.copy(alpha = 0.45f * ignitionPulse),
-                        startAngle = startAngleDeg,
-                        sweepAngle = totalSweepDeg,
-                        useCenter = false,
-                        topLeft = Offset(center.x - archInnerR, center.y - archInnerR),
-                        size = Size(archInnerR * 2f, archInnerR * 2f),
-                        style = Stroke(width = 2.6.dp.toPx())
+                    drawPath(
+                        path = whiteContourPath,
+                        color = HuracanCorsaOrange.copy(alpha = 0.42f * ignitionPulse),
+                        style = Stroke(width = 2.6.dp.toPx(), join = StrokeJoin.Round)
                     )
                 }
 
-                // Escala radial: colunas externas e nichos trapezoidais rebaixados na base de cada marca principal.
-                val totalSubTicks = 30
-                numeralPaint.textSize = (9.2f * scale).sp.toPx()
+                // Ticks radiais saindo do contorno recortado + numerais centralizados pelos limites do glifo dentro dos nichos
+                val totalSubTicks = 24
+                numeralPaint.textSize = (9.8f * scale).sp.toPx()
                 numeralShadowPaint.textSize = numeralPaint.textSize
-                numeralShadowPaint.strokeWidth = 1.7.dp.toPx()
+                numeralShadowPaint.strokeWidth = (1.0f * scale).dp.toPx()
 
                 for (t in 0..totalSubTicks) {
                     val tFrac = t / totalSubTicks.toFloat()
@@ -475,100 +636,58 @@ internal fun HuracanEfficiencyClusterCanvas(
                     val rad = Math.toRadians(deg.toDouble())
                     val cosA = cos(rad).toFloat()
                     val sinA = sin(rad).toFloat()
-                    val isMajor = t % 5 == 0
-                    val isCorsaRed = t >= 25
-                    val tickOut = archOuterR - 1.2.dp.toPx()
-                    val tickIn = if (isMajor) {
-                        // Traço principal começa acima do nicho, na coluna metálica.
-                        archInnerR + archBandW * 0.31f
-                    } else {
-                        archOuterR - archBandW * 0.19f
+                    val isMajor = t % 4 == 0
+                    val isMid = !isMajor && t % 2 == 0
+                    val isRedTick = t >= redStartBlock
+                    val tickIn = if (isMajor) pocketOuterR + 0.3.dp.toPx() else archInnerR + 0.3.dp.toPx()
+                    val tickOut = when {
+                        isMajor -> pocketOuterR + archBandW * 0.28f
+                        isMid -> archInnerR + archBandW * 0.32f
+                        else -> archInnerR + archBandW * 0.19f
                     }
 
-                    if (isMajor) {
-                        // Nicho trapezoidal rebaixado e integrado à faixa do arco.
-                        // A cavidade é mais larga que a marca radial: o numeral ocupa a
-                        // base do segmento, enquanto a coluna permanece acima dela.
-                        buildRadialScaleNichePath(
-                            path = segmentPath,
-                            center = center,
-                            cosA = cosA,
-                            sinA = sinA,
-                            innerRadius = archInnerR - archBandW * 0.20f,
-                            outerRadius = archInnerR + archBandW * 0.30f,
-                            innerHalfWidth = (8.0f * scale).dp.toPx(),
-                            outerHalfWidth = (10.0f * scale).dp.toPx()
-                        )
-                        drawPath(
-                            path = segmentPath,
-                            color = Color(0xFF030609)
-                        )
-                        // Rebaixo interno: escuro, com sombra profunda e sem aparência
-                        // de plaqueta metálica solta sobre o arco.
-                        buildRadialScaleNichePath(
-                            path = nicheInsetPath,
-                            center = center,
-                            cosA = cosA,
-                            sinA = sinA,
-                            innerRadius = archInnerR - archBandW * 0.145f,
-                            outerRadius = archInnerR + archBandW * 0.245f,
-                            innerHalfWidth = (6.8f * scale).dp.toPx(),
-                            outerHalfWidth = (8.6f * scale).dp.toPx()
-                        )
-                        drawPath(
-                            path = nicheInsetPath,
-                            brush = Brush.linearGradient(
-                                colors = if (isCorsaRed) {
-                                    listOf(Color(0xFF260A08), Color(0xFF5A160F), Color(0xFF170807))
-                                } else {
-                                    listOf(Color(0xFF080D13), Color(0xFF202A36), Color(0xFF080C12))
-                                },
-                                start = Offset(center.x, center.y - archOuterR),
-                                end = Offset(center.x, center.y + archOuterR)
-                            )
-                        )
-                        // Chanfros escalonados: borda externa e lábio interno.
-                        drawPath(
-                            path = segmentPath,
-                            color = if (isCorsaRed) HuracanCorsaRed else HuracanSilverMid,
-                            alpha = 0.96f,
-                            style = Stroke(width = 1.25.dp.toPx(), join = StrokeJoin.Bevel)
-                        )
-                        drawPath(
-                            path = nicheInsetPath,
-                            color = if (isCorsaRed) Color(0xFFFF8066) else Color(0xFFDCE5EF),
-                            alpha = 0.78f,
-                            style = Stroke(width = 0.65.dp.toPx(), join = StrokeJoin.Bevel)
-                        )
-
-                        // Centro do numeral na metade inferior do nicho, abaixo da coluna.
-                        val labelR = archInnerR + archBandW * 0.015f
-                        val lx = center.x + labelR * cosA
-                        val ly = center.y + labelR * sinA
-                        val fm = numeralPaint.fontMetrics
-                        val baseY = ly - (fm.ascent + fm.descent) / 2f
-                        numeralShadowPaint.color = android.graphics.Color.argb(225, 0, 0, 0)
-                        numeralPaint.color = if (isCorsaRed) {
-                            android.graphics.Color.rgb(255, 245, 242)
-                        } else {
-                            android.graphics.Color.rgb(248, 250, 253)
-                        }
-                        drawContext.canvas.nativeCanvas.drawText(t.toString(), lx, baseY, numeralShadowPaint)
-                        drawContext.canvas.nativeCanvas.drawText(t.toString(), lx, baseY, numeralPaint)
-                    }
-
-                    // Traços radiais; os principais partem logo acima do nicho correspondente.
                     drawLine(
                         color = when {
-                            isCorsaRed -> HuracanCorsaOrange
+                            isRedTick -> HuracanCorsaOrange
                             isMajor -> Color.White.copy(alpha = 0.98f)
-                            else -> Color.White.copy(alpha = 0.56f)
+                            isMid -> Color.White.copy(alpha = 0.82f)
+                            else -> Color.White.copy(alpha = 0.48f)
                         },
                         start = Offset(center.x + tickIn * cosA, center.y + tickIn * sinA),
                         end = Offset(center.x + tickOut * cosA, center.y + tickOut * sinA),
-                        strokeWidth = if (isMajor) 1.55.dp.toPx() else 0.75.dp.toPx(),
+                        strokeWidth = when {
+                            isMajor -> 1.55.dp.toPx()
+                            isMid -> 1.05.dp.toPx()
+                            else -> 0.70.dp.toPx()
+                        },
                         cap = StrokeCap.Butt
                     )
+
+                    if (isMajor) {
+                        val labelStr = ((t / 4) * 5).toString()
+                        numeralPaint.getTextBounds(labelStr, 0, labelStr.length, numeralTextBounds)
+                        val halfW = numeralTextBounds.width() * 0.5f
+                        val halfH = numeralTextBounds.height() * 0.5f
+                        val halfRadialExtent =
+                            halfW * kotlin.math.abs(cosA) + halfH * kotlin.math.abs(sinA)
+                        val pocketMargin = (2.1f * scale).dp.toPx()
+                        val minLabelR = archInnerR - (2.4f * scale).dp.toPx()
+                        val labelR = (pocketOuterR - pocketMargin - halfRadialExtent)
+                            .coerceAtLeast(minLabelR)
+                        val lx = center.x + labelR * cosA
+                        val ly = center.y + labelR * sinA
+                        val drawX = lx - (numeralTextBounds.left + numeralTextBounds.right) * 0.5f
+                        val drawY = ly - (numeralTextBounds.top + numeralTextBounds.bottom) * 0.5f
+
+                        numeralShadowPaint.color = android.graphics.Color.argb(200, 0, 0, 0)
+                        numeralPaint.color = if (t >= 20) {
+                            android.graphics.Color.rgb(255, 62, 20)
+                        } else {
+                            android.graphics.Color.rgb(250, 252, 255)
+                        }
+                        drawContext.canvas.nativeCanvas.drawText(labelStr, drawX, drawY, numeralShadowPaint)
+                        drawContext.canvas.nativeCanvas.drawText(labelStr, drawX, drawY, numeralPaint)
+                    }
                 }
 
                 // 3. PONTEIRO LARANJA-VERMELHO LUMINOSO NO ARCO
@@ -680,27 +799,58 @@ internal fun HuracanEfficiencyClusterCanvas(
                     style = Stroke(width = 1.0.dp.toPx())
                 )
 
-                // Abas chanfradas vazadas, assentadas imediatamente acima das placas brancas.
-                drawClusterScaleTab(
-                    centerX = w * 0.285f,
-                    centerY = h * 0.758f,
-                    tabWidth = w * 0.165f,
-                    tabHeight = h * 0.031f,
-                    label = "km/L",
-                    accent = HuracanSilverBright,
-                    hudPaint = hudMicroPaint,
-                    scale = scale
+                // Aba base esquerda vazada "km/L" (contorno chanfrado igual ao "Giri x 1000" da imagem)
+                val unitTabW = archBandW * 1.02f
+                val unitTabH = (5.4f * scale).dp.toPx()
+                val unitTabLeft = center.x - archOuterR
+                val unitTabTop = center.y + 0.8.dp.toPx()
+                segmentPath.reset()
+                segmentPath.moveTo(unitTabLeft, unitTabTop)
+                segmentPath.lineTo(unitTabLeft + unitTabW, unitTabTop)
+                segmentPath.lineTo(unitTabLeft + unitTabW - 2.5.dp.toPx(), unitTabTop + unitTabH)
+                segmentPath.lineTo(unitTabLeft - 2.5.dp.toPx(), unitTabTop + unitTabH)
+                segmentPath.close()
+                drawPath(path = segmentPath, color = Color(0x99121822))
+                drawPath(
+                    path = segmentPath,
+                    color = HuracanSilverBright.copy(alpha = 0.78f),
+                    style = Stroke(width = 0.9.dp.toPx(), join = StrokeJoin.Round)
                 )
-                drawClusterScaleTab(
-                    centerX = w * 0.715f,
-                    centerY = h * 0.758f,
-                    tabWidth = w * 0.165f,
-                    tabHeight = h * 0.031f,
-                    label = "CORSA",
-                    accent = HuracanCorsaRed,
-                    hudPaint = hudMicroPaint,
-                    scale = scale
+                hudMicroPaint.textSize = (4.5f * scale).sp.toPx()
+                hudMicroPaint.color = android.graphics.Color.rgb(236, 244, 252)
+                hudMicroPaint.textAlign = Paint.Align.CENTER
+                drawContext.canvas.nativeCanvas.drawText(
+                    "km/L",
+                    unitTabLeft + unitTabW * 0.45f,
+                    unitTabTop + unitTabH * 0.78f,
+                    hudMicroPaint
                 )
+
+                // Aba base direita vazada "CORSA" (contorno vermelho chanfrado igual ao "CORSA" da imagem)
+                val corsaBarW = archBandW * 1.02f
+                val corsaBarH = (5.4f * scale).dp.toPx()
+                val corsaBarLeft = center.x + archInnerR + 1.2.dp.toPx()
+                val corsaBarTop = center.y + 0.8.dp.toPx()
+                segmentPath.reset()
+                segmentPath.moveTo(corsaBarLeft, corsaBarTop)
+                segmentPath.lineTo(corsaBarLeft + corsaBarW, corsaBarTop)
+                segmentPath.lineTo(corsaBarLeft + corsaBarW + 2.5.dp.toPx(), corsaBarTop + corsaBarH)
+                segmentPath.lineTo(corsaBarLeft + 2.5.dp.toPx(), corsaBarTop + corsaBarH)
+                segmentPath.close()
+                drawPath(path = segmentPath, color = HuracanCorsaRed.copy(alpha = 0.24f))
+                drawPath(
+                    path = segmentPath,
+                    color = HuracanCorsaOrange.copy(alpha = 0.92f),
+                    style = Stroke(width = 0.95.dp.toPx(), join = StrokeJoin.Round)
+                )
+                hudMicroPaint.textSize = (4.5f * scale).sp.toPx()
+                hudMicroPaint.color = android.graphics.Color.rgb(255, 198, 180)
+                hudMicroPaint.textAlign = Paint.Align.CENTER
+                drawContext.canvas.nativeCanvas.drawText(
+                    "CORSA",
+                    corsaBarLeft + corsaBarW * 0.54f,
+                    corsaBarTop + corsaBarH * 0.78f,
+                    hudMicroPaint
 
                 // 6. GRÁFICO CENTRAL INFERIOR DE PISTA / HORIZONTE EM PERSPECTIVA + "0.0"
                 drawHorizonPerspectiveGraphic(
