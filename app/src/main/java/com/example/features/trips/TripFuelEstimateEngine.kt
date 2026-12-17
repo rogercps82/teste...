@@ -10,7 +10,7 @@ import kotlin.math.sqrt
  * - substitui essa parcela pelo valor ajustado pela rotação observada;
  * - aplica ao trecho em movimento apenas uma correção pequena e limitada pela distribuição de RPM.
  *
- * Os resultados são estimativas, nunca leituras reais da ECU.
+ * O consumo em movimento é estimado a partir dos PIDs da ECU (MAF, quando disponível, ou MAP + IAT + RPM) e da velocidade. Não representa uma leitura direta de litros por hora. Trechos sem amostras válidas usam a referência histórica.
  */
 data class TripFuelEstimate(
     val drivingLiters: Double?,
@@ -120,8 +120,8 @@ object TripFuelEstimateEngine {
         val total = driving?.plus(idle ?: fallbackIdleFuel)
 
         val source = when {
-            validObdDistance > 0.0 && fallbackDriving != null -> "OBD_INSTANT_PLUS_HISTORICAL_FALLBACK"
-            validObdDistance > 0.0 && driving != null -> "OBD_INSTANT"
+            validObdDistance > 0.0 && fallbackDriving != null -> "ECU_INSTANT_ESTIMATE_PLUS_HISTORICAL_FALLBACK"
+            validObdDistance > 0.0 && driving != null -> "ECU_INSTANT_ESTIMATE"
             driving != null && idle != null -> "HISTORICAL_CYCLE_PLUS_RPM_IDLE_MODEL"
             driving != null -> "HISTORICAL_CYCLE"
             idle != null -> "RPM_IDLE_MODEL_ONLY"
