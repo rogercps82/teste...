@@ -507,7 +507,7 @@ internal fun HuracanEfficiencyClusterCanvas(
                     drawPath(path = segmentPath, color = HuracanObsidianBg)
                 }
 
-                // 2) Contorno contínuo poligonal da escala interna: trecho branco/prata (0..20) + trecho vermelho Corsa (25..30)
+                // 2) Contorno contínuo poligonal da escala interna: trecho vermelho Corsa (0..10) + trecho branco/prata (15..30)
                 val redSplitDeg = startAngleDeg + (2f / majorStepCount.toFloat()) * totalSweepDeg + pocketBaseHalfDeg
                 whiteContourPath.reset()
                 var currentDeg = redSplitDeg
@@ -565,10 +565,10 @@ internal fun HuracanEfficiencyClusterCanvas(
                 )
                 for (k in 0..2) { // 0, 5, 10: zona vermelha
                     val mDeg = startAngleDeg + (k / majorStepCount.toFloat()) * totalSweepDeg
-                    val pBaseStart = mDeg - pocketBaseHalfDeg
-                    val pTopStart = mDeg - pocketTopHalfDeg
-                    val pTopEnd = (mDeg + pocketTopHalfDeg).coerceAtMost(344.6f)
-                    val pBaseEnd = (mDeg + pocketBaseHalfDeg).coerceAtMost(345.4f)
+                    val pBaseStart = (mDeg - pocketBaseHalfDeg).coerceAtLeast(194.4f)
+                    val pTopStart = (mDeg - pocketTopHalfDeg).coerceAtLeast(195.2f)
+                    val pTopEnd = mDeg + pocketTopHalfDeg
+                    val pBaseEnd = mDeg + pocketBaseHalfDeg
 
                     if (pBaseStart > redCurDeg) {
                         redContourPath.arcTo(
