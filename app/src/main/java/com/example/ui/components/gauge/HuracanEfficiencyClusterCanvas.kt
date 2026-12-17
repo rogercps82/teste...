@@ -161,6 +161,7 @@ internal fun HuracanEfficiencyClusterCanvas(
     val leftPlatePath = remember { Path() }
     val rightPlatePath = remember { Path() }
     val segmentPath = remember { Path() }
+    val nicheInsetPath = remember { Path() }
     val hexPath = remember { Path() }
     val needlePath = remember { Path() }
 
@@ -462,7 +463,7 @@ internal fun HuracanEfficiencyClusterCanvas(
                     )
                 }
 
-                // Escala radial: nichos trapezoidais individuais para cada numeral principal.
+                // Escala radial: colunas externas e nichos trapezoidais rebaixados na base de cada marca principal.
                 val totalSubTicks = 30
                 numeralPaint.textSize = (9.2f * scale).sp.toPx()
                 numeralShadowPaint.textSize = numeralPaint.textSize
@@ -485,56 +486,59 @@ internal fun HuracanEfficiencyClusterCanvas(
                     }
 
                     if (isMajor) {
-                        // Recorte trapezoidal com chanfros escalonados; 25 e 30 recebem acabamento Corsa.
-                        // Nicho trapezoidal integrado logo abaixo da coluna:
-                        // a parte superior encosta na base do segmento e o numeral fica
-                        // alojado na cavidade inferior, como no painel de referência.
+                        // Nicho trapezoidal rebaixado e integrado à faixa do arco.
+                        // A cavidade é mais larga que a marca radial: o numeral ocupa a
+                        // base do segmento, enquanto a coluna permanece acima dela.
                         buildRadialScaleNichePath(
                             path = segmentPath,
                             center = center,
                             cosA = cosA,
                             sinA = sinA,
-                            innerRadius = archInnerR - archBandW * 0.22f,
-                            outerRadius = archInnerR + archBandW * 0.24f,
-                            innerHalfWidth = (5.0f * scale).dp.toPx(),
-                            outerHalfWidth = (7.0f * scale).dp.toPx()
+                            innerRadius = archInnerR - archBandW * 0.20f,
+                            outerRadius = archInnerR + archBandW * 0.30f,
+                            innerHalfWidth = (8.0f * scale).dp.toPx(),
+                            outerHalfWidth = (10.0f * scale).dp.toPx()
                         )
                         drawPath(
                             path = segmentPath,
-                            color = Color.Black.copy(alpha = 0.78f),
-                            style = Stroke(width = 2.0.dp.toPx())
+                            color = Color(0xFF030609)
+                        )
+                        // Rebaixo interno: escuro, com sombra profunda e sem aparência
+                        // de plaqueta metálica solta sobre o arco.
+                        buildRadialScaleNichePath(
+                            path = nicheInsetPath,
+                            center = center,
+                            cosA = cosA,
+                            sinA = sinA,
+                            innerRadius = archInnerR - archBandW * 0.145f,
+                            outerRadius = archInnerR + archBandW * 0.245f,
+                            innerHalfWidth = (6.8f * scale).dp.toPx(),
+                            outerHalfWidth = (8.6f * scale).dp.toPx()
                         )
                         drawPath(
-                            path = segmentPath,
-                            brush = if (isCorsaRed) {
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        Color(0xFF65180F),
-                                        HuracanCorsaRed,
-                                        Color(0xFFFF7655),
-                                        Color(0xFF8D1C10)
-                                    ),
-                                    start = Offset(center.x - archOuterR, center.y),
-                                    end = Offset(center.x + archOuterR, center.y)
-                                )
-                            } else {
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        Color(0xFF3A424D),
-                                        HuracanSilverBright,
-                                        Color(0xFF9DA8B6),
-                                        Color(0xFF303945)
-                                    ),
-                                    start = Offset(center.x, center.y - archOuterR),
-                                    end = Offset(center.x, center.y + archOuterR)
-                                )
-                            }
+                            path = nicheInsetPath,
+                            brush = Brush.linearGradient(
+                                colors = if (isCorsaRed) {
+                                    listOf(Color(0xFF260A08), Color(0xFF5A160F), Color(0xFF170807))
+                                } else {
+                                    listOf(Color(0xFF080D13), Color(0xFF202A36), Color(0xFF080C12))
+                                },
+                                start = Offset(center.x, center.y - archOuterR),
+                                end = Offset(center.x, center.y + archOuterR)
+                            )
                         )
+                        // Chanfros escalonados: borda externa e lábio interno.
                         drawPath(
                             path = segmentPath,
-                            color = if (isCorsaRed) Color(0xFFFFA08C) else Color(0xFFEAF0F7),
-                            alpha = 0.82f,
-                            style = Stroke(width = 0.65.dp.toPx())
+                            color = if (isCorsaRed) HuracanCorsaRed else HuracanSilverMid,
+                            alpha = 0.96f,
+                            style = Stroke(width = 1.25.dp.toPx(), join = StrokeJoin.Bevel)
+                        )
+                        drawPath(
+                            path = nicheInsetPath,
+                            color = if (isCorsaRed) Color(0xFFFF8066) else Color(0xFFDCE5EF),
+                            alpha = 0.78f,
+                            style = Stroke(width = 0.65.dp.toPx(), join = StrokeJoin.Bevel)
                         )
 
                         // Centro do numeral na metade inferior do nicho, abaixo da coluna.
