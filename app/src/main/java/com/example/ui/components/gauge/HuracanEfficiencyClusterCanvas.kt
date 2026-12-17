@@ -388,7 +388,7 @@ internal fun HuracanEfficiencyClusterCanvas(
 
                 // 24 blocos trapezoidais curvos ao longo do arco
                 val totalBlocks = 24
-                val redStartBlock = 20 // 25 km/L: a zona Corsa começa exatamente na marca 25
+                val redStartBlock = 8 // Zona Corsa vermelha: 0 a 10 km/L (8 dos 24 segmentos)
                 val activeSweepFrac = fraction.coerceIn(0f, 1f)
 
                 for (i in 0 until totalBlocks) {
@@ -398,7 +398,7 @@ internal fun HuracanEfficiencyClusterCanvas(
                     val bStartAngle = startAngleDeg + bStartFrac * totalSweepDeg + gapDeg * 0.5f
                     val bSweepAngle = (bEndFrac - bStartFrac) * totalSweepDeg - gapDeg
 
-                    val isCorsaRedBlock = i >= redStartBlock
+                    val isCorsaRedBlock = i < redStartBlock
                     val isLitByNeedle = activeSweepFrac > bStartFrac + 0.005f
                     val blockWake = ((scaleWake * totalBlocks) - i).coerceIn(0f, 1f)
 
@@ -477,8 +477,8 @@ internal fun HuracanEfficiencyClusterCanvas(
                     val mDeg = startAngleDeg + (k / majorStepCount.toFloat()) * totalSweepDeg
                     val pBaseStart = (mDeg - pocketBaseHalfDeg).coerceAtLeast(194.4f)
                     val pTopStart = (mDeg - pocketTopHalfDeg).coerceAtLeast(195.2f)
-                    val pTopEnd = (mDeg + pocketTopHalfDeg).coerceAtMost(344.8f)
-                    val pBaseEnd = (mDeg + pocketBaseHalfDeg).coerceAtMost(345.6f)
+                    val pTopEnd = mDeg + pocketTopHalfDeg
+                    val pBaseEnd = mDeg + pocketBaseHalfDeg
 
                     segmentPath.reset()
                     val rStartRad = Math.toRadians(pBaseStart.toDouble())
@@ -508,15 +508,16 @@ internal fun HuracanEfficiencyClusterCanvas(
                 }
 
                 // 2) Contorno contínuo poligonal da escala interna: trecho branco/prata (0..20) + trecho vermelho Corsa (25..30)
+                val redSplitDeg = startAngleDeg + (2f / majorStepCount.toFloat()) * totalSweepDeg + pocketBaseHalfDeg
                 whiteContourPath.reset()
-                var currentDeg = 194.4f
+                var currentDeg = redSplitDeg
                 val whiteStartRad = Math.toRadians(currentDeg.toDouble())
                 whiteContourPath.moveTo(
                     center.x + archInnerR * cos(whiteStartRad).toFloat(),
                     center.y + archInnerR * sin(whiteStartRad).toFloat()
                 )
 
-                for (k in 0..4) { // 0, 5, 10, 15, 20
+                for (k in 3..6) { // 15, 20, 25, 30: trecho branco após a zona vermelha
                     val mDeg = startAngleDeg + (k / majorStepCount.toFloat()) * totalSweepDeg
                     val pBaseStart = (mDeg - pocketBaseHalfDeg).coerceAtLeast(194.6f)
                     val pTopStart = (mDeg - pocketTopHalfDeg).coerceAtLeast(195.4f)
@@ -549,15 +550,6 @@ internal fun HuracanEfficiencyClusterCanvas(
                     )
                     currentDeg = pBaseEnd
                 }
-                val redSplitDeg = startAngleDeg + (redStartBlock / totalBlocks.toFloat()) * totalSweepDeg
-                if (redSplitDeg > currentDeg) {
-                    whiteContourPath.arcTo(
-                        rect = Rect(center.x - archInnerR, center.y - archInnerR, center.x + archInnerR, center.y + archInnerR),
-                        startAngleDegrees = currentDeg,
-                        sweepAngleDegrees = redSplitDeg - currentDeg,
-                        forceMoveTo = false
-                    )
-                }
                 drawPath(
                     path = whiteContourPath,
                     color = Color.White.copy(alpha = 0.88f + 0.12f * ignitionPulse),
@@ -565,13 +557,13 @@ internal fun HuracanEfficiencyClusterCanvas(
                 )
 
                 redContourPath.reset()
-                var redCurDeg = redSplitDeg
+                var redCurDeg = 194.4f
                 val rsRad = Math.toRadians(redCurDeg.toDouble())
                 redContourPath.moveTo(
                     center.x + archInnerR * cos(rsRad).toFloat(),
                     center.y + archInnerR * sin(rsRad).toFloat()
                 )
-                for (k in 5..6) { // 25, 30
+                for (k in 0..2) { // 0, 5, 10: zona vermelha
                     val mDeg = startAngleDeg + (k / majorStepCount.toFloat()) * totalSweepDeg
                     val pBaseStart = mDeg - pocketBaseHalfDeg
                     val pTopStart = mDeg - pocketTopHalfDeg
@@ -603,14 +595,6 @@ internal fun HuracanEfficiencyClusterCanvas(
                         center.y + archInnerR * sin(beRad).toFloat()
                     )
                     redCurDeg = pBaseEnd
-                }
-                if (345.6f > redCurDeg) {
-                    redContourPath.arcTo(
-                        rect = Rect(center.x - archInnerR, center.y - archInnerR, center.x + archInnerR, center.y + archInnerR),
-                        startAngleDegrees = redCurDeg,
-                        sweepAngleDegrees = 345.6f - redCurDeg,
-                        forceMoveTo = false
-                    )
                 }
                 // Termina no próprio raio interno; não cria uma travessa horizontal sobre as abas.
                 drawPath(
@@ -644,14 +628,14 @@ internal fun HuracanEfficiencyClusterCanvas(
                         val majorDeg = startAngleDeg + (majorIndex / majorStepCount.toFloat()) * totalSweepDeg
                         val baseStart = (majorDeg - pocketBaseHalfDeg).coerceAtLeast(194.4f)
                         val topStart = (majorDeg - pocketTopHalfDeg).coerceAtLeast(195.2f)
-                        val topEnd = (majorDeg + pocketTopHalfDeg).coerceAtMost(344.8f)
-                        val baseEnd = (majorDeg + pocketBaseHalfDeg).coerceAtMost(345.6f)
+                        val topEnd = majorDeg + pocketTopHalfDeg
+                        val baseEnd = majorDeg + pocketBaseHalfDeg
                         (baseStart + topStart + topEnd + baseEnd) * 0.25f
                     } else scaleDeg
                     val rad = Math.toRadians(markDeg.toDouble())
                     val cosA = cos(rad).toFloat()
                     val sinA = sin(rad).toFloat()
-                    val isRedTick = t >= redStartBlock
+                    val isRedTick = t <= redStartBlock
                     val tickIn = if (isMajor) pocketOuterR + 0.3.dp.toPx() else archInnerR + 0.3.dp.toPx()
                     val tickOut = when {
                         isMajor -> pocketOuterR + archBandW * 0.28f
@@ -689,7 +673,7 @@ internal fun HuracanEfficiencyClusterCanvas(
                         val drawY = ly - (numeralTextBounds.top + numeralTextBounds.bottom) * 0.5f
 
                         numeralShadowPaint.color = android.graphics.Color.argb(200, 0, 0, 0)
-                        numeralPaint.color = if (t >= 20) {
+                        numeralPaint.color = if (t <= redStartBlock) {
                             android.graphics.Color.rgb(255, 62, 20)
                         } else {
                             android.graphics.Color.rgb(250, 252, 255)
@@ -1054,8 +1038,8 @@ internal fun HuracanEfficiencyClusterCanvas(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 // Centraliza os dados na área inferior efetiva da placa chanfrada.
-                .padding(start = maxWidth * 0.240f, bottom = maxHeight * 0.052f)
-                .width(maxWidth * 0.195f)
+                .padding(start = maxWidth * 0.180f, bottom = maxHeight * 0.052f)
+                .width(maxWidth * 0.215f)
         ) {
             Text(
                 text = odometerText,
@@ -1124,8 +1108,8 @@ internal fun HuracanEfficiencyClusterCanvas(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 // Alinha o valor digital ao centro geométrico da placa direita.
-                .padding(end = maxWidth * 0.240f, bottom = maxHeight * 0.052f)
-                .width(maxWidth * 0.195f)
+                .padding(end = maxWidth * 0.180f, bottom = maxHeight * 0.052f)
+                .width(maxWidth * 0.215f)
                 .graphicsLayer {
                     alpha = (0.35f + 0.65f * controller.displayWakeProgress).coerceIn(0f, 1f)
                 }
