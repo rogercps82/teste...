@@ -253,7 +253,6 @@ object Sandero10TelemetryPhysics {
             .filter { entry -> targetFuelKey == null || ChartsAdvancedAnalytics.fuelKey(entry.fuelType) == targetFuelKey }
             .sortedWith(compareBy<FuelEntryEntity> { it.odometer }.thenBy { it.timestamp })
             .toList()
-        if (refuels.isEmpty()) return null
         var liters = openingLiters.coerceIn(0.0, capacity)
         var lastOdo = tripStartOdometerKm
         for (entry in refuels) {
@@ -700,9 +699,12 @@ object TripPerformanceTelemetryBuilder {
             )
         } else null
         val consumedLiters = tripFuelEstimate?.totalLiters?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
-        val odometerForFuel = currentOdo ?: activeTrip?.let { trip ->
-            tripDistanceForFuel?.takeIf { it.isFinite() && it >= 0.0 }?.let { trip.startOdometer + it }
-        }
+        val odometerForFuel = activeTrip?.let { trip ->
+            val tripDerivedOdometer = tripDistanceForFuel
+                ?.takeIf { it.isFinite() && it >= 0.0 }
+                ?.let { trip.startOdometer + it }
+            listOfNotNull(currentOdo, tripDerivedOdometer).maxOrNull()
+        } ?: currentOdo
         val remainingAfterTripRefuels = if (activeTrip != null && openingLiters != null && odometerForFuel != null) {
             Sandero10TelemetryPhysics.applyTripRefuelsToRemainingLiters(
                 openingLiters = openingLiters,
