@@ -636,7 +636,12 @@ fun TripDetailDialog(
 ) {
     val fuelTheme = LocalFuelVisualTheme.current
     val isWork = trip.purpose == "TRABALHO"
-    val distance = if (trip.endOdometer != null) (trip.endOdometer - trip.startOdometer).coerceAtLeast(0.0) else 0.0
+    val distance = trip.endOdometer
+        ?.let { (it - trip.startOdometer).takeIf { km -> km.isFinite() && km > 0.0 } }
+        ?: listOfNotNull(
+            trip.gpsDistanceKm?.takeIf { it.isFinite() && it > 0.0 },
+            trip.odometerRecoveredDistanceKm?.takeIf { it.isFinite() && it > 0.0 }
+        ).sum()
     val kmReimb = if (isWork && trip.endOdometer != null) distance * trip.ratePerKm else 0.0
     val tollReimb = if (isWork) associatedTolls.filter { it.isReimbursable }.sumOf { it.amount } else 0.0
     val totalExpected = kmReimb + tollReimb
