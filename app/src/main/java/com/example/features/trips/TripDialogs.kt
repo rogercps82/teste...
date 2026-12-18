@@ -669,6 +669,30 @@ fun TripDetailDialog(
         TripDetailLine("Odômetro Fim:", trip.endOdometer?.let { "${Formatters.formatNumber(it, 0)} km" } ?: "Em andamento")
         TripDetailLine("Distância:", "${Formatters.formatNumber(distance, 1)} km")
 
+        if (trip.endTimestamp != null) {
+            val tripFuelLiters = trip.estimatedTotalFuelLiters?.takeIf { it.isFinite() && it > 0.0 }
+                ?: listOfNotNull(
+                    trip.estimatedDrivingFuelLiters?.takeIf { it.isFinite() && it > 0.0 },
+                    trip.estimatedIdleFuelLiters?.takeIf { it.isFinite() && it > 0.0 }
+                ).takeIf { it.size == 2 }?.sum()?.takeIf { it > 0.0 }
+            val averageKmL = if (distance > 0.0 && tripFuelLiters != null) {
+                (distance / tripFuelLiters).takeIf { it.isFinite() && it > 0.0 }
+            } else null
+            TripDetailLine(
+                "Consumo médio:",
+                averageKmL?.let { "${Formatters.formatNumber(it, 2)} km/L" } ?: "Não disponível"
+            )
+            TripDetailLine(
+                "Combustível estimado:",
+                tripFuelLiters?.let { "${Formatters.formatNumber(it, 2)} L" } ?: "Não disponível"
+            )
+            TripDetailLine(
+                "Origem do cálculo:",
+                formatFuelEstimateMethod(trip.fuelEstimateMethod),
+                singleLineValue = false
+            )
+        }
+
         if (associatedTolls.isNotEmpty()) {
             TripDetailLine("Pedágios (${associatedTolls.size}):", Formatters.formatCurrency(associatedTolls.sumOf { it.amount }))
             associatedTolls.forEach { toll ->
@@ -719,4 +743,14 @@ internal fun TripDetailLine(label: String, value: String, singleLineValue: Boole
             modifier = Modifier.weight(0.54f)
         )
     }
+}
+
+private fun formatFuelEstimateMethod(method: String?): String = when (method) {
+    "ECU_INSTANT_ESTIMATE_PLUS_HISTORICAL_FALLBACK", "OBD_INSTANT_PLUS_HISTORICAL_FALLBACK" -> "ECU + histórico"
+    "ECU_INSTANT_ESTIMATE", "OBD_INSTANT" -> "ECU"
+    "HISTORICAL_CYCLE_PLUS_RPM_IDLE_MODEL" -> "Histórico + marcha lenta"
+    "HISTORICAL_CYCLE" -> "Histórico"
+    "RPM_IDLE_MODEL_ONLY" -> "Marcha lenta por RPM"
+    "UNAVAILABLE", null, "" -> "Dados insuficientes"
+    else -> method
 }
