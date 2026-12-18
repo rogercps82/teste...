@@ -114,4 +114,22 @@ class TripFuelLevelPersistenceTest {
 
         assertEquals(40.0, result!!, 0.001)
     }
+
+    @Test
+    fun tripFuelProjectionUsesHistoricalDistanceWhenNoRefuelOccurs() {
+        val result = Sandero10TelemetryPhysics.applyTripRefuelsToRemainingLiters(
+            openingLiters = 20.0,
+            tripStartOdometerKm = 1_000.0,
+            currentOdometerKm = 1_100.0,
+            tripStartTimestampMs = 10_000L,
+            fuelEntries = emptyList(),
+            tankCapacityLiters = 45.0,
+            historicalKmL = 10.0,
+            fuelType = "Gasolina"
+        )
+
+        // 100 km / 10 km/L = 10 L consumidos. A barra não deve usar a estimativa OBD/ralenti
+        // mais alta que é exibida separadamente no monitor de combustível da viagem.
+        assertEquals(10.0, result!!, 0.001)
+    }
 }

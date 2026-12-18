@@ -412,8 +412,10 @@ internal fun HuracanEfficiencyClusterCanvas(
                     )
 
                     val blockBrush = when {
-                        isCorsaRedBlock -> {
-                            val intensity = (0.62f + 0.38f * maxOf(blockWake, if (isLitByNeedle) 1f else 0f)).coerceIn(0.45f, 1f)
+                        isCorsaRedBlock && isLitByNeedle -> {
+                            // A faixa Corsa (0–10 km/L) também acompanha o preenchimento real da escala.
+                            // Os segmentos vermelhos não permanecem acesos quando o valor está abaixo deles.
+                            val intensity = (0.62f + 0.38f * maxOf(blockWake, ledPower)).coerceIn(0.45f, 1f)
                             Brush.radialGradient(
                                 colorStops = arrayOf(
                                     (archInnerR / archOuterR) to HuracanCorsaRed.copy(alpha = 0.55f * intensity),
